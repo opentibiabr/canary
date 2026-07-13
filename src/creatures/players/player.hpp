@@ -210,7 +210,7 @@ public:
 	 * @param virtue The virtue to set.
 	 * @param notifyClient Whether to send the updated state to the client.
 	 */
-	void setVirtue(Virtue_t virtue, bool notifyClient = true);
+	void setVirtue(Virtue_t virtue);
 
 	bool toggleStance(uint16_t spellId);
 	[[nodiscard]] bool isStanceActive(uint16_t spellId) const;
@@ -1616,6 +1616,10 @@ private:
 
 	void updateInventoryWeight();
 	void updateSerenityState();
+	bool updateStance(uint16_t spellId, bool toggle, bool notifyClient, bool replaceSlot);
+	void restoreStance(uint16_t spellId);
+	void refreshStanceState(bool notifyClient);
+	void pruneStances();
 
 	void setNextWalkActionTask(const std::shared_ptr<Task> &task);
 	void setNextWalkTask(const std::shared_ptr<Task> &task);

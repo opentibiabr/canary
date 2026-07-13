@@ -222,6 +222,7 @@ namespace {
 			| ProtocolFeature::ExtendedCreatureIconPayload
 			| ProtocolFeature::ExtendedUpdateTargetPayload
 			| ProtocolFeature::ReworkedMonsterCyclopediaPayload
+			| ProtocolFeature::SpellCastOptionalTarget
 		),
 		.name = "current",
 		.supportLabel = "",

@@ -93,6 +93,8 @@ enum class ProtocolFeature : uint64_t {
 	ExtendedUpdateTargetPayload = 1ULL << 27,
 	// 15.30 confirmed: 0xD6 and 0xD7 use the reworked monster-cyclopedia layouts.
 	ReworkedMonsterCyclopediaPayload = 1ULL << 28,
+	// 15.25 confirmed: 0x96 appends an optional spell-target mode and, for modes 1/2, a position.
+	SpellCastOptionalTarget = 1ULL << 29,
 };
 
 [[nodiscard]] constexpr ProtocolFeature operator|(ProtocolFeature left, ProtocolFeature right) {

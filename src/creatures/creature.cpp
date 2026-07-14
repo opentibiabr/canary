@@ -921,9 +921,14 @@ void Creature::mitigateDamage(const CombatType_t &combatType, BlockType_t &block
 	}
 }
 
-void Creature::applyAbsorbDamageModifications(const std::shared_ptr<Creature> &attacker, int32_t &damage, CombatType_t combatType) const {
+void Creature::applyAbsorbDamageModifications(const std::shared_ptr<Creature> &attacker, int32_t &damage, CombatType_t combatType, bool applyElementalPierce /* = true */) const {
 	if (combatType != COMBAT_HEALING && damage != 0) {
 		int32_t value = getAbsorbPercent(combatType);
+		const auto &attackerPlayer = applyElementalPierce && attacker ? attacker->getPlayer() : nullptr;
+		if (value > 0 && attackerPlayer) {
+			const double pierce = std::clamp(attackerPlayer->weaponProficiency().getElementalPierce(combatType), 0.0, 1.0);
+			value = static_cast<int32_t>(value * (1.0 - pierce));
+		}
 		if (value != 0) {
 			damage -= std::round(damage * value / 100.f);
 		}
@@ -941,11 +946,11 @@ void Creature::applyAbsorbDamageModifications(const std::shared_ptr<Creature> &a
 	}
 }
 
-BlockType_t Creature::blockHit(const std::shared_ptr<Creature> &attacker, const CombatType_t &combatType, int32_t &damage, bool checkDefense /* = false */, bool checkArmor /* = false */, bool /* field  = false */) {
+BlockType_t Creature::blockHit(const std::shared_ptr<Creature> &attacker, const CombatType_t &combatType, int32_t &damage, bool checkDefense /* = false */, bool checkArmor /* = false */, bool /* field  = false */, bool applyElementalPierce /* = true */) {
 	BlockType_t blockType = BLOCK_NONE;
 
 	// Apply skills 12.72 absorbs damage
-	applyAbsorbDamageModifications(attacker, damage, combatType);
+	applyAbsorbDamageModifications(attacker, damage, combatType, applyElementalPierce);
 
 	if (getMonster() && g_configManager().getBoolean(DISABLE_MONSTER_ARMOR)) {
 		checkDefense = false;

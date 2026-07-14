@@ -86705,6 +86705,6 @@ Granted by TibiaGoals.com"/>
 	<item id="54266" article="a" name="lesser proficiency catalyst">
 		<attribute key="primarytype" value="valuables" />
 		<attribute key="description" value="A catalyst used to enhance proficiencies." />
-		<attribute key="weight" value="100" />
+		<attribute key="weight" value="200" />
 	</item>
 </items>

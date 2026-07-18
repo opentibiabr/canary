@@ -2813,12 +2813,20 @@ void ProtocolGame::parseSay(NetworkMessage &msg) {
 	const Position* optionalTarget = nullptr;
 	if (hasProtocolFeature(protocolProfile, ProtocolFeature::SpellCastOptionalTarget)) {
 		const uint8_t optionalTargetMode = msg.getByte();
-		if (optionalTargetMode > 2) {
-			return;
-		}
-		if (optionalTargetMode != 0) {
-			optionalTargetPosition = msg.getPosition();
-			optionalTarget = &optionalTargetPosition;
+		switch (optionalTargetMode) {
+			case 0: // None
+			case 3: // AtTargetOrSelf; the current target/self is resolved by the spell.
+				break;
+			case 1: // Crosshair
+			case 2: // AtMousePosition
+				if (!msg.canRead(5)) {
+					return;
+				}
+				optionalTargetPosition = msg.getPosition();
+				optionalTarget = &optionalTargetPosition;
+				break;
+			default:
+				return;
 		}
 	}
 

@@ -117,6 +117,13 @@ namespace {
 		ClearShapedPerk = 0x09,
 	};
 
+	enum class SpellAimMode : uint8_t {
+		None = 0,
+		Crosshair = 1,
+		AtMousePosition = 2,
+		AtTargetOrSelf = 3,
+	};
+
 	struct WeaponProficiencyPerkPick {
 		uint8_t level = 0;
 		uint8_t index = 0;
@@ -2812,21 +2819,30 @@ void ProtocolGame::parseSay(NetworkMessage &msg) {
 	Position optionalTargetPosition;
 	const Position* optionalTarget = nullptr;
 	if (hasProtocolFeature(protocolProfile, ProtocolFeature::SpellCastOptionalTarget)) {
-		const uint8_t optionalTargetMode = msg.getByte();
-		switch (optionalTargetMode) {
-			case 0: // None
-			case 3: // AtTargetOrSelf; the current target/self is resolved by the spell.
+		if (!msg.canRead(1)) {
+			return;
+		}
+
+		const uint8_t rawAimMode = msg.getByte();
+		if (rawAimMode > static_cast<uint8_t>(SpellAimMode::AtTargetOrSelf)) {
+			return;
+		}
+
+		const auto spellAimMode = static_cast<SpellAimMode>(rawAimMode);
+		switch (spellAimMode) {
+			case SpellAimMode::None:
 				break;
-			case 1: // Crosshair
-			case 2: // AtMousePosition
+			case SpellAimMode::AtTargetOrSelf:
+				// With no explicit position, optional-target spells resolve the current target or self.
+				break;
+			case SpellAimMode::Crosshair:
+			case SpellAimMode::AtMousePosition:
 				if (!msg.canRead(5)) {
 					return;
 				}
 				optionalTargetPosition = msg.getPosition();
 				optionalTarget = &optionalTargetPosition;
 				break;
-			default:
-				return;
 		}
 	}
 

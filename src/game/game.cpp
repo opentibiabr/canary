@@ -156,6 +156,43 @@ namespace {
 		applyReduction(damage.secondary.value);
 	}
 
+	uint16_t getMeleeWeaponImpactEffect(const std::shared_ptr<Creature> &attacker, const CombatDamage &damage) {
+		if (damage.extension || (damage.origin != ORIGIN_MELEE && damage.origin != ORIGIN_FIST)) {
+			return CONST_ME_NONE;
+		}
+
+		const auto &attackerPlayer = attacker ? attacker->getPlayer() : nullptr;
+		if (!attackerPlayer) {
+			return CONST_ME_NONE;
+		}
+
+		const auto &weapon = attackerPlayer->getWeapon(true);
+		if (!weapon) {
+			return CONST_ME_WEAPON_IMPACT_FIST;
+		}
+
+		switch (weapon->getWeaponType()) {
+			case WEAPON_AXE:
+				return CONST_ME_WEAPON_IMPACT_AXE;
+			case WEAPON_CLUB:
+				return CONST_ME_WEAPON_IMPACT_CLUB;
+			case WEAPON_SWORD:
+				return CONST_ME_WEAPON_IMPACT_SWORD;
+			case WEAPON_FIST: {
+				const ItemType &weaponType = Item::items[weapon->getID()];
+				if (weaponType.isDualWielding) {
+					return CONST_ME_WEAPON_IMPACT_DUAL_FIST;
+				}
+				if (weaponType.slotPosition & SLOTP_TWO_HAND) {
+					return CONST_ME_WEAPON_IMPACT_TWO_HANDED_FIST;
+				}
+				return CONST_ME_WEAPON_IMPACT_FIST;
+			}
+			default:
+				return CONST_ME_NONE;
+		}
+	}
+
 	void applyVocationStanceDamageModifiers(CombatDamage &damage, const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target) {
 		if (damage.stanceModifiersApplied) {
 			return;
@@ -9335,6 +9372,13 @@ void Game::sendEffects(
 		combatGetTypeInfo(damage.secondary.type, target, message.secondary.color, hitEffect);
 		if (hitEffect != CONST_ME_NONE) {
 			addMagicEffect(spectators, targetPos, hitEffect, attacker);
+		}
+	}
+
+	if (message.primary.value || message.secondary.value) {
+		const uint16_t weaponImpactEffect = getMeleeWeaponImpactEffect(attacker, damage);
+		if (weaponImpactEffect != CONST_ME_NONE) {
+			addMagicEffect(spectators, targetPos, weaponImpactEffect);
 		}
 	}
 }

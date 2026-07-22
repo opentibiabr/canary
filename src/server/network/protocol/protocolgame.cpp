@@ -7138,11 +7138,13 @@ void ProtocolGame::sendCoinBalance() {
 	msg.addByte(0xDF);
 	msg.addByte(0x01);
 
-	msg.add<uint32_t>(player->coinBalance); // Normal Coins
+	const uint64_t totalCoins = static_cast<uint64_t>(player->coinBalance) + player->coinTransferableBalance;
+	const auto totalUsableCoins = static_cast<uint32_t>(std::min<uint64_t>(totalCoins, std::numeric_limits<uint32_t>::max()));
+	msg.add<uint32_t>(totalUsableCoins);
 	msg.add<uint32_t>(player->coinTransferableBalance); // Transferable Coins
 
 	if (!oldProtocol) {
-		msg.add<uint32_t>(player->coinBalance); // Reserved Auction Coins
+		msg.add<uint32_t>(0); // Reserved Auction Coins
 	}
 
 	writeToOutputBuffer(msg);

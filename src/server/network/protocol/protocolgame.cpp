@@ -11845,14 +11845,17 @@ void ProtocolGame::parseSetMonsterPodium(NetworkMessage &msg) const {
 		return;
 	}
 
-	// For some reason the cip sends uint32_t, but we use uint16_t, so let's just ignore that
-	auto monsterRaceId = static_cast<uint16_t>(msg.get<uint32_t>());
+	const uint32_t monsterRaceId = msg.get<uint32_t>();
 	Position pos = msg.getPosition();
 	auto itemId = msg.get<uint16_t>();
 	uint8_t stackpos = msg.getByte();
 	uint8_t direction = msg.getByte();
 	uint8_t podiumVisible = msg.getByte();
 	uint8_t monsterVisible = msg.getByte();
+	if (monsterRaceId > std::numeric_limits<uint16_t>::max()) {
+		player->sendCancelMessage(RETURNVALUE_NOTPOSSIBLE);
+		return;
+	}
 
 	g_game().playerSetMonsterPodium(player->getID(), monsterRaceId, pos, stackpos, itemId, direction, std::make_pair(podiumVisible, monsterVisible));
 }

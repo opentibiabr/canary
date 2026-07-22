@@ -11743,6 +11743,7 @@ void Game::playerSetMonsterPodium(uint32_t playerId, uint32_t monsterRaceId, con
 		item->setCustomAttribute("LookAddons", static_cast<int64_t>(monsterOutfit.lookAddons));
 	} else {
 		item->removeCustomAttribute("LookType");
+		item->removeCustomAttribute("LookTypeEx");
 	}
 
 	item->setCustomAttribute("PodiumVisible", static_cast<int64_t>(podiumVisible));

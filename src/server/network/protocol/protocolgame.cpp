@@ -11791,19 +11791,18 @@ void ProtocolGame::sendMonsterPodiumWindow(const std::shared_ptr<Item> &podium, 
 
 	auto podiumVisible = podium->getCustomAttribute("PodiumVisible");
 	auto lookType = podium->getCustomAttribute("LookType");
+	auto lookTypeEx = podium->getCustomAttribute("LookTypeEx");
 	auto lookDirection = podium->getCustomAttribute("LookDirection");
+	auto monsterVisible = podium->getCustomAttribute("MonsterVisible");
 	auto podiumMonsterRaceId = podium->getCustomAttribute("PodiumMonsterRaceId");
 	const uint16_t selectedRaceId = podiumMonsterRaceId ? static_cast<uint16_t>(podiumMonsterRaceId->getInteger()) : 0;
 
-	bool isBossSelected = false;
-	uint16_t lookValue = 0;
-	if (lookType) {
-		lookValue = static_cast<uint16_t>(lookType->getInteger());
-		isBossSelected = lookValue > 0;
-	}
+	const uint16_t lookValue = lookType ? static_cast<uint16_t>(lookType->getInteger()) : 0;
+	const uint16_t lookExValue = lookTypeEx ? static_cast<uint16_t>(lookTypeEx->getInteger()) : 0;
+	const bool isMonsterVisible = monsterVisible ? static_cast<bool>(monsterVisible->getInteger()) : (lookValue != 0 || lookExValue != 0);
 
-	msg.add<uint16_t>(isBossSelected ? lookValue : 0); // Boss LookType
-	if (isBossSelected) {
+	msg.add<uint16_t>(isMonsterVisible ? lookValue : 0); // Boss LookType
+	if (isMonsterVisible && lookValue != 0) {
 		auto lookHead = podium->getCustomAttribute("LookHead");
 		auto lookBody = podium->getCustomAttribute("LookBody");
 		auto lookLegs = podium->getCustomAttribute("LookLegs");
@@ -11817,7 +11816,7 @@ void ProtocolGame::sendMonsterPodiumWindow(const std::shared_ptr<Item> &podium, 
 		auto lookAddons = podium->getCustomAttribute("LookAddons");
 		msg.addByte(lookAddons ? static_cast<uint8_t>(lookAddons->getInteger()) : 0);
 	} else {
-		msg.add<uint16_t>(0); // Boss LookType
+		msg.add<uint16_t>(isMonsterVisible ? lookExValue : 0); // Boss LookTypeEx
 	}
 	msg.add<uint16_t>(selectedRaceId);
 
@@ -11836,7 +11835,7 @@ void ProtocolGame::sendMonsterPodiumWindow(const std::shared_ptr<Item> &podium, 
 	msg.addByte(stackPos); // StackPos of the podium on the map
 
 	msg.addByte(podiumVisible ? static_cast<uint8_t>(podiumVisible->getInteger()) : 0x01); // A boolean saying if it's visible or not
-	msg.addByte(lookType ? 0x01 : 0x00); // A boolean saying if there's a boss selected
+	msg.addByte(isMonsterVisible ? 0x01 : 0x00); // A boolean saying if the monster is visible or not
 	msg.addByte(lookDirection ? static_cast<uint8_t>(lookDirection->getInteger()) : 2); // Direction where the boss is looking
 	writeToOutputBuffer(msg);
 }

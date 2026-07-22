@@ -1037,7 +1037,9 @@ void ConditionAttributes::endCondition(std::shared_ptr<Creature> creature) {
 			player->sendSkills();
 		}
 	}
-	bool needUpdateIcons = false;
+	const bool isCripplingStanceDebuff = subId == static_cast<uint32_t>(AttrSubId_t::ExposedWeakness)
+		|| subId == static_cast<uint32_t>(AttrSubId_t::SappedStrength);
+	bool needUpdateIcons = isCripplingStanceDebuff && !creature->hasCondition(CONDITION_ATTRIBUTES, getSubId());
 	for (int32_t i = BUFF_FIRST; i <= BUFF_LAST; ++i) {
 		if (buffs[i]) {
 			needUpdateIcons = true;

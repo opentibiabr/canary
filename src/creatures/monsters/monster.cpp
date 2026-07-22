@@ -3549,11 +3549,11 @@ std::vector<CreatureIcon> Monster::getIcons() const {
 		icons.emplace_back(CreatureIcon(TurnedMelee));
 	}
 
-	if (varBuffs[BUFF_DAMAGERECEIVED] > 100) {
+	if (varBuffs[BUFF_DAMAGERECEIVED] > 100 || hasCondition(CONDITION_ATTRIBUTES, magic_enum::enum_integer(AttrSubId_t::ExposedWeakness))) {
 		icons.emplace_back(CreatureIcon(HigherDamageReceived));
 	}
 
-	if (varBuffs[BUFF_DAMAGEDEALT] < 100) {
+	if (varBuffs[BUFF_DAMAGEDEALT] < 100 || hasCondition(CONDITION_ATTRIBUTES, magic_enum::enum_integer(AttrSubId_t::SappedStrength))) {
 		icons.emplace_back(CreatureIcon(LowerDamageDealt));
 	}
 

@@ -222,9 +222,12 @@ namespace {
 			return;
 		}
 
+		const bool hadActiveCondition = target->hasCondition(CONDITION_ATTRIBUTES, conditionSubId);
 		const auto &condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, 10 * 1000, 0, false, conditionSubId);
 		condition->setParam(CONDITION_PARAM_OWNER, attacker->getID());
-		target->addCondition(condition, true);
+		if (target->addCondition(condition, true) && !hadActiveCondition) {
+			g_game().updateCreatureIcon(target);
+		}
 	}
 
 	void applySappedStrengthDamageReduction(CombatDamage &damage, const std::shared_ptr<Monster> &attacker, CombatOrigin sourceOrigin) {

@@ -289,6 +289,7 @@ TEST(ProtocolProfileRegistryTest, CurrentAnd1100UseDifferentInitialWireBehavior)
 	EXPECT_EQ(1530, current.clientVersion);
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::WeaponProficiencyShapingPayload));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::CompactExaltationBaseData));
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExaltationDialogRefreshDustLimitUpgradeCount));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExtendedCreatureIconPayload));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExtendedUpdateTargetPayload));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ReworkedMonsterCyclopediaPayload));

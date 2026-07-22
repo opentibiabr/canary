@@ -11739,13 +11739,17 @@ void ProtocolGame::parseBosstiarySlot(NetworkMessage &msg) {
 }
 
 void ProtocolGame::sendPodiumDetails(NetworkMessage &msg, const std::vector<uint16_t> &toSendMonsters, bool isBoss) const {
-	auto toSendMonstersSize = static_cast<uint16_t>(toSendMonsters.size());
-	msg.add<uint16_t>(toSendMonstersSize);
+	std::vector<uint16_t> validMonsters;
+	validMonsters.reserve(toSendMonsters.size());
 	for (const auto &raceId : toSendMonsters) {
-		const auto mType = g_monsters().getMonsterTypeByRaceId(raceId, isBoss);
-		if (!mType) {
-			continue;
+		if (g_monsters().getMonsterTypeByRaceId(raceId, isBoss)) {
+			validMonsters.emplace_back(raceId);
 		}
+	}
+
+	msg.add<uint16_t>(static_cast<uint16_t>(validMonsters.size()));
+	for (const auto &raceId : validMonsters) {
+		const auto mType = g_monsters().getMonsterTypeByRaceId(raceId, isBoss);
 
 		// Podium of tenacity only need raceId
 		if (!isBoss) {

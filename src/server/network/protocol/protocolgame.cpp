@@ -11792,6 +11792,8 @@ void ProtocolGame::sendMonsterPodiumWindow(const std::shared_ptr<Item> &podium, 
 	auto podiumVisible = podium->getCustomAttribute("PodiumVisible");
 	auto lookType = podium->getCustomAttribute("LookType");
 	auto lookDirection = podium->getCustomAttribute("LookDirection");
+	auto podiumMonsterRaceId = podium->getCustomAttribute("PodiumMonsterRaceId");
+	const uint16_t selectedRaceId = podiumMonsterRaceId ? static_cast<uint16_t>(podiumMonsterRaceId->getInteger()) : 0;
 
 	bool isBossSelected = false;
 	uint16_t lookValue = 0;
@@ -11817,7 +11819,7 @@ void ProtocolGame::sendMonsterPodiumWindow(const std::shared_ptr<Item> &podium, 
 	} else {
 		msg.add<uint16_t>(0); // Boss LookType
 	}
-	msg.add<uint16_t>(0); // Size of an unknown list. (No ingame visual effect)
+	msg.add<uint16_t>(selectedRaceId);
 
 	bool isBossPodium = podium->getID() == ITEM_PODIUM_OF_VIGOUR;
 	msg.addByte(isBossPodium ? 0x01 : 0x00); // Bosstiary or bestiary

@@ -303,6 +303,18 @@ TEST(ProtocolProfileRegistryTest, CurrentAnd1100UseDifferentInitialWireBehavior)
 	EXPECT_TRUE(ProtocolProfileRegistry::isProfileAllowed(tibia1100->id));
 }
 
+TEST(ProtocolProfileRegistryTest, ChannelPlayerListsAreProfileScoped) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
+
+	ASSERT_NE(nullptr, tibia1100);
+	ASSERT_NE(nullptr, tibia860);
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ChannelPlayerLists));
+	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ChannelPlayerLists));
+	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ChannelPlayerLists));
+}
+
 TEST(ConnectionTransportTest, ProtocolGameNoLongerImpliesModernFraming) {
 	const auto modernSize = TransportCodecs::currentModern().decodeBodySize(1);
 	const auto rawSize = TransportCodecs::rawClientFirst().decodeBodySize(1);

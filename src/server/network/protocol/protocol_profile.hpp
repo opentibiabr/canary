@@ -97,6 +97,8 @@ enum class ProtocolFeature : uint64_t {
 	SpellCastOptionalTarget = 1ULL << 29,
 	// 15.25+ confirmed: 0x87 replaces the legacy u16 dust limit with a u8 upgrade count.
 	ExaltationDialogRefreshDustLimitUpgradeCount = 1ULL << 30,
+	// Tibia 11.00 and CipSoft 15.25/15.30 confirmed: channel packets include joined and invited player lists.
+	ChannelPlayerLists = 1ULL << 31,
 };
 
 [[nodiscard]] constexpr ProtocolFeature operator|(ProtocolFeature left, ProtocolFeature right) {

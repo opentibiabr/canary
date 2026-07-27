@@ -488,6 +488,7 @@ void PlayerFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Player", "createTransactionSummary", PlayerFunctions::luaPlayerCreateTransactionSummary);
 
 	Lua::registerMethod(L, "Player", "takeScreenshot", PlayerFunctions::luaPlayerTakeScreenshot);
+	Lua::registerMethod(L, "Player", "sendClientEventSpellUnlocked", PlayerFunctions::luaPlayerSendClientEventSpellUnlocked);
 	Lua::registerMethod(L, "Player", "sendIconBakragore", PlayerFunctions::luaPlayerSendIconBakragore);
 	Lua::registerMethod(L, "Player", "removeIconBakragore", PlayerFunctions::luaPlayerRemoveIconBakragore);
 	Lua::registerMethod(L, "Player", "sendCreatureAppear", PlayerFunctions::luaPlayerSendCreatureAppear);
@@ -3479,11 +3480,19 @@ int PlayerFunctions::luaPlayerCanLearnSpell(lua_State* L) {
 }
 
 int PlayerFunctions::luaPlayerLearnSpell(lua_State* L) {
-	// player:learnSpell(spellName)
+	// player:learnSpell(spellName[, showBanner = true])
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
 	if (player) {
 		const std::string &spellName = Lua::getString(L, 2);
+		const bool showBanner = Lua::getBoolean(L, 3, true);
+		const bool alreadyLearned = player->hasLearnedInstantSpell(spellName);
+		const auto &spell = (!alreadyLearned && showBanner) ? g_spells().getInstantSpellByName(spellName) : nullptr;
+
 		player->learnInstantSpell(spellName);
+		if (spell && spell->getSpellId() != 0) {
+			player->sendClientEventSpellUnlocked(spell->getSpellId());
+		}
+
 		Lua::pushBoolean(L, true);
 	} else {
 		lua_pushnil(L);
@@ -5248,6 +5257,19 @@ int PlayerFunctions::luaPlayerTakeScreenshot(lua_State* L) {
 	const auto raceId = Lua::getNumber<uint16_t>(L, 6, 0);
 	const auto bestiaryStep = Lua::getNumber<uint8_t>(L, 7, 0);
 	player->sendTakeScreenshot(screenshotType, skillId, skillLevel, achievementName, raceId, bestiaryStep);
+	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+int PlayerFunctions::luaPlayerSendClientEventSpellUnlocked(lua_State* L) {
+	// player:sendClientEventSpellUnlocked(spellId)
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+
+	player->sendClientEventSpellUnlocked(Lua::getNumber<uint32_t>(L, 2));
 	Lua::pushBoolean(L, true);
 	return 1;
 }

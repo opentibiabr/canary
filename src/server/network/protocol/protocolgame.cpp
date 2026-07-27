@@ -12151,6 +12151,20 @@ void ProtocolGame::sendTakeScreenshot(Screenshot_t screenshotType, uint8_t skill
 	writeToOutputBuffer(msg);
 }
 
+void ProtocolGame::sendClientEventSpellUnlocked(uint32_t spellId) {
+	if (oldProtocol || clientVersion < 1520) {
+		return;
+	}
+
+	constexpr uint8_t clientEventTypeSpellUnlocked = 13;
+
+	NetworkMessage msg;
+	msg.addByte(0x75);
+	msg.addByte(clientEventTypeSpellUnlocked);
+	msg.add<uint32_t>(spellId);
+	writeToOutputBuffer(msg);
+}
+
 void ProtocolGame::sendAttachedEffect(const std::shared_ptr<Creature> &creature, uint16_t effectId) {
 	if (!isOTCR) {
 		return;

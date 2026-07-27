@@ -8659,6 +8659,12 @@ void Player::sendTakeScreenshot(Screenshot_t screenshotType, uint8_t skillId, ui
 	}
 }
 
+void Player::sendClientEventSpellUnlocked(uint32_t spellId) const {
+	if (client) {
+		client->sendClientEventSpellUnlocked(spellId);
+	}
+}
+
 namespace {
 	bool isEligiblePartyMember(const Player &player, const std::shared_ptr<Player> &member) {
 		return member && member.get() != &player && !member->isRemoved() && !member->isLifeless();

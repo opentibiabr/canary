@@ -223,6 +223,7 @@ namespace {
 			| ProtocolFeature::ExtendedUpdateTargetPayload
 			| ProtocolFeature::ReworkedMonsterCyclopediaPayload
 			| ProtocolFeature::SpellCastOptionalTarget
+			| ProtocolFeature::ExaltationDialogRefreshDustLimitUpgradeCount
 		),
 		.name = "current",
 		.supportLabel = "",

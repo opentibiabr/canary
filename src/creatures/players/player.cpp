@@ -11897,7 +11897,11 @@ void Player::forgeResourceConversion(ForgeAction_t actionType) {
 
 	history.createdAt = getTimeMsNow();
 	registerForgeHistoryDescription(history);
-	sendForgingData();
+	if (actionType == ForgeAction_t::INCREASELIMIT) {
+		sendOpenForge();
+	} else {
+		sendForgingData();
+	}
 }
 
 void Player::forgeHistory(uint8_t page) const {

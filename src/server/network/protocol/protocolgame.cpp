@@ -85,7 +85,6 @@ namespace {
 	constexpr uint8_t CREATURE_MARK_PERSISTENT_SQUARE_TYPE = 0x02;
 	constexpr uint8_t CLIENT_PACKET_TASKBOARD = 0x5F;
 	constexpr uint8_t CLIENT_PACKET_SOUL_SEALS_FIGHT_MONSTER = 0xBA;
-	constexpr uint8_t CLIENT_PACKET_OFFER_DESCRIPTION = 0xE8;
 	constexpr uint64_t FORGE_BASE_DUST_LIMIT = 100;
 	constexpr uint64_t FORGE_DUST_LIMIT_INCREASE = 20;
 	constexpr uint64_t FORGE_MAX_DUST_LIMIT = 4600;
@@ -219,10 +218,6 @@ namespace {
 
 		if (recvbyte == CLIENT_PACKET_SOUL_SEALS_FIGHT_MONSTER) {
 			return profile && profile->hasFeature(ProtocolFeature::OfficialSoulSealsPackets);
-		}
-
-		if (recvbyte == CLIENT_PACKET_OFFER_DESCRIPTION && profile && profile->hasFeature(ProtocolFeature::CurrentPayload)) {
-			return false;
 		}
 
 		return true;

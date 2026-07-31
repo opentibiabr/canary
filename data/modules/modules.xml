@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <modules>
 	<!-- GameStore -->
-	<module type="recvbyte" byte="232" script="gamestore/gamestore.lua"/>
+	<module type="recvbyte" byte="232" delay="100" script="gamestore/gamestore.lua"/>
 	<module type="recvbyte" byte="233" script="gamestore/gamestore.lua"/>
 	<module type="recvbyte" byte="239" script="gamestore/gamestore.lua"/>
 	<module type="recvbyte" byte="250" delay="600" script="gamestore/gamestore.lua"/>

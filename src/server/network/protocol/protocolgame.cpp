@@ -3819,21 +3819,17 @@ void ProtocolGame::parseBestiarysendMonsterData(NetworkMessage &msg) {
 		: 0;
 	const auto animusMasteryPoints = hasAnimusMastery ? player->animusMastery().getPoints() : 0;
 
+	// The 15.30 client keeps the legacy header order and appends the
+	// per-creature Echo Warden state after the unlock goals.
+	newmsg.add<uint16_t>(animusMasteryBonus);
+	newmsg.add<uint16_t>(animusMasteryPoints);
+	newmsg.add<uint32_t>(killCounter);
+	newmsg.add<uint16_t>(mtype->info.bestiaryFirstUnlock);
+	newmsg.add<uint16_t>(mtype->info.bestiarySecondUnlock);
+	newmsg.add<uint16_t>(mtype->info.bestiaryToUnlock);
 	if (usesReworkedPayload) {
-		newmsg.add<uint16_t>(mtype->info.bestiaryFirstUnlock);
-		newmsg.add<uint16_t>(mtype->info.bestiarySecondUnlock);
-		newmsg.add<uint32_t>(killCounter);
-		newmsg.add<uint16_t>(mtype->info.bestiaryToUnlock);
-		newmsg.add<uint16_t>(animusMasteryBonus);
-		newmsg.add<uint16_t>(animusMasteryPoints);
-		newmsg.addByte(0x00); // Reserved boolean in the 15.30 payload.
-	} else {
-		newmsg.add<uint16_t>(animusMasteryBonus);
-		newmsg.add<uint16_t>(animusMasteryPoints);
-		newmsg.add<uint32_t>(killCounter);
-		newmsg.add<uint16_t>(mtype->info.bestiaryFirstUnlock);
-		newmsg.add<uint16_t>(mtype->info.bestiarySecondUnlock);
-		newmsg.add<uint16_t>(mtype->info.bestiaryToUnlock);
+		// Canary does not persist the 15.30 per-creature Echo Warden state.
+		newmsg.addByte(0x00);
 	}
 
 	if (!usesReworkedPayload || currentLevel != 0) {

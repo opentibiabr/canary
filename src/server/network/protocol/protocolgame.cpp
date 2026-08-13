@@ -2078,7 +2078,11 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 			parseGetTransactionDetails(msg);
 			break;
 		case 0xCA:
-			if (!oldProtocol && g_game().getWorldType() == WORLD_TYPE_NO_PVP) {
+			if (protocol_game_detail::usesLegacyContainerRefresh(oldProtocol, isOTC, otclientV8)) {
+				if (getUnreadBytes(msg) == UPDATE_CONTAINER_PAYLOAD_SIZE) {
+					parseUpdateContainer(msg);
+				}
+			} else if (g_game().getWorldType() == WORLD_TYPE_NO_PVP) {
 				parseExivaRestrictions(msg);
 			}
 			break;
@@ -2868,11 +2872,21 @@ void ProtocolGame::parseSay(NetworkMessage &msg) {
 
 void ProtocolGame::parseFightModes(NetworkMessage &msg) {
 	if (hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode)) {
+		if (!msg.canRead(3)) {
+			return;
+		}
+
 		const bool chaseMode = msg.getByte() != 0;
 		const bool secureMode = msg.getByte() != 0;
-		msg.getByte(); // PvP mode
+		const auto rawPvpMode = msg.getByte();
+		if (rawPvpMode > PVP_MODE_RED_FIST) {
+			return;
+		}
 
 		g_game().playerSetFightModes(player->getID(), FIGHTMODE_ATTACK, chaseMode, secureMode);
+		return;
+	}
+	if (!msg.canRead(3)) {
 		return;
 	}
 
@@ -2881,6 +2895,9 @@ void ProtocolGame::parseFightModes(NetworkMessage &msg) {
 	uint8_t rawSecureMode = msg.getByte(); // 0 - can't attack unmarked, 1 - can attack unmarked
 	ExpertPvpModeResult pvpMode = ExpertPvp::defaultModeForClient();
 	if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte)) {
+		if (!msg.canRead(1)) {
+			return;
+		}
 		pvpMode = ExpertPvp::modeFromClientByte(msg.getByte()); // pvp mode introduced in 10.0
 	}
 
@@ -8874,8 +8891,8 @@ void ProtocolGame::sendFightModes() {
 		msg.addByte(player->fightMode);
 		msg.addByte(player->chaseMode);
 		msg.addByte(player->secureMode);
-		if (!hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
-			msg.addByte(ExpertPvp::isEnabled() && hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte) ? player->getPvpMode() : PVP_MODE_DOVE);
+		if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte)) {
+			msg.addByte(ExpertPvp::isEnabled() ? player->getPvpMode() : PVP_MODE_DOVE);
 		}
 	}
 	writeToOutputBuffer(msg);

@@ -125,6 +125,10 @@ namespace protocol_game_detail {
 				return RecvbyteModuleRouting::Exclusive;
 		}
 	}
+
+	[[nodiscard]] constexpr bool usesLegacyContainerRefresh(bool oldProtocol, bool isOtc, uint16_t otclientV8) {
+		return oldProtocol || isOtc || otclientV8 > 0;
+	}
 }
 
 class ProtocolGame final : public Protocol {

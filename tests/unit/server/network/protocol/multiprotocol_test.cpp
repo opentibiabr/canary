@@ -328,6 +328,28 @@ TEST(ProtocolProfileRegistryTest, ModernForgeHistoryPaginationIsCurrentProfileOn
 	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ModernForgeHistoryPagination));
 }
 
+TEST(ProtocolProfileRegistryTest, TacticsLayoutsStayProfileSpecific) {
+	const auto &current = ProtocolProfileRegistry::current();
+	const auto* tibia1100 = ProtocolProfileRegistry::find(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::find(ProtocolProfileId::Cipsoft860Vanilla);
+	ASSERT_NE(tibia1100, nullptr);
+	ASSERT_NE(tibia860, nullptr);
+
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::TacticsWithoutFightMode));
+	EXPECT_FALSE(current.hasFeature(ProtocolFeature::ExpertPvpModeByte));
+	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::TacticsWithoutFightMode));
+	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ExpertPvpModeByte));
+	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::TacticsWithoutFightMode));
+	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ExpertPvpModeByte));
+}
+
+TEST(ProtocolGameRecvbyteRoutingTest, KeepsLegacyContainerRefreshSeparateFromModernExiva) {
+	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(true, false, 0));
+	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(false, true, 0));
+	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(false, false, 1));
+	EXPECT_FALSE(protocol_game_detail::usesLegacyContainerRefresh(false, false, 0));
+}
+
 TEST(ProtocolGameRecvbyteRoutingTest, PreservesSharedHirelingOutfitRequestFlow) {
 	using enum protocol_game_detail::RecvbyteModuleRouting;
 

@@ -15,6 +15,7 @@
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npcs.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
+#include "creatures/players/player.hpp"
 #include "game/game.hpp"
 #include "world/world_runtime.hpp"
 #include "world/world_behaviors.hpp"
@@ -116,6 +117,12 @@ bool GameReload::reloadChat() {
 
 bool GameReload::reloadConfig() {
 	const bool result = g_configManager().reload();
+	if (result) {
+		for (const auto &[playerId, player] : g_game().getPlayers()) {
+			(void)playerId;
+			player->sendSpellDataModifications();
+		}
+	}
 	logReloadStatus("Config", result);
 	return result;
 }
@@ -208,6 +215,12 @@ bool GameReload::reloadScripts() {
 bool GameReload::reloadItems() {
 	const bool result = Item::items.reload();
 	g_game().map.invalidateNavigationEpoch();
+	if (result) {
+		for (const auto &[playerId, player] : g_game().getPlayers()) {
+			(void)playerId;
+			player->sendSpellDataModifications();
+		}
+	}
 	logReloadStatus("Items", result);
 	return result;
 }

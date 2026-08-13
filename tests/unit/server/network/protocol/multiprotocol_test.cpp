@@ -285,8 +285,10 @@ TEST(ProtocolProfileRegistryTest, Cipsoft860UsesClassicLoginLayouts) {
 TEST(ProtocolProfileRegistryTest, CurrentAnd1100UseDifferentInitialWireBehavior) {
 	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
 	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
 
 	ASSERT_NE(nullptr, tibia1100);
+	ASSERT_NE(nullptr, tibia860);
 	EXPECT_EQ(1530, current.clientVersion);
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::WeaponProficiencyShapingPayload));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::CompactExaltationBaseData));
@@ -303,6 +305,23 @@ TEST(ProtocolProfileRegistryTest, CurrentAnd1100UseDifferentInitialWireBehavior)
 	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::ExtendedCreatureIconPayload));
 	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::TacticsWithoutFightMode));
 	EXPECT_TRUE(ProtocolProfileRegistry::isProfileAllowed(tibia1100->id));
+}
+
+TEST(ProtocolProfileRegistryTest, SpellDataModificationPayloadIsCurrentProfileOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::SpellDataModificationPayload));
+
+	for (const auto profileId : {
+			 ProtocolProfileId::Tibia1100,
+			 ProtocolProfileId::Cipsoft860Vanilla,
+			 ProtocolProfileId::Cipsoft860ExtendedAssets,
+			 ProtocolProfileId::Cipsoft860CanaryExtended,
+			 ProtocolProfileId::OTCv8Extended860,
+		 }) {
+		const auto* profile = ProtocolProfileRegistry::getProfile(profileId);
+		ASSERT_NE(nullptr, profile);
+		EXPECT_FALSE(profile->hasFeature(ProtocolFeature::SpellDataModificationPayload));
+	}
 }
 
 TEST(ProtocolProfileRegistryTest, ChannelPlayerListsAreProfileScoped) {
@@ -330,9 +349,9 @@ TEST(ProtocolProfileRegistryTest, ModernForgeHistoryPaginationIsCurrentProfileOn
 }
 
 TEST(ProtocolProfileRegistryTest, TacticsLayoutsStayProfileSpecific) {
-	const auto &current = ProtocolProfileRegistry::current();
-	const auto* tibia1100 = ProtocolProfileRegistry::find(ProtocolProfileId::Tibia1100);
-	const auto* tibia860 = ProtocolProfileRegistry::find(ProtocolProfileId::Cipsoft860Vanilla);
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
 	ASSERT_NE(tibia1100, nullptr);
 	ASSERT_NE(tibia860, nullptr);
 

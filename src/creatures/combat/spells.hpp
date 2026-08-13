@@ -145,6 +145,7 @@ public:
 	[[nodiscard]] virtual bool isInstant() const = 0;
 	[[nodiscard]] bool isLearnable() const;
 
+	[[nodiscard]] uint32_t getBaseManaCost(const std::shared_ptr<Player> &player) const;
 	uint32_t getManaCost(const std::shared_ptr<Player> &player) const;
 	[[nodiscard]] uint32_t getSoulCost() const;
 	void setSoulCost(uint32_t s);
@@ -175,6 +176,11 @@ public:
 	void setSecondaryCooldown(uint32_t cd);
 	[[nodiscard]] uint32_t getGroupCooldown() const;
 	void setGroupCooldown(uint32_t cd);
+
+	// Cooldowns after the wheel, proficiency, augment and server rate, as the player sees them.
+	[[nodiscard]] uint32_t getEffectiveCooldown(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] uint32_t getEffectiveGroupCooldown(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] uint32_t getEffectiveSecondaryGroupCooldown(const std::shared_ptr<Player> &player) const;
 
 	[[nodiscard]] int32_t getRange() const;
 	void setRange(int32_t r);
@@ -267,6 +273,10 @@ public:
 
 protected:
 	void applyCooldownConditions(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] int32_t getWheelUpgradeBoost(const std::shared_ptr<Player> &player, WheelSpellBoost_t boost) const;
+	[[nodiscard]] uint32_t getModifiedCooldown(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] uint32_t getModifiedGroupCooldown(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] uint32_t getModifiedSecondaryGroupCooldown(const std::shared_ptr<Player> &player) const;
 	bool playerSpellCheck(const std::shared_ptr<Player> &player) const;
 	bool playerInstantSpellCheck(const std::shared_ptr<Player> &player, const Position &toPos) const;
 	bool playerRuneSpellCheck(const std::shared_ptr<Player> &player, const Position &toPos) const;

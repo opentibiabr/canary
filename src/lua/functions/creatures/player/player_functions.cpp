@@ -3489,6 +3489,7 @@ int PlayerFunctions::luaPlayerLearnSpell(lua_State* L) {
 		const auto &spell = (!alreadyLearned && showBanner) ? g_spells().getInstantSpellByName(spellName) : nullptr;
 
 		player->learnInstantSpell(spellName);
+		player->sendSpellDataModifications();
 		if (spell && spell->getSpellId() != 0) {
 			player->sendClientEventSpellUnlocked(spell->getSpellId());
 		}
@@ -3506,6 +3507,7 @@ int PlayerFunctions::luaPlayerForgetSpell(lua_State* L) {
 	if (player) {
 		const std::string &spellName = Lua::getString(L, 2);
 		player->forgetInstantSpell(spellName);
+		player->sendSpellDataModifications();
 		Lua::pushBoolean(L, true);
 	} else {
 		lua_pushnil(L);

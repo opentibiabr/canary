@@ -55,6 +55,7 @@
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
+#include "server/network/protocol/spell_data_modification_payload.hpp"
 #include "server/network/protocol/transport_codec.hpp"
 #include "server/network/protocol/inventory_ids_payload.hpp"
 #include "server/network/protocol/spell_target_config_payload.hpp"
@@ -94,6 +95,18 @@ namespace {
 	constexpr uint64_t FORGE_BASE_DUST_LIMIT = 100;
 	constexpr uint64_t FORGE_DUST_LIMIT_INCREASE = 20;
 	constexpr uint64_t FORGE_MAX_DUST_LIMIT = 4600;
+
+	[[nodiscard]] constexpr uint32_t getSpellDataModificationKey(uint16_t spellId, SpellDataModificationType type) {
+		return (static_cast<uint32_t>(spellId) << 8U) | static_cast<uint8_t>(type);
+	}
+
+	[[nodiscard]] constexpr uint16_t getSpellIdFromModificationKey(uint32_t key) {
+		return static_cast<uint16_t>(key >> 8U);
+	}
+
+	[[nodiscard]] constexpr SpellDataModificationType getSpellDataModificationTypeFromKey(uint32_t key) {
+		return static_cast<SpellDataModificationType>(key & 0xFFU);
+	}
 
 	[[nodiscard]] bool canSerializeImbuement(const Imbuement* imbuement, bool includeBlankScroll) {
 		if (!imbuement) {
@@ -3348,6 +3361,9 @@ void ProtocolGame::parseWeaponProficiency(NetworkMessage &msg) {
 			player->sendSkills();
 		}
 		player->weaponProficiency().clearSelectedPerks(weaponId);
+		if (isEquippedWeapon) {
+			player->sendSpellDataModifications();
+		}
 	};
 	const auto pickPerks = [this, weaponId, isEquippedWeapon](const std::vector<WeaponProficiencyPerkPick> &picks) {
 		if (isEquippedWeapon) {
@@ -3361,6 +3377,7 @@ void ProtocolGame::parseWeaponProficiency(NetworkMessage &msg) {
 
 		if (isEquippedWeapon) {
 			player->weaponProficiency().applyPerks(weaponId);
+			player->sendSpellDataModifications();
 		}
 	};
 	const auto canChangeSelectedPerks = [this, weaponId](const std::vector<WeaponProficiencyPerkPick> &picks) {
@@ -4436,6 +4453,112 @@ void ProtocolGame::refreshCyclopediaMonsterTracker(const std::unordered_set<std:
 	BestiaryProtocol::writeMonsterTrackerEntries(msg, entries);
 
 	writeToOutputBuffer(msg);
+}
+
+void ProtocolGame::sendSpellDataModifications() {
+	if (!player || !hasProtocolFeature(protocolProfile, ProtocolFeature::SpellDataModificationPayload)) {
+		return;
+	}
+
+	SpellDataModificationCache activeModifications;
+	SpellDataModificationValues currentBaseValues;
+	const auto addModification = [&activeModifications, &currentBaseValues](uint16_t spellId, SpellDataModificationType type, uint32_t baseValue, uint32_t effectiveValue) {
+		const uint32_t key = getSpellDataModificationKey(spellId, type);
+		currentBaseValues[key] = baseValue;
+		if (effectiveValue != baseValue) {
+			activeModifications[key] = {
+				.effectiveValue = effectiveValue,
+				.baseValue = baseValue,
+			};
+		}
+	};
+
+	for (const uint16_t spellId : g_spells().getSpellsByVocation(player->getVocationId())) {
+		const auto &spell = g_spells().getInstantSpellById(spellId);
+		if (!spell || spell->getSpellId() == 0) {
+			continue;
+		}
+		if (spell->isLearnable() && !player->hasLearnedInstantSpell(spell->getName())) {
+			continue;
+		}
+
+		addModification(spellId, SpellDataModificationType::Mana, spell->getBaseManaCost(player), spell->getManaCost(player));
+		addModification(spellId, SpellDataModificationType::CooldownMilliseconds, spell->getCooldown(), spell->getEffectiveCooldown(player));
+		addModification(spellId, SpellDataModificationType::PrimaryGroupCooldownMilliseconds, spell->getGroupCooldown(), spell->getEffectiveGroupCooldown(player));
+		addModification(spellId, SpellDataModificationType::SecondaryGroupCooldownMilliseconds, spell->getSecondaryCooldown(), spell->getEffectiveSecondaryGroupCooldown(player));
+	}
+
+	if (activeModifications == m_lastSpellDataModifications) {
+		return;
+	}
+
+	// A learned/vocation filter may hide a spell that still exists in the
+	// registry. Resolve its current base independently so the tombstone does
+	// not fall back to a stale player-dependent value.
+	for (const auto &[key, previousValues] : m_lastSpellDataModifications) {
+		(void)previousValues;
+		if (activeModifications.contains(key) || currentBaseValues.contains(key)) {
+			continue;
+		}
+
+		const auto &spell = g_spells().getInstantSpellById(getSpellIdFromModificationKey(key));
+		if (!spell) {
+			continue;
+		}
+
+		switch (getSpellDataModificationTypeFromKey(key)) {
+			case SpellDataModificationType::Mana:
+				currentBaseValues[key] = spell->getBaseManaCost(player);
+				break;
+			case SpellDataModificationType::CooldownMilliseconds:
+				currentBaseValues[key] = spell->getCooldown();
+				break;
+			case SpellDataModificationType::PrimaryGroupCooldownMilliseconds:
+				currentBaseValues[key] = spell->getGroupCooldown();
+				break;
+			case SpellDataModificationType::SecondaryGroupCooldownMilliseconds:
+				currentBaseValues[key] = spell->getSecondaryCooldown();
+				break;
+		}
+	}
+
+	// The exact client layout does not prove whether this collection replaces
+	// the previous state or patches it. Explicit base values safely clear keys
+	// that were sent earlier without relying on an empty collection.
+	const auto serializedModifications = SpellDataModificationPayload::buildSerializedValues(
+		m_lastSpellDataModifications,
+		activeModifications,
+		currentBaseValues
+	);
+
+	if (serializedModifications.empty()) {
+		m_lastSpellDataModifications.clear();
+		return;
+	}
+
+	std::vector<SpellDataModification> modifications;
+	modifications.reserve(serializedModifications.size());
+	for (const auto &[key, value] : serializedModifications) {
+		modifications.emplace_back(SpellDataModification {
+			.spellId = getSpellIdFromModificationKey(key),
+			.type = getSpellDataModificationTypeFromKey(key),
+			.value = value,
+		});
+	}
+
+	NetworkMessage msg;
+	if (!SpellDataModificationPayload::write(msg, modifications)) {
+		g_logger().error(
+			"[{}] Cannot serialize {} spell data modifications for player '{}': payload exceeds the message contract",
+			__FUNCTION__,
+			modifications.size(),
+			player->getName()
+		);
+		return;
+	}
+
+	writeToOutputBuffer(msg);
+	m_lastSpellDataModifications = std::move(activeModifications);
 }
 
 void ProtocolGame::sendBestiaryCharms() {
@@ -6272,6 +6395,7 @@ void ProtocolGame::sendBasicData() {
 	}
 
 	writeToOutputBuffer(msg);
+	sendSpellDataModifications();
 }
 
 void ProtocolGame::sendBlessingWindow() {

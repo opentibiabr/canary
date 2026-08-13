@@ -5,6 +5,7 @@ target_sources(
             reward_iteration_test.cpp
     PRIVATE aim_at_target_test.cpp player_item_batch_test.cpp reward_iteration_test.cpp
     PRIVATE aim_at_target_test.cpp mantra_test.cpp player_item_batch_test.cpp reward_iteration_test.cpp
+    PRIVATE aim_at_target_test.cpp mantra_test.cpp player_item_batch_test.cpp reward_iteration_test.cpp spell_cost_test.cpp
 )
 
 add_subdirectory(components)

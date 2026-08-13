@@ -2410,6 +2410,12 @@ void Player::sendBasicData() const {
 	}
 }
 
+void Player::sendSpellDataModifications() const {
+	if (client) {
+		client->sendSpellDataModifications();
+	}
+}
+
 void Player::sendBlessStatus() const {
 	if (client) {
 		client->sendBlessStatus();

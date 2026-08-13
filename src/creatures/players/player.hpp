@@ -1124,6 +1124,7 @@ public:
 	void sendPingBack() const;
 	void sendStats();
 	void sendBasicData() const;
+	void sendSpellDataModifications() const;
 	void sendBlessStatus() const;
 	void sendSkills() const;
 	void sendTextMessage(MessageClasses mclass, const std::string &message) const;

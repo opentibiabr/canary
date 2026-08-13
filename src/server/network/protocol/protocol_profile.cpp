@@ -226,6 +226,7 @@ namespace {
 			| ProtocolFeature::ExaltationDialogRefreshDustLimitUpgradeCount
 			| ProtocolFeature::ChannelPlayerLists
 			| ProtocolFeature::ModernForgeHistoryPagination
+			| ProtocolFeature::SpellDataModificationPayload
 		),
 		.name = "current",
 		.supportLabel = "",

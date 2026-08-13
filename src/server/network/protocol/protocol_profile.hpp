@@ -102,6 +102,9 @@ enum class ProtocolFeature : uint64_t {
 	// The 15.30 Forge history request carries a zero-based u16 page followed by
 	// the requested u8 page size. Earlier layouts carry only a u8 page.
 	ModernForgeHistoryPagination = 1ULL << 32,
+	// Tibia 15.13+ confirmed: S2C 0x60 publishes effective spell mana and
+	// cooldown properties as u16/u8/u32 records.
+	SpellDataModificationPayload = 1ULL << 33,
 };
 
 [[nodiscard]] constexpr ProtocolFeature operator|(ProtocolFeature left, ProtocolFeature right) {

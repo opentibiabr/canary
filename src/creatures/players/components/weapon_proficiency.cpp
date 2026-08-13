@@ -1137,6 +1137,7 @@ void WeaponProficiency::refreshEquippedWeapon(uint16_t weaponId) {
 
 	clearAllStats();
 	applyPerks(weaponId);
+	m_player.sendSpellDataModifications();
 }
 
 void WeaponProficiency::clearSelectedPerks(uint16_t weaponId) {

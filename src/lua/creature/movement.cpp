@@ -669,6 +669,7 @@ uint32_t MoveEvent::EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const
 		player->weaponProficiency().applyPerks(item->getID(), false);
 		player->sendWeaponProficiency(item->getID());
 	}
+	player->sendSpellDataModifications();
 
 	player->sendStats();
 	player->sendSkills();
@@ -765,6 +766,7 @@ uint32_t MoveEvent::DeEquipItem(const std::shared_ptr<MoveEvent> &, const std::s
 		player->weaponProficiency().clearAllStats();
 		player->sendWeaponProficiency(item->getID());
 	}
+	player->sendSpellDataModifications();
 
 	player->sendStats();
 	player->sendSkills();

@@ -5,6 +5,7 @@ target_sources(
             network/message/outputmessage.cpp
             network/protocol/creature_icon_payload.cpp
             network/protocol/market_payload.cpp
+            network/protocol/spell_data_modification_payload.cpp
             network/protocol/protocol.cpp
             network/protocol/protocol_profile.cpp
             network/protocol/protocolgame.cpp

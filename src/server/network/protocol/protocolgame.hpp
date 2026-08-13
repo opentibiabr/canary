@@ -12,6 +12,7 @@
 #include "server/network/protocol/protocol.hpp"
 #include "server/network/protocol/protocol_profile.hpp"
 #include "server/network/protocol/protocol_session_hint.hpp"
+#include "server/network/protocol/spell_data_modification_payload.hpp"
 #include "game/movement/position.hpp"
 #include "utils/utils_definitions.hpp"
 #include "creatures/players/stash_definitions.hpp"
@@ -416,6 +417,7 @@ private:
 	void sendCreatureOutfit(const std::shared_ptr<Creature> &creature, const Outfit_t &outfit);
 	void sendStats();
 	void sendBasicData();
+	void sendSpellDataModifications();
 	void sendTextMessage(const TextMessage &message);
 	bool sendCipsoft860SpecialTextMessage(const TextMessage &message, MessageClasses internalType);
 	void sendReLoginWindow(uint8_t unfairFightReduction);
@@ -668,6 +670,7 @@ private:
 	InitialConnectionBehavior initialConnectionBehavior = ProtocolProfileRegistry::defaultModernInitialBehavior();
 	std::optional<ProtocolSessionHintLease> sessionHintLease;
 	std::optional<PendingWeaponProficiencyReshape> pendingWeaponProficiencyReshape;
+	SpellDataModificationCache m_lastSpellDataModifications;
 
 	uint8_t challengeRandom = 0;
 

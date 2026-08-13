@@ -55,6 +55,7 @@
 #include "server/network/protocol/forge_history_payload.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
+#include "server/network/protocol/offence_stats_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/spell_data_modification_payload.hpp"
 #include "server/network/protocol/transport_codec.hpp"
@@ -5944,17 +5945,16 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 		} else if (it.weaponType == WEAPON_DISTANCE || it.weaponType == WEAPON_AMMO || it.weaponType == WEAPON_MISSILE) {
 			int32_t physicalAttack = std::max<int32_t>(0, weapon->getAttack());
 			physicalAttack += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::ATTACK_DAMAGE);
+			if (it.weaponType == WEAPON_AMMO) {
+				if (const auto launcher = player->getWeapon(true)) {
+					physicalAttack += std::max<int32_t>(0, launcher->getAttack());
+				}
+			}
 			int32_t elementalAttack = 0;
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
 				elementalAttack = std::max<int32_t>(0, it.abilities->elementDamage);
 			}
 			int32_t attackValue = physicalAttack + elementalAttack;
-			if (it.weaponType == WEAPON_AMMO) {
-				std::shared_ptr<Item> weaponItem = player->getWeapon(true);
-				if (weaponItem) {
-					attackValue += weaponItem->getAttack();
-				}
-			}
 
 			int32_t distanceValue = player->getSkillLevel(SKILL_DISTANCE);
 			int32_t attackSkill = player->getDistanceAttackSkill(distanceValue, attackValue);
@@ -5971,11 +5971,7 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 
 			// Converted Damage
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
-				if (physicalAttack) {
-					msg.addDouble(elementalAttack / static_cast<double>(attackValue));
-				} else {
-					msg.addDouble(0.0);
-				}
+				msg.addDouble(OffenceStatsPayload::getElementalDamageConversion(elementalAttack, attackValue));
 				msg.addByte(getCipbiaElement(it.abilities->elementType));
 			} else {
 				handleImbuementDamage(msg, player);
@@ -6012,11 +6008,7 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 
 			// Converted Damage
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
-				if (physicalAttack) {
-					msg.addDouble(elementalAttack / static_cast<double>(weaponAttack));
-				} else {
-					msg.addDouble(0);
-				}
+				msg.addDouble(OffenceStatsPayload::getElementalDamageConversion(elementalAttack, weaponAttack));
 				msg.addByte(getCipbiaElement(it.abilities->elementType));
 			} else {
 				handleImbuementDamage(msg, player);
@@ -10474,17 +10466,16 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 		} else if (it.weaponType == WEAPON_DISTANCE || it.weaponType == WEAPON_AMMO || it.weaponType == WEAPON_MISSILE) {
 			int32_t physicalAttack = std::max<int32_t>(0, weapon->getAttack());
 			physicalAttack += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::ATTACK_DAMAGE);
+			if (it.weaponType == WEAPON_AMMO) {
+				if (const auto launcher = player->getWeapon(true)) {
+					physicalAttack += std::max<int32_t>(0, launcher->getAttack());
+				}
+			}
 			int32_t elementalAttack = 0;
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
 				elementalAttack = std::max<int32_t>(0, it.abilities->elementDamage);
 			}
 			int32_t attackValue = physicalAttack + elementalAttack;
-			if (it.weaponType == WEAPON_AMMO) {
-				std::shared_ptr<Item> weaponItem = player->getWeapon(true);
-				if (weaponItem) {
-					attackValue += weaponItem->getAttack();
-				}
-			}
 
 			int32_t distanceValue = player->getSkillLevel(SKILL_DISTANCE);
 			const auto attackTotal = player->attackTotal(flatBonus, attackValue, distanceValue);
@@ -10494,11 +10485,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 
 			// Converted Damage
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
-				if (physicalAttack) {
-					msg.addDouble(elementalAttack / static_cast<double>(attackValue));
-				} else {
-					msg.addDouble(0.0);
-				}
+				msg.addDouble(OffenceStatsPayload::getElementalDamageConversion(elementalAttack, attackValue));
 				msg.addByte(getCipbiaElement(it.abilities->elementType));
 			} else {
 				handleImbuementDamage(msg, player);
@@ -10519,11 +10506,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 
 			// Converted Damage
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
-				if (physicalAttack) {
-					msg.addDouble(elementalAttack / static_cast<double>(weaponAttack));
-				} else {
-					msg.addDouble(0);
-				}
+				msg.addDouble(OffenceStatsPayload::getElementalDamageConversion(elementalAttack, weaponAttack));
 				msg.addByte(getCipbiaElement(it.abilities->elementType));
 			} else {
 				handleImbuementDamage(msg, player);

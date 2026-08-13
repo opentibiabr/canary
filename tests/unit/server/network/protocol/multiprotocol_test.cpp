@@ -324,6 +324,23 @@ TEST(ProtocolProfileRegistryTest, SpellDataModificationPayloadIsCurrentProfileOn
 	}
 }
 
+TEST(ProtocolProfileRegistryTest, CurrentCyclopediaPayloadIsCurrentProfileOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::CurrentPayload));
+
+	for (const auto profileId : {
+			 ProtocolProfileId::Tibia1100,
+			 ProtocolProfileId::Cipsoft860Vanilla,
+			 ProtocolProfileId::Cipsoft860ExtendedAssets,
+			 ProtocolProfileId::Cipsoft860CanaryExtended,
+			 ProtocolProfileId::OTCv8Extended860,
+		 }) {
+		const auto* profile = ProtocolProfileRegistry::getProfile(profileId);
+		ASSERT_NE(nullptr, profile);
+		EXPECT_FALSE(profile->hasFeature(ProtocolFeature::CurrentPayload));
+	}
+}
+
 TEST(ProtocolProfileRegistryTest, ChannelPlayerListsAreProfileScoped) {
 	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
 	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);

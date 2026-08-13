@@ -1,6 +1,7 @@
 target_sources(
     canary_ut
     PRIVATE player_depot_test.cpp
+            concoction_state_test.cpp
             player_item_batch_test.cpp
             reward_iteration_test.cpp
     PRIVATE aim_at_target_test.cpp player_item_batch_test.cpp reward_iteration_test.cpp

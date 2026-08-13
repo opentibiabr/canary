@@ -5710,7 +5710,7 @@ uint16_t Player::getHazardSystemPoints() const {
 
 // Concoction system
 
-void Player::updateConcoction(uint16_t itemId, uint16_t timeLeft) {
+void Player::updateConcoction(uint16_t itemId, uint32_t timeLeft) {
 	if (timeLeft == 0) {
 		activeConcoctions.erase(itemId);
 	} else {
@@ -5718,8 +5718,20 @@ void Player::updateConcoction(uint16_t itemId, uint16_t timeLeft) {
 	}
 }
 
-std::map<uint16_t, uint16_t> Player::getActiveConcoctions() const {
+void Player::updateConcoctionCooldown(uint16_t itemId, uint64_t expiresAt) {
+	if (itemId == 0 || expiresAt == 0) {
+		concoctionCooldowns.erase(itemId);
+	} else {
+		concoctionCooldowns[itemId] = expiresAt;
+	}
+}
+
+const std::map<uint16_t, uint32_t> &Player::getActiveConcoctions() const {
 	return activeConcoctions;
+}
+
+const std::map<uint16_t, uint64_t> &Player::getConcoctionCooldowns() const {
+	return concoctionCooldowns;
 }
 
 bool Player::isConcoctionActive(Concoction_t concotion) const {

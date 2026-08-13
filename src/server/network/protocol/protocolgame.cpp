@@ -51,6 +51,7 @@
 #include "server/network/message/outputmessage.hpp"
 #include "server/network/protocol/bestiary_protocol.hpp"
 #include "server/network/protocol/creature_icon_payload.hpp"
+#include "server/network/protocol/cyclopedia_consumables.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
@@ -6206,7 +6207,7 @@ void ProtocolGame::sendCyclopediaCharacterDefenceStats() {
 }
 
 void ProtocolGame::sendCyclopediaCharacterMiscStats() {
-	if (!player || oldProtocol) {
+	if (!player || !hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
 		return;
 	}
 
@@ -6246,32 +6247,46 @@ void ProtocolGame::sendCyclopediaCharacterMiscStats() {
 	msg.addByte(haveBlesses);
 	msg.addByte(magic_enum::enum_count<Blessings>() - 1); // Skip Twist of Fate
 
-	auto activeConcoctions = player->getActiveConcoctions();
+	// Active concoction effects: item appearance ID followed by remaining seconds.
+	const auto &activeConcoctions = player->getActiveConcoctions();
+	std::vector<CyclopediaConsumablesProtocol::Entry> validActiveConcoctions;
+	validActiveConcoctions.reserve(activeConcoctions.size());
 	for (const auto &[concoctionId, duration] : activeConcoctions) {
 		if (duration == 0) {
-			g_logger().error(
-				"sendCyclopediaCharacterMiscStats: Player {} has concoction with itemId {} and timeLeft 0, this should not happen.",
-				player->getName(), concoctionId
-			);
-			player->updateConcoction(concoctionId, duration);
+			continue;
+		}
+		validActiveConcoctions.push_back({ concoctionId, duration });
+	}
+	if (!CyclopediaConsumablesProtocol::write(msg, validActiveConcoctions)) {
+		return;
+	}
+
+	const auto nowTimestamp = time(nullptr);
+	const uint64_t now = nowTimestamp > 0 ? static_cast<uint64_t>(nowTimestamp) : 0;
+	std::vector<CyclopediaConsumablesProtocol::Entry> activeConsumableCooldowns;
+	activeConsumableCooldowns.reserve(player->getConcoctionCooldowns().size());
+	for (const auto &[concoctionId, expiresAt] : player->getConcoctionCooldowns()) {
+		if (activeConsumableCooldowns.size() == std::numeric_limits<uint8_t>::max()) {
+			break;
+		}
+		if (expiresAt <= now) {
+			continue;
+		}
+
+		const uint32_t remaining = CyclopediaConsumablesProtocol::remainingSeconds(expiresAt, now);
+		activeConsumableCooldowns.push_back({
+			concoctionId,
+			remaining
+		});
+	}
+	// Active foods share this record list with the consumable cooldowns.
+	for (const auto &[foodId, duration] : player->getActiveFoods()) {
+		if (duration > 0) {
+			activeConsumableCooldowns.push_back({ foodId, duration });
 		}
 	}
-
-	msg.addByte(activeConcoctions.size());
-	for (const auto &[concoctionId, duration] : activeConcoctions) {
-		msg.add<uint16_t>(concoctionId);
-		msg.addByte(0x00);
-		msg.addByte(0x00);
-		msg.add<uint32_t>(duration);
-	}
-
-	const auto &activeFoods = player->getActiveFoods();
-	msg.addByte(activeFoods.size());
-	for (const auto &[foodId, duration] : activeFoods) {
-		msg.add<uint16_t>(foodId);
-		msg.addByte(0x00);
-		msg.addByte(0x00);
-		msg.add<uint32_t>(duration);
+	if (!CyclopediaConsumablesProtocol::write(msg, activeConsumableCooldowns)) {
+		return;
 	}
 
 	const auto &weaponProficiencyAugments = player->weaponProficiency().getActiveAugments();

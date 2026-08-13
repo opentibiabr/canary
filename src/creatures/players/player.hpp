@@ -1494,8 +1494,10 @@ public:
 	/*******************************************************************************/
 
 	// Concoction system
-	void updateConcoction(uint16_t itemId, uint16_t timeLeft);
-	std::map<uint16_t, uint16_t> getActiveConcoctions() const;
+	void updateConcoction(uint16_t itemId, uint32_t timeLeft);
+	void updateConcoctionCooldown(uint16_t itemId, uint64_t expiresAt);
+	const std::map<uint16_t, uint32_t> &getActiveConcoctions() const;
+	const std::map<uint16_t, uint64_t> &getConcoctionCooldowns() const;
 	bool isConcoctionActive(Concoction_t concotion) const;
 
 	bool checkAutoLoot(bool isBoss) const;
@@ -1948,7 +1950,9 @@ private:
 
 	// Concoctions
 	// [ConcoctionID] = time
-	std::map<uint16_t, uint16_t> activeConcoctions;
+	std::map<uint16_t, uint32_t> activeConcoctions;
+	// [ConcoctionID] = absolute Unix expiration time
+	std::map<uint16_t, uint64_t> concoctionCooldowns;
 
 	int32_t specializedMagicLevel[COMBAT_COUNT] = { 0 };
 	int32_t cleavePercent = 0;

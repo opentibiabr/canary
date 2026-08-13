@@ -459,6 +459,7 @@ void PlayerFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Player", "setLoyaltyTitle", PlayerFunctions::luaPlayerSetLoyaltyTitle);
 
 	Lua::registerMethod(L, "Player", "updateConcoction", PlayerFunctions::luaPlayerUpdateConcoction);
+	Lua::registerMethod(L, "Player", "updateConcoctionCooldown", PlayerFunctions::luaPlayerUpdateConcoctionCooldown);
 	Lua::registerMethod(L, "Player", "updateFood", PlayerFunctions::luaPlayerUpdateFood);
 	Lua::registerMethod(L, "Player", "clearSpellCooldowns", PlayerFunctions::luaPlayerClearSpellCooldowns);
 
@@ -4946,7 +4947,19 @@ int PlayerFunctions::luaPlayerUpdateConcoction(lua_State* L) {
 		lua_pushnil(L);
 		return 1;
 	}
-	player->updateConcoction(Lua::getNumber<uint16_t>(L, 2), Lua::getNumber<uint16_t>(L, 3));
+	player->updateConcoction(Lua::getNumber<uint16_t>(L, 2), Lua::getNumber<uint32_t>(L, 3));
+	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+int PlayerFunctions::luaPlayerUpdateConcoctionCooldown(lua_State* L) {
+	// player:updateConcoctionCooldown(itemId, expiresAt)
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+	player->updateConcoctionCooldown(Lua::getNumber<uint16_t>(L, 2), Lua::getNumber<uint64_t>(L, 3));
 	Lua::pushBoolean(L, true);
 	return 1;
 }

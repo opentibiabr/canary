@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 
 #include "server/network/message/networkmessage.hpp"
@@ -32,6 +33,43 @@ namespace BestiaryProtocol {
 		std::array<uint16_t, 3> stageKills {};
 		bool isComplete = false;
 	};
+
+	struct CharmActionPayload {
+		uint8_t action = 0;
+		uint8_t charmId = 0;
+		uint16_t raceId = 0;
+	};
+
+	inline std::optional<CharmActionPayload> readCharmAction(NetworkMessage &msg) {
+		const auto initialPosition = msg.getBufferPosition();
+		if (!msg.canRead(1)) {
+			return std::nullopt;
+		}
+
+		CharmActionPayload payload {
+			.action = msg.getByte(),
+		};
+		if (payload.action > 3 || (payload.action != 3 && !msg.canRead(1))) {
+			msg.setBufferPosition(initialPosition);
+			return std::nullopt;
+		}
+		if (payload.action != 3) {
+			payload.charmId = msg.getByte();
+		}
+		if (payload.action == 1) {
+			if (!msg.canRead(sizeof(uint16_t))) {
+				msg.setBufferPosition(initialPosition);
+				return std::nullopt;
+			}
+			payload.raceId = msg.get<uint16_t>();
+		}
+		if (msg.canRead(1)) {
+			msg.setBufferPosition(initialPosition);
+			return std::nullopt;
+		}
+
+		return payload;
+	}
 
 	inline void addModernMonsterSearchEntry(NetworkMessage &msg, const MonsterSearchEntry &entry) {
 		msg.add<uint16_t>(entry.raceId);

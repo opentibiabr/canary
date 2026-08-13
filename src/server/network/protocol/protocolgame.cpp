@@ -4370,10 +4370,13 @@ void ProtocolGame::parseSendBuyCharmRune(NetworkMessage &msg) {
 		return;
 	}
 
-	uint8_t action = msg.getByte();
-	auto charmId = static_cast<charmRune_t>(msg.getByte());
-	uint16_t raceId = msg.get<uint16_t>();
-	g_iobestiary().sendBuyCharmRune(player, action, charmId, raceId);
+	const auto payload = BestiaryProtocol::readCharmAction(msg);
+	if (!payload) {
+		g_logger().warn("[{}] Player {} sent an invalid Bestiary charm action.", __FUNCTION__, player->getName());
+		return;
+	}
+
+	g_iobestiary().sendBuyCharmRune(player, payload->action, static_cast<charmRune_t>(payload->charmId), payload->raceId);
 }
 
 void ProtocolGame::refreshCyclopediaMonsterTracker(const std::unordered_set<std::shared_ptr<MonsterType>> &trackerSet, bool isBoss) {

@@ -112,3 +112,53 @@ TEST(BestiaryProtocolTest, CapsTrackerEntriesAtUint8Boundary) {
 	}
 	EXPECT_FALSE(msg.canRead(1));
 }
+
+TEST(BestiaryProtocolTest, ReadsConditionalCharmActions) {
+	struct TestCase {
+		std::vector<uint8_t> bytes;
+		BestiaryProtocol::CharmActionPayload expected;
+	};
+	const std::array testCases = {
+		TestCase { { 0, 7 }, { .action = 0, .charmId = 7, .raceId = 0 } },
+		TestCase { { 1, 8, 0x34, 0x12 }, { .action = 1, .charmId = 8, .raceId = 0x1234 } },
+		TestCase { { 2, 9 }, { .action = 2, .charmId = 9, .raceId = 0 } },
+		TestCase { { 3 }, { .action = 3, .charmId = 0, .raceId = 0 } },
+	};
+
+	for (const auto &testCase : testCases) {
+		NetworkMessage msg;
+		for (const auto byte : testCase.bytes) {
+			msg.addByte(byte);
+		}
+		rewind(msg);
+
+		const auto payload = BestiaryProtocol::readCharmAction(msg);
+		ASSERT_TRUE(payload);
+		EXPECT_EQ(payload->action, testCase.expected.action);
+		EXPECT_EQ(payload->charmId, testCase.expected.charmId);
+		EXPECT_EQ(payload->raceId, testCase.expected.raceId);
+		EXPECT_FALSE(msg.canRead(1));
+	}
+}
+
+TEST(BestiaryProtocolTest, RejectsMalformedCharmActionsWithoutMovingCursor) {
+	const std::array malformedPackets = {
+		std::vector<uint8_t> {},
+		std::vector<uint8_t> { 0 },
+		std::vector<uint8_t> { 1, 8, 0x34 },
+		std::vector<uint8_t> { 3, 0 },
+		std::vector<uint8_t> { 4 },
+	};
+
+	for (const auto &bytes : malformedPackets) {
+		NetworkMessage msg;
+		for (const auto byte : bytes) {
+			msg.addByte(byte);
+		}
+		rewind(msg);
+		const auto initialPosition = msg.getBufferPosition();
+
+		EXPECT_FALSE(BestiaryProtocol::readCharmAction(msg));
+		EXPECT_EQ(msg.getBufferPosition(), initialPosition);
+	}
+}

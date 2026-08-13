@@ -52,10 +52,11 @@
 #include "lua/global/globalevent.hpp"
 #include "lua/scripts/lua_environment.hpp"
 #include "map/spectators.hpp"
-#include "server/network/protocol/protocollogin.hpp"
+#include "server/network/protocol/cyclopedia_combat_stats_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/protocolstatus.hpp"
 #include "server/network/protocol/protocolgame.hpp"
+#include "server/network/protocol/protocollogin.hpp"
 #include "server/network/webhook/webhook.hpp"
 #include "server/server.hpp"
 #include "utils/tools.hpp"
@@ -10251,6 +10252,12 @@ void Game::playerFriendSystemAction(const std::shared_ptr<Player> &player, uint8
 }
 
 void Game::playerCyclopediaCharacterInfo(const std::shared_ptr<Player> &player, uint32_t characterID, CyclopediaCharacterInfoType_t characterInfoType, uint16_t entriesPerPage, uint16_t page) {
+	const auto* profile = player->client ? player->client->getProtocolProfile() : nullptr;
+	const bool hasCurrentPayload = profile && profile->hasFeature(ProtocolFeature::CurrentPayload);
+	if (!CyclopediaCombatStatsProtocol::canDispatchPage(static_cast<uint8_t>(characterInfoType), hasCurrentPayload)) {
+		return;
+	}
+
 	uint32_t playerID = player->getID();
 	if (playerID != characterID) {
 		// For now allow viewing only our character since we don't have tournaments supported

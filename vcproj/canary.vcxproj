@@ -248,6 +248,7 @@
     <ClInclude Include="..\src\server\network\message\outputmessage.hpp" />
     <ClInclude Include="..\src\server\network\protocol\market_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\creature_icon_payload.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\cyclopedia_combat_stats_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\cyclopedia_consumables.hpp" />
     <ClInclude Include="..\src\server\network\protocol\forge_history_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\imbuing_dialog_payload.hpp" />

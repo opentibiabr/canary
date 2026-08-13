@@ -1441,12 +1441,12 @@ public:
 	void forgeFuseItems(ForgeAction_t actionType, uint16_t firstItemid, uint8_t tier, uint16_t secondItemId, bool success, bool reduceTierLoss, bool convergence, uint8_t bonus, uint8_t coreCount);
 	void forgeTransferItemTier(ForgeAction_t actionType, uint16_t donorItemId, uint8_t tier, uint16_t receiveItemId, bool convergence);
 	void forgeResourceConversion(ForgeAction_t actionType);
-	void forgeHistory(uint8_t page) const;
+	void forgeHistory(uint16_t page, uint8_t entriesPerPage) const;
 
 	void sendOpenForge() const;
 	void sendForgeError(ReturnValue returnValue) const;
 	void sendForgeResult(ForgeAction_t actionType, uint16_t leftItemId, uint8_t leftTier, uint16_t rightItemId, uint8_t rightTier, bool success, uint8_t bonus, uint8_t coreCount, bool convergence) const;
-	void sendForgeHistory(uint8_t page) const;
+	void sendForgeHistory(uint16_t page, uint8_t entriesPerPage) const;
 	void closeForgeWindow() const;
 
 	void setForgeDusts(uint64_t amount);

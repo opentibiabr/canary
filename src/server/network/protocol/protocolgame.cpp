@@ -49,6 +49,7 @@
 #include "lua/modules/modules.hpp"
 #include "server/network/connection/connection.hpp"
 #include "server/network/message/outputmessage.hpp"
+#include "server/network/protocol/forge_history_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/transport_codec.hpp"
@@ -7731,19 +7732,26 @@ void ProtocolGame::parseForgeEnter(NetworkMessage &msg) {
 }
 
 void ProtocolGame::parseForgeBrowseHistory(NetworkMessage &msg) {
-	if (oldProtocol) {
+	if (oldProtocol || !player) {
 		return;
 	}
 
-	uint8_t page = 0;
-	if (hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
-		msg.get<uint16_t>();
-		page = msg.getByte(true);
-	} else {
-		page = msg.getByte(true);
+	if (!hasProtocolFeature(protocolProfile, ProtocolFeature::ModernForgeHistoryPagination)) {
+		if (!msg.canRead(sizeof(uint8_t))) {
+			return;
+		}
+
+		constexpr uint8_t legacyEntriesPerPage = 9;
+		g_game().playerBrowseForgeHistory(player->getID(), msg.getByte(), legacyEntriesPerPage);
+		return;
 	}
 
-	g_game().playerBrowseForgeHistory(player->getID(), page);
+	const auto request = ForgeHistoryPayload::read(msg);
+	if (!request) {
+		return;
+	}
+
+	g_game().playerBrowseForgeHistory(player->getID(), request->currentPage, request->entriesPerPage);
 }
 
 void ProtocolGame::sendForgeResult(ForgeAction_t actionType, uint16_t leftItemId, uint8_t leftTier, uint16_t rightItemId, uint8_t rightTier, bool success, uint8_t bonus, uint8_t coreCount, bool convergence) {
@@ -7784,44 +7792,20 @@ void ProtocolGame::sendForgeResult(ForgeAction_t actionType, uint16_t leftItemId
 	sendOpenForge();
 }
 
-void ProtocolGame::sendForgeHistory(uint8_t page) {
-	static constexpr size_t entriesPerPage = 9;
-	const auto requestedPage = static_cast<size_t>(page) + 1;
+void ProtocolGame::sendForgeHistory(uint16_t requestedPage, uint8_t entriesPerPage) {
 	const auto &historyVector = player->forgeHistory().get();
-	const auto historyVectorLen = historyVector.size();
+	const auto page = ForgeHistoryPayload::paginate(historyVector.size(), requestedPage, entriesPerPage);
 
-	uint16_t currentPage = 1;
-	uint16_t lastPage = 1;
-
-	std::vector<ForgeHistory> historyPerPage;
-	if (historyVectorLen > 0) {
-		const auto lastPageCount = ((historyVectorLen - 1) / entriesPerPage) + 1;
-		lastPage = static_cast<uint16_t>(std::min<size_t>(lastPageCount, std::numeric_limits<uint16_t>::max()));
-		currentPage = static_cast<uint16_t>(std::min(requestedPage, static_cast<size_t>(lastPage)));
-
-		const auto pageFirstEntry = historyVectorLen - (static_cast<size_t>(currentPage) - 1) * entriesPerPage;
-		const auto pageLastEntry = historyVectorLen > static_cast<size_t>(currentPage) * entriesPerPage ? historyVectorLen - static_cast<size_t>(currentPage) * entriesPerPage : 0;
-
-		for (auto entry = pageFirstEntry; entry > pageLastEntry; --entry) {
-			[[maybe_unused]] auto &history_ref = historyPerPage.emplace_back(historyVector[entry - 1]);
-		}
-	}
-
-	auto historyPageToSend = historyPerPage.size();
 	NetworkMessage msg;
-	msg.addByte(0x88);
-	msg.add<uint16_t>(currentPage - 1); // Current page
-	msg.add<uint16_t>(lastPage); // Last page
-	msg.addByte(static_cast<uint8_t>(historyPageToSend)); // History to send
+	ForgeHistoryPayload::writeHeader(msg, page);
 
-	if (historyPageToSend > 0) {
-		for (const auto &history : historyPerPage) {
-			auto action = magic_enum::enum_integer(history.actionType);
-			msg.add<uint32_t>(history.createdAt / 1000);
-			msg.addByte(action);
-			msg.addString(history.description);
-			msg.addByte((history.bonus >= 1 && history.bonus < 8) ? 0x01 : 0x00);
-		}
+	for (size_t offset = 0; offset < page.entryCount; ++offset) {
+		const auto &history = historyVector[historyVector.size() - 1 - page.newestEntryOffset - offset];
+		const auto action = magic_enum::enum_integer(history.actionType);
+		ForgeHistoryPayload::writeTimestamp(msg, history.createdAt);
+		msg.addByte(action);
+		msg.addString(history.description);
+		msg.addByte((history.bonus >= 1 && history.bonus < 8) ? 0x01 : 0x00);
 	}
 
 	writeToOutputBuffer(msg);

@@ -16,15 +16,18 @@ local function sourceSection(source, firstMarker, lastMarker)
 end
 
 local protocolSource = readFile("src/server/network/protocol/protocolgame.cpp")
+local forgeHistoryPayloadSource = readFile("src/server/network/protocol/forge_history_payload.hpp")
 local playerSource = readFile("src/creatures/players/player.cpp")
 local historyStorageSource = readFile("src/creatures/players/components/player_forge_history.cpp")
 
 local sendHistorySource = sourceSection(
 	protocolSource,
-	"void ProtocolGame::sendForgeHistory(uint8_t page)",
+	"void ProtocolGame::sendForgeHistory(uint16_t requestedPage, uint8_t entriesPerPage)",
 	"void ProtocolGame::sendForgeError")
 
-assert(sendHistorySource:find("msg.add<uint32_t>(history.createdAt / 1000);", 1, true),
+assert(sendHistorySource:find("ForgeHistoryPayload::writeTimestamp(msg, history.createdAt);", 1, true),
+	"Forge history must use the timestamp wire helper")
+assert(forgeHistoryPayloadSource:find("createdAtMilliseconds / 1000", 1, true),
 	"Forge history must convert its millisecond storage timestamp to protocol seconds")
 assert(not sendHistorySource:find("static_cast<uint32_t>(history.createdAt)", 1, true),
 	"casting the millisecond timestamp directly truncates it into an invalid date")

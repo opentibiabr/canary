@@ -11671,7 +11671,7 @@ void Game::playerForgeResourceConversion(uint32_t playerId, ForgeAction_t action
 	player->forgeResourceConversion(actionType);
 }
 
-void Game::playerBrowseForgeHistory(uint32_t playerId, uint8_t page) {
+void Game::playerBrowseForgeHistory(uint32_t playerId, uint16_t page, uint8_t entriesPerPage) {
 	const auto &player = getPlayerByID(playerId);
 	if (!player) {
 		return;
@@ -11683,7 +11683,7 @@ void Game::playerBrowseForgeHistory(uint32_t playerId, uint8_t page) {
 	}
 
 	player->updateUIExhausted();
-	player->forgeHistory(page);
+	player->forgeHistory(page, entriesPerPage);
 }
 
 void Game::playerBosstiarySlot(uint32_t playerId, uint8_t slotId, uint32_t selectedBossId) {

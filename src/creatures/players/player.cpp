@@ -11905,8 +11905,8 @@ void Player::forgeResourceConversion(ForgeAction_t actionType) {
 	}
 }
 
-void Player::forgeHistory(uint8_t page) const {
-	sendForgeHistory(page);
+void Player::forgeHistory(uint16_t page, uint8_t entriesPerPage) const {
+	sendForgeHistory(page, entriesPerPage);
 }
 
 void Player::sendOpenForge() const {
@@ -11927,9 +11927,9 @@ void Player::sendForgeResult(ForgeAction_t actionType, uint16_t leftItemId, uint
 	}
 }
 
-void Player::sendForgeHistory(uint8_t page) const {
+void Player::sendForgeHistory(uint16_t page, uint8_t entriesPerPage) const {
 	if (client) {
-		client->sendForgeHistory(page);
+		client->sendForgeHistory(page, entriesPerPage);
 	}
 }
 

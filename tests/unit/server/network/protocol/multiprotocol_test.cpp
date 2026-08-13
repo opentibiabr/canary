@@ -316,6 +316,18 @@ TEST(ProtocolProfileRegistryTest, ChannelPlayerListsAreProfileScoped) {
 	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ChannelPlayerLists));
 }
 
+TEST(ProtocolProfileRegistryTest, ModernForgeHistoryPaginationIsCurrentProfileOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
+
+	ASSERT_NE(nullptr, tibia1100);
+	ASSERT_NE(nullptr, tibia860);
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ModernForgeHistoryPagination));
+	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::ModernForgeHistoryPagination));
+	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ModernForgeHistoryPagination));
+}
+
 TEST(ProtocolGameRecvbyteRoutingTest, PreservesSharedHirelingOutfitRequestFlow) {
 	using enum protocol_game_detail::RecvbyteModuleRouting;
 

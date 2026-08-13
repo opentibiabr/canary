@@ -288,7 +288,7 @@ public:
 		bool convergence
 	);
 	void playerForgeResourceConversion(uint32_t playerId, ForgeAction_t actionType);
-	void playerBrowseForgeHistory(uint32_t playerId, uint8_t page);
+	void playerBrowseForgeHistory(uint32_t playerId, uint16_t page, uint8_t entriesPerPage);
 
 	void playerBosstiarySlot(uint32_t playerId, uint8_t slotId, uint32_t selectedBossId);
 	void playerSetMonsterPodium(uint32_t playerId, uint32_t monsterRaceId, const Position &pos, uint8_t stackPos, uint16_t itemId, uint8_t direction, const std::pair<uint8_t, uint8_t> &podiumAndMonsterVisible);

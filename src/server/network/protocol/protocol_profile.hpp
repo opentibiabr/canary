@@ -99,6 +99,9 @@ enum class ProtocolFeature : uint64_t {
 	ExaltationDialogRefreshDustLimitUpgradeCount = 1ULL << 30,
 	// Tibia 11.00 and CipSoft 15.25/15.30 confirmed: channel packets include joined and invited player lists.
 	ChannelPlayerLists = 1ULL << 31,
+	// The 15.30 Forge history request carries a zero-based u16 page followed by
+	// the requested u8 page size. Earlier layouts carry only a u8 page.
+	ModernForgeHistoryPagination = 1ULL << 32,
 };
 
 [[nodiscard]] constexpr ProtocolFeature operator|(ProtocolFeature left, ProtocolFeature right) {

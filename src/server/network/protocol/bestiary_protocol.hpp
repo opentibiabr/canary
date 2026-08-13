@@ -19,6 +19,28 @@
 #include "server/network/message/networkmessage.hpp"
 
 namespace BestiaryProtocol {
+	enum class MonsterAttackType : uint8_t {
+		None = 0,
+		Melee = 1,
+		Ranged = 2,
+	};
+
+	struct MonsterAttackProfile {
+		MonsterAttackType type = MonsterAttackType::None;
+		bool isSpellcaster = false;
+	};
+
+	[[nodiscard]] inline MonsterAttackProfile getMonsterAttackProfile(bool isHostile, int32_t targetDistance, bool hasSpellAttack) {
+		if (!isHostile) {
+			return {};
+		}
+
+		return {
+			.type = targetDistance > 1 ? MonsterAttackType::Ranged : MonsterAttackType::Melee,
+			.isSpellcaster = hasSpellAttack,
+		};
+	}
+
 	struct MonsterSearchEntry {
 		uint16_t raceId = 0;
 		bool isNew = false;

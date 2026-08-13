@@ -162,3 +162,24 @@ TEST(BestiaryProtocolTest, RejectsMalformedCharmActionsWithoutMovingCursor) {
 		EXPECT_EQ(msg.getBufferPosition(), initialPosition);
 	}
 }
+
+TEST(BestiaryProtocolTest, ClassifiesNonHostileMonstersAsNonAttackers) {
+	const auto profile = BestiaryProtocol::getMonsterAttackProfile(false, 4, true);
+
+	EXPECT_EQ(profile.type, BestiaryProtocol::MonsterAttackType::None);
+	EXPECT_FALSE(profile.isSpellcaster);
+}
+
+TEST(BestiaryProtocolTest, ClassifiesHostileMeleeSpellcasters) {
+	const auto profile = BestiaryProtocol::getMonsterAttackProfile(true, 1, true);
+
+	EXPECT_EQ(profile.type, BestiaryProtocol::MonsterAttackType::Melee);
+	EXPECT_TRUE(profile.isSpellcaster);
+}
+
+TEST(BestiaryProtocolTest, ClassifiesHostileRangedNonSpellcasters) {
+	const auto profile = BestiaryProtocol::getMonsterAttackProfile(true, 4, false);
+
+	EXPECT_EQ(profile.type, BestiaryProtocol::MonsterAttackType::Ranged);
+	EXPECT_FALSE(profile.isSpellcaster);
+}

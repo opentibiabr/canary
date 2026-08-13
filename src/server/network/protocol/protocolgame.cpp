@@ -3935,15 +3935,27 @@ void ProtocolGame::parseBestiarysendMonsterData(NetworkMessage &msg) {
 
 	if (currentLevel > 1) {
 		newmsg.add<uint16_t>(mtype->info.bestiaryCharmsPoints);
-		int8_t attackmode = 0;
-		if (!mtype->info.isHostile) {
-			attackmode = 2;
-		} else if (mtype->info.targetDistance) {
-			attackmode = 1;
+		if (usesReworkedPayload) {
+			const bool hasSpellAttack = std::ranges::any_of(mtype->info.attackSpells, [](const spellBlock_t &spell) {
+				return spell.isSpellcaster;
+			});
+			const auto attackProfile = BestiaryProtocol::getMonsterAttackProfile(
+				mtype->info.isHostile,
+				mtype->info.targetDistance,
+				hasSpellAttack
+			);
+			newmsg.addByte(static_cast<uint8_t>(attackProfile.type));
+			newmsg.addByte(attackProfile.isSpellcaster ? 0x01 : 0x00);
+		} else {
+			int8_t attackmode = 0;
+			if (!mtype->info.isHostile) {
+				attackmode = 2;
+			} else if (mtype->info.targetDistance) {
+				attackmode = 1;
+			}
+			newmsg.addByte(attackmode);
+			newmsg.addByte(0x02);
 		}
-
-		newmsg.addByte(attackmode);
-		newmsg.addByte(usesReworkedPayload ? 0x00 : 0x02);
 		newmsg.add<uint32_t>(mtype->info.healthMax);
 		newmsg.add<uint32_t>(mtype->info.experience);
 		newmsg.add<uint16_t>(mtype->getBaseSpeed());

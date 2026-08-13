@@ -49,6 +49,7 @@
 #include "lua/modules/modules.hpp"
 #include "server/network/connection/connection.hpp"
 #include "server/network/message/outputmessage.hpp"
+#include "server/network/protocol/bestiary_protocol.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
@@ -4383,36 +4384,40 @@ void ProtocolGame::refreshCyclopediaMonsterTracker(const std::unordered_set<std:
 	NetworkMessage msg;
 	msg.addByte(0xB9);
 	msg.addByte(isBoss ? 0x01 : 0x00);
-	msg.addByte(trackerSet.size());
+	std::vector<BestiaryProtocol::MonsterTrackerEntry> entries;
+	entries.reserve(trackerSet.size());
 	for (const auto &mtype : trackerSet) {
 		auto raceId = mtype->info.raceid;
 		const auto stages = g_ioBosstiary().getBossRaceKillStages(mtype->info.bosstiaryRace);
 		if (isBoss && (stages.empty() || stages.size() != 3)) {
-			return;
+			continue;
 		}
 
 		uint32_t killAmount = player->getBestiaryKillCount(raceId);
-		msg.add<uint16_t>(raceId);
-		msg.add<uint32_t>(killAmount);
-		bool completed = false;
+		std::array<uint16_t, 3> stageKills {};
+		bool isComplete = false;
 		if (isBoss) {
-			for (const auto &stage : stages) {
-				msg.add<uint16_t>(static_cast<uint16_t>(stage.kills));
+			for (size_t index = 0; index < stageKills.size(); ++index) {
+				stageKills[index] = static_cast<uint16_t>(stages[index].kills);
 			}
-			completed = g_ioBosstiary().getBossCurrentLevel(player, raceId) == 3;
+			isComplete = g_ioBosstiary().getBossCurrentLevel(player, raceId) == 3;
 		} else {
-			msg.add<uint16_t>(mtype->info.bestiaryFirstUnlock);
-			msg.add<uint16_t>(mtype->info.bestiarySecondUnlock);
-			msg.add<uint16_t>(mtype->info.bestiaryToUnlock);
-			completed = g_iobestiary().getKillStatus(mtype, killAmount) == 4;
+			stageKills = {
+				mtype->info.bestiaryFirstUnlock,
+				mtype->info.bestiarySecondUnlock,
+				mtype->info.bestiaryToUnlock,
+			};
+			isComplete = g_iobestiary().getKillStatus(mtype, killAmount) == 4;
 		}
 
-		if (completed) {
-			msg.addByte(4);
-		} else {
-			msg.addByte(0);
-		}
+		entries.emplace_back(BestiaryProtocol::MonsterTrackerEntry {
+			.raceId = raceId,
+			.totalKills = killAmount,
+			.stageKills = stageKills,
+			.isComplete = isComplete,
+		});
 	}
+	BestiaryProtocol::writeMonsterTrackerEntries(msg, entries);
 
 	writeToOutputBuffer(msg);
 }

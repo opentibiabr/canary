@@ -1033,8 +1033,8 @@ public:
 
 	// Monk Update
 	void sendMonkData(MonkData_t type, uint8_t value);
-	void updateAimAtTargetSpells(uint16_t spellId, uint8_t state);
-	std::unordered_set<uint16_t> getAimAtTargetSpells() const;
+	void updateAimAtTargetSpells(uint16_t spellId, bool enabled);
+	[[nodiscard]] const std::unordered_set<uint16_t> &getAimAtTargetSpells() const;
 
 	// inventory
 	void sendDepotItems(const ItemsTierCountList &itemMap, uint16_t count) const;

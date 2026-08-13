@@ -2326,11 +2326,15 @@ uint32_t getVocationIdFromClientId(uint32_t clientId) {
 }
 
 Direction getPrimaryDirection(const Position &from, const Position &to) {
+	if (from == to) {
+		return DIRECTION_NONE;
+	}
+
 	int dx = to.x - from.x;
 	int dy = to.y - from.y;
 
 	// Determine whether horizontal or vertical movement is dominant
-	if (std::abs(dx) > std::abs(dy)) {
+	if (std::abs(dx) >= std::abs(dy)) {
 		return (dx > 0) ? DIRECTION_EAST : DIRECTION_WEST;
 	}
 	return (dy > 0) ? DIRECTION_SOUTH : DIRECTION_NORTH;

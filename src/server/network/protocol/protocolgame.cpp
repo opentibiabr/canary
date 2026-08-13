@@ -53,6 +53,7 @@
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/transport_codec.hpp"
 #include "server/network/protocol/inventory_ids_payload.hpp"
+#include "server/network/protocol/spell_target_config_payload.hpp"
 #include "utils/tools.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 
@@ -12584,15 +12585,24 @@ void ProtocolGame::sendVocationSpecificActiveSpells(const std::vector<uint16_t> 
 
 void ProtocolGame::parseAimAtTarget(NetworkMessage &msg) {
 	if (!player) {
-		return; // Safety check: ensure player exists
+		return;
 	}
 
-	uint8_t amount = msg.getByte(); // Number of spells being updated
-	for (uint8_t i = 0; i < amount; ++i) {
-		uint16_t spellId = msg.get<uint16_t>(); // ID of the spell
-		uint8_t state = msg.getByte(); // State: 1 = enabled, 0 = disabled
-		player->updateAimAtTargetSpells(spellId, state); // Update player's config
+	if (player->isUIExhausted(200)) {
+		player->sendCancelMessage("You need to wait to do this again.");
+		return;
 	}
+
+	const auto entries = SpellTargetConfigPayload::read(msg);
+	if (!entries) {
+		return;
+	}
+
+	for (const auto &[spellId, enabled] : *entries) {
+		player->updateAimAtTargetSpells(spellId, enabled);
+	}
+
+	player->updateUIExhausted();
 }
 
 void ProtocolGame::parseExivaRestrictions(NetworkMessage &msg) {

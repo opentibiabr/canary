@@ -13773,15 +13773,15 @@ std::pair<uint64_t, uint64_t> Player::getHarmonyDamage(double min, double max) {
 	return std::make_pair(min * harmonyBonus, max * harmonyBonus);
 }
 
-void Player::updateAimAtTargetSpells(uint16_t spellId, uint8_t state) {
-	if (state) {
+void Player::updateAimAtTargetSpells(uint16_t spellId, bool enabled) {
+	if (enabled) {
 		aimAtTargetSpellIds.insert(spellId);
 	} else {
 		aimAtTargetSpellIds.erase(spellId);
 	}
 }
 
-std::unordered_set<uint16_t> Player::getAimAtTargetSpells() const {
+const std::unordered_set<uint16_t> &Player::getAimAtTargetSpells() const {
 	return aimAtTargetSpellIds;
 }
 

@@ -45,10 +45,10 @@ namespace {
 	}
 
 	void applyInstantSpellDirection(const std::shared_ptr<Player> &player, LuaVariant &variant, const Position &casterPos, uint16_t spellId) {
+		variant.type = VARIANT_POSITION;
 		Direction direction = player->getDirection();
 		const auto &target = player->getAttackedCreature();
-		if (target) {
-			variant.type = VARIANT_TARGETPOSITION;
+		if (target && !target->isRemoved() && target->getHealth() > 0) {
 			const auto &aimAtTargetSpellIds = player->getAimAtTargetSpells();
 			if (aimAtTargetSpellIds.find(spellId) != aimAtTargetSpellIds.end()) {
 				direction = getPrimaryDirection(casterPos, target->getPosition());

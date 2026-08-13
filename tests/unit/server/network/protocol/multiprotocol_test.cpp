@@ -16,6 +16,7 @@
 #include "server/network/protocol/protocolgame.hpp"
 #include "server/network/protocol/protocol_profile.hpp"
 #include "server/network/protocol/protocol_session_hint.hpp"
+#include "server/network/protocol/protocolgame.hpp"
 #include "server/network/protocol/transport_codec.hpp"
 #include "server/network/message/networkmessage.hpp"
 #include "server/network/message/outputmessage.hpp"
@@ -313,6 +314,14 @@ TEST(ProtocolProfileRegistryTest, ChannelPlayerListsAreProfileScoped) {
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ChannelPlayerLists));
 	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ChannelPlayerLists));
 	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ChannelPlayerLists));
+}
+
+TEST(ProtocolGameRecvbyteRoutingTest, PreservesSharedHirelingOutfitRequestFlow) {
+	using enum protocol_game_detail::RecvbyteModuleRouting;
+
+	EXPECT_EQ(SharedWithDispatcher, protocol_game_detail::getRecvbyteModuleRouting(0xD2));
+	EXPECT_EQ(DispatcherManaged, protocol_game_detail::getRecvbyteModuleRouting(0xD3));
+	EXPECT_EQ(Exclusive, protocol_game_detail::getRecvbyteModuleRouting(0xE8));
 }
 
 TEST(ConnectionTransportTest, ProtocolGameNoLongerImpliesModernFraming) {

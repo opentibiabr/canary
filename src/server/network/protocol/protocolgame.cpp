@@ -1651,7 +1651,9 @@ void ProtocolGame::parsePacket(NetworkMessage &msg) {
 		return;
 	}
 
-	// Recvbyte modules own the byte once they run; the dispatcher must not parse it again.
+	const auto moduleRouting = protocol_game_detail::getRecvbyteModuleRouting(recvbyte);
+	// Most recvbyte modules own the packet. Shared routes may run a module side effect
+	// before the regular dispatcher handles the same opcode.
 	const bool profileAllowsModule = shouldDispatchRecvbyteModuleForProfile(protocolProfile, recvbyte);
 	if (recvbyte == CLIENT_PACKET_TASKBOARD || recvbyte == CLIENT_PACKET_SOUL_SEALS_FIGHT_MONSTER) {
 		const auto moduleEvent = g_modules().getEventByRecvbyte(recvbyte, false);
@@ -1669,10 +1671,12 @@ void ProtocolGame::parsePacket(NetworkMessage &msg) {
 		);
 	}
 	if (player
-	    && recvbyte != 0xD3
+	    && moduleRouting != protocol_game_detail::RecvbyteModuleRouting::DispatcherManaged
 	    && profileAllowsModule
 	    && g_modules().executeOnRecvbyte(player, msg, recvbyte)) {
-		return;
+		if (moduleRouting == protocol_game_detail::RecvbyteModuleRouting::Exclusive) {
+			return;
+		}
 	}
 
 	parsePacketFromDispatcher(msg, recvbyte);

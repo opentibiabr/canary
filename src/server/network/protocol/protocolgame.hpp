@@ -108,6 +108,25 @@ struct PendingWeaponProficiencyReshape {
 	std::vector<ShapedProficiencyPerk> offers;
 };
 
+namespace protocol_game_detail {
+	enum class RecvbyteModuleRouting : uint8_t {
+		Exclusive,
+		SharedWithDispatcher,
+		DispatcherManaged,
+	};
+
+	[[nodiscard]] constexpr RecvbyteModuleRouting getRecvbyteModuleRouting(uint8_t recvbyte) {
+		switch (recvbyte) {
+			case 0xD2: // Request outfit: clear hireling context, then open the regular outfit window.
+				return RecvbyteModuleRouting::SharedWithDispatcher;
+			case 0xD3: // Set outfit: the dispatcher parser invokes the hireling module itself.
+				return RecvbyteModuleRouting::DispatcherManaged;
+			default:
+				return RecvbyteModuleRouting::Exclusive;
+		}
+	}
+}
+
 class ProtocolGame final : public Protocol {
 public:
 	// Static protocol information.

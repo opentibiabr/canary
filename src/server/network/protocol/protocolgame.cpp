@@ -607,7 +607,10 @@ namespace {
 	void addCyclopediaCriticalSkill(std::shared_ptr<Player> &player, NetworkMessage &msg, skills_t skill, const SkillsEquipment &skillEquipment) {
 		const auto &playerBaseCritical = player->getBaseCritical();
 
-		double concoctionCritical = 0.0;
+		const double concoctionCritical = OffenceStatsPayload::getStrikeEnhancementCritical(
+			skill == SKILL_CRITICAL_HIT_CHANCE,
+			player->isConcoctionActive(Concoction_t::StrikeEnhancement)
+		);
 		double baseCritical = skill == SKILL_CRITICAL_HIT_CHANCE ? playerBaseCritical.chance : playerBaseCritical.damage;
 		double wheelCritical = player->wheel().getStat(skill == SKILL_CRITICAL_HIT_CHANCE ? WheelStat_t::CRITICAL_CHANCE : WheelStat_t::CRITICAL_DAMAGE) / 10000.0;
 

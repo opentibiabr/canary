@@ -14,6 +14,12 @@
 #include "server/network/message/networkmessage.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
 
+TEST(OffenceStatsPayloadTest, ReportsStrikeEnhancementOnlyForCriticalChance) {
+	EXPECT_DOUBLE_EQ(OffenceStatsPayload::getStrikeEnhancementCritical(true, true), 0.05);
+	EXPECT_DOUBLE_EQ(OffenceStatsPayload::getStrikeEnhancementCritical(true, false), 0.0);
+	EXPECT_DOUBLE_EQ(OffenceStatsPayload::getStrikeEnhancementCritical(false, true), 0.0);
+}
+
 TEST(OffenceStatsPayloadTest, CalculatesMixedElementalConversion) {
 	EXPECT_DOUBLE_EQ(OffenceStatsPayload::getElementalDamageConversion(25, 100), 0.25);
 }

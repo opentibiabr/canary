@@ -15,6 +15,10 @@
 #endif
 
 namespace OffenceStatsPayload {
+	[[nodiscard]] constexpr double getStrikeEnhancementCritical(bool isCriticalHitChance, bool isActive) {
+		return isCriticalHitChance && isActive ? 0.05 : 0.0;
+	}
+
 	[[nodiscard]] constexpr double getElementalDamageConversion(int32_t elementalAttack, int32_t totalAttack) {
 		if (elementalAttack <= 0 || totalAttack <= 0) {
 			return 0.0;

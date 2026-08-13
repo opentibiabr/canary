@@ -23,7 +23,7 @@ end
 
 combatGrenade:setCallback(CALLBACK_PARAM_LEVELMAGICVALUE, "onGetFormulaValues")
 
-local explodeGrenade = function(position, playerId)
+local explodeGrenade = function(position, playerId, instantSpellCastToken)
 	local tile = Tile(position)
 	if not tile then
 		return
@@ -37,6 +37,7 @@ local explodeGrenade = function(position, playerId)
 	local var = {}
 	var.instantName = "Divine Grenade"
 	var.runeName = ""
+	var.instantSpellCastToken = instantSpellCastToken
 	var.type = 2 -- VARIANT_POSITION
 	var.pos = position
 	combatGrenade:execute(player, var)
@@ -77,7 +78,7 @@ function spell.onCastSpell(creature, var)
 	end
 
 	position:sendMagicEffect(CONST_ME_DIVINE_GRENADE)
-	addEvent(explodeGrenade, 3000, position, creature:getId())
+	addEvent(explodeGrenade, 3000, position, creature:getId(), var.instantSpellCastToken)
 	addEvent(removeGrenadeEffect, 3000, position)
 
 	local condition = Condition(CONDITION_SPELLCOOLDOWN, CONDITIONID_DEFAULT, 258)

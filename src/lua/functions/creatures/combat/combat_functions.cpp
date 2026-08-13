@@ -198,21 +198,21 @@ int CombatFunctions::luaCombatExecute(lua_State* L) {
 			}
 
 			if (combat->hasArea()) {
-				result = combat->doCombat(creature, target->getPosition(), variant.elementalSpellCast);
+				result = combat->doCombat(creature, target->getPosition(), variant.elementalSpellCast, variant.instantSpellCastToken);
 			} else {
-				result = combat->doCombat(creature, target, variant.elementalSpellCast);
+				result = combat->doCombat(creature, target, variant.elementalSpellCast, variant.instantSpellCastToken);
 			}
 			break;
 		}
 
 		case VARIANT_POSITION: {
-			result = combat->doCombat(creature, variant.pos, variant.elementalSpellCast);
+			result = combat->doCombat(creature, variant.pos, variant.elementalSpellCast, variant.instantSpellCastToken);
 			break;
 		}
 
 		case VARIANT_TARGETPOSITION: {
 			if (combat->hasArea()) {
-				result = combat->doCombat(creature, variant.pos, variant.elementalSpellCast);
+				result = combat->doCombat(creature, variant.pos, variant.elementalSpellCast, variant.instantSpellCastToken);
 			} else {
 				combat->postCombatEffects(creature, creature->getPosition(), variant.pos);
 				g_game().addMagicEffect(variant.pos, CONST_ME_POFF);
@@ -227,7 +227,7 @@ int CombatFunctions::luaCombatExecute(lua_State* L) {
 				return 1;
 			}
 
-			result = combat->doCombat(creature, target, variant.elementalSpellCast);
+			result = combat->doCombat(creature, target, variant.elementalSpellCast, variant.instantSpellCastToken);
 			break;
 		}
 

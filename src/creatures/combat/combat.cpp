@@ -22,6 +22,7 @@
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/components/pvp/expert_pvp.hpp"
+#include "creatures/players/components/weapon_proficiency_homing.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
@@ -1625,12 +1626,18 @@ bool Combat::doCombatChain(const std::shared_ptr<Creature> &caster, const std::s
 	return true;
 }
 
-bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, ElementalSpellCastSnapshot elementalSpellCast) const {
+bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, ElementalSpellCastSnapshot elementalSpellCast, uint32_t instantSpellCastToken) const {
+	bool result;
 	if (caster != nullptr && params.chainCallback) {
-		return doCombatChain(caster, target, params.aggressive, elementalSpellCast);
+		result = doCombatChain(caster, target, params.aggressive, elementalSpellCast);
+	} else {
+		result = doCombat(caster, target, caster != nullptr ? caster->getPosition() : Position(), 1, 1.0, elementalSpellCast);
 	}
 
-	return doCombat(caster, target, caster != nullptr ? caster->getPosition() : Position(), 1, 1.0, elementalSpellCast);
+	if (result) {
+		tryHomingMissile(caster, instantSpellCastToken);
+	}
+	return result;
 }
 
 bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, const Position &origin, int affected /* = 1 */, double damageMultiplier /* = 1.0 */, ElementalSpellCastSnapshot elementalSpellCast) const {
@@ -1652,25 +1659,96 @@ bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared
 	return true;
 }
 
-bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const Position &position, ElementalSpellCastSnapshot elementalSpellCast) const {
+bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const Position &position, ElementalSpellCastSnapshot elementalSpellCast, uint32_t instantSpellCastToken) const {
+	bool result = true;
 	if (caster != nullptr && params.chainCallback) {
-		return doCombatChain(caster, caster, params.aggressive, elementalSpellCast);
-	}
-
-	// area combat callback function
-	if (params.combatType != COMBAT_NONE) {
-		CombatDamage damage = getCombatDamage(caster, nullptr, elementalSpellCast);
-		if (damage.primary.type != COMBAT_MANADRAIN) {
-			doCombatHealth(caster, position, area, damage, params);
-		} else {
-			doCombatMana(caster, position, area, damage, params);
-		}
+		result = doCombatChain(caster, caster, params.aggressive, elementalSpellCast);
 	} else {
-		auto origin = caster != nullptr ? caster->getPosition() : Position();
-		CombatFunc(caster, origin, position, area, params, CombatNullFunc, nullptr);
+		// area combat callback function
+		if (params.combatType != COMBAT_NONE) {
+			CombatDamage damage = getCombatDamage(caster, nullptr, elementalSpellCast);
+			if (damage.primary.type != COMBAT_MANADRAIN) {
+				doCombatHealth(caster, position, area, damage, params);
+			} else {
+				doCombatMana(caster, position, area, damage, params);
+			}
+		} else {
+			auto origin = caster != nullptr ? caster->getPosition() : Position();
+			CombatFunc(caster, origin, position, area, params, CombatNullFunc, nullptr);
+		}
 	}
 
-	return true;
+	if (result) {
+		tryHomingMissile(caster, instantSpellCastToken);
+	}
+	return result;
+}
+
+void Combat::tryHomingMissile(const std::shared_ptr<Creature> &caster, uint32_t instantSpellCastToken) const {
+	if (!caster || caster->isRemoved()
+	    || !WeaponProficiencyHoming::isEligibleSpell(params.aggressive, params.combatType, !instantSpellName.empty(), !runeSpellName.empty())) {
+		return;
+	}
+
+	const auto &player = caster->getPlayer();
+	if (!player) {
+		return;
+	}
+
+	const auto &homingMissile = player->weaponProficiency().getHomingMissile();
+	if (!homingMissile.isActive()) {
+		return;
+	}
+
+	const auto originalTargetId = player->consumeHomingMissileRoll(instantSpellCastToken);
+	if (!originalTargetId
+	    || !WeaponProficiencyHoming::shouldTrigger(
+			homingMissile.probability,
+			uniform_random(1, WeaponProficiencyHoming::ROLL_SCALE)
+		)) {
+		return;
+	}
+
+	std::vector<std::shared_ptr<Creature>> targets;
+	for (const auto &candidate : Spectators().find<Creature>(
+			 player->getPosition(), false,
+			 homingMissile.range, homingMissile.range,
+			 homingMissile.range, homingMissile.range
+		 )) {
+		if (!candidate || candidate == caster || candidate->isRemoved() || candidate->getHealth() <= 0
+		    || !WeaponProficiencyHoming::isAlternativeTarget(candidate->getID(), *originalTargetId)
+		    || Combat::canTargetCreature(player, candidate) != RETURNVALUE_NOERROR
+		    || !g_game().isSightClear(player->getPosition(), candidate->getPosition(), true)) {
+			continue;
+		}
+
+		targets.emplace_back(candidate);
+	}
+
+	if (targets.empty()) {
+		return;
+	}
+
+	const int32_t damageValue = WeaponProficiencyHoming::calculateDamage(player->getLevel(), homingMissile.multiplier);
+	if (damageValue == 0) {
+		return;
+	}
+
+	const auto &target = targets[static_cast<size_t>(uniform_random(0, static_cast<int32_t>(targets.size() - 1)))];
+	CombatDamage damage;
+	damage.primary.type = homingMissile.element;
+	damage.primary.value = damageValue;
+	damage.origin = ORIGIN_SPELL;
+	damage.extension = true;
+	damage.exString = "(Homing Missile)";
+
+	CombatParams homingParams;
+	homingParams.combatType = homingMissile.element;
+	homingParams.origin = ORIGIN_SPELL;
+	homingParams.aggressive = true;
+
+	Combat::addDistanceEffect(player, player->getPosition(), target->getPosition(), homingMissile.missileId);
+	Combat::doCombatHealth(player, target, damage, homingParams);
 }
 
 void Combat::CombatBeamMasteryFunc(const std::shared_ptr<Creature> &caster, const Position &origin, const Position &toPos, const std::unique_ptr<AreaCombat> &area, const CombatParams &params, const CombatFunction &func, CombatDamage* data, uint8_t sideDamagePercent) {

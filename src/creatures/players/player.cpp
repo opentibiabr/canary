@@ -13772,6 +13772,39 @@ const std::unordered_set<uint16_t> &Player::getAimAtTargetSpells() const {
 	return aimAtTargetSpellIds;
 }
 
+uint32_t Player::beginInstantSpellCast(uint32_t originalTargetId) {
+	++nextInstantSpellCastToken;
+	if (nextInstantSpellCastToken == 0) {
+		++nextInstantSpellCastToken;
+	}
+
+	if (pendingInstantSpellCasts.size() >= MAX_PENDING_INSTANT_SPELL_CASTS) {
+		pendingInstantSpellCasts.pop_front();
+	}
+	// Delayed Lua combat keeps this token after the casting callback returns.
+	// Bound unconsumed tokens so failed or non-combat casts cannot grow state indefinitely.
+	pendingInstantSpellCasts.emplace_back(InstantSpellCastContext {
+		.token = nextInstantSpellCastToken,
+		.originalTargetId = originalTargetId,
+	});
+	return nextInstantSpellCastToken;
+}
+
+std::optional<uint32_t> Player::consumeHomingMissileRoll(uint32_t castToken) {
+	if (castToken == 0) {
+		return std::nullopt;
+	}
+
+	const auto castIt = std::ranges::find(pendingInstantSpellCasts, castToken, &InstantSpellCastContext::token);
+	if (castIt == pendingInstantSpellCasts.end()) {
+		return std::nullopt;
+	}
+
+	const uint32_t originalTargetId = castIt->originalTargetId;
+	pendingInstantSpellCasts.erase(castIt);
+	return originalTargetId;
+}
+
 void Player::healFromHarmony(uint8_t charges /* = 1 */) {
 	// Monk Adjustments (Tibia news, 01/09/2026): the Virtue heals the monk and its most injured visible party
 	// member, instead of only the most injured of the two.

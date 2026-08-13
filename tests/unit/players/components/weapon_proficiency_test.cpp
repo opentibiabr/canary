@@ -7,7 +7,13 @@
  * Website: https://docs.opentibiabr.com/
  */
 
+#include "pch.hpp"
+
+#include <gtest/gtest.h>
+
 #include "creatures/players/player.hpp"
+#include "creatures/players/components/weapon_proficiency_homing.hpp"
+#include "kv/value_wrapper.hpp"
 
 TEST(WeaponProficiencyTest, HomingMissilePerkKeepsOfficialTypeAndFields) {
 	static_assert(static_cast<uint8_t>(WeaponProficiencyBonus_t::HOMING_MISSILE) == 32);
@@ -19,6 +25,7 @@ TEST(WeaponProficiencyTest, HomingMissilePerkKeepsOfficialTypeAndFields) {
 	perk.missileId = 74;
 	perk.multiplier = 2.0;
 	perk.probability = 0.01;
+	perk.range = 7;
 
 	const auto serialized = player.weaponProficiency().serializePerk(perk);
 	const auto deserialized = WeaponProficiency::deserializePerk(serialized);
@@ -28,6 +35,129 @@ TEST(WeaponProficiencyTest, HomingMissilePerkKeepsOfficialTypeAndFields) {
 	EXPECT_EQ(deserialized.missileId, 74);
 	EXPECT_DOUBLE_EQ(deserialized.multiplier, 2.0);
 	EXPECT_DOUBLE_EQ(deserialized.probability, 0.01);
+	EXPECT_EQ(deserialized.range, 7);
+}
+
+TEST(WeaponProficiencyTest, HomingMissileCatalogProvidesCompleteRuntimeData) {
+	const auto catalogPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/items/proficiencies.json";
+	std::ifstream catalog(catalogPath);
+	ASSERT_TRUE(catalog.is_open()) << catalogPath;
+
+	nlohmann::json proficiencies;
+	ASSERT_NO_THROW(catalog >> proficiencies);
+
+	size_t homingMissileCount = 0;
+	for (const auto &proficiency : proficiencies) {
+		for (const auto &level : proficiency.at("Levels")) {
+			for (const auto &perk : level.at("Perks")) {
+				if (perk.value("Type", -1) != static_cast<int32_t>(WeaponProficiencyBonus_t::HOMING_MISSILE)) {
+					continue;
+				}
+
+				++homingMissileCount;
+				EXPECT_EQ(perk.value("Range", 0), 7);
+				EXPECT_GT(perk.value("ElementId", 0), 0);
+				EXPECT_GT(perk.value("MissileId", 0), 0);
+				EXPECT_GT(perk.value("Multiplier", 0.0), 0.0);
+				EXPECT_GT(perk.value("Probability", 0.0), 0.0);
+			}
+		}
+	}
+
+	EXPECT_EQ(homingMissileCount, 22);
+}
+
+TEST(WeaponProficiencyTest, HomingMissileOnlyTriggersForOffensiveInstantSpells) {
+	EXPECT_TRUE(WeaponProficiencyHoming::isEligibleSpell(true, COMBAT_FIREDAMAGE, true, false));
+	EXPECT_FALSE(WeaponProficiencyHoming::isEligibleSpell(false, COMBAT_FIREDAMAGE, true, false));
+	EXPECT_FALSE(WeaponProficiencyHoming::isEligibleSpell(true, COMBAT_HEALING, true, false));
+	EXPECT_FALSE(WeaponProficiencyHoming::isEligibleSpell(true, COMBAT_MANADRAIN, true, false));
+	EXPECT_FALSE(WeaponProficiencyHoming::isEligibleSpell(true, COMBAT_FIREDAMAGE, false, false));
+	EXPECT_FALSE(WeaponProficiencyHoming::isEligibleSpell(true, COMBAT_FIREDAMAGE, true, true));
+}
+
+TEST(WeaponProficiencyTest, HomingMissileProbabilityUsesExactBoundaries) {
+	EXPECT_EQ(WeaponProficiencyHoming::chanceThreshold(0.01), 10'000);
+	EXPECT_TRUE(WeaponProficiencyHoming::shouldTrigger(0.01, 10'000));
+	EXPECT_FALSE(WeaponProficiencyHoming::shouldTrigger(0.01, 10'001));
+	EXPECT_FALSE(WeaponProficiencyHoming::shouldTrigger(0.01, 0));
+	EXPECT_TRUE(WeaponProficiencyHoming::shouldTrigger(1.0, WeaponProficiencyHoming::ROLL_SCALE));
+}
+
+TEST(WeaponProficiencyTest, HomingMissileDamageScalesWithPlayerLevel) {
+	EXPECT_EQ(WeaponProficiencyHoming::calculateDamage(1'000, 2.0), -2'000);
+	EXPECT_EQ(WeaponProficiencyHoming::calculateDamage(1'000, 3.0), -3'000);
+	EXPECT_EQ(WeaponProficiencyHoming::calculateDamage(0, 3.0), 0);
+	EXPECT_EQ(WeaponProficiencyHoming::calculateDamage(1'000, 0.0), 0);
+}
+
+TEST(WeaponProficiencyTest, HomingMissilePoolExcludesOnlyProvenOriginalTarget) {
+	EXPECT_FALSE(WeaponProficiencyHoming::isAlternativeTarget(77, 77));
+	EXPECT_TRUE(WeaponProficiencyHoming::isAlternativeTarget(78, 77));
+	EXPECT_TRUE(WeaponProficiencyHoming::isAlternativeTarget(77, 0));
+}
+
+TEST(WeaponProficiencyTest, MultiCombatInstantSpellSharesOneHomingRollToken) {
+	const auto spellPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/scripts/spells/attack/sweeping_takedown.lua";
+	std::ifstream spellFile(spellPath);
+	ASSERT_TRUE(spellFile.is_open()) << spellPath;
+	const std::string spellSource {
+		std::istreambuf_iterator<char> { spellFile },
+		std::istreambuf_iterator<char> {},
+	};
+	ASSERT_NE(spellSource.find("combatInner:execute(creature, var)"), std::string::npos);
+	ASSERT_NE(spellSource.find("combatOuter:execute(creature, var)"), std::string::npos);
+
+	Player player;
+	const auto castToken = player.beginInstantSpellCast(501);
+	const auto originalTargetId = player.consumeHomingMissileRoll(castToken);
+	ASSERT_TRUE(originalTargetId.has_value());
+	EXPECT_EQ(*originalTargetId, 501);
+	EXPECT_FALSE(player.consumeHomingMissileRoll(castToken));
+}
+
+TEST(WeaponProficiencyTest, IndependentInstantSpellCastsKeepDistinctHomingRollTokens) {
+	Player player;
+	const auto firstCastToken = player.beginInstantSpellCast(101);
+	const auto secondCastToken = player.beginInstantSpellCast(202);
+	EXPECT_NE(secondCastToken, firstCastToken);
+
+	// Independent casts may resolve out of order when one schedules its combat.
+	const auto secondTargetId = player.consumeHomingMissileRoll(secondCastToken);
+	ASSERT_TRUE(secondTargetId.has_value());
+	EXPECT_EQ(*secondTargetId, 202);
+	const auto firstTargetId = player.consumeHomingMissileRoll(firstCastToken);
+	ASSERT_TRUE(firstTargetId.has_value());
+	EXPECT_EQ(*firstTargetId, 101);
+	EXPECT_FALSE(player.consumeHomingMissileRoll(secondCastToken));
+	EXPECT_FALSE(player.consumeHomingMissileRoll(firstCastToken));
+}
+
+TEST(WeaponProficiencyTest, DelayedOnlyInstantSpellPreservesItsHomingRollToken) {
+	const auto spellPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/scripts/spells/attack/divine_grenade.lua";
+	std::ifstream spellFile(spellPath);
+	ASSERT_TRUE(spellFile.is_open()) << spellPath;
+	const std::string spellSource {
+		std::istreambuf_iterator<char> { spellFile },
+		std::istreambuf_iterator<char> {},
+	};
+	ASSERT_NE(spellSource.find("var.instantSpellCastToken = instantSpellCastToken"), std::string::npos);
+	ASSERT_NE(spellSource.find("addEvent(explodeGrenade, 3000, position, creature:getId(), var.instantSpellCastToken)"), std::string::npos);
+
+	Player player;
+	const auto castToken = player.beginInstantSpellCast(303);
+	const auto originalTargetId = player.consumeHomingMissileRoll(castToken);
+	ASSERT_TRUE(originalTargetId.has_value());
+	EXPECT_EQ(*originalTargetId, 303);
+	EXPECT_FALSE(player.consumeHomingMissileRoll(castToken));
+}
+
+TEST(WeaponProficiencyTest, GroundCastKeepsNoUnprovenOriginalTarget) {
+	Player player;
+	const auto castToken = player.beginInstantSpellCast();
+	const auto originalTargetId = player.consumeHomingMissileRoll(castToken);
+	ASSERT_TRUE(originalTargetId.has_value());
+	EXPECT_EQ(*originalTargetId, 0);
 }
 
 TEST(WeaponProficiencyTest, ShapingPoolMatchesCurrentClientCatalog) {

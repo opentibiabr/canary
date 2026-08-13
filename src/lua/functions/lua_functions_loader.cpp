@@ -166,7 +166,7 @@ void Lua::pushVariant(lua_State* L, const LuaVariant &var) {
 		return;
 	}
 
-	lua_createtable(L, 0, 14);
+	lua_createtable(L, 0, 15);
 	setField(L, "type", var.type);
 	switch (var.type) {
 		case VARIANT_NUMBER:
@@ -186,6 +186,7 @@ void Lua::pushVariant(lua_State* L, const LuaVariant &var) {
 	}
 	setField(L, "instantName", var.instantName);
 	setField(L, "runeName", var.runeName);
+	setField(L, "instantSpellCastToken", var.instantSpellCastToken);
 	setField(L, "elementalStanceIntrinsicType", var.elementalSpellCast.intrinsicType);
 	setField(L, "elementalStanceResolvedType", var.elementalSpellCast.resolvedType);
 	setField(L, "elementalStanceStateRevision", var.elementalSpellCast.stateRevision);
@@ -477,6 +478,7 @@ LuaVariant Lua::getVariant(lua_State* L, int32_t arg) {
 	LuaVariant var;
 	var.instantName = getFieldString(L, arg, "instantName");
 	var.runeName = getFieldString(L, arg, "runeName");
+	var.instantSpellCastToken = getField<uint32_t>(L, arg, "instantSpellCastToken");
 	ElementalSpellCastSnapshot elementalSpellCast;
 	elementalSpellCast.intrinsicType = getField<CombatType_t>(L, arg, "elementalStanceIntrinsicType");
 	elementalSpellCast.resolvedType = getField<CombatType_t>(L, arg, "elementalStanceResolvedType");
@@ -486,7 +488,7 @@ LuaVariant Lua::getVariant(lua_State* L, int32_t arg) {
 	elementalSpellCast.criticalChance = getField<int32_t>(L, arg, "elementalStanceCriticalChance");
 	elementalSpellCast.criticalDamage = getField<int32_t>(L, arg, "elementalStanceCriticalDamage");
 	elementalSpellCast.converted = getField<uint8_t>(L, arg, "elementalStanceConverted") != 0;
-	lua_pop(L, 8);
+	lua_pop(L, 9);
 	if (elementalSpellCast.stanceSpellId != 0) {
 		var.elementalSpellCast = elementalSpellCast;
 	}

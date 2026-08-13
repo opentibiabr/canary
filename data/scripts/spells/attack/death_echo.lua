@@ -10,6 +10,7 @@ local ELEMENTAL_STANCE_FIELDS = {
 	"elementalStanceCriticalChance",
 	"elementalStanceCriticalDamage",
 	"elementalStanceConverted",
+	"instantSpellCastToken",
 }
 
 local function copyElementalStanceContext(source, target)

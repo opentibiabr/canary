@@ -25,5 +25,6 @@ struct LuaVariant {
 	std::string runeName;
 	Position pos;
 	uint32_t number = 0;
+	uint32_t instantSpellCastToken = 0;
 	ElementalSpellCastSnapshot elementalSpellCast;
 };

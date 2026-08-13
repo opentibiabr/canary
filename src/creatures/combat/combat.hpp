@@ -221,9 +221,9 @@ public:
 
 	static void addDistanceEffect(const std::shared_ptr<Creature> &caster, const Position &fromPos, const Position &toPos, uint16_t effect);
 
-	bool doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, ElementalSpellCastSnapshot elementalSpellCast = {}) const;
+	bool doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, ElementalSpellCastSnapshot elementalSpellCast = {}, uint32_t instantSpellCastToken = 0) const;
 	bool doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, const Position &origin, int affected = 1, double damageMultiplier = 1.0, ElementalSpellCastSnapshot elementalSpellCast = {}) const;
-	bool doCombat(const std::shared_ptr<Creature> &caster, const Position &pos, ElementalSpellCastSnapshot elementalSpellCast = {}) const;
+	bool doCombat(const std::shared_ptr<Creature> &caster, const Position &pos, ElementalSpellCastSnapshot elementalSpellCast = {}, uint32_t instantSpellCastToken = 0) const;
 
 	bool setCallback(CallBackParam_t key);
 	void setChainCallback(uint8_t chainTargets, uint8_t chainDistance, bool backtracking);
@@ -282,6 +282,7 @@ public:
 
 private:
 	void updateSourceSpellType();
+	void tryHomingMissile(const std::shared_ptr<Creature> &caster, uint32_t instantSpellCastToken) const;
 
 	static void doChainEffect(const std::shared_ptr<Creature> &caster, const Position &origin, const Position &pos, uint16_t effect);
 	static std::vector<std::pair<Position, std::vector<uint32_t>>> pickChainTargets(const std::shared_ptr<Creature> &caster, const CombatParams &params, uint8_t chainDistance, uint8_t maxTargets, uint8_t initialRange, bool aggressive, bool backtracking, const std::shared_ptr<Creature> &initialTarget = nullptr);

@@ -1035,6 +1035,8 @@ public:
 	void sendMonkData(MonkData_t type, uint8_t value);
 	void updateAimAtTargetSpells(uint16_t spellId, bool enabled);
 	[[nodiscard]] const std::unordered_set<uint16_t> &getAimAtTargetSpells() const;
+	[[nodiscard]] uint32_t beginInstantSpellCast(uint32_t originalTargetId = 0);
+	[[nodiscard]] std::optional<uint32_t> consumeHomingMissileRoll(uint32_t castToken);
 
 	// inventory
 	void sendDepotItems(const ItemsTierCountList &itemMap, uint16_t count) const;
@@ -1743,6 +1745,13 @@ private:
 	CombatType_t pendingElementalSpell = COMBAT_NONE;
 	uint32_t elementalStanceRevision = 0;
 	std::unordered_set<uint16_t> aimAtTargetSpellIds;
+	static constexpr size_t MAX_PENDING_INSTANT_SPELL_CASTS = 64;
+	struct InstantSpellCastContext {
+		uint32_t token = 0;
+		uint32_t originalTargetId = 0;
+	};
+	std::deque<InstantSpellCastContext> pendingInstantSpellCasts;
+	uint32_t nextInstantSpellCastToken = 0;
 
 	std::string name;
 	std::string guildNick;

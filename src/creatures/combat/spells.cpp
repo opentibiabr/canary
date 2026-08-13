@@ -44,18 +44,21 @@ namespace {
 		player->addCondition(condition);
 	}
 
-	void applyInstantSpellDirection(const std::shared_ptr<Player> &player, LuaVariant &variant, const Position &casterPos, uint16_t spellId) {
+	uint32_t applyInstantSpellDirection(const std::shared_ptr<Player> &player, LuaVariant &variant, const Position &casterPos, uint16_t spellId) {
 		variant.type = VARIANT_POSITION;
 		Direction direction = player->getDirection();
+		uint32_t originalTargetId = 0;
 		const auto &target = player->getAttackedCreature();
 		if (target && !target->isRemoved() && target->getHealth() > 0) {
 			const auto &aimAtTargetSpellIds = player->getAimAtTargetSpells();
 			if (aimAtTargetSpellIds.find(spellId) != aimAtTargetSpellIds.end()) {
 				direction = getPrimaryDirection(casterPos, target->getPosition());
+				originalTargetId = target->getID();
 			}
 		}
 
 		variant.pos = Spells::getCasterPosition(player, direction);
+		return originalTargetId;
 	}
 
 	ReturnValue getExpertPvpRuneTargetReturnValue(const std::shared_ptr<Player> &player, const std::shared_ptr<Creature> &target) {
@@ -1199,6 +1202,7 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 	var.instantName = getName();
 	std::shared_ptr<Player> playerTarget = nullptr;
 	std::shared_ptr<Creature> pzLockTarget = nullptr;
+	uint32_t originalTargetId = 0;
 
 	if (optionalTargetPosition) {
 		if (!optionalTarget) {
@@ -1219,7 +1223,12 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 	} else if (optionalTarget) {
 		const auto &target = player->getAttackedCreature();
 		var.type = VARIANT_POSITION;
-		var.pos = target && !target->isRemoved() && target->getHealth() > 0 ? target->getPosition() : player->getPosition();
+		if (target && !target->isRemoved() && target->getHealth() > 0) {
+			var.pos = target->getPosition();
+			originalTargetId = target->getID();
+		} else {
+			var.pos = player->getPosition();
+		}
 
 		if (!canThrowSpell(player, var.pos)) {
 			player->sendCancelMessage(RETURNVALUE_CREATUREISNOTREACHABLE);
@@ -1232,6 +1241,7 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 	} else if (selfTarget) {
 		var.type = VARIANT_NUMBER;
 		var.number = player->getID();
+		originalTargetId = var.number;
 	} else if (needTarget || casterTargetOrDirection) {
 		std::shared_ptr<Creature> target;
 		bool useDirection = false;
@@ -1282,6 +1292,7 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 			var.type = VARIANT_NUMBER;
 			var.number = target->getID();
 			pzLockTarget = target;
+			originalTargetId = var.number;
 		} else {
 			var.type = VARIANT_POSITION;
 			var.pos = Spells::getCasterPosition(player, player->getDirection());
@@ -1310,13 +1321,16 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 		}
 
 		var.text = param;
+		if (playerTarget) {
+			originalTargetId = playerTarget->getID();
+		}
 	} else {
 		var.type = VARIANT_POSITION;
 		auto variantPosition = player->getPosition();
 		var.pos = variantPosition;
 
 		if (needDirection) {
-			applyInstantSpellDirection(player, var, variantPosition, getSpellId());
+			originalTargetId = applyInstantSpellDirection(player, var, variantPosition, getSpellId());
 		}
 
 		if (!playerInstantSpellCheck(player, var.pos)) {
@@ -1336,6 +1350,7 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 	}
 
 	var.elementalSpellCast = player->createElementalSpellCastSnapshot(getElement());
+	var.instantSpellCastToken = player->beginInstantSpellCast(originalTargetId);
 	bool result = executeCastSpell(player, var);
 	if (result) {
 		player->commitElementalSpellCast(var.elementalSpellCast);
@@ -1375,7 +1390,11 @@ bool InstantSpell::castSpell(const std::shared_ptr<Creature> &creature) {
 		var.elementalSpellCast = player->createElementalSpellCastSnapshot(getElement());
 	}
 
-	auto execute = [this, &creature, &player](const LuaVariant &variant) {
+	auto execute = [this, &creature, &player](LuaVariant variant) {
+		if (player) {
+			const uint32_t originalTargetId = variant.type == VARIANT_NUMBER ? variant.number : 0;
+			variant.instantSpellCastToken = player->beginInstantSpellCast(originalTargetId);
+		}
 		const bool result = executeCastSpell(creature, variant);
 		if (result && player) {
 			player->commitElementalSpellCast(variant.elementalSpellCast);
@@ -1417,6 +1436,7 @@ bool InstantSpell::castSpell(const std::shared_ptr<Creature> &creature, const st
 		const auto &player = creature ? creature->getPlayer() : nullptr;
 		if (player) {
 			var.elementalSpellCast = player->createElementalSpellCastSnapshot(getElement());
+			var.instantSpellCastToken = player->beginInstantSpellCast(var.number);
 		}
 		const bool result = executeCastSpell(creature, var);
 		if (result && player) {

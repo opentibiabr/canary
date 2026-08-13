@@ -27201,6 +27201,7 @@
             "MissileId": 71,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -27319,6 +27320,7 @@
             "MissileId": 71,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -27437,6 +27439,7 @@
             "MissileId": 73,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -27560,6 +27563,7 @@
             "MissileId": 73,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -27678,6 +27682,7 @@
             "MissileId": 75,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -27802,6 +27807,7 @@
             "MissileId": 71,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -27917,6 +27923,7 @@
             "MissileId": 74,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28038,6 +28045,7 @@
             "MissileId": 73,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28150,6 +28158,7 @@
             "MissileId": 74,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28267,6 +28276,7 @@
             "MissileId": 72,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28385,6 +28395,7 @@
             "MissileId": 71,
             "Multiplier": 2.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28500,6 +28511,7 @@
             "MissileId": 71,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28618,6 +28630,7 @@
             "MissileId": 71,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28736,6 +28749,7 @@
             "MissileId": 80,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28859,6 +28873,7 @@
             "MissileId": 71,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -28977,6 +28992,7 @@
             "MissileId": 82,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -29101,6 +29117,7 @@
             "MissileId": 79,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -29216,6 +29233,7 @@
             "MissileId": 81,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -29337,6 +29355,7 @@
             "MissileId": 73,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -29449,6 +29468,7 @@
             "MissileId": 81,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -29566,6 +29586,7 @@
             "MissileId": 79,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {
@@ -29684,6 +29705,7 @@
             "MissileId": 77,
             "Multiplier": 3.0,
             "Probability": 0.01,
+            "Range": 7,
             "Type": 32
           },
           {

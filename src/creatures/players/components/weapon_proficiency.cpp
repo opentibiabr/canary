@@ -838,7 +838,16 @@ void WeaponProficiency::applyPerks(uint16_t weaponId, bool sendSkillUpdate /* = 
 				applySkillPercentageBonus(selectedPerk);
 				break;
 			case HOMING_MISSILE:
-				// Runtime target selection for area spells requires a gameplay capture.
+				m_homingMissile = {
+					.element = selectedPerk.element,
+					.missileId = selectedPerk.missileId,
+					.multiplier = selectedPerk.multiplier,
+					.probability = selectedPerk.probability,
+					.range = selectedPerk.range,
+				};
+				if (!m_homingMissile.isActive()) {
+					m_homingMissile.clear();
+				}
 				break;
 			default:
 				addStat(selectedPerk.type, selectedPerk.value);
@@ -1918,6 +1927,10 @@ const WeaponProficiencyPerfectShotBonus &WeaponProficiency::getPerfectShotBonus(
 	return m_perfectShot;
 }
 
+const WeaponProficiencyHomingMissile &WeaponProficiency::getHomingMissile() const {
+	return m_homingMissile;
+}
+
 void WeaponProficiency::resetPerfectShotBonus() {
 	m_perfectShot = {};
 }
@@ -2231,4 +2244,5 @@ void WeaponProficiency::clearAllStats() {
 	m_elementalPierce.fill(0);
 	m_spellsBonuses.clear();
 	resetPerfectShotBonus();
+	m_homingMissile.clear();
 }

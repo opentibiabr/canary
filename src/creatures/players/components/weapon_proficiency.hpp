@@ -26,6 +26,26 @@ class ValueWrapper;
 struct WeaponProficiencyData;
 struct Proficiency;
 
+struct WeaponProficiencyHomingMissile {
+	CombatType_t element = COMBAT_NONE;
+	uint16_t missileId = 0;
+	double_t multiplier = 0.0;
+	double_t probability = 0.0;
+	uint8_t range = 0;
+
+	[[nodiscard]] bool isActive() const {
+		return element != COMBAT_NONE
+			&& missileId != 0
+			&& multiplier > 0.0
+			&& probability > 0.0
+			&& range != 0;
+	}
+
+	void clear() {
+		*this = {};
+	}
+};
+
 class WeaponProficiency {
 public:
 	explicit WeaponProficiency(Player &player);
@@ -109,6 +129,7 @@ public:
 	void setPerfectShotBonus(uint8_t range, double_t damage);
 	[[nodiscard]] const WeaponProficiencyPerfectShotBonus &getPerfectShotBonus() const;
 	void resetPerfectShotBonus();
+	[[nodiscard]] const WeaponProficiencyHomingMissile &getHomingMissile() const;
 
 	[[nodiscard]] double_t getBestiaryDamage(uint8_t raceId) const;
 	void addBestiaryDamage(uint8_t raceId, double_t bonus);
@@ -189,6 +210,7 @@ private:
 	std::unordered_map<uint16_t, WeaponProficiencySpells::Bonus> m_spellsBonuses;
 
 	WeaponProficiencyPerfectShotBonus m_perfectShot;
+	WeaponProficiencyHomingMissile m_homingMissile;
 
 	std::unordered_map<uint8_t, double_t> m_bestiaryDamage;
 };

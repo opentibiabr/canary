@@ -52,6 +52,7 @@
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/transport_codec.hpp"
+#include "server/network/protocol/inventory_ids_payload.hpp"
 #include "utils/tools.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 
@@ -9205,33 +9206,25 @@ void ProtocolGame::sendInventoryIds() {
 	const auto &items = player->getInventoryItemsId();
 
 	NetworkMessage msg;
-	msg.addByte(0xF5);
-	const auto countPosition = msg.getBufferPosition();
-	msg.skipBytes(2); // Total items count
+	InventoryIdsPayload::Writer writer(msg);
 
-	uint16_t totalItemsCount = 0;
-
-	for (auto [key, amount] : items) {
+	for (const auto &[key, amount] : items) {
 		const auto &[itemId, tier] = key;
-
-		if (amount >= 0x40000000) {
-			g_logger().warn("[{}] player: {}, failed to write count for item: {} tier: {}, amount: {}, total count: {}, skipping item.", __FUNCTION__, player->getName(), itemId, tier, amount, totalItemsCount);
+		const auto result = writer.add(itemId, tier, amount);
+		if (result == InventoryIdsPayload::AddRecordResult::Added) {
 			continue;
 		}
 
-		msg.add<uint16_t>(itemId);
-		msg.addByte(tier);
-		if (!msg.writeCount(amount)) {
-			g_logger().warn("[{}] player: {}, failed to write count for item: {} tier: {}, amount: {}, total count: {}, skipping item.", __FUNCTION__, player->getName(), itemId, tier, amount, totalItemsCount);
+		if (result == InventoryIdsPayload::AddRecordResult::InvalidCount) {
+			g_logger().warn("[{}] player: {}, cannot encode inventory count for item: {} tier: {}, amount: {}, written records: {}; skipping item.", __FUNCTION__, player->getName(), itemId, tier, amount, writer.count());
 			continue;
 		}
 
-		++totalItemsCount;
+		g_logger().warn("[{}] player: {}, inventory summary reached the {} after {} complete records; truncating without a partial record.", __FUNCTION__, player->getName(), result == InventoryIdsPayload::AddRecordResult::CountLimit ? "record-count limit" : "message-size limit", writer.count());
+		break;
 	}
 
-	msg.setBufferPosition(countPosition);
-	msg.add<uint16_t>(totalItemsCount);
-
+	writer.finish();
 	writeToOutputBuffer(msg);
 }
 

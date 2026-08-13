@@ -3,5 +3,6 @@ target_sources(
     PRIVATE network/connection/connection_write_diagnostics_test.cpp
             network/message/networkmessage_test.cpp
             network/protocol/market_payload_test.cpp
+            network/protocol/inventory_ids_payload_test.cpp
             network/protocol/multiprotocol_test.cpp
 )

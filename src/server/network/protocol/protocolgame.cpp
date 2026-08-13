@@ -50,6 +50,7 @@
 #include "server/network/connection/connection.hpp"
 #include "server/network/message/outputmessage.hpp"
 #include "server/network/protocol/bestiary_protocol.hpp"
+#include "server/network/protocol/creature_icon_payload.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
@@ -4940,40 +4941,41 @@ void ProtocolGame::sendCreatureLight(const std::shared_ptr<Creature> &creature) 
 	writeToOutputBuffer(msg);
 }
 
+namespace {
+	std::vector<CreatureIcon> collectVisibleCreatureIcons(const std::shared_ptr<Player> &viewer, const std::shared_ptr<Creature> &creature, bool includeTaskBoardIcons) {
+		constexpr size_t maxIcons = CreatureIconPayload::MAX_OTHER_ICONS;
+		auto icons = creature->getIcons();
+		const auto monster = creature->getMonster();
+		if (!includeTaskBoardIcons || !monster || monster->hasBeenSummoned()) {
+			return icons;
+		}
+
+		const auto overlays = viewer->getRaceIconOverlays(monster->getRaceId());
+		const auto overlayCount = std::min(maxIcons, overlays.size());
+		if (overlayCount == 0) {
+			return icons;
+		}
+
+		// The client shows a limited number of icons, so the viewer's task markers take the last slots.
+		const auto baseIconCount = maxIcons - overlayCount;
+		if (icons.size() > baseIconCount) {
+			icons.resize(baseIconCount);
+		}
+		icons.insert(icons.end(), overlays.begin(), overlays.begin() + static_cast<std::ptrdiff_t>(overlayCount));
+		return icons;
+	}
+}
+
 void ProtocolGame::addCreatureIcon(NetworkMessage &msg, const std::shared_ptr<Creature> &creature) {
 	if (!creature || !player || oldProtocol) {
 		return;
 	}
 
-	constexpr size_t maxIcons = 3;
-	auto icons = creature->getIcons();
-	const bool supportsTaskboardCreatureIcons = hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets);
-	if (const auto monster = creature->getMonster();
-	    monster && supportsTaskboardCreatureIcons && !monster->hasBeenSummoned()) {
-		const auto overlays = player->getRaceIconOverlays(monster->getRaceId());
-		const auto overlayCount = std::min(maxIcons, overlays.size());
-		if (overlayCount > 0) {
-			const auto baseIconCount = maxIcons - overlayCount;
-			if (icons.size() > baseIconCount) {
-				icons.resize(baseIconCount);
-			}
-			for (size_t overlayIndex = 0; overlayIndex < overlayCount; ++overlayIndex) {
-				icons.push_back(overlays[overlayIndex]);
-			}
-		}
-	}
-	// client only supports 3 icons, otherwise it will crash
-	const auto count = std::min(maxIcons, icons.size());
-	msg.addByte(count);
-	for (uint8_t i = 0; i < count; ++i) {
-		const auto icon = icons[i];
-		msg.addByte(icon.serialize());
-		msg.addByte(static_cast<uint8_t>(icon.category));
-		msg.add<uint16_t>(icon.count);
-		if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExtendedCreatureIconPayload)) {
-			msg.addByte(0x00);
-		}
-	}
+	CreatureIconPayload::writeOtherIcons(
+		msg,
+		collectVisibleCreatureIcons(player, creature, hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets)),
+		hasProtocolFeature(protocolProfile, ProtocolFeature::ExtendedCreatureIconPayload)
+	);
 }
 
 void ProtocolGame::sendCreatureIcon(const std::shared_ptr<Creature> &creature) {
@@ -4981,13 +4983,18 @@ void ProtocolGame::sendCreatureIcon(const std::shared_ptr<Creature> &creature) {
 		return;
 	}
 
+	const auto icons = collectVisibleCreatureIcons(player, creature, hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets));
+	const bool hasExtendedPayload = hasProtocolFeature(protocolProfile, ProtocolFeature::ExtendedCreatureIconPayload);
+
 	NetworkMessage msg;
-	msg.addByte(0x8B);
-	msg.add<uint32_t>(creature->getID());
-	// Type 14 for this
-	msg.addByte(14);
-	addCreatureIcon(msg, creature);
+	CreatureIconPayload::writeOtherIconsUpdate(msg, creature->getID(), icons, hasExtendedPayload);
 	writeToOutputBuffer(msg);
+
+	if (hasExtendedPayload) {
+		NetworkMessage creatureIconsMsg;
+		CreatureIconPayload::writeCreatureIconsUpdate(creatureIconsMsg, creature->getID(), icons);
+		writeToOutputBuffer(creatureIconsMsg);
+	}
 }
 
 void ProtocolGame::sendWorldLight(const LightInfo &lightInfo) {
@@ -10097,9 +10104,7 @@ void ProtocolGame::AddCreature(NetworkMessage &msg, const std::shared_ptr<Creatu
 	if (!cipsoft860) {
 		addCreatureIcon(msg, creature);
 		if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExtendedCreatureIconPayload)) {
-			// 15.30 full creature instances carry a second icon collection.
-			// Canary does not expose entries for this collection yet.
-			msg.addByte(0x00);
+			CreatureIconPayload::writeCreatureIcons(msg, collectVisibleCreatureIcons(player, creature, hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets)));
 		}
 	}
 

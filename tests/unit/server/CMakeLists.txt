@@ -3,6 +3,7 @@ target_sources(
     PRIVATE network/connection/connection_write_diagnostics_test.cpp
             network/message/networkmessage_test.cpp
             network/protocol/market_payload_test.cpp
+            network/protocol/creature_icon_payload_test.cpp
             network/protocol/forge_history_payload_test.cpp
             network/protocol/imbuing_dialog_payload_test.cpp
             network/protocol/inventory_ids_payload_test.cpp

@@ -300,6 +300,7 @@ TEST(ProtocolProfileRegistryTest, CurrentAnd1100UseDifferentInitialWireBehavior)
 	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ExpertPvpModeByte));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::TacticsWithoutFightMode));
 	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::OldProtocolCompat));
+	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::ExtendedCreatureIconPayload));
 	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::TacticsWithoutFightMode));
 	EXPECT_TRUE(ProtocolProfileRegistry::isProfileAllowed(tibia1100->id));
 }

@@ -262,10 +262,11 @@ public:
 	 * it reduces the incoming elemental damage based on the total mantra value.
 	 *
 	 * @param player The player receiving damage.
-	 * @param combatType The type of combat damage (fire, ice, energy, or earth).
+	 * @param combatType The direct elemental or drain damage type.
 	 * @param value Reference to the damage value to be modified.
+	 * @return True when mantra absorbed the remaining damage completely.
 	 */
-	static void applyMantraAbsorb(const std::shared_ptr<Player> &player, CombatType_t combatType, int32_t &value);
+	static bool applyMantraAbsorb(const std::shared_ptr<Player> &player, CombatType_t combatType, int32_t &value);
 
 	/**
 	 * @brief Applies healing to a target player using the Harmony effect.

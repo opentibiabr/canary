@@ -9,29 +9,64 @@
 
 #include <gtest/gtest.h>
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <optional>
+#endif
+
 #define private public
 #include "creatures/players/grouping/party.hpp"
 #undef private
 
 #include "creatures/players/player.hpp"
+#include "items/item.hpp"
 #include "lib/di/container.hpp"
 #include "lib/logging/in_memory_logger.hpp"
 
 class PartyTest : public ::testing::Test {
 protected:
+	static constexpr uint16_t kMantraItemId = 65012;
+
 	static void SetUpTestSuite() {
+		previousTestContainer_ = DI::getTestContainer();
 		InMemoryLogger::install(injector_);
 		DI::setTestContainer(&injector_);
+
+		auto &items = Item::items.getItems();
+		originalItemsSize_ = items.size();
+		if (kMantraItemId < originalItemsSize_) {
+			originalMantraItem_.emplace(std::move(items[kMantraItemId]));
+		}
+		if (items.size() <= kMantraItemId) {
+			items.resize(kMantraItemId + 1);
+		}
+
+		items[kMantraItemId] = ItemType {};
+		items[kMantraItemId].id = kMantraItemId;
+		items[kMantraItemId].mantra = 20;
 	}
 
 	static void TearDownTestSuite() {
-		if (DI::getTestContainer() == &injector_) {
-			DI::setTestContainer(nullptr);
+		auto &items = Item::items.getItems();
+		if (originalMantraItem_ && kMantraItemId < items.size()) {
+			items[kMantraItemId] = std::move(*originalMantraItem_);
 		}
+		if (items.size() > originalItemsSize_) {
+			items.resize(originalItemsSize_);
+		}
+
+		DI::setTestContainer(previousTestContainer_);
+	}
+
+	static void equip(const std::shared_ptr<Player> &player, Slots_t slot, const std::shared_ptr<Item> &item) {
+		const std::shared_ptr<Cylinder> inventory = player;
+		inventory->internalAddThing(slot, item);
 	}
 
 private:
 	inline static di::extension::injector<> injector_ {};
+	inline static di::extension::injector<>* previousTestContainer_ = nullptr;
+	inline static size_t originalItemsSize_ = 0;
+	inline static std::optional<ItemType> originalMantraItem_;
 };
 
 TEST_F(PartyTest, GetPlayersAndDisbandHandleNullEntries) {
@@ -60,4 +95,33 @@ TEST_F(PartyTest, GetPlayersAndDisbandHandleNullEntries) {
 	EXPECT_EQ(party->getInvitationCount(), 0U);
 	EXPECT_EQ(leader->getParty(), nullptr);
 	EXPECT_EQ(member->getParty(), nullptr);
+}
+
+TEST_F(PartyTest, GuidingPresenceSharesFullMantraWithoutGivingTheHolderItsOwnBuff) {
+	auto party = std::make_shared<Party>();
+	auto holder = std::make_shared<Player>();
+	auto member = std::make_shared<Player>();
+
+	party->m_leader = holder;
+	party->m_mantraHolder = holder;
+	party->memberList.push_back(member);
+	holder->setParty(party);
+	member->setParty(party);
+
+	equip(holder, CONST_SLOT_HEAD, std::make_shared<Item>(kMantraItemId));
+	auto memberItem = std::make_shared<Item>(kMantraItemId);
+	memberItem->setAttribute(ItemAttribute_t::MANTRA, int32_t { 7 });
+	equip(member, CONST_SLOT_HEAD, memberItem);
+
+	// Exercise stale values too: the holder must be reset before it is skipped.
+	holder->setBuff(BUFF_MANTRA, 5);
+	member->setBuff(BUFF_MANTRA, 9);
+	party->applyGuidingPresence({ holder, nullptr, member });
+
+	EXPECT_EQ(100, holder->getBuff(BUFF_MANTRA));
+	EXPECT_EQ(120, member->getBuff(BUFF_MANTRA));
+	EXPECT_EQ(20, holder->getEffectiveMantra());
+	EXPECT_EQ(27, member->getEffectiveMantra());
+
+	party->disband();
 }

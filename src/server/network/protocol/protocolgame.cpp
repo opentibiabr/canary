@@ -10333,7 +10333,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 
 	msg.add<uint16_t>(player->getDefense(true));
 	msg.add<uint16_t>(player->getArmor());
-	msg.add<uint16_t>(player->getPartyMantra());
+	msg.add<uint16_t>(static_cast<uint16_t>(std::clamp<int32_t>(player->getEffectiveMantra(), 0, std::numeric_limits<uint16_t>::max())));
 	msg.addDouble(player->getMitigation() / 100.); // Mitigation
 	msg.addDouble(player->getDodgeChance() / 10000.); // Dodge (Ruse)
 	msg.add<uint16_t>(static_cast<uint16_t>(player->getReflectFlat(COMBAT_PHYSICALDAMAGE))); // Damage Reflection

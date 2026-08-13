@@ -824,26 +824,32 @@ CallBack* Combat::getCallback(CallBackParam_t key) const {
 	return nullptr;
 }
 
-void Combat::applyMantraAbsorb(const std::shared_ptr<Player> &player, CombatType_t combatType, int32_t &value) {
-	if (!player) {
-		return;
+bool Combat::applyMantraAbsorb(const std::shared_ptr<Player> &player, CombatType_t combatType, int32_t &value) {
+	if (!player || value <= 0) {
+		return false;
 	}
 
-	// Get the shared mantra value if active (subtract base 100 from buff)
-	int32_t sharedMantra = player->getBuff(BUFF_MANTRA) - 100;
+	switch (combatType) {
+		case COMBAT_FIREDAMAGE:
+		case COMBAT_EARTHDAMAGE:
+		case COMBAT_ENERGYDAMAGE:
+		case COMBAT_ICEDAMAGE:
+		case COMBAT_HOLYDAMAGE:
+		case COMBAT_DEATHDAMAGE:
+		case COMBAT_LIFEDRAIN:
+		case COMBAT_MANADRAIN:
+			break;
+		default:
+			return false;
+	}
 
-	// Combine individual mantra and shared mantra
-	int32_t mantra = player->getMantra() + sharedMantra;
+	const int32_t mantra = player->getEffectiveMantra();
 	if (mantra <= 0) {
-		return;
+		return false;
 	}
 
-	// Apply mantra absorption only for elemental damage types
-	if (combatType == COMBAT_FIREDAMAGE || combatType == COMBAT_ICEDAMAGE || combatType == COMBAT_ENERGYDAMAGE || combatType == COMBAT_EARTHDAMAGE) {
-		if (value < 0) {
-			value += std::min(mantra, -value);
-		}
-	}
+	value = std::max(0, value - mantra);
+	return value == 0;
 }
 
 void Combat::harmonyHeal(const std::shared_ptr<Player> &casterPlayer, const std::shared_ptr<Player> &targetPlayer, const uint8_t charges) {

@@ -8167,14 +8167,12 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 		}
 		damage.primary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 
-		if (!condition) {
-			Combat::applyMantraAbsorb(targetPlayer, damage.primary.type, damage.primary.value);
-			damage.primary.value = std::max<int32_t>(damage.primary.value, 0);
-		}
-
 		const bool derivedExtension = damage.extension && damage.origin == ORIGIN_NONE;
 		const bool applyElementalPierce = !derivedExtension && damage.origin != ORIGIN_CONDITION;
 		primaryBlockType = target->blockHit(attacker, damage.primary.type, damage.primary.value, checkDefense, checkArmor, field, applyElementalPierce);
+		if (!condition && Combat::applyMantraAbsorb(targetPlayer, damage.primary.type, damage.primary.value) && primaryBlockType == BLOCK_NONE) {
+			primaryBlockType = BLOCK_ARMOR;
+		}
 
 		damage.primary.value = -damage.primary.value;
 		InternalGame::sendBlockEffect(primaryBlockType, damage.primary.type, target->getPosition(), attacker);
@@ -8244,14 +8242,12 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 		}
 		damage.secondary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 
-		if (!condition) {
-			Combat::applyMantraAbsorb(targetPlayer, damage.secondary.type, damage.secondary.value);
-			damage.secondary.value = std::max<int32_t>(damage.secondary.value, 0);
-		}
-
 		const bool derivedExtension = damage.extension && damage.origin == ORIGIN_NONE;
 		const bool applyElementalPierce = !derivedExtension && damage.origin != ORIGIN_CONDITION;
 		secondaryBlockType = target->blockHit(attacker, damage.secondary.type, damage.secondary.value, false, false, field, applyElementalPierce);
+		if (!condition && Combat::applyMantraAbsorb(targetPlayer, damage.secondary.type, damage.secondary.value) && secondaryBlockType == BLOCK_NONE) {
+			secondaryBlockType = BLOCK_ARMOR;
+		}
 
 		damage.secondary.value = -damage.secondary.value;
 		InternalGame::sendBlockEffect(secondaryBlockType, damage.secondary.type, target->getPosition(), attacker);
@@ -9596,6 +9592,9 @@ bool Game::combatChangeMana(const std::shared_ptr<Creature> &attacker, const std
 		manaChange = damage.primary.value + damage.secondary.value;
 		auto manaLoss = std::min<int32_t>(target->getMana(), -manaChange);
 		BlockType_t blockType = target->blockHit(attacker, COMBAT_MANADRAIN, manaLoss);
+		if (damage.origin != ORIGIN_CONDITION && Combat::applyMantraAbsorb(targetPlayer, COMBAT_MANADRAIN, manaLoss) && blockType == BLOCK_NONE) {
+			blockType = BLOCK_ARMOR;
+		}
 		if (blockType != BLOCK_NONE) {
 			addMagicEffect(targetPos, CONST_ME_POFF);
 			return false;

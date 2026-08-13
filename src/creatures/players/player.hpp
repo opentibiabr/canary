@@ -915,7 +915,7 @@ public:
 	 * @return Total mantra value from all valid equipment slots.
 	 */
 	int32_t getMantra() const;
-	int32_t getPartyMantra() const;
+	int32_t getEffectiveMantra() const;
 	void updatePartyMantra() const;
 
 	void addPzLockTicks();

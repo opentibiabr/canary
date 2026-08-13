@@ -715,8 +715,7 @@ int32_t Player::getArmor() const {
 int32_t Player::getMantra() const {
 	int32_t mantra = 0;
 
-	// Define which equipment slots contribute to mantra
-	static constexpr std::array<Slots_t, 7> armorSlots = {
+	static constexpr std::array<Slots_t, 7> mantraSlots = {
 		CONST_SLOT_HEAD,
 		CONST_SLOT_NECKLACE,
 		CONST_SLOT_ARMOR,
@@ -726,8 +725,7 @@ int32_t Player::getMantra() const {
 		CONST_SLOT_AMMO
 	};
 
-	// Sum mantra values from equipped items in those slots
-	for (const Slots_t &slot : armorSlots) {
+	for (const Slots_t slot : mantraSlots) {
 		const auto &inventoryItem = inventory[slot];
 		if (inventoryItem) {
 			mantra += inventoryItem->getMantra();
@@ -737,21 +735,10 @@ int32_t Player::getMantra() const {
 	return mantra;
 }
 
-int32_t Player::getPartyMantra() const {
-	int32_t itemMantra = getMantra();
-	if (itemMantra > 0) {
-		return itemMantra;
-	}
-
-	const auto &party = getParty();
-	if (party) {
-		auto buff = getBuff(BUFF_MANTRA);
-		if (buff) {
-			return buff - 100;
-		}
-	}
-
-	return 0;
+int32_t Player::getEffectiveMantra() const {
+	const int32_t equippedMantra = std::max(getMantra(), 0);
+	const int32_t sharedMantra = getParty() ? std::max(getBuff(BUFF_MANTRA) - 100, 0) : 0;
+	return equippedMantra + sharedMantra;
 }
 
 void Player::updatePartyMantra() const {

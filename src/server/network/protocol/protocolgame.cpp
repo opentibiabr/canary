@@ -55,6 +55,7 @@
 #include "server/network/protocol/cyclopedia_consumables.hpp"
 #include "server/network/protocol/cyclopedia_store_summary_payload.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
+#include "server/network/protocol/game_news.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
@@ -7135,14 +7136,12 @@ void ProtocolGame::sendClientCheck() {
 }
 
 void ProtocolGame::sendGameNews() {
-	if (!player || oldProtocol) {
+	if (!player || !hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
 		return;
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0x98);
-	msg.add<uint32_t>(1); // game news category/group id
-	msg.addByte(1); // bool: 0 = open, 1 = highlight
+	GameNewsProtocol::writeCheckLocalNews(msg);
 	writeToOutputBuffer(msg);
 }
 

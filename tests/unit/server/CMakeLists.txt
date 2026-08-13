@@ -8,6 +8,7 @@ target_sources(
             network/protocol/cyclopedia_consumables_test.cpp
             network/protocol/cyclopedia_store_summary_payload_test.cpp
             network/protocol/forge_history_payload_test.cpp
+            network/protocol/game_news_test.cpp
             network/protocol/imbuing_dialog_payload_test.cpp
             network/protocol/inventory_ids_payload_test.cpp
             network/protocol/offence_stats_payload_test.cpp

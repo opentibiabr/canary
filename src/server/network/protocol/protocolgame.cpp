@@ -50,6 +50,7 @@
 #include "server/network/connection/connection.hpp"
 #include "server/network/message/outputmessage.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
+#include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/transport_codec.hpp"
@@ -91,6 +92,58 @@ namespace {
 	constexpr uint64_t FORGE_BASE_DUST_LIMIT = 100;
 	constexpr uint64_t FORGE_DUST_LIMIT_INCREASE = 20;
 	constexpr uint64_t FORGE_MAX_DUST_LIMIT = 4600;
+
+	[[nodiscard]] bool canSerializeImbuement(const Imbuement* imbuement, bool includeBlankScroll) {
+		if (!imbuement) {
+			return false;
+		}
+
+		const uint16_t baseId = imbuement->getBaseID();
+		if (baseId == 0
+		    || baseId > static_cast<uint16_t>(std::numeric_limits<uint8_t>::max()) + 1
+		    || !g_imbuements().getBaseByID(baseId)) {
+			return false;
+		}
+
+		const auto &items = imbuement->getItems();
+		const size_t reservedItems = includeBlankScroll ? 1 : 0;
+		if (items.size() > std::numeric_limits<uint8_t>::max() - reservedItems) {
+			return false;
+		}
+
+		if (includeBlankScroll) {
+			const uint16_t scrollItemId = imbuement->getScrollItemID();
+			if (scrollItemId == 0
+			    || scrollItemId == ITEM_EMPTY_IMBUEMENT_SCROLL
+			    || !Item::items.hasItemType(scrollItemId)
+			    || Item::items[scrollItemId].id == 0) {
+				return false;
+			}
+		}
+
+		return std::ranges::none_of(items, [](const auto &requiredItem) {
+			const auto &[itemId, amount] = requiredItem;
+			return itemId == 0
+				|| itemId == ITEM_EMPTY_IMBUEMENT_SCROLL
+				|| amount == 0
+				|| !Item::items.hasItemType(itemId)
+				|| Item::items[itemId].id == 0;
+		});
+	}
+
+	[[nodiscard]] std::vector<Imbuement*> collectSerializableImbuements(const std::vector<Imbuement*> &imbuements, bool includeBlankScroll) {
+		std::vector<Imbuement*> result;
+		result.reserve(std::min<size_t>(imbuements.size(), std::numeric_limits<uint16_t>::max()));
+		for (Imbuement* imbuement : imbuements) {
+			if (result.size() >= std::numeric_limits<uint16_t>::max()) {
+				break;
+			}
+			if (canSerializeImbuement(imbuement, includeBlankScroll)) {
+				result.emplace_back(imbuement);
+			}
+		}
+		return result;
+	}
 
 	[[nodiscard]] uint8_t getForgeDustLimitUpgradeCount(const std::shared_ptr<Player> &player) {
 		const auto dustLimit = player->getForgeDustLevel();
@@ -10387,6 +10440,10 @@ void ProtocolGame::AddOutfit(NetworkMessage &msg, const Outfit_t &outfit, bool a
 
 void ProtocolGame::addImbuementInfo(NetworkMessage &msg, uint16_t imbuementID, bool isScrollAction /* = false */) const {
 	Imbuement* imbuement = g_imbuements().getImbuement(imbuementID);
+	if (!canSerializeImbuement(imbuement, isScrollAction)) {
+		return;
+	}
+
 	const BaseImbuement* baseImbuement = g_imbuements().getBaseByID(imbuement->getBaseID());
 
 	msg.add<uint32_t>(imbuement->getID());
@@ -10398,17 +10455,19 @@ void ProtocolGame::addImbuementInfo(NetworkMessage &msg, uint16_t imbuementID, b
 	msg.add<uint16_t>(imbuement->getIconID());
 	msg.add<uint32_t>(baseImbuement->duration);
 
-	auto items = imbuement->getItems();
-	if (isScrollAction) {
-		(void)items.emplace_back(std::make_pair(ITEM_EMPTY_IMBUEMENT_SCROLL, 1));
-	}
-	msg.addByte(items.size());
-
+	const auto &items = imbuement->getItems();
+	msg.addByte(static_cast<uint8_t>(items.size() + (isScrollAction ? 1 : 0)));
 	for (const auto &[id, amount] : items) {
 		const ItemType &it = Item::items[id];
 		msg.add<uint16_t>(id);
 		msg.addString(it.name);
 		msg.add<uint16_t>(amount);
+	}
+	if (isScrollAction) {
+		const ItemType &blankScrollType = Item::items[ITEM_EMPTY_IMBUEMENT_SCROLL];
+		msg.add<uint16_t>(ITEM_EMPTY_IMBUEMENT_SCROLL);
+		msg.addString(blankScrollType.name);
+		msg.add<uint16_t>(1);
 	}
 
 	msg.add<uint32_t>(baseImbuement->price);
@@ -10443,8 +10502,8 @@ void ProtocolGame::addTibia1100ImbuementInfo(NetworkMessage &msg, uint16_t imbue
 }
 
 void ProtocolGame::addAvailableImbuementsInfo(NetworkMessage &msg, const std::shared_ptr<Item> &item, phmap::flat_hash_map<uint16_t, uint16_t> &neededItems, bool isScrollAction /* = false */) const {
-	auto imbuements = g_imbuements().getImbuements(player, item, isScrollAction);
-	msg.add<uint16_t>(imbuements.size());
+	const auto imbuements = collectSerializableImbuements(g_imbuements().getImbuements(player, item, isScrollAction), isScrollAction);
+	msg.add<uint16_t>(static_cast<uint16_t>(imbuements.size()));
 	for (const Imbuement* imbuement : imbuements) {
 		addImbuementInfo(msg, imbuement->getID(), isScrollAction);
 
@@ -10494,9 +10553,12 @@ void ProtocolGame::openImbuementWindow(ImbuementAction action, const std::shared
 
 	phmap::flat_hash_map<uint16_t, uint16_t> neededItems;
 
-	msg.addByte(static_cast<uint8_t>(action));
-	const auto emptyImbuementScrolls = player->getItemTypeCount(ITEM_EMPTY_IMBUEMENT_SCROLL) + player->getStashItemCount(ITEM_EMPTY_IMBUEMENT_SCROLL);
-	msg.addByte(emptyImbuementScrolls > 0 ? 0x01 : 0x00);
+	ImbuingDialogPayload::writeHeader(
+		msg,
+		static_cast<uint8_t>(action),
+		player->getItemTypeCount(ITEM_EMPTY_IMBUEMENT_SCROLL) > 0
+			|| player->getStashItemCount(ITEM_EMPTY_IMBUEMENT_SCROLL) > 0
+	);
 	if (action == ImbuementAction::Open) {
 		msg.add<uint16_t>(0);
 	} else if (action == ImbuementAction::PickItem) {
@@ -10511,7 +10573,7 @@ void ProtocolGame::openImbuementWindow(ImbuementAction action, const std::shared
 		// Imbuements applied
 		for (uint8_t slotID = 0; slotID < item->getImbuementSlot(); slotID++) {
 			ImbuementInfo imbuementInfo;
-			if (!item->getImbuementInfo(slotID, &imbuementInfo)) {
+			if (!item->getImbuementInfo(slotID, &imbuementInfo) || !canSerializeImbuement(imbuementInfo.imbuement, false)) {
 				msg.addByte(0x00);
 				continue;
 			}
@@ -10525,9 +10587,55 @@ void ProtocolGame::openImbuementWindow(ImbuementAction action, const std::shared
 		addAvailableImbuementsInfo(msg, item, neededItems);
 
 	} else if (action == ImbuementAction::Scroll) {
-		const auto freeSlots = player->getFreeBackpackSlots();
-		msg.addByte(freeSlots > 0 ? 0x01 : 0x00);
-		msg.addByte(0); // Unknown Byte
+		const auto imbuements = collectSerializableImbuements(g_imbuements().getImbuements(player, nullptr, true), true);
+		const auto canCreateScroll = [this](const Imbuement* imbuement) {
+			const auto &scroll = Item::CreateItem(imbuement->getScrollItemID(), 1);
+			if (!scroll) {
+				return false;
+			}
+
+			if (g_game().internalAddItem(player, scroll, INDEX_WHEREEVER, 0, true) == RETURNVALUE_NOERROR) {
+				return true;
+			}
+
+			std::map<uint16_t, uint32_t> requiredItems;
+			for (const auto &[itemId, amount] : imbuement->getItems()) {
+				auto &requiredAmount = requiredItems[itemId];
+				if (requiredAmount > std::numeric_limits<uint32_t>::max() - amount) {
+					return false;
+				}
+				requiredAmount += amount;
+			}
+			if (requiredItems[ITEM_EMPTY_IMBUEMENT_SCROLL] == std::numeric_limits<uint32_t>::max()) {
+				return false;
+			}
+			requiredItems[ITEM_EMPTY_IMBUEMENT_SCROLL]++;
+
+			bool releasesSlot = false;
+			uint64_t capacityAfterConsumption = player->getFreeCapacity();
+			for (const auto &[itemId, requiredAmount] : requiredItems) {
+				const uint32_t inventoryCount = player->getItemTypeCount(itemId);
+				const uint32_t inventoryToConsume = std::min(inventoryCount, requiredAmount);
+				if (inventoryToConsume == 0) {
+					continue;
+				}
+
+				const ItemType &itemType = Item::items[itemId];
+				const uint64_t releasedCapacity = static_cast<uint64_t>(std::max(itemType.weight, 0)) * inventoryToConsume;
+				if (releasedCapacity > std::numeric_limits<uint64_t>::max() - capacityAfterConsumption) {
+					capacityAfterConsumption = std::numeric_limits<uint64_t>::max();
+				} else {
+					capacityAfterConsumption += releasedCapacity;
+				}
+				if (!itemType.stackable || inventoryToConsume == inventoryCount) {
+					releasesSlot = true;
+				}
+			}
+
+			return releasesSlot
+				&& (player->hasFlag(PlayerFlags_t::HasInfiniteCapacity) || capacityAfterConsumption >= scroll->getWeight());
+		};
+		ImbuingDialogPayload::writeScrollState(msg, std::ranges::any_of(imbuements, canCreateScroll));
 
 		addAvailableImbuementsInfo(msg, nullptr, neededItems, true);
 	}
@@ -11048,11 +11156,22 @@ void ProtocolGame::sendInventoryImbuements(const std::map<Slots_t, std::shared_p
 		return;
 	}
 
+	std::vector<std::pair<Slots_t, std::shared_ptr<Item>>> serializableItems;
+	serializableItems.reserve(std::min<size_t>(items.size(), std::numeric_limits<uint8_t>::max()));
+	for (const auto &[slot, item] : items) {
+		if (serializableItems.size() >= std::numeric_limits<uint8_t>::max()) {
+			break;
+		}
+		if (item) {
+			serializableItems.emplace_back(slot, item);
+		}
+	}
+
 	NetworkMessage msg;
 	msg.addByte(0x5D);
 
-	msg.addByte(static_cast<uint8_t>(items.size()));
-	for (const auto &[slot, item] : items) {
+	msg.addByte(static_cast<uint8_t>(serializableItems.size()));
+	for (const auto &[slot, item] : serializableItems) {
 		msg.addByte(slot);
 		AddItem(msg, item);
 
@@ -11076,6 +11195,11 @@ void ProtocolGame::sendInventoryImbuements(const std::map<Slots_t, std::shared_p
 			}
 
 			const BaseImbuement* baseImbuement = g_imbuements().getBaseByID(imbuement->getBaseID());
+			if (!baseImbuement) {
+				msg.addByte(0x00);
+				continue;
+			}
+
 			msg.addByte(0x01);
 			msg.addString(baseImbuement->name + " " + imbuement->getName());
 			msg.add<uint16_t>(imbuement->getIconID());

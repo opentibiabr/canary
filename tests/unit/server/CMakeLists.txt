@@ -4,6 +4,7 @@ target_sources(
             network/message/networkmessage_test.cpp
             network/protocol/market_payload_test.cpp
             network/protocol/forge_history_payload_test.cpp
+            network/protocol/imbuing_dialog_payload_test.cpp
             network/protocol/inventory_ids_payload_test.cpp
             network/protocol/spell_target_config_payload_test.cpp
             network/protocol/multiprotocol_test.cpp

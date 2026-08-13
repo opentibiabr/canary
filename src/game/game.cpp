@@ -11936,15 +11936,24 @@ void Game::playerRequestInventoryImbuements(uint32_t playerId, bool isTrackerOpe
 			continue;
 		}
 
-		uint8_t imbuementSlot = item->getImbuementSlot();
-		for (uint8_t slot = 0; slot < imbuementSlot; slot++) {
+		bool hasSerializableImbuement = false;
+		const uint8_t imbuementSlots = item->getImbuementSlot();
+		for (uint8_t slot = 0; slot < imbuementSlots; ++slot) {
 			ImbuementInfo imbuementInfo;
-			if (!item->getImbuementInfo(slot, &imbuementInfo)) {
+			if (!item->getImbuementInfo(slot, &imbuementInfo) || !imbuementInfo.imbuement) {
 				continue;
 			}
+			if (!g_imbuements().getBaseByID(imbuementInfo.imbuement->getBaseID())) {
+				continue;
+			}
+
+			hasSerializableImbuement = true;
+			break;
 		}
 
-		itemsWithImbueSlotMap[static_cast<Slots_t>(inventorySlot)] = item;
+		if (hasSerializableImbuement) {
+			itemsWithImbueSlotMap[static_cast<Slots_t>(inventorySlot)] = item;
+		}
 	}
 
 	player->sendInventoryImbuements(itemsWithImbueSlotMap);

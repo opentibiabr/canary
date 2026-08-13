@@ -248,6 +248,7 @@
     <ClInclude Include="..\src\server\network\message\outputmessage.hpp" />
     <ClInclude Include="..\src\server\network\protocol\market_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\forge_history_payload.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\imbuing_dialog_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol_profile.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol_session_hint.hpp" />

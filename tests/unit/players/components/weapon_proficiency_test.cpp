@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include "config/configmanager.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/components/weapon_proficiency_homing.hpp"
 #include "kv/value_wrapper.hpp"
@@ -160,7 +161,81 @@ TEST(WeaponProficiencyTest, GroundCastKeepsNoUnprovenOriginalTarget) {
 	EXPECT_EQ(*originalTargetId, 0);
 }
 
-TEST(WeaponProficiencyTest, ShapingPoolMatchesCurrentClientCatalog) {
+class WeaponProficiencyShapingTest : public ::testing::Test {
+protected:
+	static void SetUpTestSuite() {
+		originalWorkingDirectory = std::filesystem::current_path();
+		std::filesystem::current_path(std::filesystem::path { TESTS_SOURCE_DIR });
+		originalConfigFile = g_configManager().getConfigFileLua();
+		const auto originalConfigPath = std::filesystem::path { originalConfigFile };
+		originalConfigExists = std::filesystem::exists(originalConfigPath.is_absolute() ? originalConfigPath : originalWorkingDirectory / originalConfigPath);
+		(void)g_configManager().setConfigFileLua("config.lua.dist");
+		ASSERT_TRUE(g_configManager().reload());
+		ASSERT_TRUE(WeaponProficiency::loadFromJson());
+	}
+
+	static void TearDownTestSuite() {
+		(void)g_configManager().setConfigFileLua(originalConfigFile);
+		std::filesystem::current_path(originalWorkingDirectory);
+		if (originalConfigExists) {
+			EXPECT_TRUE(g_configManager().reload());
+		}
+	}
+
+	inline static std::filesystem::path originalWorkingDirectory;
+	inline static std::string originalConfigFile;
+	inline static bool originalConfigExists = false;
+};
+
+TEST_F(WeaponProficiencyShapingTest, ConfigurationUsesRealCatalogWithoutDuplicatingWeaponPerks) {
+	const auto itemsPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/items";
+	std::ifstream shapingFile(itemsPath / "weapon_proficiency_shaping.json");
+	std::ifstream proficiencyFile(itemsPath / "proficiencies.json");
+	ASSERT_TRUE(shapingFile.is_open());
+	ASSERT_TRUE(proficiencyFile.is_open());
+
+	nlohmann::json shaping;
+	nlohmann::json proficiencies;
+	ASSERT_NO_THROW(shapingFile >> shaping);
+	ASSERT_NO_THROW(proficiencyFile >> proficiencies);
+
+	EXPECT_EQ(shaping.at("Version"), 1);
+	EXPECT_EQ(shaping.at("Perks").size(), 184);
+	EXPECT_EQ(shaping.at("Rules").at("MaxShapedPerks"), 2);
+	EXPECT_EQ(shaping.at("Rules").at("MaxRank"), 10);
+	EXPECT_FALSE(shaping.at("Rules").contains("MaximizeItemId"));
+
+	std::unordered_map<uint16_t, std::string> bestiaryNames;
+	size_t maximumProficiencyLevel = 0;
+	for (const auto &proficiency : proficiencies) {
+		maximumProficiencyLevel = std::max(maximumProficiencyLevel, proficiency.at("Levels").size());
+		for (const auto &level : proficiency.at("Levels")) {
+			for (const auto &perk : level.at("Perks")) {
+				if (perk.value("Type", -1) != static_cast<int32_t>(WeaponProficiencyBonus_t::WEAPON_PROFICIENCY_BESTIARY)) {
+					continue;
+				}
+				bestiaryNames.emplace(perk.at("BestiaryId").get<uint16_t>(), perk.at("BestiaryName").get<std::string>());
+			}
+		}
+	}
+
+	std::unordered_set<uint16_t> shapedBestiaryIds;
+	for (const auto &perk : shaping.at("Perks")) {
+		EXPECT_FALSE(perk.contains("BestiaryName"));
+		if (perk.contains("BestiaryId")) {
+			const auto bestiaryId = perk.at("BestiaryId").get<uint16_t>();
+			EXPECT_TRUE(bestiaryNames.contains(bestiaryId));
+			shapedBestiaryIds.insert(bestiaryId);
+		}
+	}
+	EXPECT_EQ(shapedBestiaryIds.size(), 21);
+
+	for (const char* profile : { "Crossbow", "Knight", "Standard" }) {
+		EXPECT_GE(shaping.at("ExperienceProfiles").at(profile).size(), maximumProficiencyLevel);
+	}
+}
+
+TEST_F(WeaponProficiencyShapingTest, ShapingPoolMatchesCurrentClientCatalog) {
 	std::vector<uint16_t> allPerkIds;
 	for (uint16_t vocationId = VOCATION_KNIGHT_CIP; vocationId <= VOCATION_MONK_CIP; ++vocationId) {
 		auto perkIds = WeaponProficiency::getShapingPerkPool(vocationId);
@@ -184,7 +259,7 @@ TEST(WeaponProficiencyTest, ShapingPoolMatchesCurrentClientCatalog) {
 	EXPECT_TRUE(WeaponProficiency::getShapingPerkPool(VOCATION_NONE).empty());
 }
 
-TEST(WeaponProficiencyTest, ShapedPerkDefinitionsUseDocumentedRankValues) {
+TEST_F(WeaponProficiencyShapingTest, ShapedPerkDefinitionsUseDocumentedRankValues) {
 	const auto bestiaryRankZero = WeaponProficiency::getShapedPerkDefinition(251, 0, SKILL_DISTANCE);
 	ASSERT_TRUE(bestiaryRankZero.has_value());
 	EXPECT_EQ(bestiaryRankZero->type, WeaponProficiencyBonus_t::WEAPON_PROFICIENCY_BESTIARY);
@@ -209,7 +284,7 @@ TEST(WeaponProficiencyTest, ShapedPerkDefinitionsUseDocumentedRankValues) {
 	EXPECT_FALSE(WeaponProficiency::getShapedPerkDefinition(251, 11, SKILL_FIST).has_value());
 }
 
-TEST(WeaponProficiencyTest, ShapingCostsFollowOfficialProgression) {
+TEST_F(WeaponProficiencyShapingTest, ShapingCostsFollowOfficialProgression) {
 	EXPECT_EQ(WeaponProficiency::getShapingSlotCost(0), 250);
 	EXPECT_EQ(WeaponProficiency::getShapingSlotCost(1), 1000);
 	EXPECT_EQ(WeaponProficiency::getShapingSlotCost(2), 0);

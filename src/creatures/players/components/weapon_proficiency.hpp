@@ -166,7 +166,6 @@ public:
 
 private:
 	static constexpr uint8_t TRACKED_SKILL_COUNT = static_cast<uint8_t>(SKILL_MAGLEVEL) + 1;
-	static constexpr size_t MAX_SHAPED_PERK_SLOTS = 2;
 	void applyCriticalBonus(const ProficiencyPerk &perk);
 	void applySkillPercentageBonus(const ProficiencyPerk &perk);
 
@@ -185,10 +184,6 @@ private:
 	std::unordered_map<uint16_t, WeaponProficiencyData> proficiency;
 
 	static std::unordered_map<uint16_t, Proficiency> proficiencies;
-
-	static std::vector<uint32_t> crossbowExperience;
-	static std::vector<uint32_t> standardExperience;
-	static std::vector<uint32_t> knightExperience;
 
 	std::array<double_t, magic_enum::enum_count<WeaponProficiencyBonus_t>() + 1> m_stats = { 0 };
 

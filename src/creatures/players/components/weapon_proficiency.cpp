@@ -12,9 +12,11 @@
 #include <limits>
 
 #ifndef USE_PRECOMPILED_HEADERS
-	#include <array>
+	#include <fstream>
+	#include <functional>
 	#include <optional>
-	#include <string_view>
+	#include <type_traits>
+	#include <unordered_set>
 	#include <variant>
 #endif
 
@@ -36,6 +38,8 @@
 #include "kv/kv.hpp"
 
 namespace {
+	constexpr uint8_t SHAPING_CONFIG_VERSION = 1;
+
 	enum class WeaponProficiencyAugmentType : uint8_t {
 		DAMAGE = 2,
 		HEAL = 3,
@@ -54,60 +58,337 @@ namespace {
 	constexpr int32_t MIN_TRACKED_SKILL = static_cast<int32_t>(SKILL_FIRST);
 	constexpr int32_t MAX_TRACKED_SKILL = static_cast<int32_t>(SKILL_MAGLEVEL);
 	constexpr size_t MASTERY_EXPERIENCE_OFFSET = 2;
-	constexpr uint8_t MAX_SHAPED_PERK_RANK = 10;
-	constexpr uint16_t RESHAPE_DUST_COST = 250;
-	constexpr uint8_t RESHAPE_OFFER_COUNT = 3;
-	// CipSoft only documents this as a "small chance"; keep the server policy explicit until exact odds are published.
-	constexpr uint8_t HIGHER_INITIAL_RANK_CHANCE_PERCENT = 5;
 
-	constexpr std::array<uint16_t, 34> COMMON_SHAPING_PERK_IDS = {
-		251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261,
-		262, 263, 264, 265, 266, 267, 268, 269, 270, 271,
-		281, 282, 283, 284, 285, 286, 287,
-		291, 292, 293,
-		321, 322, 323,
+	struct WeaponProficiencyShapingSlot {
+		uint16_t dustCost = 0;
+		uint8_t minimumUnlockedLevels = 0;
+		bool requiresMastery = false;
 	};
 
-	constexpr std::array<std::string_view, 21> BESTIARY_SHAPING_NAMES = {
-		"Amphibic", "Aquatic", "Bird", "Construct", "Demon", "Dragon", "Elemental",
-		"Fey", "Giant", "Human", "Humanoid", "Lycanthrope", "Magical", "Mammal",
-		"Plant", "Reptile", "Slime", "Undead", "Vermin", "Extra Dimensional", "Inkborn",
+	struct WeaponProficiencyShapingPerk {
+		WeaponProficiencyBonus_t type = WeaponProficiencyBonus_t::ATTACK_DAMAGE;
+		double_t minimumValue = 0.0;
+		double_t maximumValue = 0.0;
+		uint8_t augmentType = 0;
+		uint16_t spellId = 0;
+		uint16_t bestiaryId = 0;
+		std::string bestiaryName;
+		bool useHighestCombatSkill = false;
 	};
 
-	constexpr std::array<std::array<uint16_t, 6>, 5> VOCATION_SHAPING_SPELL_IDS = { {
-		{ 80, 105, 106, 59, 316, 261 },
-		{ 124, 302, 303, 258, 57, 122 },
-		{ 13, 24, 240, 260, 310, 23 },
-		{ 43, 120, 263, 262, 317, 318 },
-		{ 289, 288, 294, 287, 301, 290 },
-	} };
+	struct WeaponProficiencyShapingConfig {
+		uint8_t maximumPerks = 0;
+		uint8_t maximumRank = 0;
+		uint16_t reshapeDustCost = 0;
+		uint8_t reshapeOfferCount = 0;
+		uint8_t higherInitialRankChancePercent = 0;
+		std::vector<uint16_t> refineDustCosts;
+		std::vector<uint32_t> crossbowExperience;
+		std::vector<uint32_t> knightExperience;
+		std::vector<uint32_t> standardExperience;
+		std::vector<WeaponProficiencyShapingSlot> slots;
+		std::unordered_map<uint16_t, WeaponProficiencyShapingPerk> perks;
+		std::unordered_map<uint16_t, std::vector<uint16_t>> perkPools;
+	};
 
-	[[nodiscard]] double_t interpolateShapedPerkValue(double_t minimum, double_t maximum, uint8_t rank) {
-		return minimum + (maximum - minimum) * static_cast<double_t>(rank) / MAX_SHAPED_PERK_RANK;
-	}
+	WeaponProficiencyShapingConfig shapingConfig;
 
-	[[nodiscard]] std::optional<std::pair<size_t, uint8_t>> getVocationAugmentCoordinates(uint16_t perkId) {
-		for (size_t vocationIndex = 0; vocationIndex < VOCATION_SHAPING_SPELL_IDS.size(); ++vocationIndex) {
-			const auto baseId = static_cast<uint16_t>(1 + vocationIndex * 50);
-			if (perkId < baseId || perkId > baseId + 45) {
-				continue;
+	template <typename T>
+	[[nodiscard]] T readUnsignedJsonValue(const nlohmann::json &value) {
+		static_assert(std::is_unsigned_v<T>);
+
+		uint64_t rawValue = 0;
+		if (value.is_number_unsigned()) {
+			rawValue = value.get<uint64_t>();
+		} else if (value.is_number_integer()) {
+			const auto signedValue = value.get<int64_t>();
+			if (signedValue < 0) {
+				throw std::out_of_range("negative value for unsigned shaping field");
 			}
-
-			const auto localId = static_cast<uint16_t>(perkId - baseId);
-			const auto spellIndex = static_cast<uint8_t>(localId % 10);
-			const auto augmentGroup = static_cast<uint8_t>(localId / 10);
-			if (spellIndex >= VOCATION_SHAPING_SPELL_IDS[vocationIndex].size() || augmentGroup > 4) {
-				return std::nullopt;
-			}
-
-			return std::make_pair(vocationIndex, static_cast<uint8_t>(augmentGroup * 10 + spellIndex));
+			rawValue = static_cast<uint64_t>(signedValue);
+		} else {
+			throw std::invalid_argument("non-integer value for unsigned shaping field");
 		}
 
-		return std::nullopt;
+		if (rawValue > std::numeric_limits<T>::max()) {
+			throw std::out_of_range("shaping field exceeds its unsigned range");
+		}
+		return static_cast<T>(rawValue);
+	}
+
+	template <typename T>
+	[[nodiscard]] T readUnsignedJsonField(const nlohmann::json &object, const char* key) {
+		return readUnsignedJsonValue<T>(object.at(key));
+	}
+
+	template <typename T>
+	[[nodiscard]] std::vector<T> readUnsignedJsonArray(const nlohmann::json &array) {
+		if (!array.is_array()) {
+			throw std::invalid_argument("unsigned shaping collection must be an array");
+		}
+
+		std::vector<T> values;
+		values.reserve(array.size());
+		for (const auto &value : array) {
+			values.push_back(readUnsignedJsonValue<T>(value));
+		}
+		return values;
+	}
+
+	[[nodiscard]] bool isStrictlyIncreasing(const std::vector<uint32_t> &values) {
+		return !values.empty() && std::ranges::adjacent_find(values, std::greater_equal<uint32_t> {}) == values.end();
+	}
+
+	[[nodiscard]] bool isSupportedShapingPerkType(WeaponProficiencyBonus_t type) {
+		using enum WeaponProficiencyBonus_t;
+		switch (type) {
+			case SPELL_AUGMENT:
+			case WEAPON_PROFICIENCY_BESTIARY:
+			case RUNE_CRITICAL_HIT_CHANCE:
+			case AUTO_ATTACK_CRITICAL_HIT_CHANCE:
+			case RUNE_CRITICAL_EXTRA_DAMAGE:
+			case AUTO_ATTACK_CRITICAL_EXTRA_DAMAGE:
+			case LIFE_GAIN_ON_HIT:
+			case MANA_GAIN_ON_KILL:
+			case LIFE_GAIN_ON_KILL:
+			case SKILL_PERCENTAGE_AUTO_ATTACK:
+			case SKILL_PERCENTAGE_SPELL_DAMAGE:
+			case SKILL_PERCENTAGE_SPELL_HEALING:
+			case ALPHA_STRIKE_EXTRA_DAMAGE:
+			case OMEGA_STRIKE_EXTRA_DAMAGE:
+			case ARMOR_PENETRATION:
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	[[nodiscard]] bool isSupportedShapingAugment(uint8_t augmentType) {
+		switch (static_cast<WeaponProficiencyAugmentType>(augmentType)) {
+			case WeaponProficiencyAugmentType::DAMAGE:
+			case WeaponProficiencyAugmentType::LIFE_LEECH:
+			case WeaponProficiencyAugmentType::MANA_LEECH:
+			case WeaponProficiencyAugmentType::CRITICAL_DAMAGE:
+			case WeaponProficiencyAugmentType::CRITICAL_CHANCE:
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	[[nodiscard]] bool isSkillPercentageShapingPerk(WeaponProficiencyBonus_t type) {
+		using enum WeaponProficiencyBonus_t;
+		return type == SKILL_PERCENTAGE_AUTO_ATTACK
+			|| type == SKILL_PERCENTAGE_SPELL_DAMAGE
+			|| type == SKILL_PERCENTAGE_SPELL_HEALING;
+	}
+
+	[[nodiscard]] bool isSupportedShapingVocation(uint16_t vocationId) {
+		return vocationId >= VOCATION_KNIGHT_CIP && vocationId <= VOCATION_MONK_CIP;
+	}
+
+	[[nodiscard]] bool collectShapingCatalogContext(
+		const nlohmann::json &proficienciesJson,
+		std::unordered_map<uint16_t, std::string> &bestiaryNames,
+		size_t &maximumProficiencyLevel
+	) {
+		using enum WeaponProficiencyBonus_t;
+		if (!proficienciesJson.is_array() || proficienciesJson.empty()) {
+			g_logger().error("[Weapon Proficiency Shaping] The proficiency catalog must be a non-empty array.");
+			return false;
+		}
+
+		for (const auto &proficiencyJson : proficienciesJson) {
+			const auto &levels = proficiencyJson.at("Levels");
+			if (!levels.is_array() || levels.empty() || levels.size() > std::numeric_limits<uint8_t>::max()) {
+				g_logger().error("[Weapon Proficiency Shaping] A proficiency has an invalid level list.");
+				return false;
+			}
+			maximumProficiencyLevel = std::max(maximumProficiencyLevel, levels.size());
+
+			for (const auto &levelJson : levels) {
+				for (const auto &perkJson : levelJson.at("Perks")) {
+					if (readUnsignedJsonField<uint16_t>(perkJson, "Type") != static_cast<uint16_t>(WEAPON_PROFICIENCY_BESTIARY)) {
+						continue;
+					}
+
+					const auto bestiaryId = readUnsignedJsonField<uint16_t>(perkJson, "BestiaryId");
+					const auto bestiaryName = perkJson.at("BestiaryName").get<std::string>();
+					if (bestiaryId == 0 || bestiaryName.empty()) {
+						g_logger().error("[Weapon Proficiency Shaping] Invalid bestiary metadata in the proficiency catalog.");
+						return false;
+					}
+
+					const auto [it, inserted] = bestiaryNames.emplace(bestiaryId, bestiaryName);
+					if (!inserted && it->second != bestiaryName) {
+						g_logger().error("[Weapon Proficiency Shaping] Conflicting names for bestiary ID {}.", bestiaryId);
+						return false;
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	[[nodiscard]] bool parseShapingConfig(
+		const std::string &file,
+		const std::unordered_map<uint16_t, std::string> &bestiaryNames,
+		size_t maximumProficiencyLevel,
+		WeaponProficiencyShapingConfig &config
+	) {
+		std::ifstream input(file);
+		if (!input.is_open()) {
+			g_logger().error("[Weapon Proficiency Shaping] Unable to open '{}'.", file);
+			return false;
+		}
+
+		try {
+			nlohmann::json document;
+			input >> document;
+			if (!document.is_object() || readUnsignedJsonField<uint8_t>(document, "Version") != SHAPING_CONFIG_VERSION) {
+				g_logger().error("[Weapon Proficiency Shaping] Unsupported config version in '{}'.", file);
+				return false;
+			}
+
+			WeaponProficiencyShapingConfig parsed;
+			const auto &rules = document.at("Rules");
+			parsed.maximumPerks = readUnsignedJsonField<uint8_t>(rules, "MaxShapedPerks");
+			parsed.maximumRank = readUnsignedJsonField<uint8_t>(rules, "MaxRank");
+			parsed.reshapeDustCost = readUnsignedJsonField<uint16_t>(rules, "ReshapeDustCost");
+			parsed.reshapeOfferCount = readUnsignedJsonField<uint8_t>(rules, "ReshapeOfferCount");
+			parsed.higherInitialRankChancePercent = readUnsignedJsonField<uint8_t>(rules, "HigherInitialRankChancePercent");
+			parsed.refineDustCosts = readUnsignedJsonArray<uint16_t>(rules.at("RefineDustCosts"));
+			if (parsed.maximumPerks == 0 || parsed.maximumRank == 0 || parsed.reshapeDustCost == 0
+			    || parsed.reshapeOfferCount == 0 || parsed.higherInitialRankChancePercent > 100
+			    || parsed.refineDustCosts.size() != parsed.maximumRank
+			    || std::ranges::find(parsed.refineDustCosts, 0) != parsed.refineDustCosts.end()) {
+				g_logger().error("[Weapon Proficiency Shaping] Invalid shaping rules in '{}'.", file);
+				return false;
+			}
+
+			const auto &slots = rules.at("Slots");
+			if (!slots.is_array() || slots.size() != parsed.maximumPerks) {
+				g_logger().error("[Weapon Proficiency Shaping] Slots must match MaxShapedPerks in '{}'.", file);
+				return false;
+			}
+			parsed.slots.resize(parsed.maximumPerks);
+			std::vector<bool> configuredSlots(parsed.maximumPerks, false);
+			for (const auto &slotJson : slots) {
+				const auto number = readUnsignedJsonField<uint8_t>(slotJson, "Number");
+				if (number == 0 || number > parsed.maximumPerks || configuredSlots[number - 1]) {
+					g_logger().error("[Weapon Proficiency Shaping] Invalid or duplicate slot number {} in '{}'.", number, file);
+					return false;
+				}
+
+				auto &slot = parsed.slots[number - 1];
+				slot.dustCost = readUnsignedJsonField<uint16_t>(slotJson, "DustCost");
+				slot.minimumUnlockedLevels = readUnsignedJsonField<uint8_t>(slotJson, "RequiredUnlockedLevels");
+				slot.requiresMastery = slotJson.at("RequiresMastery").get<bool>();
+				if (slot.dustCost == 0 || slot.minimumUnlockedLevels > maximumProficiencyLevel) {
+					g_logger().error("[Weapon Proficiency Shaping] Invalid requirements for slot {} in '{}'.", number, file);
+					return false;
+				}
+				configuredSlots[number - 1] = true;
+			}
+			if (std::ranges::find(configuredSlots, false) != configuredSlots.end()) {
+				g_logger().error("[Weapon Proficiency Shaping] Slots must be contiguous in '{}'.", file);
+				return false;
+			}
+
+			const auto &profiles = document.at("ExperienceProfiles");
+			parsed.crossbowExperience = readUnsignedJsonArray<uint32_t>(profiles.at("Crossbow"));
+			parsed.knightExperience = readUnsignedJsonArray<uint32_t>(profiles.at("Knight"));
+			parsed.standardExperience = readUnsignedJsonArray<uint32_t>(profiles.at("Standard"));
+			if (!isStrictlyIncreasing(parsed.crossbowExperience)
+			    || !isStrictlyIncreasing(parsed.knightExperience)
+			    || !isStrictlyIncreasing(parsed.standardExperience)
+			    || parsed.crossbowExperience.size() < maximumProficiencyLevel
+			    || parsed.knightExperience.size() < maximumProficiencyLevel
+			    || parsed.standardExperience.size() < maximumProficiencyLevel) {
+				g_logger().error("[Weapon Proficiency Shaping] Experience profiles must be strictly increasing and cover every proficiency level in '{}'.", file);
+				return false;
+			}
+
+			const auto &perks = document.at("Perks");
+			if (!perks.is_array() || perks.empty()) {
+				g_logger().error("[Weapon Proficiency Shaping] Perks must be a non-empty array in '{}'.", file);
+				return false;
+			}
+			for (const auto &perkJson : perks) {
+				const auto id = readUnsignedJsonField<uint16_t>(perkJson, "Id");
+				const auto rawType = readUnsignedJsonField<uint16_t>(perkJson, "Type");
+				const auto type = static_cast<WeaponProficiencyBonus_t>(rawType);
+				WeaponProficiencyShapingPerk perk;
+				perk.type = type;
+				perk.minimumValue = perkJson.at("MinimumValue").get<double_t>();
+				perk.maximumValue = perkJson.at("MaximumValue").get<double_t>();
+				perk.augmentType = perkJson.contains("AugmentType") ? readUnsignedJsonField<uint8_t>(perkJson, "AugmentType") : 0;
+				perk.spellId = perkJson.contains("SpellId") ? readUnsignedJsonField<uint16_t>(perkJson, "SpellId") : 0;
+				perk.bestiaryId = perkJson.contains("BestiaryId") ? readUnsignedJsonField<uint16_t>(perkJson, "BestiaryId") : 0;
+				const auto skillSource = perkJson.value("SkillSource", std::string {});
+				perk.useHighestCombatSkill = skillSource == "HighestCombat";
+				if (perk.bestiaryId != 0) {
+					const auto bestiaryIt = bestiaryNames.find(perk.bestiaryId);
+					if (bestiaryIt != bestiaryNames.end()) {
+						perk.bestiaryName = bestiaryIt->second;
+					}
+				}
+
+				const bool augment = type == WeaponProficiencyBonus_t::SPELL_AUGMENT;
+				const bool bestiary = type == WeaponProficiencyBonus_t::WEAPON_PROFICIENCY_BESTIARY;
+				const bool skillPercentage = isSkillPercentageShapingPerk(type);
+				if (id == 0 || rawType > static_cast<uint16_t>(WeaponProficiencyBonus_t::HOMING_MISSILE)
+				    || !isSupportedShapingPerkType(type)
+				    || !std::isfinite(perk.minimumValue) || !std::isfinite(perk.maximumValue)
+				    || perk.maximumValue < perk.minimumValue
+				    || (augment && (!isSupportedShapingAugment(perk.augmentType) || perk.spellId == 0))
+				    || (!augment && (perk.augmentType != 0 || perk.spellId != 0))
+				    || (bestiary && (perk.bestiaryId == 0 || perk.bestiaryName.empty()))
+				    || (!bestiary && perk.bestiaryId != 0)
+				    || perkJson.contains("SkillId")
+				    || skillPercentage != perk.useHighestCombatSkill
+				    || (!skillSource.empty() && !perk.useHighestCombatSkill)) {
+					g_logger().error("[Weapon Proficiency Shaping] Invalid definition for perk ID {} in '{}'.", id, file);
+					return false;
+				}
+				if (!parsed.perks.emplace(id, std::move(perk)).second) {
+					g_logger().error("[Weapon Proficiency Shaping] Duplicate perk ID {} in '{}'.", id, file);
+					return false;
+				}
+
+				const auto &vocationsJson = perkJson.at("Vocations");
+				if (!vocationsJson.is_array() || vocationsJson.empty()) {
+					g_logger().error("[Weapon Proficiency Shaping] Perk ID {} has no vocation in '{}'.", id, file);
+					return false;
+				}
+				std::unordered_set<uint16_t> uniqueVocations;
+				for (const auto vocationId : readUnsignedJsonArray<uint16_t>(vocationsJson)) {
+					if (!isSupportedShapingVocation(vocationId) || !uniqueVocations.insert(vocationId).second) {
+						g_logger().error("[Weapon Proficiency Shaping] Invalid or duplicate vocation {} for perk ID {} in '{}'.", vocationId, id, file);
+						return false;
+					}
+					parsed.perkPools[vocationId].push_back(id);
+				}
+			}
+
+			for (uint16_t vocationId = VOCATION_KNIGHT_CIP; vocationId <= VOCATION_MONK_CIP; ++vocationId) {
+				const auto poolIt = parsed.perkPools.find(vocationId);
+				if (poolIt == parsed.perkPools.end() || poolIt->second.size() <= parsed.reshapeOfferCount) {
+					g_logger().error("[Weapon Proficiency Shaping] Vocation {} has too few perks for reshape offers in '{}'.", vocationId, file);
+					return false;
+				}
+			}
+
+			config = std::move(parsed);
+			return true;
+		} catch (const std::exception &exception) {
+			g_logger().error("[Weapon Proficiency Shaping] Failed to parse '{}': {}", file, exception.what());
+			return false;
+		}
 	}
 
 	[[nodiscard]] uint8_t rollReshapeInitialRank() {
-		return uniform_random(1, 100) <= HIGHER_INITIAL_RANK_CHANCE_PERCENT ? 1 : 0;
+		return uniform_random(1, 100) <= shapingConfig.higherInitialRankChancePercent ? 1 : 0;
 	}
 
 	// The 15.30 client asset still carries the pre-adjustment values for these server-side vocation changes.
@@ -166,42 +447,6 @@ namespace {
 
 std::unordered_map<uint16_t, Proficiency> WeaponProficiency::proficiencies;
 
-std::vector<uint32_t> WeaponProficiency::crossbowExperience = {
-	600,
-	8000,
-	30000,
-	150000,
-	650000,
-	2500000,
-	10000000,
-	20000000,
-	30000000
-};
-
-std::vector<uint32_t> WeaponProficiency::knightExperience = {
-	1250,
-	20000,
-	80000,
-	300000,
-	1500000,
-	6000000,
-	20000000,
-	40000000,
-	60000000
-};
-
-std::vector<uint32_t> WeaponProficiency::standardExperience = {
-	1750,
-	25000,
-	100000,
-	400000,
-	2000000,
-	8000000,
-	30000000,
-	60000000,
-	90000000
-};
-
 WeaponProficiency::WeaponProficiency(Player &player) :
 	m_player(player) { }
 
@@ -210,143 +455,40 @@ bool WeaponProficiency::isValidWeaponId(uint16_t weaponId) const {
 }
 
 std::vector<uint16_t> WeaponProficiency::getShapingPerkPool(uint16_t vocationId) {
-	if (vocationId < VOCATION_KNIGHT_CIP || vocationId > VOCATION_MONK_CIP) {
-		return {};
-	}
-
-	std::vector<uint16_t> perkIds;
-	perkIds.reserve(64);
-	const auto vocationBaseId = static_cast<uint16_t>(1 + (vocationId - VOCATION_KNIGHT_CIP) * 50);
-	for (uint16_t augmentGroup = 0; augmentGroup < 5; ++augmentGroup) {
-		for (uint16_t spellIndex = 0; spellIndex < 6; ++spellIndex) {
-			perkIds.push_back(static_cast<uint16_t>(vocationBaseId + augmentGroup * 10 + spellIndex));
-		}
-	}
-	perkIds.insert(perkIds.end(), COMMON_SHAPING_PERK_IDS.begin(), COMMON_SHAPING_PERK_IDS.end());
-	return perkIds;
+	const auto poolIt = shapingConfig.perkPools.find(vocationId);
+	return poolIt != shapingConfig.perkPools.end() ? poolIt->second : std::vector<uint16_t> {};
 }
 
 std::optional<ProficiencyPerk> WeaponProficiency::getShapedPerkDefinition(uint16_t perkId, uint8_t rank, skills_t highestCombatSkill) {
-	using enum WeaponProficiencyBonus_t;
-
-	if (rank > MAX_SHAPED_PERK_RANK) {
+	if (shapingConfig.maximumRank == 0 || rank > shapingConfig.maximumRank) {
 		return std::nullopt;
 	}
 
+	const auto definitionIt = shapingConfig.perks.find(perkId);
+	if (definitionIt == shapingConfig.perks.end()) {
+		return std::nullopt;
+	}
+
+	const auto &definition = definitionIt->second;
 	ProficiencyPerk perk;
-	const auto setValue = [&perk, rank](WeaponProficiencyBonus_t type, double_t minimum, double_t maximum) {
-		perk.type = type;
-		perk.value = interpolateShapedPerkValue(minimum, maximum, rank);
-	};
-
-	if (perkId >= 251 && perkId <= 271) {
-		const auto bestiaryIndex = static_cast<size_t>(perkId - 251);
-		setValue(WEAPON_PROFICIENCY_BESTIARY, 0.005, 0.025);
-		perk.bestiaryId = static_cast<uint16_t>(bestiaryIndex + 1);
-		perk.bestiaryName = BESTIARY_SHAPING_NAMES[bestiaryIndex];
-		return perk;
-	}
-
-	switch (perkId) {
-		case 281:
-			setValue(RUNE_CRITICAL_HIT_CHANCE, 0.005, 0.015);
-			return perk;
-		case 282:
-			setValue(AUTO_ATTACK_CRITICAL_HIT_CHANCE, 0.005, 0.025);
-			return perk;
-		case 283:
-			setValue(RUNE_CRITICAL_EXTRA_DAMAGE, 0.02, 0.15);
-			return perk;
-		case 284:
-			setValue(AUTO_ATTACK_CRITICAL_EXTRA_DAMAGE, 0.03, 0.20);
-			return perk;
-		case 285:
-			setValue(LIFE_GAIN_ON_HIT, 2.0, 12.0);
-			return perk;
-		case 286:
-			setValue(MANA_GAIN_ON_KILL, 4.0, 24.0);
-			return perk;
-		case 287:
-			setValue(LIFE_GAIN_ON_KILL, 10.0, 50.0);
-			return perk;
-		case 291:
-			setValue(SKILL_PERCENTAGE_AUTO_ATTACK, 0.02, 0.10);
-			perk.skillId = highestCombatSkill;
-			return perk;
-		case 292:
-			setValue(SKILL_PERCENTAGE_SPELL_DAMAGE, 0.01, 0.08);
-			perk.skillId = highestCombatSkill;
-			return perk;
-		case 293:
-			setValue(SKILL_PERCENTAGE_SPELL_HEALING, 0.02, 0.10);
-			perk.skillId = highestCombatSkill;
-			return perk;
-		case 321:
-			setValue(ALPHA_STRIKE_EXTRA_DAMAGE, 0.02, 0.10);
-			return perk;
-		case 322:
-			setValue(OMEGA_STRIKE_EXTRA_DAMAGE, 0.005, 0.025);
-			return perk;
-		case 323:
-			setValue(ARMOR_PENETRATION, 0.04, 0.10);
-			return perk;
-		default:
-			break;
-	}
-
-	const auto augmentCoordinates = getVocationAugmentCoordinates(perkId);
-	if (!augmentCoordinates) {
-		return std::nullopt;
-	}
-
-	const auto [vocationIndex, encodedAugment] = *augmentCoordinates;
-	const auto augmentGroup = static_cast<uint8_t>(encodedAugment / 10);
-	const auto spellIndex = static_cast<uint8_t>(encodedAugment % 10);
-	perk.type = SPELL_AUGMENT;
-	perk.spellId = VOCATION_SHAPING_SPELL_IDS[vocationIndex][spellIndex];
-	switch (augmentGroup) {
-		case 0:
-			perk.augmentType = static_cast<uint8_t>(WeaponProficiencyAugmentType::CRITICAL_CHANCE);
-			perk.value = interpolateShapedPerkValue(0.01, 0.03, rank);
-			break;
-		case 1:
-			perk.augmentType = static_cast<uint8_t>(WeaponProficiencyAugmentType::CRITICAL_DAMAGE);
-			perk.value = interpolateShapedPerkValue(0.05, 0.20, rank);
-			break;
-		case 2:
-			perk.augmentType = static_cast<uint8_t>(WeaponProficiencyAugmentType::DAMAGE);
-			perk.value = interpolateShapedPerkValue(0.01, 0.03, rank);
-			break;
-		case 3:
-			perk.augmentType = static_cast<uint8_t>(WeaponProficiencyAugmentType::MANA_LEECH);
-			perk.value = interpolateShapedPerkValue(0.01, 0.06, rank);
-			break;
-		case 4:
-			perk.augmentType = static_cast<uint8_t>(WeaponProficiencyAugmentType::LIFE_LEECH);
-			perk.value = interpolateShapedPerkValue(0.01, 0.12, rank);
-			break;
-		default:
-			return std::nullopt;
-	}
+	perk.type = definition.type;
+	perk.value = definition.minimumValue
+		+ (definition.maximumValue - definition.minimumValue) * static_cast<double_t>(rank) / shapingConfig.maximumRank;
+	perk.skillId = definition.useHighestCombatSkill ? highestCombatSkill : SKILL_NONE;
+	perk.augmentType = definition.augmentType;
+	perk.spellId = definition.spellId;
+	perk.bestiaryId = definition.bestiaryId;
+	perk.bestiaryName = definition.bestiaryName;
 
 	return perk;
 }
 
 uint16_t WeaponProficiency::getShapingSlotCost(size_t currentShapedPerks) {
-	if (currentShapedPerks == 0) {
-		return 250;
-	}
-	if (currentShapedPerks == 1) {
-		return 1000;
-	}
-	return 0;
+	return currentShapedPerks < shapingConfig.slots.size() ? shapingConfig.slots[currentShapedPerks].dustCost : 0;
 }
 
 uint16_t WeaponProficiency::getShapingRefineCost(uint8_t currentRank) {
-	if (currentRank >= MAX_SHAPED_PERK_RANK) {
-		return 0;
-	}
-	return static_cast<uint16_t>(125 + 75 * currentRank);
+	return currentRank < shapingConfig.refineDustCosts.size() ? shapingConfig.refineDustCosts[currentRank] : 0;
 }
 
 static void registerPerks(const nlohmann::json &perksJson, ProficiencyLevel &proficiencyLevel) {
@@ -446,12 +588,8 @@ static void registerLevels(const nlohmann::json &levelsJson, Proficiency &profic
 bool WeaponProficiency::loadFromJson(bool reload /* = false */) {
 	g_logger().info("{}oading weapon proficiencies...", reload ? "Rel" : "L");
 
-	if (reload) {
-		proficiencies.clear();
-	}
-
-	auto coreFolder = g_configManager().getString(CORE_DIRECTORY);
-	auto folder = fmt::format("{}/items/proficiencies.json", coreFolder);
+	const auto coreFolder = g_configManager().getString(CORE_DIRECTORY);
+	const auto folder = fmt::format("{}/items/proficiencies.json", coreFolder);
 	std::ifstream file(folder);
 	if (!file.is_open()) {
 		throw FailedToInitializeCanary(fmt::format("{} - Unable to open file '{}'", __FUNCTION__, folder));
@@ -465,19 +603,46 @@ bool WeaponProficiency::loadFromJson(bool reload /* = false */) {
 	}
 
 	try {
+		if (!proficienciesJson.is_array() || proficienciesJson.empty()) {
+			throw FailedToInitializeCanary(fmt::format("{} - Root must be a non-empty array in file '{}'", __FUNCTION__, folder));
+		}
+
+		std::unordered_map<uint16_t, std::string> bestiaryNames;
+		size_t maximumProficiencyLevel = 0;
+		if (!collectShapingCatalogContext(proficienciesJson, bestiaryNames, maximumProficiencyLevel)) {
+			throw FailedToInitializeCanary(fmt::format("{} - Invalid shaping metadata in file '{}'", __FUNCTION__, folder));
+		}
+
+		WeaponProficiencyShapingConfig parsedShapingConfig;
+		const auto shapingFile = fmt::format("{}/items/weapon_proficiency_shaping.json", coreFolder);
+		if (!parseShapingConfig(shapingFile, bestiaryNames, maximumProficiencyLevel, parsedShapingConfig)) {
+			throw FailedToInitializeCanary(fmt::format("{} - Invalid weapon proficiency shaping config '{}'", __FUNCTION__, shapingFile));
+		}
+
+		std::unordered_map<uint16_t, Proficiency> parsedProficiencies;
 		for (const auto &proficiencyJson : proficienciesJson) {
 			Proficiency proficiency;
 			proficiency.id = proficiencyJson["ProficiencyId"].get<uint16_t>();
 
 			registerLevels(proficiencyJson["Levels"], proficiency);
 
-			proficiencies[proficiency.id] = std::move(proficiency);
+			if (proficiency.id == 0 || !parsedProficiencies.emplace(proficiency.id, std::move(proficiency)).second) {
+				throw FailedToInitializeCanary(fmt::format("{} - Invalid or duplicate proficiency ID in file '{}'", __FUNCTION__, folder));
+			}
 		}
-	} catch (const nlohmann::json::exception &e) {
+
+		proficiencies = std::move(parsedProficiencies);
+		shapingConfig = std::move(parsedShapingConfig);
+	} catch (const FailedToInitializeCanary &) {
+		throw;
+	} catch (const std::exception &e) {
 		throw FailedToInitializeCanary(fmt::format("{} - JSON exception in file '{}': {}", __FUNCTION__, folder, e.what()));
 	}
 
-	g_logger().info("Weapon proficiencies loaded!");
+	g_logger().info(
+		"Weapon proficiencies loaded with {} shaping perks for {} vocations!",
+		shapingConfig.perks.size(), shapingConfig.perkPools.size()
+	);
 
 	return true;
 }
@@ -616,9 +781,10 @@ std::vector<ShapedProficiencyPerk> WeaponProficiency::deserializeShapedPerks(con
 	}
 
 	std::vector<ShapedProficiencyPerk> shapedPerks;
-	shapedPerks.reserve(std::min(array.size(), MAX_SHAPED_PERK_SLOTS));
+	const auto maximumPerks = static_cast<size_t>(shapingConfig.maximumPerks);
+	shapedPerks.reserve(std::min(array.size(), maximumPerks));
 	for (const auto &item : array) {
-		if (shapedPerks.size() >= MAX_SHAPED_PERK_SLOTS) {
+		if (shapedPerks.size() >= maximumPerks) {
 			break;
 		}
 
@@ -749,9 +915,10 @@ ValueWrapper WeaponProficiency::serializeShapedPerk(const ShapedProficiencyPerk 
 
 std::vector<ValueWrapper> WeaponProficiency::serializeShapedPerks(const std::vector<ShapedProficiencyPerk> &perks) const {
 	std::vector<ValueWrapper> arrayWrapper;
-	arrayWrapper.reserve(std::min(perks.size(), MAX_SHAPED_PERK_SLOTS));
+	const auto maximumPerks = static_cast<size_t>(shapingConfig.maximumPerks);
+	arrayWrapper.reserve(std::min(perks.size(), maximumPerks));
 	for (const auto &perk : perks) {
-		if (arrayWrapper.size() >= MAX_SHAPED_PERK_SLOTS) {
+		if (arrayWrapper.size() >= maximumPerks) {
 			break;
 		}
 
@@ -1010,13 +1177,12 @@ WeaponProficiencyShapingResult WeaponProficiency::shapePerk(uint8_t level, uint8
 	}
 
 	const auto shapedPerkCount = playerProficiencyIt->second.shapedPerks.size();
-	if (shapedPerkCount >= MAX_SHAPED_PERK_SLOTS) {
+	if (shapedPerkCount >= shapingConfig.maximumPerks || shapedPerkCount >= shapingConfig.slots.size()) {
 		return MaximumSlotsReached;
 	}
-	if (shapedPerkCount == 0 && getUnlockedLevelCount(weaponId) < 3) {
-		return RequirementNotMet;
-	}
-	if (shapedPerkCount == 1 && !playerProficiencyIt->second.mastered) {
+	const auto &slot = shapingConfig.slots[shapedPerkCount];
+	if (getUnlockedLevelCount(weaponId) < slot.minimumUnlockedLevels
+	    || (slot.requiresMastery && !playerProficiencyIt->second.mastered)) {
 		return RequirementNotMet;
 	}
 
@@ -1096,14 +1262,14 @@ WeaponProficiencyShapingResult WeaponProficiency::maximizeShapedPerk(uint8_t lev
 	if (shapedIt == playerProficiencyIt->second.shapedPerks.end()) {
 		return NotShaped;
 	}
-	if (shapedIt->rank >= MAX_SHAPED_PERK_RANK) {
+	if (shapedIt->rank >= shapingConfig.maximumRank) {
 		return MaximumRankReached;
 	}
 	if (!m_player.removeItemCountById(ITEM_LUNAR_ASCENSION_ORB, 1, true)) {
 		return MissingLunarAscensionOrb;
 	}
 
-	shapedIt->rank = MAX_SHAPED_PERK_RANK;
+	shapedIt->rank = shapingConfig.maximumRank;
 	save(weaponId);
 	refreshEquippedWeapon(weaponId);
 	return Success;
@@ -1131,24 +1297,24 @@ WeaponProficiencyShapingResult WeaponProficiency::reshapeShapedPerk(uint8_t leve
 	if (shapedIt == playerProficiencyIt->second.shapedPerks.end()) {
 		return NotShaped;
 	}
-	if (m_player.getForgeDusts() < RESHAPE_DUST_COST) {
+	if (m_player.getForgeDusts() < shapingConfig.reshapeDustCost) {
 		return NotEnoughDust;
 	}
 
 	auto perkPool = getShapingPerkPool(m_player.getPlayerVocationEnum());
 	std::erase(perkPool, shapedIt->perkId);
-	if (perkPool.size() < RESHAPE_OFFER_COUNT) {
+	if (perkPool.size() < shapingConfig.reshapeOfferCount) {
 		return InvalidTarget;
 	}
 
-	offers.reserve(RESHAPE_OFFER_COUNT);
-	for (uint8_t i = 0; i < RESHAPE_OFFER_COUNT; ++i) {
+	offers.reserve(shapingConfig.reshapeOfferCount);
+	for (uint8_t i = 0; i < shapingConfig.reshapeOfferCount; ++i) {
 		const auto randomIndex = static_cast<size_t>(uniform_random(0, static_cast<int32_t>(perkPool.size() - 1)));
 		offers.emplace_back(level, perkIndex, perkPool[randomIndex], rollReshapeInitialRank());
 		perkPool.erase(perkPool.begin() + static_cast<std::ptrdiff_t>(randomIndex));
 	}
 
-	m_player.removeForgeDusts(RESHAPE_DUST_COST);
+	m_player.removeForgeDusts(shapingConfig.reshapeDustCost);
 	return Success;
 }
 
@@ -1178,7 +1344,7 @@ WeaponProficiencyShapingResult WeaponProficiency::selectReshapeOption(uint8_t le
 	}
 
 	const auto perkPool = getShapingPerkPool(m_player.getPlayerVocationEnum());
-	if (offer->level != level || offer->index != perkIndex || offer->rank > MAX_SHAPED_PERK_RANK
+	if (offer->level != level || offer->index != perkIndex || offer->rank > shapingConfig.maximumRank
 	    || std::ranges::find(perkPool, offer->perkId) == perkPool.end()) {
 		return InvalidReshapeOption;
 	}
@@ -1300,19 +1466,19 @@ std::unordered_map<std::pair<uint16_t, uint8_t>, double, PairHash, PairEqual> We
 const std::vector<uint32_t> &WeaponProficiency::getExperienceArray(uint16_t weaponId) const {
 	if (!isValidWeaponId(weaponId)) {
 		g_logger().error("{} - Invalid weapon ID: {}", __FUNCTION__, weaponId);
-		return standardExperience;
+		return shapingConfig.standardExperience;
 	}
 
 	const auto &itemType = Item::items[weaponId];
 	if (itemType.ammoType == AMMO_BOLT) {
-		return crossbowExperience;
+		return shapingConfig.crossbowExperience;
 	}
 
 	if (usesKnightProficiencyTable(itemType)) {
-		return knightExperience;
+		return shapingConfig.knightExperience;
 	}
 
-	return standardExperience;
+	return shapingConfig.standardExperience;
 }
 
 uint32_t WeaponProficiency::nextLevelExperience(uint16_t weaponId) {
@@ -1614,16 +1780,17 @@ std::vector<ShapedProficiencyPerk> WeaponProficiency::collectValidShapedPerks(ui
 		return {};
 	}
 	std::vector<ShapedProficiencyPerk> validPerks;
-	validPerks.reserve(std::min(storedPerks.size(), MAX_SHAPED_PERK_SLOTS));
+	const auto maximumPerks = static_cast<size_t>(shapingConfig.maximumPerks);
+	validPerks.reserve(std::min(storedPerks.size(), maximumPerks));
 	for (const auto &storedPerk : storedPerks) {
-		if (validPerks.size() >= MAX_SHAPED_PERK_SLOTS) {
+		if (validPerks.size() >= maximumPerks) {
 			break;
 		}
 
 		const auto level = static_cast<size_t>(storedPerk.level);
 		const auto index = static_cast<size_t>(storedPerk.index);
 		if (level >= proficiencyInfo.level.size() || index >= proficiencyInfo.level[level].perks.size()
-		    || storedPerk.rank > MAX_SHAPED_PERK_RANK
+		    || storedPerk.rank > shapingConfig.maximumRank
 		    || std::ranges::find(perkPool, storedPerk.perkId) == perkPool.end()) {
 			continue;
 		}

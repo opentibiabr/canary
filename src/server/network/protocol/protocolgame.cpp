@@ -53,6 +53,7 @@
 #include "server/network/protocol/creature_icon_payload.hpp"
 #include "server/network/protocol/cyclopedia_combat_stats_payload.hpp"
 #include "server/network/protocol/cyclopedia_consumables.hpp"
+#include "server/network/protocol/cyclopedia_store_summary_payload.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
@@ -5631,7 +5632,7 @@ void ProtocolGame::sendCyclopediaCharacterOutfitsMounts() {
 }
 
 void ProtocolGame::sendCyclopediaCharacterStoreSummary() {
-	if (!player || oldProtocol) {
+	if (!player || oldProtocol || !CyclopediaStoreSummaryProtocol::supports(protocolProfile)) {
 		return;
 	}
 
@@ -5663,14 +5664,16 @@ void ProtocolGame::sendCyclopediaCharacterStoreSummary() {
 	    slotP && slotP->state != PreyDataState_Locked) {
 		preySlotsUnlocked++;
 	}
-	msg.addByte(preySlotsUnlocked);
-
-	msg.addByte(cyclopediaSummary.m_preyWildcards); // getPreyCardsObtained
 	const auto weeklyExpansion = player->kv()->scoped("task-board")->scoped("general")->get("weekly-expansion-unlocked");
-	msg.addByte(weeklyExpansion && weeklyExpansion->get<bool>() ? 0x01 : 0x00);
-	msg.addByte(cyclopediaSummary.m_instantRewards); // getRewardCollectionObtained
-	msg.addByte(player->hasCharmExpansion() ? 0x01 : 0x00);
-	msg.addByte(cyclopediaSummary.m_hirelings); // getHirelingsObtained
+
+	CyclopediaStoreSummaryProtocol::writeAccessState(msg, {
+		.preySlots = preySlotsUnlocked,
+		.preyWildcards = static_cast<uint8_t>(cyclopediaSummary.m_preyWildcards),
+		.permanentWeeklyTaskExpansion = weeklyExpansion && weeklyExpansion->get<bool>(),
+		.collectionTokens = static_cast<uint8_t>(cyclopediaSummary.m_instantRewards),
+		.charmExpansion = player->hasCharmExpansion(),
+		.hirelings = static_cast<uint8_t>(cyclopediaSummary.m_hirelings),
+	});
 
 	std::vector<uint16_t> m_hSkills;
 	for (const auto &[skillId, skillName] : g_game().getHirelingSkills()) {

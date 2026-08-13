@@ -2729,6 +2729,7 @@ void Player::createScrollImbuement(const Imbuement* imbuement) {
 		return;
 	}
 
+	sendImbuementResult("Congratulations! You have successfully created an imbuement scroll.", ShowMessageDialogType::ImbuementSuccess);
 	openImbuementWindow(ImbuementAction::Scroll, nullptr);
 }
 
@@ -2862,7 +2863,7 @@ void Player::onClearImbuement(const std::shared_ptr<Item> &item, uint8_t slot) {
 	ImbuementInfo imbuementInfo;
 	if (!item->getImbuementInfo(slot, &imbuementInfo)) {
 		g_logger().error("[Player::onClearImbuement] - An error occurred while player with name {} try to apply imbuement, item not contains imbuement", this->getName());
-		sendImbuementResult("An error occurred, please reopen imbuement window.");
+		sendImbuementResult("An error occurred, please reopen imbuement window.", ShowMessageDialogType::ClearingError);
 		return;
 	}
 
@@ -2875,7 +2876,7 @@ void Player::onClearImbuement(const std::shared_ptr<Item> &item, uint8_t slot) {
 		const std::string message = fmt::format("You don't have {} gold coins.", baseImbuement->removeCost);
 
 		g_logger().error("[Player::onClearImbuement] - An error occurred while player with name {} try to apply imbuement, player do not have money", this->getName());
-		sendImbuementResult(message);
+		sendImbuementResult(message, ShowMessageDialogType::ClearingError);
 		openImbuementWindow(ImbuementAction::PickItem, item);
 		return;
 	}
@@ -8459,9 +8460,9 @@ uint16_t Player::getHelpers() const {
 	return 0u;
 }
 
-void Player::sendImbuementResult(const std::string &message) const {
+void Player::sendImbuementResult(const std::string &message, ShowMessageDialogType messageType) const {
 	if (client) {
-		client->sendImbuementResult(message);
+		client->sendImbuementResult(message, messageType);
 	}
 }
 
@@ -9501,7 +9502,7 @@ ReturnValue Player::addItemFromStash(uint16_t itemId, uint32_t itemCount) {
 	uint32_t retrievableCount = std::min(maxRetrievableByWeight, itemCount);
 
 	if (retrievableCount == 0) {
-		sendMessageDialog("Not enough capacity. You could not retrieve any items.");
+		sendMessageDialog("Not enough capacity. You could not retrieve any items.", ShowMessageDialogType::RetrieveError);
 		return RETURNVALUE_NOTENOUGHROOM;
 	}
 
@@ -9567,7 +9568,7 @@ ReturnValue Player::addItemFromStash(uint16_t itemId, uint32_t itemCount) {
 	}
 
 	if (!canAddItems) {
-		sendMessageDialog("Not enough space. You could not retrieve any items.");
+		sendMessageDialog("Not enough space. You could not retrieve any items.", ShowMessageDialogType::RetrieveError);
 		return RETURNVALUE_NOTENOUGHROOM;
 	}
 
@@ -9702,9 +9703,9 @@ ReturnValue Player::addItemFromStash(uint16_t itemId, uint32_t itemCount) {
 	bool limitedBySlots = (addedItemCount < retrievableCount) && !limitedByCapacity;
 
 	if (limitedByCapacity) {
-		sendMessageDialog("Not enough capacity. You could not retrieve all items.");
+		sendMessageDialog("Not enough capacity. You could not retrieve all items.", ShowMessageDialogType::RetrieveError);
 	} else if (limitedBySlots) {
-		sendMessageDialog("Not enough space. You could not retrieve all items.");
+		sendMessageDialog("Not enough space. You could not retrieve all items.", ShowMessageDialogType::RetrieveError);
 	}
 
 	return addedItemCount > 0 ? RETURNVALUE_NOERROR : RETURNVALUE_NOTENOUGHROOM;
@@ -12740,9 +12741,9 @@ bool Player::canAutoWalk(const Position &toPosition, const std::function<void()>
 	return false;
 }
 
-void Player::sendMessageDialog(const std::string &message) const {
+void Player::sendMessageDialog(const std::string &message, ShowMessageDialogType messageType) const {
 	if (client) {
-		client->sendMessageDialog(message);
+		client->sendMessageDialog(message, messageType);
 	}
 }
 

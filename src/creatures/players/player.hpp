@@ -11,6 +11,7 @@
 
 #include "creatures/creature.hpp"
 #include "enums/forge_conversion.hpp"
+#include "enums/show_message_dialog.hpp"
 #include "game/bank/bank.hpp"
 #include "grouping/guild.hpp"
 #include "items/cylinder.hpp"
@@ -1165,7 +1166,7 @@ public:
 	void onClearImbuement(const std::shared_ptr<Item> &item, uint8_t slot);
 	bool clearAllImbuements(const std::shared_ptr<Item> &item);
 	void openImbuementWindow(ImbuementAction action, const std::shared_ptr<Item> &item);
-	void sendImbuementResult(const std::string &message) const;
+	void sendImbuementResult(const std::string &message, ShowMessageDialogType messageType = ShowMessageDialogType::ImbuementError) const;
 	void closeImbuementWindow() const;
 	void sendPodiumWindow(const std::shared_ptr<Item> &podium, const Position &position, uint16_t itemId, uint8_t stackpos) const;
 	void sendCloseContainer(uint8_t cid) const;
@@ -1340,7 +1341,7 @@ public:
 
 	bool canAutoWalk(const Position &toPosition, const std::function<void()> &function, uint32_t delay = 500);
 
-	void sendMessageDialog(const std::string &message) const;
+	void sendMessageDialog(const std::string &message, ShowMessageDialogType messageType) const;
 
 	// Account
 	bool setAccount(uint32_t accountId);

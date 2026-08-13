@@ -58,6 +58,7 @@
 #include "server/network/protocol/game_news.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
+#include "server/network/protocol/message_dialog_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/spell_data_modification_payload.hpp"
@@ -8071,7 +8072,7 @@ void ProtocolGame::sendForgeHistory(uint16_t requestedPage, uint8_t entriesPerPa
 }
 
 void ProtocolGame::sendForgeError(const ReturnValue returnValue) {
-	sendMessageDialog(getReturnMessage(returnValue));
+	sendMessageDialog(getReturnMessage(returnValue), ShowMessageDialogType::ExaltationError);
 	closeForgeWindow();
 }
 
@@ -10882,20 +10883,14 @@ void ProtocolGame::openTibia1100ImbuementWindow(const std::shared_ptr<Item> &ite
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::sendMessageDialog(const std::string &message) {
+void ProtocolGame::sendMessageDialog(const std::string &message, ShowMessageDialogType messageType) {
 	NetworkMessage msg;
-	msg.addByte(0xED);
-	msg.addByte(0x14); // Unknown type
-	msg.addString(message);
+	MessageDialogPayload::write(msg, messageType, message);
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::sendImbuementResult(const std::string &message) {
-	NetworkMessage msg;
-	msg.addByte(0xED);
-	msg.addByte(0x01);
-	msg.addString(message);
-	writeToOutputBuffer(msg);
+void ProtocolGame::sendImbuementResult(const std::string &message, ShowMessageDialogType messageType) {
+	sendMessageDialog(message, messageType);
 }
 
 void ProtocolGame::closeImbuementWindow() {

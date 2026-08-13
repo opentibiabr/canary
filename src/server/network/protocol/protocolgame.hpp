@@ -16,6 +16,7 @@
 #include "game/movement/position.hpp"
 #include "utils/utils_definitions.hpp"
 #include "creatures/players/stash_definitions.hpp"
+#include "enums/show_message_dialog.hpp"
 #include "enums/weapon_proficiency.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
@@ -357,7 +358,7 @@ private:
 
 	void openImbuementWindow(ImbuementAction action, const std::shared_ptr<Item> &item = nullptr);
 	void openTibia1100ImbuementWindow(const std::shared_ptr<Item> &item);
-	void sendImbuementResult(const std::string &message);
+	void sendImbuementResult(const std::string &message, ShowMessageDialogType messageType = ShowMessageDialogType::ImbuementError);
 	void closeImbuementWindow();
 
 	void sendItemsPrice();
@@ -569,7 +570,7 @@ private:
 	void sendBlessStatus();
 	// End Blessing
 	void sendPremiumTrigger();
-	void sendMessageDialog(const std::string &message);
+	void sendMessageDialog(const std::string &message, ShowMessageDialogType messageType);
 	void AddWorldLight(NetworkMessage &msg, LightInfo lightInfo);
 	void AddCreatureLight(NetworkMessage &msg, const std::shared_ptr<Creature> &creature);
 

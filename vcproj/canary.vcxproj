@@ -80,6 +80,7 @@
     <ClInclude Include="..\src\database\database_definitions.hpp" />
     <ClInclude Include="..\src\declarations.hpp" />
     <ClInclude Include="..\src\enums\item_attribute.hpp" />
+    <ClInclude Include="..\src\enums\show_message_dialog.hpp" />
     <ClInclude Include="..\src\game\functions\game_reload.hpp" />
     <ClInclude Include="..\src\game\game.hpp" />
     <ClInclude Include="..\src\game\bank\bank.hpp" />
@@ -254,6 +255,7 @@
     <ClInclude Include="..\src\server\network\protocol\forge_history_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\game_news.hpp" />
     <ClInclude Include="..\src\server\network\protocol\imbuing_dialog_payload.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\message_dialog_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\offence_stats_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol_profile.hpp" />

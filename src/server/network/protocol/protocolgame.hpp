@@ -46,6 +46,8 @@ enum class SourceEffect_t : uint8_t;
 enum class HouseAuctionType : uint8_t;
 enum class MonkData_t : uint8_t;
 enum class ImbuementAction : uint8_t;
+enum class HighscoreWorldType_t : uint8_t;
+enum class HighscoreBattlEyeType_t : uint8_t;
 
 class NetworkMessage;
 class Player;
@@ -245,7 +247,7 @@ private:
 	void parseCyclopediaMapAction(NetworkMessage &msg);
 	void parseSetHirelingName(NetworkMessage &msg);
 	void sendHighscoresNoData();
-	void sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, uint16_t page, uint16_t pages, uint32_t updateTimer);
+	void sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint16_t page, uint16_t pages, uint32_t updateTimer);
 
 	void parseGreet(NetworkMessage &msg);
 	void parseBugReport(NetworkMessage &msg);

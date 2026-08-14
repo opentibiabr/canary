@@ -58,6 +58,7 @@
 #include "server/network/protocol/forge_open_payload.hpp"
 #include "server/network/protocol/game_news.hpp"
 #include "server/network/protocol/graphical_effects.hpp"
+#include "server/network/protocol/highscores_payload.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/message_dialog_payload.hpp"
@@ -3276,18 +3277,14 @@ void ProtocolGame::parseHighscores(NetworkMessage &msg) {
 		return;
 	}
 
-	auto type = static_cast<HighscoreType_t>(msg.getByte());
-	uint8_t category = msg.getByte();
-	auto vocation = msg.get<uint32_t>();
-	uint16_t page = 1;
-	const std::string worldName = msg.getString();
-	msg.getByte(); // Game World Category
-	msg.getByte(); // BattlEye World Type
-	if (type == HIGHSCORE_GETENTRIES) {
-		page = std::max<uint16_t>(1, msg.get<uint16_t>());
+	const auto request = HighscoresPayload::readRequest(msg);
+	if (!request) {
+		return;
 	}
-	uint8_t entriesPerPage = std::min<uint8_t>(30, std::max<uint8_t>(5, msg.getByte()));
-	g_game().playerHighscores(player, type, category, vocation, worldName, page, entriesPerPage);
+
+	const auto page = HighscoresPayload::normalizePage(request->page);
+	const auto entriesPerPage = HighscoresPayload::normalizeEntriesPerPage(request->entriesPerPage);
+	g_game().playerHighscores(player, request->type, request->category, request->vocation, request->worldName, request->filters.worldTypes, request->filters.battlEyeType, page, entriesPerPage);
 }
 
 void ProtocolGame::parseImbuementAction(NetworkMessage &msg) {
@@ -3731,7 +3728,7 @@ void ProtocolGame::sendHighscoresNoData() {
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, uint16_t page, uint16_t pages, uint32_t updateTimer) {
+void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint16_t page, uint16_t pages, uint32_t updateTimer) {
 	if (oldProtocol) {
 		return;
 	}
@@ -3745,8 +3742,9 @@ void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &charact
 	msg.addString(serverName); // First World
 	msg.addString(serverName); // Selected World
 
-	msg.addByte(0); // Game World Category: 0xFF(-1) - Selected World
-	msg.addByte(0); // BattlEye World Type
+	if (!HighscoresPayload::writeFilters(msg, worldTypes, battlEyeType)) {
+		return;
+	}
 
 	auto vocationPosition = msg.getBufferPosition();
 	uint8_t vocations = 1;
@@ -3774,6 +3772,7 @@ void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &charact
 	msg.add<uint32_t>(selectedVocation); // Selected Vocation
 
 	uint8_t selectedCategory = 0;
+	HighscoreValueType_t valueType = HighscoreValueType_t::Points;
 	const auto &highscoreCategories = g_game().getHighscoreCategories();
 	msg.addByte(highscoreCategories.size()); // Category Count
 	for (const HighscoreCategory &category : highscoreCategories) {
@@ -3781,6 +3780,7 @@ void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &charact
 		msg.addString(category.m_name); // Category Name
 		if (category.m_id == categoryId) {
 			selectedCategory = categoryId;
+			valueType = category.m_valueType;
 		}
 	}
 	msg.addByte(selectedCategory); // Selected Category
@@ -3800,9 +3800,8 @@ void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &charact
 		msg.add<uint64_t>(character.points); // Points
 	}
 
-	msg.addByte(0xFF); // ??
-	msg.addByte(0); // ??
-	msg.addByte(1); // ??
+	const auto metadata = HighscoresPayload::deriveResultMetadata(characters, player->getGUID(), valueType);
+	HighscoresPayload::writeResultMetadata(msg, metadata);
 	msg.add<uint32_t>(updateTimer); // Last Update
 	msg.setBufferPosition(vocationPosition);
 	msg.addByte(vocations);

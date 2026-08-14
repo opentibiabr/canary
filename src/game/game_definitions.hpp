@@ -112,6 +112,27 @@ enum HighscoreType_t : uint8_t {
 	HIGHSCORE_OURRANK = 1
 };
 
+enum class HighscoreWorldType_t : uint8_t {
+	OpenPvp = 0,
+	OptionalPvp = 1,
+	HardcorePvp = 2,
+	RetroOpenPvp = 3,
+	RetroHardcorePvp = 4,
+};
+
+enum class HighscoreBattlEyeType_t : uint8_t {
+	InitiallyProtected = 0,
+	Protected = 1,
+	Unprotected = 2,
+	Unspecified = 3,
+};
+
+enum class HighscoreValueType_t : uint8_t {
+	Points = 0,
+	Score = 1,
+	SkillLevel = 2,
+};
+
 enum Webhook_Colors_t : uint32_t {
 	WEBHOOK_COLOR_GREEN = 0x00FF00,
 	WEBHOOK_COLOR_RED = 0xFF0000,

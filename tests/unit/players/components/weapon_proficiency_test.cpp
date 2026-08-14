@@ -181,6 +181,30 @@ TEST(WeaponProficiencyTest, FinalUnlockedLevelReportsAnAvailableUpgrade) {
 	EXPECT_FALSE(WeaponProficiencyProgression::hasUpgradeAvailable(300, thresholds, 3, selectedPerks));
 }
 
+TEST(WeaponProficiencyTest, SpellBaseAugmentsPreserveFractionalValues) {
+	Player player;
+	WeaponProficiencySpells::Bonus bonus;
+	bonus.increase.damage = 0.035;
+	bonus.increase.heal = 0.065;
+	player.weaponProficiency().addSpellBonus(100, bonus);
+
+	auto damage = makeProficiencyDamage(-100, COMBAT_PHYSICALDAMAGE, -200, COMBAT_FIREDAMAGE);
+	player.weaponProficiency().applySpellAugment(damage, 100);
+	EXPECT_EQ(damage.primary.value, -103);
+	EXPECT_EQ(damage.secondary.value, -207);
+	EXPECT_EQ(damage.damageMultiplier, 0);
+
+	auto healing = makeProficiencyDamage(100, COMBAT_HEALING, 200, COMBAT_HEALING);
+	player.weaponProficiency().applySpellAugment(healing, 100);
+	EXPECT_EQ(healing.primary.value, 106);
+	EXPECT_EQ(healing.secondary.value, 200);
+	EXPECT_EQ(healing.healingMultiplier, 0);
+
+	auto unrelated = makeProficiencyDamage(-100, COMBAT_PHYSICALDAMAGE);
+	player.weaponProficiency().applySpellAugment(unrelated, 101);
+	EXPECT_EQ(unrelated.primary.value, -100);
+}
+
 TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {
 	using enum WeaponProficiencyAugments::Type;
 

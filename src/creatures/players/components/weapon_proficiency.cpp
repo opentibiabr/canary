@@ -2299,8 +2299,8 @@ void WeaponProficiency::applyOn(WeaponProficiencyHealth_t healthType, WeaponProf
 
 void WeaponProficiency::applySpellAugment(CombatDamage &damage, uint16_t spellId) const {
 	if (auto it = m_spellsBonuses.find(spellId); it != m_spellsBonuses.end()) {
-		damage.damageMultiplier += static_cast<int32_t>(std::lround(it->second.increase.damage * 100));
-		damage.healingMultiplier += static_cast<int32_t>(std::lround(it->second.increase.heal * 100));
+		WeaponProficiencyCombat::applyOffensiveBonus(damage, it->second.increase.damage);
+		WeaponProficiencyCombat::applyHealingBonus(damage.primary, it->second.increase.heal);
 		damage.criticalChance += WeaponProficiencyAugments::scaleFractionToModifier(it->second.increase.criticalChance);
 		damage.criticalDamage += WeaponProficiencyAugments::scaleFractionToModifier(it->second.increase.criticalDamage);
 		damage.lifeLeech += WeaponProficiencyAugments::scaleFractionToModifier(it->second.leech.life);

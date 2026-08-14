@@ -59,6 +59,15 @@ namespace WeaponProficiencyCombat {
 		component.value += static_cast<int32_t>(static_cast<double>(component.value) * bonus);
 	}
 
+	template <typename Component>
+	inline void applyHealingBonus(Component &component, double bonus) {
+		if (component.type != COMBAT_HEALING || component.value <= 0 || !std::isfinite(bonus) || bonus <= 0.0) {
+			return;
+		}
+
+		component.value += static_cast<int32_t>(static_cast<double>(component.value) * bonus);
+	}
+
 	inline void applyOffensiveBonus(CombatDamage &damage, double bonus) {
 		applyOffensiveBonus(damage.primary, bonus);
 		applyOffensiveBonus(damage.secondary, bonus);

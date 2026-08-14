@@ -55,6 +55,7 @@
 #include "server/network/protocol/cyclopedia_consumables.hpp"
 #include "server/network/protocol/cyclopedia_store_summary_payload.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
+#include "server/network/protocol/forge_open_payload.hpp"
 #include "server/network/protocol/game_news.hpp"
 #include "server/network/protocol/graphical_effects.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
@@ -7721,6 +7722,9 @@ void ProtocolGame::sendForgingData() {
 }
 
 void ProtocolGame::sendOpenForge() {
+	using ForgeOpenPayload::TierEntry;
+	using ForgeOpenPayload::TransferGroup;
+
 	// We will use it when sending the bytes to send the item information to the client
 	std::map<uint16_t, std::map<uint8_t, uint16_t>> fusionItemsMap;
 	std::map<int32_t, std::map<uint16_t, std::map<uint8_t, uint16_t>>> convergenceFusionItemsMap;
@@ -7769,185 +7773,78 @@ void ProtocolGame::sendOpenForge() {
 		}
 	}
 
-	// Checking size of map to send in the addByte (total fusion items count)
-	uint8_t fusionTotalItemsCount = 0;
+	ForgeOpenPayload::Payload payload;
 	for (const auto &[itemId, tierAndCountMap] : fusionItemsMap) {
 		for (const auto &[itemTier, itemCount] : tierAndCountMap) {
 			if (itemCount >= 2) {
-				fusionTotalItemsCount++;
+				payload.fusionGroups.push_back({ TierEntry { itemId, itemTier, itemCount } });
 			}
 		}
 	}
 
-	/*
-	 * Start - Sending bytes
-	 */
-	NetworkMessage msg;
-
-	// Header byte (135)
-	msg.addByte(0x87);
-
-	msg.add<uint16_t>(fusionTotalItemsCount);
-	for (const auto &[itemId, tierAndCountMap] : fusionItemsMap) {
-		for (const auto &[itemTier, itemCount] : tierAndCountMap) {
-			if (itemCount >= 2) {
-				msg.addByte(0x01); // Number of friend items?
-				msg.add<uint16_t>(itemId);
-				msg.addByte(itemTier);
-				msg.add<uint16_t>(itemCount);
-			}
-		}
-	}
-
-	// msg.add<uint16_t>(convergenceItemsMap.size());
-	auto convergenceFusionCountPosition = msg.getBufferPosition();
-	msg.skipBytes(2);
-	uint16_t convergenceFusionCount = 0;
-	/*
-	for each convergence fusion (1 per item slot, only class 4):
-	1 byte: count fusable items
-	for each fusable item:
-	    2 bytes: item id
-	    1 byte: tier
-	    2 bytes: count
-	*/
-	for (const auto &[slot, itemMap] : convergenceFusionItemsMap) {
-		uint8_t totalItemsCount = 0;
-		auto totalItemsCountPosition = msg.getBufferPosition();
-		msg.skipBytes(1); // Total items count
+	for (const auto &slotAndItems : convergenceFusionItemsMap) {
+		const auto &itemMap = slotAndItems.second;
+		ForgeOpenPayload::ConvergenceFusionGroup group;
 		for (const auto &[itemId, tierAndCountMap] : itemMap) {
 			for (const auto &[tier, itemCount] : tierAndCountMap) {
 				if (tier >= maxConfigTier) {
 					continue;
 				}
-				totalItemsCount++;
-				msg.add<uint16_t>(itemId);
-				msg.addByte(tier);
-				msg.add<uint16_t>(itemCount);
+				group.push_back({ itemId, tier, itemCount });
 			}
 		}
-		auto endPosition = msg.getBufferPosition();
-		msg.setBufferPosition(totalItemsCountPosition);
-		if (totalItemsCount > 0) {
-			msg.addByte(totalItemsCount);
-			msg.setBufferPosition(endPosition);
-			convergenceFusionCount++;
+		if (!group.empty()) {
+			payload.convergenceFusionGroups.push_back(std::move(group));
 		}
 	}
 
-	auto transferTotalCountPosition = msg.getBufferPosition();
-	msg.setBufferPosition(convergenceFusionCountPosition);
-	msg.add<uint16_t>(convergenceFusionCount);
-	msg.setBufferPosition(transferTotalCountPosition);
-
-	auto transferTotalCount = donorTierItemMap.size();
-	msg.addByte(transferTotalCount);
 	for (const auto &[itemId, tierAndCountMap] : donorTierItemMap) {
-		// Let's access the itemType to check the item's (donator of tier) classification level
-		// Must be the same as the item that will receive the tier
+		TransferGroup group;
+		for (const auto &[tier, itemCount] : tierAndCountMap) {
+			group.senders.push_back({ itemId, tier, itemCount });
+		}
+
+		// Regular transfers only require the same classification on both items.
 		const ItemType &donorType = Item::items[itemId];
-
-		// Total count of item (donator of tier)
-		auto donorTierTotalItemsCount = tierAndCountMap.size();
-		msg.add<uint16_t>(donorTierTotalItemsCount);
-		for (const auto &[donorItemTier, donorItemCount] : tierAndCountMap) {
-			msg.add<uint16_t>(itemId);
-			msg.addByte(donorItemTier);
-			msg.add<uint16_t>(donorItemCount);
-		}
-
-		uint16_t receiveTierTotalItemCount = 0;
-		for (const auto &[iteratorItemId, unusedTierAndCountMap] : receiveTierItemMap) {
-			// Let's access the itemType to check the item's (receiver of tier) classification level
-			const ItemType &receiveType = Item::items[iteratorItemId];
-			if (donorType.upgradeClassification == receiveType.upgradeClassification) {
-				receiveTierTotalItemCount++;
-			}
-		}
-
-		// Total count of item (receiver of tier)
-		msg.add<uint16_t>(receiveTierTotalItemCount);
-		if (receiveTierTotalItemCount == 0) {
-			continue;
-		}
-
 		for (const auto &[receiveItemId, receiveTierAndCountMap] : receiveTierItemMap) {
-			// Let's access the itemType to check the item's (receiver of tier) classification level
 			const ItemType &receiveType = Item::items[receiveItemId];
 			if (donorType.upgradeClassification != receiveType.upgradeClassification) {
 				continue;
 			}
-
-			for (const auto &[receiveItemTier, receiveItemCount] : receiveTierAndCountMap) {
-				msg.add<uint16_t>(receiveItemId);
-				msg.add<uint16_t>(receiveItemCount);
+			for (const auto &tierAndCount : receiveTierAndCountMap) {
+				group.receivers.push_back({ receiveItemId, tierAndCount.second });
 			}
 		}
+		payload.transferGroups.push_back(std::move(group));
 	}
 
-	auto convergenceCountPosition = msg.getBufferPosition();
-	msg.skipBytes(1);
-	uint8_t convergenceTransferCount = 0;
-
-	/*
-	for each convergence transfer:
-	    2 bytes: count donors
-	    for each donor:
-	        2 bytes: item id
-	        1 byte: tier
-	        2 bytes: count
-	    2 bytes: count receivers
-	    for each receiver:
-	        2 bytes: item id
-	        2 bytes: count
-	*/
-	for (const auto &[slot, itemMap] : convergenceTransferItemsMap) {
-		uint16_t donorCount = 0;
-		uint16_t receiverCount = 0;
-		auto donorCountPosition = msg.getBufferPosition();
-		msg.skipBytes(2); // Donor count
+	for (const auto &slotAndItems : convergenceTransferItemsMap) {
+		const auto &itemMap = slotAndItems.second;
+		TransferGroup group;
 		for (const auto &[itemId, tierAndCountMap] : itemMap) {
-			for (const auto [tier, itemCount] : tierAndCountMap) {
+			for (const auto &[tier, itemCount] : tierAndCountMap) {
 				if (tier >= 1) {
-					donorCount++;
-					msg.add<uint16_t>(itemId);
-					msg.addByte(tier);
-					msg.add<uint16_t>(itemCount);
+					group.senders.push_back({ itemId, tier, itemCount });
 				} else {
-					receiverCount++;
+					group.receivers.push_back({ itemId, itemCount });
 				}
 			}
 		}
-		if (donorCount == 0 && receiverCount == 0) {
-			msg.setBufferPosition(donorCountPosition);
-			continue;
-		}
-		auto receiverCountPosition = msg.getBufferPosition();
-		msg.setBufferPosition(donorCountPosition);
-		msg.add<uint16_t>(donorCount);
-		++convergenceTransferCount;
-		msg.setBufferPosition(receiverCountPosition);
-		msg.add<uint16_t>(receiverCount);
-		for (const auto &[itemId, tierAndCountMap] : itemMap) {
-			for (const auto [tier, itemCount] : tierAndCountMap) {
-				if (tier == 0) {
-					msg.add<uint16_t>(itemId);
-					msg.add<uint16_t>(itemCount);
-				}
-			}
+		if (!group.senders.empty() || !group.receivers.empty()) {
+			payload.convergenceTransferGroups.push_back(std::move(group));
 		}
 	}
-	auto dustLevelPosition = msg.getBufferPosition();
-	msg.setBufferPosition(convergenceCountPosition);
-	msg.addByte(convergenceTransferCount);
-	msg.setBufferPosition(dustLevelPosition);
 
 	if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExaltationDialogRefreshDustLimitUpgradeCount)) {
-		// 15.25+ changed the legacy capacity:u16 to the number of completed
-		// dust-limit upgrades:u8. The client derives capacity as 100 + upgrades * 20.
-		msg.addByte(getForgeDustLimitUpgradeCount(player));
+		payload.dustLimit = ForgeOpenPayload::DustLimit::upgradeCount(getForgeDustLimitUpgradeCount(player));
 	} else {
-		msg.add<uint16_t>(player->getForgeDustLevel()); // Legacy player dust limit
+		payload.dustLimit = ForgeOpenPayload::DustLimit::legacyCapacity(player->getForgeDustLevel());
+	}
+
+	NetworkMessage msg;
+	if (!ForgeOpenPayload::write(msg, payload)) {
+		g_logger().warn("[ProtocolGame::sendOpenForge] Unable to serialize the minimum Exaltation Dialog Refresh payload.");
+		return;
 	}
 	writeToOutputBuffer(msg);
 	// Update forging informations
@@ -11687,15 +11584,8 @@ void ProtocolGame::sendUpdateCreature(const std::shared_ptr<Creature> &creature)
 }
 
 void ProtocolGame::getForgeInfoMap(const std::shared_ptr<Item> &item, std::map<uint16_t, std::map<uint8_t, uint16_t>> &itemsMap) const {
-	std::map<uint8_t, uint16_t> itemInfo;
-	[[maybe_unused]] auto result = itemInfo.insert({ item->getTier(), item->getItemCount() });
-	auto [first, inserted] = itemsMap.try_emplace(item->getID(), itemInfo);
-	if (!inserted) {
-		auto [otherFirst, otherInserted] = itemsMap[item->getID()].try_emplace(item->getTier(), item->getItemCount());
-		if (!otherInserted) {
-			(itemsMap[item->getID()])[item->getTier()] += item->getItemCount();
-		}
-	}
+	auto &amount = itemsMap[item->getID()][item->getTier()];
+	amount = ForgeOpenPayload::saturatingAmount(amount, item->getItemCount());
 }
 
 void ProtocolGame::sendForgeSkillStats(NetworkMessage &msg) const {

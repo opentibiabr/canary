@@ -5702,11 +5702,11 @@ void ProtocolGame::sendCyclopediaCharacterStoreSummary() {
 
 	CyclopediaStoreSummaryProtocol::writeAccessState(msg, {
 		.preySlots = preySlotsUnlocked,
-		.preyWildcards = static_cast<uint8_t>(cyclopediaSummary.m_preyWildcards),
+		.preyWildcards = cyclopediaSummary.m_preyWildcards,
 		.permanentWeeklyTaskExpansion = weeklyExpansion && weeklyExpansion->get<bool>(),
-		.collectionTokens = static_cast<uint8_t>(cyclopediaSummary.m_instantRewards),
+		.collectionTokens = cyclopediaSummary.m_instantRewards,
 		.charmExpansion = player->hasCharmExpansion(),
-		.hirelings = static_cast<uint8_t>(cyclopediaSummary.m_hirelings),
+		.hirelings = cyclopediaSummary.m_hirelings,
 	});
 
 	std::vector<uint16_t> m_hSkills;
@@ -5734,13 +5734,19 @@ void ProtocolGame::sendCyclopediaCharacterStoreSummary() {
 	}*/
 	msg.addByte(0x00); // hireling outfit size
 
-	auto houseItems = player->cyclopedia().getResult(static_cast<uint8_t>(Summary_t::HOUSE_ITEMS));
-	msg.add<uint16_t>(houseItems.size());
-	for (const auto &[itemId, count] : houseItems) {
-		const ItemType &it = Item::items[itemId];
-		msg.add<uint16_t>(it.id); // Item ID
-		msg.addString(it.name);
-		msg.addByte(count);
+	const auto houseItems = player->cyclopedia().getResult(static_cast<uint8_t>(Summary_t::HOUSE_ITEMS));
+	std::vector<CyclopediaStoreSummaryProtocol::HouseItem> protocolHouseItems;
+	protocolHouseItems.reserve(std::min<size_t>(houseItems.size(), std::numeric_limits<uint16_t>::max()));
+	for (const auto &[itemId, itemCount] : houseItems) {
+		if (protocolHouseItems.size() == std::numeric_limits<uint16_t>::max()) {
+			break;
+		}
+
+		const ItemType &itemType = Item::items[itemId];
+		protocolHouseItems.push_back({ itemType.id, itemType.name, itemCount });
+	}
+	if (!CyclopediaStoreSummaryProtocol::writeHouseItems(msg, protocolHouseItems)) {
+		return;
 	}
 
 	writeToOutputBuffer(msg);

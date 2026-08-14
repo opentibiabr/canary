@@ -16,6 +16,7 @@ TEST(BestiaryProtocolTest, WritesLockedModernMonsterSearchEntry) {
 		.raceId = 22,
 		.isNew = false,
 		.progress = 0,
+		.difficulty = 4,
 		.occurrence = 3,
 		.animusBonus = 0,
 	});
@@ -36,6 +37,7 @@ TEST(BestiaryProtocolTest, WritesNewProgressedModernEntry) {
 		.raceId = 22,
 		.isNew = true,
 		.progress = 2,
+		.difficulty = 4,
 		.occurrence = 1,
 		.animusBonus = 125,
 	});
@@ -45,7 +47,7 @@ TEST(BestiaryProtocolTest, WritesNewProgressedModernEntry) {
 	EXPECT_EQ(msg.get<uint16_t>(), 22);
 	EXPECT_EQ(msg.getByte(), 1);
 	EXPECT_EQ(msg.getByte(), 2);
-	EXPECT_EQ(msg.getByte(), 1);
+	EXPECT_EQ(msg.getByte(), 4);
 	EXPECT_EQ(msg.getByte(), 1);
 	EXPECT_EQ(msg.get<uint16_t>(), 125);
 	EXPECT_EQ(msg.getByte(), 0xA5);

@@ -52,6 +52,7 @@ namespace BestiaryProtocol {
 		uint16_t raceId = 0;
 		bool isNew = false;
 		uint8_t progress = 0;
+		uint8_t difficulty = 0;
 		uint8_t occurrence = 0;
 		uint16_t animusBonus = 0;
 	};
@@ -140,7 +141,7 @@ namespace BestiaryProtocol {
 		msg.addByte(entry.isNew ? 0x01 : 0x00);
 		msg.addByte(entry.progress);
 		if (entry.progress > 0) {
-			msg.addByte(entry.occurrence);
+			msg.addByte(entry.difficulty);
 			msg.addByte(entry.occurrence);
 		}
 		msg.add<uint16_t>(entry.animusBonus);

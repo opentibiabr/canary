@@ -4679,13 +4679,8 @@ void ProtocolGame::parseBestiarySendCreatures(NetworkMessage &msg) {
 
 	for (const auto &it_ : race) {
 		uint16_t raceid_ = it_.first;
-		newmsg.add<uint16_t>(raceid_);
-		if (usesReworkedPayload) {
-			// Canary does not persist the client-side "new entry" acknowledgement.
-			newmsg.addByte(0x00);
-		}
-
 		uint8_t progress = 0;
+		uint8_t difficulty = 0;
 		uint8_t occurrence = 0;
 		for (const auto &_it : creaturesKilled) {
 			if (_it.first == raceid_) {
@@ -4694,25 +4689,33 @@ void ProtocolGame::parseBestiarySendCreatures(NetworkMessage &msg) {
 					return;
 				}
 				progress = g_iobestiary().getKillStatus(tmpType, _it.second);
+				difficulty = tmpType->info.bestiaryStars;
 				occurrence = tmpType->info.bestiaryOccurrence;
 			}
 		}
 
-		if (progress > 0) {
-			newmsg.addByte(progress);
-			newmsg.addByte(occurrence);
-			if (usesReworkedPayload) {
-				newmsg.addByte(occurrence);
-			}
-		} else {
-			newmsg.addByte(0);
+		const auto monsterType = g_monsters().getMonsterType(it_.second);
+		uint16_t animusBonus = 0;
+		if (monsterType && player->animusMastery().has(it_.second)) {
+			animusBonus = static_cast<uint16_t>(std::round((player->animusMastery().getExperienceMultiplier() - 1) * 1000));
 		}
 
-		const auto monsterType = g_monsters().getMonsterType(it_.second);
-		if (monsterType && player->animusMastery().has(it_.second)) {
-			newmsg.add<uint16_t>(static_cast<uint16_t>(std::round((player->animusMastery().getExperienceMultiplier() - 1) * 1000))); // Animus Mastery Bonus
+		if (usesReworkedPayload) {
+			BestiaryProtocol::addModernMonsterSearchEntry(newmsg, {
+				.raceId = raceid_,
+				.isNew = false, // The server does not persist the client-side "new entry" acknowledgement.
+				.progress = progress,
+				.difficulty = difficulty,
+				.occurrence = occurrence,
+				.animusBonus = animusBonus,
+			});
 		} else {
-			newmsg.add<uint16_t>(0);
+			newmsg.add<uint16_t>(raceid_);
+			newmsg.addByte(progress);
+			if (progress > 0) {
+				newmsg.addByte(occurrence);
+			}
+			newmsg.add<uint16_t>(animusBonus);
 		}
 	}
 

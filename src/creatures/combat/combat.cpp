@@ -299,8 +299,10 @@ CombatDamage Combat::getCombatDamage(const std::shared_ptr<Creature> &creature, 
 				}
 			}
 		}
-		if (casterPlayer && wheelSpell && wheelSpell->isInstant()) {
-			wheelSpell->getCombatDataAugment(casterPlayer, damage);
+		if (casterPlayer && wheelSpell) {
+			if (wheelSpell->isInstant()) {
+				wheelSpell->getCombatDataAugment(casterPlayer, damage);
+			}
 			casterPlayer->weaponProficiency().applySpellAugment(damage, wheelSpell->getSpellId());
 		}
 	}

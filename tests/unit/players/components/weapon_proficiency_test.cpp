@@ -53,19 +53,21 @@ namespace {
 		return it != catalog.end() ? std::addressof(*it) : nullptr;
 	}
 
-	[[nodiscard]] std::unordered_set<uint16_t> loadRegisteredSpellIds() {
-		const auto spellsPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/scripts/spells";
-		const std::regex spellIdPattern(R"(spell:id\(\s*(\d+)\s*\))");
+	[[nodiscard]] std::unordered_set<uint16_t> loadRegisteredCombatSpellIds() {
+		const auto scriptsPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/scripts";
+		const std::regex spellIdPattern(R"((?:spell|rune):id\(\s*(\d+)\s*\))");
 		std::unordered_set<uint16_t> spellIds;
-		for (const auto &entry : std::filesystem::recursive_directory_iterator(spellsPath)) {
-			if (!entry.is_regular_file() || entry.path().extension() != ".lua") {
-				continue;
-			}
+		for (const auto directory : { "spells", "runes" }) {
+			for (const auto &entry : std::filesystem::recursive_directory_iterator(scriptsPath / directory)) {
+				if (!entry.is_regular_file() || entry.path().extension() != ".lua") {
+					continue;
+				}
 
-			std::ifstream input(entry.path());
-			const std::string script((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
-			for (auto it = std::sregex_iterator(script.begin(), script.end(), spellIdPattern); it != std::sregex_iterator(); ++it) {
-				spellIds.insert(static_cast<uint16_t>(std::stoul((*it)[1].str())));
+				std::ifstream input(entry.path());
+				const std::string script((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+				for (auto it = std::sregex_iterator(script.begin(), script.end(), spellIdPattern); it != std::sregex_iterator(); ++it) {
+					spellIds.insert(static_cast<uint16_t>(std::stoul((*it)[1].str())));
+				}
 			}
 		}
 		return spellIds;
@@ -143,6 +145,17 @@ TEST(WeaponProficiencyTest, PowerfulFoeUsesExactMonsterClassification) {
 	EXPECT_TRUE(WeaponProficiencyCombat::isPowerfulFoe(true, FORGE_NORMAL_MONSTER));
 }
 
+TEST(WeaponProficiencyTest, RuneSpellAugmentUsesItsRegisteredSpellId) {
+	Player player;
+	WeaponProficiencySpells::Bonus bonus;
+	bonus.increase.criticalChance = 0.025;
+	player.weaponProficiency().addSpellBonus(21, bonus);
+
+	CombatDamage damage;
+	player.weaponProficiency().applySpellAugment(damage, 21);
+	EXPECT_EQ(damage.criticalChance, 250);
+}
+
 TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {
 	using enum WeaponProficiencyAugments::Type;
 
@@ -216,11 +229,10 @@ TEST(WeaponProficiencyTest, CatalogUsesOnlySupportedRuntimeAugments) {
 	}
 }
 
-TEST(WeaponProficiencyTest, CatalogReferencesOnlyImplementedOrTrackedSpells) {
+TEST(WeaponProficiencyTest, CatalogReferencesOnlyRegisteredCombatSpells) {
 	const auto proficiencies = loadProficiencyCatalog();
 	ASSERT_TRUE(proficiencies.is_array());
-	const auto registeredSpellIds = loadRegisteredSpellIds();
-	const std::unordered_set<uint16_t> explicitlyTrackedSpellIds = { 21, 270, 271 };
+	const auto registeredSpellIds = loadRegisteredCombatSpellIds();
 
 	for (const auto &proficiency : proficiencies) {
 		for (const auto &level : proficiency.at("Levels")) {
@@ -230,7 +242,7 @@ TEST(WeaponProficiencyTest, CatalogReferencesOnlyImplementedOrTrackedSpells) {
 				}
 
 				const auto spellId = perk.at("SpellId").get<uint16_t>();
-				EXPECT_TRUE(registeredSpellIds.contains(spellId) || explicitlyTrackedSpellIds.contains(spellId))
+				EXPECT_TRUE(registeredSpellIds.contains(spellId))
 					<< "untracked proficiency spell ID " << spellId;
 			}
 		}

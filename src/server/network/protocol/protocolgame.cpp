@@ -56,6 +56,7 @@
 #include "server/network/protocol/cyclopedia_store_summary_payload.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
 #include "server/network/protocol/game_news.hpp"
+#include "server/network/protocol/graphical_effects.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/message_dialog_payload.hpp"
@@ -12170,12 +12171,9 @@ void ProtocolGame::sendSingleSoundEffect(const Position &pos, SoundEffect_t id, 
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0x83);
-	msg.addPosition(pos);
-	msg.addByte(0x06); // Sound effect type
-	msg.addByte(static_cast<uint8_t>(source)); // Sound source type
-	msg.add<uint16_t>(static_cast<uint16_t>(id)); // Sound id
-	msg.addByte(0x00); // Breaking the effects loop
+	GraphicalEffectsProtocol::writeHeader(msg, pos);
+	GraphicalEffectsProtocol::writeSound(msg, static_cast<uint8_t>(source), static_cast<uint16_t>(id));
+	GraphicalEffectsProtocol::writeEnd(msg);
 	writeToOutputBuffer(msg);
 }
 
@@ -12191,21 +12189,15 @@ void ProtocolGame::sendDoubleSoundEffect(
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0x83);
-	msg.addPosition(pos);
-
-	// Primary sound
-	msg.addByte(0x06); // Sound effect type
-	msg.addByte(static_cast<uint8_t>(mainSource)); // Sound source type
-	msg.add<uint16_t>(static_cast<uint16_t>(mainSoundId)); // Sound id
-
-	// Secondary sound (Can be an array too, but not necessary here)
-	msg.addByte(0x07); // Multiple effect type
-	msg.addByte(0x01); // Useless ENUM (So far)
-	msg.addByte(static_cast<uint8_t>(secondarySource)); // Sound source type
-	msg.add<uint16_t>(static_cast<uint16_t>(secondarySoundId)); // Sound id
-
-	msg.addByte(0x00); // Breaking the effects loop
+	GraphicalEffectsProtocol::writeHeader(msg, pos);
+	GraphicalEffectsProtocol::writeSound(msg, static_cast<uint8_t>(mainSource), static_cast<uint16_t>(mainSoundId));
+	GraphicalEffectsProtocol::writeTimedSound(
+		msg,
+		GraphicalEffectsProtocol::SoundTiming::DELAYED,
+		static_cast<uint8_t>(secondarySource),
+		static_cast<uint16_t>(secondarySoundId)
+	);
+	GraphicalEffectsProtocol::writeEnd(msg);
 	writeToOutputBuffer(msg);
 }
 

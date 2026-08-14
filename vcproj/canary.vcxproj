@@ -254,6 +254,7 @@
     <ClInclude Include="..\src\server\network\protocol\cyclopedia_store_summary_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\forge_history_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\game_news.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\graphical_effects.hpp" />
     <ClInclude Include="..\src\server\network\protocol\imbuing_dialog_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\message_dialog_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\offence_stats_payload.hpp" />

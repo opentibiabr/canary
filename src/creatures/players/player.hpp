@@ -196,7 +196,9 @@ public:
 	ExivaRestrictions &getExivaRestrictions();
 	const ExivaRestrictions &getExivaRestrictions() const;
 
-	void sendWeaponProficiency(uint16_t weaponId = 0);
+	void sendWeaponProficiency();
+	void sendWeaponProficiency(uint16_t weaponId);
+	uint16_t refreshEquippedWeaponProficiency(Slots_t excludedSlot = CONST_SLOT_WHEREEVER, bool sendUpdate = true);
 
 	std::array<SkillsEquipment, SKILL_LAST + 1> getSkillsEquipment() const;
 	const BaseCritical &getBaseCritical() const;

@@ -12972,10 +12972,6 @@ void ProtocolGame::sendWeaponProficiency(uint16_t weaponId) {
 		return;
 	}
 
-	if (weaponId == 0) {
-		weaponId = player->getWeaponId(true);
-	}
-
 	NetworkMessage msg;
 
 	msg.addByte(0x5C);

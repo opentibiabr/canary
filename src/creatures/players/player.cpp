@@ -446,6 +446,27 @@ uint16_t Player::getWeaponId(bool ignoreAmmo /* = false */) const {
 	return weapon->getID();
 }
 
+uint16_t Player::refreshEquippedWeaponProficiency(Slots_t excludedSlot /* = CONST_SLOT_WHEREEVER */, bool sendUpdate /* = true */) {
+	weaponProficiency().clearAllStats();
+
+	std::shared_ptr<Item> weapon;
+	if (excludedSlot != CONST_SLOT_LEFT) {
+		weapon = getWeapon(CONST_SLOT_LEFT, true);
+	}
+	if (!weapon && excludedSlot != CONST_SLOT_RIGHT) {
+		weapon = getWeapon(CONST_SLOT_RIGHT, true);
+	}
+
+	const auto weaponId = weapon ? weapon->getID() : 0;
+	if (weaponId != 0) {
+		weaponProficiency().applyPerks(weaponId, false);
+	}
+	if (sendUpdate) {
+		sendWeaponProficiency(weaponId);
+	}
+	return weaponId;
+}
+
 std::shared_ptr<Item> Player::getWeapon(Slots_t slot, bool ignoreAmmo) const {
 	const auto &item = inventory[slot];
 	if (!item) {
@@ -13892,11 +13913,11 @@ const Player::ExivaRestrictions &Player::getExivaRestrictions() const {
 	return exivaRestrictions;
 }
 
-void Player::sendWeaponProficiency(uint16_t weaponId /* = 0 */) {
-	if (weaponId == 0) {
-		weaponId = getWeaponId(true);
-	}
+void Player::sendWeaponProficiency() {
+	sendWeaponProficiency(getWeaponId(true));
+}
 
+void Player::sendWeaponProficiency(uint16_t weaponId) {
 	if (client) {
 		client->sendWeaponProficiency(weaponId);
 	}

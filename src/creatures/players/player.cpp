@@ -11890,18 +11890,28 @@ void Player::forgeResourceConversion(ForgeAction_t actionType) {
 		history.cost = cost;
 		history.gained = 1;
 	} else {
-		auto dustLevel = getForgeDustLevel();
-		if (dustLevel >= g_configManager().getNumber(FORGE_MAX_DUST)) {
+		const auto dustLevel = getForgeDustLevel();
+		const auto configuredMaximum = static_cast<uint64_t>(g_configManager().getNumber(FORGE_MAX_DUST));
+		if (configuredMaximum > ForgeDustLimit::MAXIMUM
+		    || dustLevel < ForgeDustLimit::BASE
+		    || dustLevel > configuredMaximum
+		    || (dustLevel - ForgeDustLimit::BASE) % ForgeDustLimit::INCREASE != 0) {
+			g_logger().error(
+				"[{}] Invalid forge dust capacity configuration/state: maximum {}, current {}",
+				__FUNCTION__, configuredMaximum, dustLevel
+			);
+			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
+			return;
+		}
+
+		if (dustLevel + ForgeDustLimit::INCREASE > configuredMaximum) {
 			g_logger().error("[{}] Maximum level reached", __FUNCTION__);
 			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
 			return;
 		}
 
-		constexpr uint64_t baseDustLimit = 100;
-		constexpr uint64_t dustLimitIncrease = 20;
-		constexpr uint64_t baseUpgradeCost = 25;
-		const auto completedUpgrades = dustLevel > baseDustLimit ? (dustLevel - baseDustLimit) / dustLimitIncrease : 0;
-		const auto upgradeCost = baseUpgradeCost + completedUpgrades;
+		const auto completedUpgrades = (dustLevel - ForgeDustLimit::BASE) / ForgeDustLimit::INCREASE;
+		const auto upgradeCost = ForgeDustLimit::BASE_UPGRADE_COST + completedUpgrades;
 		if (const auto dusts = getForgeDusts();
 		    upgradeCost > dusts) {
 			g_logger().error("[{}] Not enough dust", __FUNCTION__);
@@ -11910,9 +11920,9 @@ void Player::forgeResourceConversion(ForgeAction_t actionType) {
 		}
 
 		history.cost = upgradeCost;
-		history.gained = dustLevel + dustLimitIncrease;
+		history.gained = dustLevel + ForgeDustLimit::INCREASE;
 		removeForgeDusts(upgradeCost);
-		addForgeDustLevel(dustLimitIncrease);
+		addForgeDustLevel(ForgeDustLimit::INCREASE);
 	}
 
 	history.createdAt = getTimeMsNow();

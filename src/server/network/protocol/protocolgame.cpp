@@ -109,9 +109,6 @@ namespace {
 	constexpr uint8_t CREATURE_MARK_PERSISTENT_SQUARE_TYPE = 0x02;
 	constexpr uint8_t CLIENT_PACKET_TASKBOARD = 0x5F;
 	constexpr uint8_t CLIENT_PACKET_SOUL_SEALS_FIGHT_MONSTER = 0xBA;
-	constexpr uint64_t FORGE_BASE_DUST_LIMIT = 100;
-	constexpr uint64_t FORGE_DUST_LIMIT_INCREASE = 20;
-	constexpr uint64_t FORGE_MAX_DUST_LIMIT = 4600;
 
 	[[nodiscard]] constexpr uint32_t getSpellDataModificationKey(uint16_t spellId, SpellDataModificationType type) {
 		return (static_cast<uint32_t>(spellId) << 8U) | static_cast<uint8_t>(type);
@@ -179,9 +176,9 @@ namespace {
 
 	[[nodiscard]] uint8_t getForgeDustLimitUpgradeCount(const std::shared_ptr<Player> &player) {
 		const auto dustLimit = player->getForgeDustLevel();
-		if (dustLimit < FORGE_BASE_DUST_LIMIT
-		    || dustLimit > FORGE_MAX_DUST_LIMIT
-		    || (dustLimit - FORGE_BASE_DUST_LIMIT) % FORGE_DUST_LIMIT_INCREASE != 0) {
+		if (dustLimit < ForgeDustLimit::BASE
+		    || dustLimit > ForgeDustLimit::MAXIMUM
+		    || (dustLimit - ForgeDustLimit::BASE) % ForgeDustLimit::INCREASE != 0) {
 			g_logger().warn(
 				"[ProtocolGame] Invalid modern forge dust capacity {}; expected 100 + upgrades * 20, up to 4600.",
 				dustLimit
@@ -189,7 +186,7 @@ namespace {
 			return 0;
 		}
 
-		return static_cast<uint8_t>((dustLimit - FORGE_BASE_DUST_LIMIT) / FORGE_DUST_LIMIT_INCREASE);
+		return static_cast<uint8_t>((dustLimit - ForgeDustLimit::BASE) / ForgeDustLimit::INCREASE);
 	}
 
 	enum class WeaponProficiencyCommand : uint8_t {

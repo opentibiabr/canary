@@ -227,6 +227,7 @@ namespace {
 			| ProtocolFeature::ChannelPlayerLists
 			| ProtocolFeature::ModernForgeHistoryPagination
 			| ProtocolFeature::SpellDataModificationPayload
+			| ProtocolFeature::ModernLoginWorldProfile
 		),
 		.name = "current",
 		.supportLabel = "",

@@ -4,6 +4,7 @@ target_sources(
             network/message/networkmessage.cpp
             network/message/outputmessage.cpp
             network/protocol/creature_icon_payload.cpp
+            network/protocol/login_world_profile_payload.cpp
             network/protocol/market_payload.cpp
             network/protocol/spell_data_modification_payload.cpp
             network/protocol/protocol.cpp

@@ -105,6 +105,9 @@ enum class ProtocolFeature : uint64_t {
 	// Tibia 15.13+ confirmed: S2C 0x60 publishes effective spell mana and
 	// cooldown properties as u16/u8/u32 records.
 	SpellDataModificationPayload = 1ULL << 33,
+	// Tibia 15.30 confirmed: S2C 0x17 ends with StoreCoinPackageSize u8,
+	// campaign u8, and client world type u8. OTClient and legacy layouts differ.
+	ModernLoginWorldProfile = 1ULL << 34,
 };
 
 [[nodiscard]] constexpr ProtocolFeature operator|(ProtocolFeature left, ProtocolFeature right) {

@@ -60,6 +60,7 @@
 #include "server/network/protocol/graphical_effects.hpp"
 #include "server/network/protocol/highscores_payload.hpp"
 #include "server/network/protocol/imbuing_dialog_payload.hpp"
+#include "server/network/protocol/login_world_profile_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/message_dialog_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
@@ -9077,50 +9078,28 @@ void ProtocolGame::sendAddCreature(const std::shared_ptr<Creature> &creature, co
 	}
 
 	NetworkMessage msg;
-	msg.addByte(version >= 980 ? 0x17 : 0x0A);
-
-	msg.add<uint32_t>(player->getID());
-	msg.add<uint16_t>(SERVER_BEAT); // beat duration (50)
-
-	if (version >= 981 && hasProtocolFeature(protocolProfile, ProtocolFeature::LoginSpeedFormula)) {
-		msg.addDouble(Creature::speedA, 3);
-		msg.addDouble(Creature::speedB, 3);
-		msg.addDouble(Creature::speedC, 3);
-	}
-
-	// Allow bug report (Ctrl + Z)
-	const bool hasInlineBugReportFlag = oldProtocol && (version >= 1054 || (protocolProfile && protocolProfile->hasFeature(ProtocolFeature::InlineLoginBugReportFlag)));
-	if (hasInlineBugReportFlag) {
-		if (player->getAccountType() >= ACCOUNT_TYPE_NORMAL) {
-			msg.addByte(0x01);
-		} else {
-			msg.addByte(0x00);
+	const auto loginWorldProfile = LoginWorldProfilePayload::writeLoginSuccess(
+		msg,
+		{
+			.profile = protocolProfile,
+			.playerId = player->getID(),
+			.serverBeat = SERVER_BEAT,
+			.speedA = Creature::speedA,
+			.speedB = Creature::speedB,
+			.speedC = Creature::speedC,
+			.inlineBugReportAllowed = player->getAccountType() >= ACCOUNT_TYPE_NORMAL,
+			.expertPvpEnabled = ExpertPvp::isEnabled(),
+			.storeImagesUrl = g_configManager().getString(STORE_IMAGES_URL),
+			.coinPackageSize = g_configManager().getNumber(STORE_COIN_PACKET),
+			.worldType = g_game().getWorldType(),
+			.isOtc = isOTC,
+			.otcV8Version = otclientV8,
 		}
-	}
-
-	const bool expertPvpControlsEnabled = ExpertPvp::isEnabled() && hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte);
-	if (version >= 1054) {
-		msg.addByte(expertPvpControlsEnabled ? 0x01 : 0x00); // can change pvp framing option
-	}
-
-	if (version >= 1058) {
-		msg.addByte(expertPvpControlsEnabled ? 0x01 : 0x00); // expert mode button enabled
-	}
-
-	if (version >= 1080) {
-		msg.addString(g_configManager().getString(STORE_IMAGES_URL));
-		msg.add<uint16_t>(static_cast<uint16_t>(g_configManager().getNumber(STORE_COIN_PACKET)));
-	}
-
-	if (!oldProtocol) {
-		const bool exivaEnabled = g_game().getWorldType() == WORLD_TYPE_NO_PVP;
-		msg.addByte(exivaEnabled ? 0x01 : 0x00); // exiva button enabled
-		if (exivaEnabled) {
-			sendExivaRestrictions(true);
-		}
-	}
-
+	);
 	writeToOutputBuffer(msg);
+	if (loginWorldProfile.sendExivaRestrictions) {
+		sendExivaRestrictions(true);
+	}
 
 	// Allow bug report (Ctrl + Z)
 	sendAllowBugReport();

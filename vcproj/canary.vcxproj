@@ -258,6 +258,7 @@
     <ClInclude Include="..\src\server\network\protocol\graphical_effects.hpp" />
     <ClInclude Include="..\src\server\network\protocol\highscores_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\imbuing_dialog_payload.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\login_world_profile_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\message_dialog_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\offence_stats_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol.hpp" />
@@ -492,6 +493,7 @@
     <ClCompile Include="..\src\server\network\connection\connection.cpp" />
     <ClCompile Include="..\src\server\network\message\networkmessage.cpp" />
     <ClCompile Include="..\src\server\network\message\outputmessage.cpp" />
+    <ClCompile Include="..\src\server\network\protocol\login_world_profile_payload.cpp" />
     <ClCompile Include="..\src\server\network\protocol\market_payload.cpp" />
     <ClCompile Include="..\src\server\network\protocol\creature_icon_payload.cpp" />
     <ClCompile Include="..\src\server\network\protocol\protocol.cpp" />

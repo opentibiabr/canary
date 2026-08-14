@@ -62,6 +62,15 @@ namespace BestiaryProtocol {
 		uint16_t raceId = 0;
 	};
 
+	[[nodiscard]] constexpr uint8_t getAvailableCharmSlots(bool isPremium, bool hasCharmExpansion, size_t usedCharmSlots) {
+		if (isPremium && hasCharmExpansion) {
+			return std::numeric_limits<uint8_t>::max();
+		}
+
+		const size_t totalCharmSlots = isPremium ? 6 : 2;
+		return static_cast<uint8_t>(usedCharmSlots < totalCharmSlots ? totalCharmSlots - usedCharmSlots : 0);
+	}
+
 	inline std::optional<CharmActionPayload> readCharmAction(NetworkMessage &msg) {
 		const auto initialPosition = msg.getBufferPosition();
 		if (!msg.canRead(1)) {

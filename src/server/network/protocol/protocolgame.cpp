@@ -4624,15 +4624,7 @@ void ProtocolGame::sendBestiaryCharms() {
 	}
 
 	std::list<charmRune_t> usedCharms = g_iobestiary().getCharmUsedRuneBitAll(player);
-	uint8_t availableCharmSlots;
-	if (player->isPremium() && player->hasCharmExpansion()) {
-		availableCharmSlots = 0xFF;
-	} else {
-		uint8_t totalCharmSlots = player->isPremium() ? 6 : 2;
-		availableCharmSlots = totalCharmSlots - usedCharms.size();
-	}
-
-	msg.addByte(availableCharmSlots);
+	msg.addByte(BestiaryProtocol::getAvailableCharmSlots(player->isPremium(), player->hasCharmExpansion(), usedCharms.size()));
 
 	auto finishedMonstersSet = g_iobestiary().getBestiaryStageTwo(player);
 	std::unordered_map<uint16_t, uint8_t> charmsAssigned;

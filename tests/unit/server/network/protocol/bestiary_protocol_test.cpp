@@ -163,6 +163,24 @@ TEST(BestiaryProtocolTest, RejectsMalformedCharmActionsWithoutMovingCursor) {
 	}
 }
 
+TEST(BestiaryProtocolTest, SaturatesAvailableCharmSlotsWithoutUnderflow) {
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(false, false, 0), 2);
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(false, false, 1), 1);
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(false, false, 2), 0);
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(false, false, 3), 0);
+
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(true, false, 0), 6);
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(true, false, 5), 1);
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(true, false, 6), 0);
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(true, false, 7), 0);
+}
+
+TEST(BestiaryProtocolTest, PreservesExpandedPremiumCharmSlotSentinel) {
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(true, true, 0), std::numeric_limits<uint8_t>::max());
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(true, true, 12), std::numeric_limits<uint8_t>::max());
+	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(false, true, 1), 1);
+}
+
 TEST(BestiaryProtocolTest, ClassifiesNonHostileMonstersAsNonAttackers) {
 	const auto profile = BestiaryProtocol::getMonsterAttackProfile(false, 4, true);
 

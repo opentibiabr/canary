@@ -19,6 +19,13 @@
 #include "server/network/message/networkmessage.hpp"
 
 namespace BestiaryProtocol {
+	enum class BossUnlockGrade : uint8_t {
+		None = 0,
+		Prowess = 1,
+		Expertise = 2,
+		Mastery = 3,
+	};
+
 	enum class MonsterAttackType : uint8_t {
 		None = 0,
 		Melee = 1,
@@ -62,6 +69,16 @@ namespace BestiaryProtocol {
 		uint16_t raceId = 0;
 	};
 
+	struct BosstiarySlotData {
+		uint8_t rarity = 0;
+		uint32_t killCount = 0;
+		uint16_t lootBonus = 0;
+		uint8_t killBonus = 0;
+		BossUnlockGrade unlockGrade = BossUnlockGrade::None;
+		uint32_t removePrice = 0;
+		bool inactive = false;
+	};
+
 	[[nodiscard]] constexpr uint8_t getAvailableCharmSlots(bool isPremium, bool hasCharmExpansion, size_t usedCharmSlots) {
 		if (isPremium && hasCharmExpansion) {
 			return std::numeric_limits<uint8_t>::max();
@@ -100,6 +117,22 @@ namespace BestiaryProtocol {
 		}
 
 		return payload;
+	}
+
+	[[nodiscard]] inline bool writeBosstiarySlotData(NetworkMessage &msg, const BosstiarySlotData &slot) {
+		constexpr size_t payloadSize = sizeof(uint8_t) + sizeof(uint32_t) + sizeof(uint16_t) + sizeof(uint8_t) + sizeof(uint8_t) + sizeof(uint32_t) + sizeof(uint8_t);
+		if (slot.unlockGrade > BossUnlockGrade::Mastery || !msg.canAdd(payloadSize)) {
+			return false;
+		}
+
+		msg.addByte(slot.rarity);
+		msg.add<uint32_t>(slot.killCount);
+		msg.add<uint16_t>(slot.lootBonus);
+		msg.addByte(slot.killBonus);
+		msg.addByte(static_cast<uint8_t>(slot.unlockGrade));
+		msg.add<uint32_t>(slot.inactive ? 0 : slot.removePrice);
+		msg.addByte(slot.inactive ? 0x01 : 0x00);
+		return true;
 	}
 
 	inline void addModernMonsterSearchEntry(NetworkMessage &msg, const MonsterSearchEntry &entry) {

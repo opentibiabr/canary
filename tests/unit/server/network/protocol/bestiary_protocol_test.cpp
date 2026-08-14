@@ -201,3 +201,61 @@ TEST(BestiaryProtocolTest, ClassifiesHostileRangedNonSpellcasters) {
 	EXPECT_EQ(profile.type, BestiaryProtocol::MonsterAttackType::Ranged);
 	EXPECT_FALSE(profile.isSpellcaster);
 }
+TEST(BestiaryProtocolTest, UsesCanonicalBosstiaryUnlockGradeValues) {
+	EXPECT_EQ(static_cast<uint8_t>(BestiaryProtocol::BossUnlockGrade::None), 0);
+	EXPECT_EQ(static_cast<uint8_t>(BestiaryProtocol::BossUnlockGrade::Prowess), 1);
+	EXPECT_EQ(static_cast<uint8_t>(BestiaryProtocol::BossUnlockGrade::Expertise), 2);
+	EXPECT_EQ(static_cast<uint8_t>(BestiaryProtocol::BossUnlockGrade::Mastery), 3);
+}
+
+TEST(BestiaryProtocolTest, RejectsInvalidBosstiaryUnlockGradeWithoutPartialPayload) {
+	NetworkMessage msg;
+	const auto position = msg.getBufferPosition();
+	const auto length = msg.getLength();
+
+	EXPECT_FALSE(BestiaryProtocol::writeBosstiarySlotData(msg, {
+		.unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(4),
+	}));
+	EXPECT_EQ(msg.getBufferPosition(), position);
+	EXPECT_EQ(msg.getLength(), length);
+}
+
+TEST(BestiaryProtocolTest, WritesBosstiarySlotDataAndSuppressesInactiveRemovalPrice) {
+	NetworkMessage msg;
+	const BestiaryProtocol::BosstiarySlotData slot {
+		.rarity = 3,
+		.killCount = 0x11223344,
+		.lootBonus = 0x5566,
+		.killBonus = 7,
+		.unlockGrade = BestiaryProtocol::BossUnlockGrade::Expertise,
+		.removePrice = 0x99AABBCC,
+		.inactive = true,
+	};
+	ASSERT_TRUE(BestiaryProtocol::writeBosstiarySlotData(msg, slot));
+	msg.addByte(0xA5);
+	rewind(msg);
+
+	EXPECT_EQ(msg.getByte(), 3);
+	EXPECT_EQ(msg.get<uint32_t>(), 0x11223344);
+	EXPECT_EQ(msg.get<uint16_t>(), 0x5566);
+	EXPECT_EQ(msg.getByte(), 7);
+	EXPECT_EQ(msg.getByte(), 2);
+	EXPECT_EQ(msg.get<uint32_t>(), 0);
+	EXPECT_EQ(msg.getByte(), 1);
+	EXPECT_EQ(msg.getByte(), 0xA5);
+	EXPECT_FALSE(msg.canRead(1));
+}
+
+TEST(BestiaryProtocolTest, RejectsBosstiarySlotCapacityFailureWithoutPartialPayload) {
+	NetworkMessage msg;
+	constexpr size_t payloadSize = sizeof(uint8_t) + sizeof(uint32_t) + sizeof(uint16_t) + sizeof(uint8_t) + sizeof(uint8_t) + sizeof(uint32_t) + sizeof(uint8_t);
+	while (msg.canAdd(payloadSize)) {
+		msg.addByte(0xEE);
+	}
+	const auto position = msg.getBufferPosition();
+	const auto length = msg.getLength();
+
+	EXPECT_FALSE(BestiaryProtocol::writeBosstiarySlotData(msg, { .rarity = 1 }));
+	EXPECT_EQ(msg.getBufferPosition(), position);
+	EXPECT_EQ(msg.getLength(), length);
+}

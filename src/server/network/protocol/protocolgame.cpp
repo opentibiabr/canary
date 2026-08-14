@@ -401,16 +401,6 @@ namespace {
 		}
 	}
 
-	// Send bytes function for avoid repetitions
-	void sendBosstiarySlotsBytes(NetworkMessage &msg, uint8_t bossRace, uint32_t bossKillCount, uint16_t bonusBossSlotOne, uint8_t killBonus, uint8_t isSlotOneInactive, uint32_t removePrice) {
-		msg.addByte(bossRace); // Boss Race
-		msg.add<uint32_t>(bossKillCount); // Kill Count
-		msg.add<uint16_t>(bonusBossSlotOne); // Loot Bonus
-		msg.addByte(killBonus); // Kill Bonus
-		msg.addByte(bossRace); // Boss Race
-		msg.add<uint32_t>(isSlotOneInactive == 1 ? 0 : removePrice); // Remove Price
-		msg.addByte(isSlotOneInactive); // Inactive? (Only true if equal to Boosted Boss)
-	}
 
 	/**
 	 * @brief Handles the imbuement damage for a player and adds it to the network message.
@@ -11819,12 +11809,23 @@ void ProtocolGame::parseSendBosstiarySlots() {
 	msg.add<uint32_t>(isSlotOneUnlocked ? bossIdSlotOne : 0);
 	if (isSlotOneUnlocked && bossIdSlotOne != 0) {
 		// Variables Boss Slot One
-		auto bossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(bossIdSlotOne));
-		auto slotOneBossLevel = g_ioBosstiary().getBossCurrentLevel(player, (uint16_t)bossIdSlotOne);
-		uint16_t bonusBossSlotOne = currentBonus + (slotOneBossLevel == 3 ? 25 : 0);
-		uint8_t isSlotOneInactive = bossIdSlotOne == boostedBossId ? 1 : 0;
-		// Bytes Slot One
-		sendBosstiarySlotsBytes(msg, static_cast<uint8_t>(bossRaceSlotOne), bossKillCount, bonusBossSlotOne, 0, isSlotOneInactive, removePrice);
+		const auto bossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(bossIdSlotOne));
+		const auto slotOneBossLevel = g_ioBosstiary().getBossCurrentLevel(player, static_cast<uint16_t>(bossIdSlotOne));
+		const uint16_t bonusBossSlotOne = currentBonus + (slotOneBossLevel == 3 ? 25 : 0);
+		const bool isSlotOneInactive = bossIdSlotOne == boostedBossId;
+		const BestiaryProtocol::BosstiarySlotData slotData {
+			.rarity = static_cast<uint8_t>(bossRaceSlotOne),
+			.killCount = bossKillCount,
+			.lootBonus = bonusBossSlotOne,
+			.killBonus = 0,
+			.unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(slotOneBossLevel),
+			.removePrice = removePrice,
+			.inactive = isSlotOneInactive,
+		};
+		if (!BestiaryProtocol::writeBosstiarySlotData(msg, slotData)) {
+			g_logger().error("[{}] Failed to serialize Bosstiary slot one", __FUNCTION__);
+			return;
+		}
 		bossesUnlockedSize--;
 	}
 
@@ -11834,12 +11835,23 @@ void ProtocolGame::parseSendBosstiarySlots() {
 	msg.add<uint32_t>(isSlotTwoUnlocked ? bossIdSlotTwo : slotTwoPoints);
 	if (isSlotTwoUnlocked && bossIdSlotTwo != 0) {
 		// Variables Boss Slot Two
-		auto bossKillCount = player->getBestiaryKillCount((uint16_t)(bossIdSlotTwo));
-		auto slotTwoBossLevel = g_ioBosstiary().getBossCurrentLevel(player, (uint16_t)bossIdSlotTwo);
-		uint16_t bonusBossSlotTwo = currentBonus + (slotTwoBossLevel == 3 ? 25 : 0);
-		uint8_t isSlotTwoInactive = bossIdSlotTwo == boostedBossId ? 1 : 0;
-		// Bytes Slot Two
-		sendBosstiarySlotsBytes(msg, static_cast<uint8_t>(bossRaceSlotTwo), bossKillCount, bonusBossSlotTwo, 0, isSlotTwoInactive, removePrice);
+		const auto bossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(bossIdSlotTwo));
+		const auto slotTwoBossLevel = g_ioBosstiary().getBossCurrentLevel(player, static_cast<uint16_t>(bossIdSlotTwo));
+		const uint16_t bonusBossSlotTwo = currentBonus + (slotTwoBossLevel == 3 ? 25 : 0);
+		const bool isSlotTwoInactive = bossIdSlotTwo == boostedBossId;
+		const BestiaryProtocol::BosstiarySlotData slotData {
+			.rarity = static_cast<uint8_t>(bossRaceSlotTwo),
+			.killCount = bossKillCount,
+			.lootBonus = bonusBossSlotTwo,
+			.killBonus = 0,
+			.unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(slotTwoBossLevel),
+			.removePrice = removePrice,
+			.inactive = isSlotTwoInactive,
+		};
+		if (!BestiaryProtocol::writeBosstiarySlotData(msg, slotData)) {
+			g_logger().error("[{}] Failed to serialize Bosstiary slot two", __FUNCTION__);
+			return;
+		}
 		bossesUnlockedSize--;
 	}
 
@@ -11847,11 +11859,24 @@ void ProtocolGame::parseSendBosstiarySlots() {
 	msg.addByte(isTodaySlotUnlocked ? 1 : 0);
 	msg.add<uint32_t>(boostedBossId);
 	if (isTodaySlotUnlocked && boostedBossId != 0) {
-		auto boostedBossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(boostedBossId));
-		auto boostedLootBonus = static_cast<uint16_t>(g_configManager().getNumber(BOOSTED_BOSS_LOOT_BONUS));
-		auto bosstiaryMultiplier = static_cast<uint8_t>(g_configManager().getNumber(BOSSTIARY_KILL_MULTIPLIER));
-		auto boostedKillBonus = static_cast<uint8_t>(g_configManager().getNumber(BOOSTED_BOSS_KILL_BONUS));
-		sendBosstiarySlotsBytes(msg, static_cast<uint8_t>(boostedBossRace), boostedBossKillCount, boostedLootBonus, bosstiaryMultiplier + boostedKillBonus, 0, 0);
+		const auto boostedBossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(boostedBossId));
+		const auto boostedBossLevel = g_ioBosstiary().getBossCurrentLevel(player, static_cast<uint16_t>(boostedBossId));
+		const auto boostedLootBonus = static_cast<uint16_t>(g_configManager().getNumber(BOOSTED_BOSS_LOOT_BONUS));
+		const auto bosstiaryMultiplier = static_cast<uint8_t>(g_configManager().getNumber(BOSSTIARY_KILL_MULTIPLIER));
+		const auto boostedKillBonus = static_cast<uint8_t>(g_configManager().getNumber(BOOSTED_BOSS_KILL_BONUS));
+		const BestiaryProtocol::BosstiarySlotData slotData {
+			.rarity = static_cast<uint8_t>(boostedBossRace),
+			.killCount = boostedBossKillCount,
+			.lootBonus = boostedLootBonus,
+			.killBonus = static_cast<uint8_t>(bosstiaryMultiplier + boostedKillBonus),
+			.unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(boostedBossLevel),
+			.removePrice = 0,
+			.inactive = false,
+		};
+		if (!BestiaryProtocol::writeBosstiarySlotData(msg, slotData)) {
+			g_logger().error("[{}] Failed to serialize the boosted Bosstiary slot", __FUNCTION__);
+			return;
+		}
 	}
 
 	msg.addByte(bossesUnlockedSize != 0 ? 1 : 0);

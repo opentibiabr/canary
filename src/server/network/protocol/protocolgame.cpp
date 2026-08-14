@@ -65,6 +65,7 @@
 #include "server/network/protocol/message_dialog_payload.hpp"
 #include "server/network/protocol/object_info_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
+#include "server/network/protocol/player_skills.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/resource_balance_payload.hpp"
 #include "server/network/protocol/session_end_payload.hpp"
@@ -5446,19 +5447,7 @@ void ProtocolGame::sendCyclopediaCharacterGeneralStats() {
 		msg.add<uint16_t>(player->getSkillPercent(skill) * 100);
 	}
 
-	auto bufferPosition = msg.getBufferPosition();
-	msg.skipBytes(1);
-	uint8_t total = 0;
-	for (size_t i = 0; i < COMBAT_COUNT; i++) {
-		auto specializedMagicLevel = player->getSpecializedMagicLevel(indexToCombatType(i));
-		if (specializedMagicLevel > 0) {
-			++total;
-			msg.addByte(getCipbiaElement(indexToCombatType(i)));
-			msg.add<uint16_t>(specializedMagicLevel);
-		}
-	}
-	msg.setBufferPosition(bufferPosition);
-	msg.addByte(total);
+	addSpecializedMagicSkillBoosts(msg);
 	writeToOutputBuffer(msg);
 }
 
@@ -8683,6 +8672,17 @@ void ProtocolGame::sendSkills() {
 	writeToOutputBuffer(msg);
 }
 
+void ProtocolGame::addSpecializedMagicSkillBoosts(NetworkMessage &msg) const {
+	std::vector<PlayerSkillsProtocol::MagicSkillBoost> boosts;
+	boosts.reserve(COMBAT_COUNT);
+	for (size_t index = 0; index < COMBAT_COUNT; ++index) {
+		const auto combatType = indexToCombatType(index);
+		boosts.push_back({ getCipbiaElement(combatType), player->getSpecializedMagicLevel(combatType) });
+	}
+
+	PlayerSkillsProtocol::writeMagicSkillBoosts(msg, boosts);
+}
+
 void ProtocolGame::sendPing() {
 	if (player) {
 		NetworkMessage msg;
@@ -10417,8 +10417,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 		}
 	}
 
-	// 13.10 List (U8 + U16)
-	msg.addByte(0);
+	addSpecializedMagicSkillBoosts(msg);
 
 	// Used for Imbuement (Feather)
 	msg.add<uint32_t>(player->getCapacity()); // Total Capacity

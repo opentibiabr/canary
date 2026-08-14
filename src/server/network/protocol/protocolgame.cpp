@@ -9192,16 +9192,15 @@ void ProtocolGame::sendAddCreature(const std::shared_ptr<Creature> &creature, co
 		sendInventoryItem(static_cast<Slots_t>(i), player->getInventoryItem(static_cast<Slots_t>(i)));
 	}
 
+	const bool sendModernLoginSideSystems = version >= 1100 && hasProtocolFeature(protocolProfile, ProtocolFeature::ModernLoginSideSystems);
+	if (sendModernLoginSideSystems) {
+		player->refreshEquippedWeaponProficiency(CONST_SLOT_WHEREEVER, false);
+	}
+
 	sendStats();
 	sendSkills();
 	if (version >= 1100) {
-		const bool sendModernLoginSideSystems = hasProtocolFeature(protocolProfile, ProtocolFeature::ModernLoginSideSystems);
 		if (sendModernLoginSideSystems) {
-			player->weaponProficiency().clearAllStats();
-			if (const auto equippedWeaponId = player->getWeaponId(true); equippedWeaponId != 0) {
-				player->weaponProficiency().applyPerks(equippedWeaponId, false);
-			}
-
 			player->sendWeaponProficiency();
 		}
 

@@ -196,3 +196,17 @@ TEST_F(WeaponProficiencyKillLifecycleTest, KeepsRightHandWeaponActiveAlongsideSh
 	EXPECT_EQ(TEST_WEAPON_ID, leftHandedPlayer->refreshEquippedWeaponProficiency(CONST_SLOT_RIGHT, false));
 	EXPECT_EQ(0, leftHandedPlayer->refreshEquippedWeaponProficiency(CONST_SLOT_LEFT, false));
 }
+
+TEST_F(WeaponProficiencyKillLifecycleTest, RefreshRestoresEquippedPerksBeforeStatePublication) {
+	auto player = std::make_shared<Player>(std::shared_ptr<ProtocolGame> {});
+	const std::shared_ptr<Cylinder> inventory = player;
+	inventory->internalAddThing(CONST_SLOT_LEFT, std::make_shared<Item>(TEST_WEAPON_ID));
+
+	ASSERT_TRUE(player->weaponProficiency().addExperience(std::numeric_limits<uint32_t>::max(), TEST_WEAPON_ID, false));
+	player->weaponProficiency().setSelectedPerk(0, 0, TEST_WEAPON_ID);
+	player->weaponProficiency().addSkillBonus(SKILL_SWORD, 99);
+	ASSERT_EQ(99, player->weaponProficiency().getSkillBonus(SKILL_SWORD));
+
+	EXPECT_EQ(TEST_WEAPON_ID, player->refreshEquippedWeaponProficiency(CONST_SLOT_WHEREEVER, false));
+	EXPECT_EQ(1, player->weaponProficiency().getSkillBonus(SKILL_SWORD));
+}

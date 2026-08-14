@@ -1653,19 +1653,12 @@ bool WeaponProficiency::isUpgradeAvailable(uint16_t weaponId /* = 0 */) const {
 
 	const auto &selectedPerks = getSelectedPerks(weaponId);
 	const auto &playerProficiency = proficiency.at(weaponId);
-
-	size_t limit = std::min(experienceArray.size(), static_cast<size_t>(proficiencyInfo.maxLevel));
-	for (size_t i = 0; i < limit; ++i) {
-		if (playerProficiency.experience < experienceArray[i]) {
-			break;
-		}
-
-		if (selectedPerks.size() < i + 1) {
-			return true;
-		}
-	}
-
-	return false;
+	return WeaponProficiencyProgression::hasUpgradeAvailable(
+		playerProficiency.experience,
+		experienceArray,
+		proficiencyInfo.maxLevel,
+		selectedPerks
+	);
 }
 
 size_t WeaponProficiency::getUnlockedLevelCount(uint16_t weaponId) const {

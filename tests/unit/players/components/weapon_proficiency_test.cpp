@@ -156,6 +156,31 @@ TEST(WeaponProficiencyTest, RuneSpellAugmentUsesItsRegisteredSpellId) {
 	EXPECT_EQ(damage.criticalChance, 250);
 }
 
+TEST(WeaponProficiencyTest, FinalUnlockedLevelReportsAnAvailableUpgrade) {
+	const std::vector<uint32_t> thresholds = { 100, 200, 300 };
+	std::vector<ProficiencyPerk> selectedPerks;
+
+	EXPECT_FALSE(WeaponProficiencyProgression::hasUpgradeAvailable(99, thresholds, 3, selectedPerks));
+	EXPECT_TRUE(WeaponProficiencyProgression::hasUpgradeAvailable(100, thresholds, 3, selectedPerks));
+
+	ProficiencyPerk firstLevel;
+	firstLevel.level = 0;
+	selectedPerks.push_back(firstLevel);
+	EXPECT_FALSE(WeaponProficiencyProgression::hasUpgradeAvailable(199, thresholds, 3, selectedPerks));
+	EXPECT_TRUE(WeaponProficiencyProgression::hasUpgradeAvailable(200, thresholds, 3, selectedPerks));
+
+	ProficiencyPerk secondLevel;
+	secondLevel.level = 1;
+	selectedPerks.push_back(secondLevel);
+	EXPECT_TRUE(WeaponProficiencyProgression::hasUpgradeAvailable(300, thresholds, 3, selectedPerks));
+	EXPECT_FALSE(WeaponProficiencyProgression::hasUpgradeAvailable(300, thresholds, 2, selectedPerks));
+
+	ProficiencyPerk finalLevel;
+	finalLevel.level = 2;
+	selectedPerks.push_back(finalLevel);
+	EXPECT_FALSE(WeaponProficiencyProgression::hasUpgradeAvailable(300, thresholds, 3, selectedPerks));
+}
+
 TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {
 	using enum WeaponProficiencyAugments::Type;
 

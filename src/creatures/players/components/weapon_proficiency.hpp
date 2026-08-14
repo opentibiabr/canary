@@ -10,6 +10,7 @@
 #pragma once
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
 	#include <cmath>
 	#include <optional>
 #endif
@@ -67,6 +68,31 @@ namespace WeaponProficiencyCombat {
 		return isBoss
 			|| classification == ForgeClassifications_t::FORGE_INFLUENCED_MONSTER
 			|| classification == ForgeClassifications_t::FORGE_FIENDISH_MONSTER;
+	}
+}
+
+namespace WeaponProficiencyProgression {
+	[[nodiscard]] inline bool hasUpgradeAvailable(
+		uint32_t experience,
+		const std::vector<uint32_t> &experienceThresholds,
+		size_t maxLevels,
+		const std::vector<ProficiencyPerk> &selectedPerks
+	) {
+		const size_t limit = std::min(experienceThresholds.size(), maxLevels);
+		for (size_t i = 0; i < limit; ++i) {
+			if (experience < experienceThresholds[i]) {
+				break;
+			}
+
+			const auto level = static_cast<uint8_t>(i);
+			if (std::none_of(selectedPerks.begin(), selectedPerks.end(), [level](const auto &perk) {
+					return perk.level == level;
+				})) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }
 

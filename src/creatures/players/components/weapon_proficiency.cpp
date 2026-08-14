@@ -2326,6 +2326,7 @@ void WeaponProficiency::applyOn(WeaponProficiencyHealth_t healthType, WeaponProf
 
 	CombatParams params;
 	params.combatType = COMBAT_HEALING;
+	params.aggressive = false;
 
 	CombatDamage damage;
 

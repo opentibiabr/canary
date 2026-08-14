@@ -3771,8 +3771,8 @@ void ProtocolGame::parseBestiarysendMonsterData(NetworkMessage &msg) {
 	const bool hasAnimusMastery = player->animusMastery().has(mtype->name);
 	const auto animusMasteryBonus = hasAnimusMastery
 		? static_cast<uint16_t>(std::round((player->animusMastery().getExperienceMultiplier() - 1) * 1000))
-		: 0;
-	const auto animusMasteryPoints = hasAnimusMastery ? player->animusMastery().getPoints() : 0;
+		: uint16_t { 0 };
+	const auto animusMasteryPoints = hasAnimusMastery ? player->animusMastery().getPoints() : uint16_t { 0 };
 
 	// The 15.30 client keeps the legacy header order and appends the
 	// per-creature Echo Warden state after the unlock goals.

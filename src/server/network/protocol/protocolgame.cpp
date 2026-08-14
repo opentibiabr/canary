@@ -5978,11 +5978,8 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 		msg.add<uint16_t>(static_cast<uint16_t>(player->getPerfectShotDamage(range)));
 	}
 
-	const auto flatBonus = player->calculateFlatDamageHealing();
-	uint16_t flatDamageHealingUnknown = 0;
-	msg.add<uint16_t>(flatBonus); // Flat Damage and Healing Total
-	msg.add<uint16_t>(flatBonus);
-	msg.add<uint16_t>(flatDamageHealingUnknown);
+	const auto flatDamageHealing = player->getFlatDamageHealingStats();
+	OffenceStatsPayload::writeFlatDamageHealing(msg, flatDamageHealing);
 
 	const auto &weapon = player->getWeapon();
 	if (weapon) {
@@ -6014,11 +6011,11 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 
 			int32_t distanceValue = player->getSkillLevel(SKILL_DISTANCE);
 			int32_t attackSkill = player->getDistanceAttackSkill(distanceValue, attackValue);
-			const auto attackRawTotal = player->attackRawTotal(flatBonus, attackValue, distanceValue);
-			const auto attackTotal = player->attackTotal(flatBonus, attackValue, distanceValue);
+			const auto attackRawTotal = player->attackRawTotal(flatDamageHealing.total, attackValue, distanceValue);
+			const auto attackTotal = player->attackTotal(flatDamageHealing.total, attackValue, distanceValue);
 
 			msg.add<uint16_t>(attackTotal);
-			msg.add<uint16_t>(flatBonus);
+			msg.add<uint16_t>(flatDamageHealing.total);
 			msg.add<uint16_t>(static_cast<uint16_t>(attackValue));
 			msg.addByte(0x07);
 			msg.add<uint16_t>(attackSkill);
@@ -6051,11 +6048,11 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 			int32_t weaponSkill = player->getWeaponSkill(weapon);
 			int32_t attackSkill = player->getAttackSkill(weapon);
 			uint8_t skillId = player->getWeaponSkillId(weapon);
-			const auto attackRawTotal = player->attackRawTotal(flatBonus, weaponAttack, weaponSkill);
-			const auto attackTotal = player->attackTotal(flatBonus, weaponAttack, weaponSkill);
+			const auto attackRawTotal = player->attackRawTotal(flatDamageHealing.total, weaponAttack, weaponSkill);
+			const auto attackTotal = player->attackTotal(flatDamageHealing.total, weaponAttack, weaponSkill);
 
 			msg.add<uint16_t>(attackTotal);
-			msg.add<uint16_t>(flatBonus);
+			msg.add<uint16_t>(flatDamageHealing.total);
 			msg.add<uint16_t>(static_cast<uint16_t>(weaponAttack));
 			msg.addByte(skillId);
 			msg.add<uint16_t>(attackSkill);
@@ -6075,11 +6072,11 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 		uint16_t attackValue = 7;
 		int32_t fistValue = player->getSkillLevel(SKILL_FIST);
 		int32_t attackSkill = player->getDistanceAttackSkill(fistValue, attackValue);
-		const auto attackRawTotal = player->attackRawTotal(flatBonus, attackValue, fistValue);
-		const auto attackTotal = player->attackTotal(flatBonus, attackValue, fistValue);
+		const auto attackRawTotal = player->attackRawTotal(flatDamageHealing.total, attackValue, fistValue);
+		const auto attackTotal = player->attackTotal(flatDamageHealing.total, attackValue, fistValue);
 
 		msg.add<uint16_t>(attackTotal);
-		msg.add<uint16_t>(flatBonus);
+		msg.add<uint16_t>(flatDamageHealing.total);
 		msg.add<uint16_t>(attackValue);
 		msg.addByte(11);
 		msg.add<uint16_t>(attackSkill);
@@ -10389,8 +10386,8 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 	msg.add<uint32_t>(player->getCapacity()); // Total Capacity
 	msg.add<uint32_t>(player->getBaseCapacity()); // Base Total Capacity
 
-	const auto flatBonus = player->calculateFlatDamageHealing();
-	msg.add<uint16_t>(flatBonus); // Flat Damage and Healing Total
+	const auto flatDamageHealing = player->getFlatDamageHealingStats();
+	msg.add<uint16_t>(flatDamageHealing.total); // Flat Damage and Healing Total
 
 	const auto &weapon = player->getWeapon();
 	if (weapon) {
@@ -10415,7 +10412,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 			int32_t attackValue = physicalAttack + elementalAttack;
 
 			int32_t distanceValue = player->getSkillLevel(SKILL_DISTANCE);
-			const auto attackTotal = player->attackTotal(flatBonus, attackValue, distanceValue);
+			const auto attackTotal = player->attackTotal(flatDamageHealing.total, attackValue, distanceValue);
 
 			msg.add<uint16_t>(attackTotal);
 			msg.addByte(CIPBIA_ELEMENTAL_PHYSICAL);
@@ -10436,7 +10433,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 			}
 			int32_t weaponAttack = physicalAttack + elementalAttack;
 			int32_t weaponSkill = player->getWeaponSkill(weapon);
-			const auto attackTotal = player->attackTotal(flatBonus, weaponAttack, weaponSkill);
+			const auto attackTotal = player->attackTotal(flatDamageHealing.total, weaponAttack, weaponSkill);
 
 			msg.add<uint16_t>(attackTotal);
 			msg.addByte(CIPBIA_ELEMENTAL_PHYSICAL);
@@ -10452,7 +10449,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 	} else {
 		uint16_t attackValue = 7;
 		int32_t fistValue = player->getSkillLevel(SKILL_FIST);
-		const auto attackTotal = player->attackTotal(flatBonus, attackValue, fistValue);
+		const auto attackTotal = player->attackTotal(flatDamageHealing.total, attackValue, fistValue);
 
 		msg.add<uint16_t>(attackTotal);
 		msg.addByte(CIPBIA_ELEMENTAL_PHYSICAL);

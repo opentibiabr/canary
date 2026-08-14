@@ -48,3 +48,21 @@ TEST(OffenceStatsPayloadTest, KeepsTheConversionAtTheExpectedPacketBoundary) {
 	EXPECT_EQ(msg.getByte(), 0xA5);
 	EXPECT_FALSE(msg.canRead(1));
 }
+
+TEST(OffenceStatsPayloadTest, WritesFlatDamageHealingSourcesAtTheAttackBoundary) {
+	NetworkMessage msg;
+	const FlatDamageHealing::Stats stats {
+		.total = 0x1111,
+		.base = 0x2222,
+		.wheel = 0x3333,
+	};
+	OffenceStatsPayload::writeFlatDamageHealing(msg, stats);
+	msg.add<uint16_t>(0x4444); // AttackTotal follows this source group.
+	msg.setBufferPosition(NetworkMessage::INITIAL_BUFFER_POSITION);
+
+	EXPECT_EQ(msg.get<uint16_t>(), 0x1111);
+	EXPECT_EQ(msg.get<uint16_t>(), 0x2222);
+	EXPECT_EQ(msg.get<uint16_t>(), 0x3333);
+	EXPECT_EQ(msg.get<uint16_t>(), 0x4444);
+	EXPECT_FALSE(msg.canRead(1));
+}

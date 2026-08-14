@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "creatures/players/flat_damage_healing.hpp"
+
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <cstdint>
@@ -25,5 +27,12 @@ namespace OffenceStatsPayload {
 		}
 
 		return std::clamp(elementalAttack / static_cast<double>(totalAttack), 0.0, 1.0);
+	}
+
+	template <typename Message>
+	void writeFlatDamageHealing(Message &message, const FlatDamageHealing::Stats &stats) {
+		message.template add<uint16_t>(stats.total);
+		message.template add<uint16_t>(stats.base);
+		message.template add<uint16_t>(stats.wheel);
 	}
 }

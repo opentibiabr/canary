@@ -15,6 +15,10 @@
 #include "utils/hash.hpp"
 #include "items/items_definitions.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <optional>
+#endif
+
 class Creature;
 class IOWheel;
 class KV;
@@ -34,6 +38,7 @@ enum class WheelGemQuality_t : uint8_t;
 enum class WheelGemSupremeModifier_t : uint8_t;
 
 enum CombatType_t : uint8_t;
+enum Resource_t : uint8_t;
 enum skills_t : int8_t;
 enum Vocation_t : uint16_t;
 
@@ -127,6 +132,8 @@ public:
 	void addGradeModifiers(NetworkMessage &msg) const;
 	void improveGemGrade(WheelFragmentType_t fragmentType, uint8_t pos);
 	void sendOpenWheelWindow(NetworkMessage &msg, uint32_t ownerId);
+	std::optional<uint64_t> getResourceBalance(Resource_t resourceType) const;
+	void sendWheelResourceBalance() const;
 	void sendGiftOfLifeCooldown() const;
 
 	/*

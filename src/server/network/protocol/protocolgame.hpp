@@ -253,8 +253,8 @@ private:
 	void parseBugReport(NetworkMessage &msg);
 	void parseOfferDescription(NetworkMessage &msg);
 	void parsePreyAction(NetworkMessage &msg);
-	void parseSendResourceBalance();
 	void parseSendResourceBalance(NetworkMessage &msg);
+	void sendAllResourceBalances();
 	void parseGetTransactionDetails(NetworkMessage &msg);
 	void parseGetObjectInfo(NetworkMessage &msg);
 	void parseRuleViolationReport(NetworkMessage &msg);

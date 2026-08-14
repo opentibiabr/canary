@@ -1594,22 +1594,53 @@ void PlayerWheel::sendOpenWheelWindow(NetworkMessage &msg, uint32_t ownerId) {
 	addGems(msg);
 	addGradeModifiers(msg);
 
-	const auto &voc = m_player.getVocation();
-	if (!voc) {
-		g_logger().error("[{}] Failed to get vocation for player {}", __FUNCTION__, m_player.getName());
+	sendWheelResourceBalance();
+}
+
+std::optional<uint64_t> PlayerWheel::getResourceBalance(Resource_t resourceType) const {
+	if (resourceType == RESOURCE_LESSER_FRAGMENT) {
+		return static_cast<uint64_t>(m_player.getItemTypeCount(ITEM_LESSER_FRAGMENT)) + m_player.getStashItemCount(ITEM_LESSER_FRAGMENT);
+	}
+	if (resourceType == RESOURCE_GREATER_FRAGMENT) {
+		return static_cast<uint64_t>(m_player.getItemTypeCount(ITEM_GREATER_FRAGMENT)) + m_player.getStashItemCount(ITEM_GREATER_FRAGMENT);
+	}
+
+	const auto &vocation = m_player.getVocation();
+	if (!vocation) {
+		return std::nullopt;
+	}
+
+	switch (resourceType) {
+		case RESOURCE_LESSER_GEMS:
+			return m_player.getItemTypeCount(vocation->getWheelGemId(WheelGemQuality_t::Lesser));
+		case RESOURCE_REGULAR_GEMS:
+			return m_player.getItemTypeCount(vocation->getWheelGemId(WheelGemQuality_t::Regular));
+		case RESOURCE_GREATER_GEMS:
+			return m_player.getItemTypeCount(vocation->getWheelGemId(WheelGemQuality_t::Greater));
+		default:
+			return std::nullopt;
+	}
+}
+
+void PlayerWheel::sendWheelResourceBalance() const {
+	if (!m_player.client) {
 		return;
 	}
 
-	const auto totalLesserFragment = m_player.getItemTypeCount(ITEM_LESSER_FRAGMENT) + m_player.getStashItemCount(ITEM_LESSER_FRAGMENT);
-	const auto totalGreaterFragment = m_player.getItemTypeCount(ITEM_GREATER_FRAGMENT) + m_player.getStashItemCount(ITEM_GREATER_FRAGMENT);
-
 	m_player.client->sendResourceBalance(RESOURCE_BANK, m_player.getBankBalance());
 	m_player.client->sendResourceBalance(RESOURCE_INVENTORY_MONEY, m_player.getMoney());
-	m_player.client->sendResourceBalance(RESOURCE_LESSER_GEMS, m_player.getItemTypeCount(voc->getWheelGemId(WheelGemQuality_t::Lesser)));
-	m_player.client->sendResourceBalance(RESOURCE_REGULAR_GEMS, m_player.getItemTypeCount(voc->getWheelGemId(WheelGemQuality_t::Regular)));
-	m_player.client->sendResourceBalance(RESOURCE_GREATER_GEMS, m_player.getItemTypeCount(voc->getWheelGemId(WheelGemQuality_t::Greater)));
-	m_player.client->sendResourceBalance(RESOURCE_LESSER_FRAGMENT, totalLesserFragment);
-	m_player.client->sendResourceBalance(RESOURCE_GREATER_FRAGMENT, totalGreaterFragment);
+	constexpr std::array<Resource_t, 5> wheelResources = {
+		RESOURCE_LESSER_GEMS,
+		RESOURCE_REGULAR_GEMS,
+		RESOURCE_GREATER_GEMS,
+		RESOURCE_LESSER_FRAGMENT,
+		RESOURCE_GREATER_FRAGMENT,
+	};
+	for (const auto resourceType : wheelResources) {
+		if (const auto balance = getResourceBalance(resourceType)) {
+			m_player.client->sendResourceBalance(resourceType, *balance);
+		}
+	}
 }
 
 void PlayerWheel::sendGiftOfLifeCooldown() const {

@@ -108,6 +108,9 @@ enum class ProtocolFeature : uint64_t {
 	// Tibia 15.30 confirmed: S2C 0x17 ends with StoreCoinPackageSize u8,
 	// campaign u8, and client world type u8. OTClient and legacy layouts differ.
 	ModernLoginWorldProfile = 1ULL << 34,
+	// Tibia 15.30 confirmed: C2S 0xED carries exactly one u8 resource selector
+	// and requests one matching S2C 0xEE balance update.
+	SelectedResourceBalanceRequest = 1ULL << 35,
 };
 
 [[nodiscard]] constexpr ProtocolFeature operator|(ProtocolFeature left, ProtocolFeature right) {

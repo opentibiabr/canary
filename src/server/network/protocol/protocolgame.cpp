@@ -65,6 +65,7 @@
 #include "server/network/protocol/message_dialog_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
+#include "server/network/protocol/resource_balance_payload.hpp"
 #include "server/network/protocol/session_end_payload.hpp"
 #include "server/network/protocol/sound_trigger.hpp"
 #include "server/network/protocol/spell_data_modification_payload.hpp"
@@ -313,22 +314,6 @@ namespace {
 		}
 
 		return true;
-	}
-
-	[[nodiscard]] bool resourceBalanceUsesU32(uint8_t resourceType) {
-		switch (resourceType) {
-			case RESOURCE_CHARM:
-			case RESOURCE_MINOR_CHARM:
-			case RESOURCE_MAX_CHARM:
-			case RESOURCE_MAX_MINOR_CHARM:
-			case RESOURCE_NPC_TRADE_QUEST_FLAG_CURRENCY:
-			case RESOURCE_UNSPENT_SKILL_POINTS:
-			case RESOURCE_BOUNTY_POINTS:
-			case RESOURCE_SOULSEALS:
-				return true;
-			default:
-				return false;
-		}
 	}
 
 	[[nodiscard]] bool itemTypeHasSubtype(uint16_t itemId) {
@@ -2253,7 +2238,7 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 		case 0xEC:
 			parseSetHirelingName(msg);
 			break;
-		case 0xED:
+		case ResourceBalancePayload::REQUEST_OPCODE:
 			parseSendResourceBalance(msg);
 			break;
 		case 0xEE:
@@ -4786,7 +4771,11 @@ void ProtocolGame::parsePreyAction(NetworkMessage &msg) {
 	g_game().playerPreyAction(player->getID(), slot, action, option, index, raceId);
 }
 
-void ProtocolGame::parseSendResourceBalance() {
+void ProtocolGame::sendAllResourceBalances() {
+	if (!player) {
+		return;
+	}
+
 	auto [sliverCount, coreCount] = player->getForgeSliversAndCores();
 
 	sendResourcesBalance(
@@ -4808,34 +4797,89 @@ void ProtocolGame::parseSendResourceBalance() {
 }
 
 void ProtocolGame::parseSendResourceBalance(NetworkMessage &msg) {
-	if (!hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
-		parseSendResourceBalance();
+	if (!player) {
 		return;
 	}
 
-	const auto requestedResource = msg.getByte(true);
-	const bool isBountyPoints = requestedResource == RESOURCE_BOUNTY_POINTS;
-	const bool isSoulseals = requestedResource == RESOURCE_SOULSEALS;
-	if (isBountyPoints || isSoulseals) {
-		const bool supported = isBountyPoints
-			? hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets)
-			: hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialSoulSealsPackets);
-		if (!supported) {
+	if (ResourceBalancePayload::requestMode(protocolProfile) == ResourceBalancePayload::RequestMode::FullSnapshot) {
+		sendAllResourceBalances();
+		return;
+	}
+
+	const auto request = ResourceBalancePayload::readSelectedRequest(msg);
+	if (!request) {
+		return;
+	}
+
+	using enum ResourceBalancePayload::Source;
+	switch (request->source) {
+		case Bank:
+			sendResourceBalance(RESOURCE_BANK, player->getBankBalance());
+			return;
+		case InventoryMoney:
+			sendResourceBalance(RESOURCE_INVENTORY_MONEY, player->getMoney());
+			return;
+		case PreyCards:
+			sendResourceBalance(RESOURCE_PREY_CARDS, player->getPreyCards());
+			return;
+		case TaskHunting:
+			sendResourceBalance(RESOURCE_TASK_HUNTING, player->getTaskHuntingPoints());
+			return;
+		case Charm:
+			sendCharmResourceBalance(RESOURCE_CHARM, player->getCharmPoints());
+			return;
+		case MinorCharm:
+			sendCharmResourceBalance(RESOURCE_MINOR_CHARM, player->getMinorCharmEchoes());
+			return;
+		case MaxCharm:
+			sendCharmResourceBalance(RESOURCE_MAX_CHARM, player->getMaxCharmPoints());
+			return;
+		case MaxMinorCharm:
+			sendCharmResourceBalance(RESOURCE_MAX_MINOR_CHARM, player->getMaxMinorCharmEchoes());
+			return;
+		case ForgeDust:
+			sendResourceBalance(RESOURCE_FORGE_DUST, player->getForgeDusts());
+			return;
+		case ForgeSliver:
+		case ForgeCore: {
+			const auto [sliverCount, coreCount] = player->getForgeSliversAndCores();
+			const auto resourceType = static_cast<Resource_t>(request->resourceType);
+			sendResourceBalance(resourceType, request->source == ForgeSliver ? sliverCount : coreCount);
 			return;
 		}
+		case LunarAscensionOrb:
+			sendLunarAscensionOrbBalance();
+			return;
+		case LesserGems:
+		case RegularGems:
+		case GreaterGems:
+		case LesserFragment:
+		case GreaterFragment: {
+			if (!hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialSkillWheelPayload)) {
+				return;
+			}
 
-		const auto key = isBountyPoints ? "bounty-points" : "soulseals";
-		const auto stored = player->kv()->scoped("task-board")->scoped("general")->get(key);
-		double value = stored.has_value() ? stored->getNumber() : 0;
-		if (!std::isfinite(value) || value < 0) {
-			value = 0;
+			const auto resourceType = static_cast<Resource_t>(request->resourceType);
+			if (const auto balance = player->wheel().getResourceBalance(resourceType)) {
+				sendResourceBalance(resourceType, *balance);
+			}
+			return;
 		}
-		value = std::min(value, static_cast<double>(std::numeric_limits<uint32_t>::max()));
-		sendResourceBalance(static_cast<Resource_t>(requestedResource), static_cast<uint64_t>(value));
-		return;
-	}
+		case BountyPoints:
+		case SoulSeals: {
+			const bool isSoulSeals = request->source == SoulSeals;
+			if (!hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets)
+			    || (isSoulSeals && !hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialSoulSealsPackets))) {
+				return;
+			}
 
-	parseSendResourceBalance();
+			const auto key = isSoulSeals ? "soulseals" : "bounty-points";
+			const auto storedValue = player->kv()->scoped("task-board")->scoped("general")->get(key);
+			const auto balance = ResourceBalancePayload::sanitizeStoredU32(storedValue ? storedValue->getNumber() : 0.0);
+			sendResourceBalance(static_cast<Resource_t>(request->resourceType), balance);
+			return;
+		}
+	}
 }
 
 void ProtocolGame::parseGetTransactionDetails(NetworkMessage &msg) {
@@ -7178,12 +7222,12 @@ void ProtocolGame::sendResourceBalance(Resource_t resourceType, uint64_t value) 
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0xEE);
-	msg.addByte(resourceType);
-	if (hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload) && resourceBalanceUsesU32(resourceType)) {
-		msg.add<uint32_t>(static_cast<uint32_t>(std::min<uint64_t>(value, std::numeric_limits<uint32_t>::max())));
-	} else {
-		msg.add<uint64_t>(value);
+	const auto width = ResourceBalancePayload::valueWidth(
+		resourceType,
+		hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)
+	);
+	if (!ResourceBalancePayload::writeResponse(msg, resourceType, value, width)) {
+		return;
 	}
 	writeToOutputBuffer(msg);
 }
@@ -7201,10 +7245,9 @@ void ProtocolGame::sendCharmResourceBalance(CharmResource_t resourceType, uint32
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0xEE);
-
-	msg.addByte(resourceType);
-	msg.add<uint32_t>(value);
+	if (!ResourceBalancePayload::writeResponse(msg, resourceType, value, ResourceBalancePayload::ValueWidth::U32)) {
+		return;
+	}
 
 	writeToOutputBuffer(msg);
 }
@@ -7713,7 +7756,7 @@ void ProtocolGame::sendForgingData() {
 	}
 
 	// Update player resources
-	parseSendResourceBalance();
+	sendAllResourceBalances();
 
 	writeToOutputBuffer(msg);
 }
@@ -11843,7 +11886,7 @@ void ProtocolGame::parseSendBosstiarySlots() {
 	}
 
 	writeToOutputBuffer(msg);
-	parseSendResourceBalance();
+	sendAllResourceBalances();
 }
 
 void ProtocolGame::parseBosstiarySlot(NetworkMessage &msg) {

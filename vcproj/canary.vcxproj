@@ -263,6 +263,7 @@
     <ClInclude Include="..\src\server\network\protocol\offence_stats_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol_profile.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\resource_balance_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol_session_hint.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocolgame.hpp" />
     <ClInclude Include="..\src\server\network\protocol\session_end_payload.hpp" />

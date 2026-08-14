@@ -13,8 +13,143 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/players/player.hpp"
+#include "creatures/players/components/weapon_proficiency_augments.hpp"
 #include "creatures/players/components/weapon_proficiency_homing.hpp"
 #include "kv/value_wrapper.hpp"
+
+namespace {
+	[[nodiscard]] nlohmann::json loadProficiencyCatalog() {
+		const auto catalogPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/items/proficiencies.json";
+		std::ifstream catalog(catalogPath);
+		EXPECT_TRUE(catalog.is_open()) << catalogPath;
+		if (!catalog.is_open()) {
+			return {};
+		}
+
+		nlohmann::json proficiencies;
+		catalog >> proficiencies;
+		return proficiencies;
+	}
+
+	[[nodiscard]] const nlohmann::json* findProficiency(const nlohmann::json &catalog, uint16_t proficiencyId) {
+		const auto it = std::ranges::find_if(catalog, [proficiencyId](const auto &proficiency) {
+			return proficiency.at("ProficiencyId").template get<uint16_t>() == proficiencyId;
+		});
+		return it != catalog.end() ? std::addressof(*it) : nullptr;
+	}
+
+	[[nodiscard]] std::unordered_set<uint16_t> loadRegisteredSpellIds() {
+		const auto spellsPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/scripts/spells";
+		const std::regex spellIdPattern(R"(spell:id\(\s*(\d+)\s*\))");
+		std::unordered_set<uint16_t> spellIds;
+		for (const auto &entry : std::filesystem::recursive_directory_iterator(spellsPath)) {
+			if (!entry.is_regular_file() || entry.path().extension() != ".lua") {
+				continue;
+			}
+
+			std::ifstream input(entry.path());
+			const std::string script((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+			for (auto it = std::sregex_iterator(script.begin(), script.end(), spellIdPattern); it != std::sregex_iterator(); ++it) {
+				spellIds.insert(static_cast<uint16_t>(std::stoul((*it)[1].str())));
+			}
+		}
+		return spellIds;
+	}
+}
+
+TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {
+	using enum WeaponProficiencyAugments::Type;
+
+	EXPECT_TRUE(WeaponProficiencyAugments::isSupported(static_cast<uint8_t>(DAMAGE)));
+	EXPECT_TRUE(WeaponProficiencyAugments::isSupported(static_cast<uint8_t>(HEAL)));
+	EXPECT_TRUE(WeaponProficiencyAugments::isSupported(static_cast<uint8_t>(COOLDOWN)));
+	EXPECT_TRUE(WeaponProficiencyAugments::isSupported(static_cast<uint8_t>(LIFE_LEECH)));
+	EXPECT_TRUE(WeaponProficiencyAugments::isSupported(static_cast<uint8_t>(MANA_LEECH)));
+	EXPECT_TRUE(WeaponProficiencyAugments::isSupported(static_cast<uint8_t>(CRITICAL_DAMAGE)));
+	EXPECT_TRUE(WeaponProficiencyAugments::isSupported(static_cast<uint8_t>(CRITICAL_CHANCE)));
+	EXPECT_FALSE(WeaponProficiencyAugments::isSupported(0));
+	EXPECT_FALSE(WeaponProficiencyAugments::isSupported(1));
+	EXPECT_FALSE(WeaponProficiencyAugments::isSupported(18));
+
+	EXPECT_TRUE(WeaponProficiencyAugments::isValidPerkValue(WeaponProficiencyBonus_t::SPELL_AUGMENT, static_cast<uint8_t>(COOLDOWN), -6.0));
+	EXPECT_TRUE(WeaponProficiencyAugments::isValidPerkValue(WeaponProficiencyBonus_t::SPELL_AUGMENT, static_cast<uint8_t>(COOLDOWN), 0.0));
+	EXPECT_FALSE(WeaponProficiencyAugments::isValidPerkValue(WeaponProficiencyBonus_t::SPELL_AUGMENT, static_cast<uint8_t>(COOLDOWN), 6.0));
+	EXPECT_TRUE(WeaponProficiencyAugments::isValidPerkValue(WeaponProficiencyBonus_t::SPELL_AUGMENT, static_cast<uint8_t>(DAMAGE), 0.1));
+	EXPECT_FALSE(WeaponProficiencyAugments::isValidPerkValue(WeaponProficiencyBonus_t::SPELL_AUGMENT, static_cast<uint8_t>(DAMAGE), -0.1));
+	EXPECT_FALSE(WeaponProficiencyAugments::isValidPerkValue(
+		WeaponProficiencyBonus_t::SPELL_AUGMENT,
+		static_cast<uint8_t>(DAMAGE),
+		std::numeric_limits<double>::infinity()
+	));
+	EXPECT_TRUE(WeaponProficiencyAugments::isValidCatalogPerk(WeaponProficiencyBonus_t::SPELL_AUGMENT, static_cast<uint8_t>(COOLDOWN), 158, -30.0));
+	EXPECT_FALSE(WeaponProficiencyAugments::isValidCatalogPerk(WeaponProficiencyBonus_t::SPELL_AUGMENT, static_cast<uint8_t>(COOLDOWN), 158, 30.0));
+	EXPECT_FALSE(WeaponProficiencyAugments::isValidCatalogPerk(WeaponProficiencyBonus_t::SPELL_AUGMENT, 1, 158, 0.1));
+	EXPECT_FALSE(WeaponProficiencyAugments::isValidCatalogPerk(WeaponProficiencyBonus_t::SPELL_AUGMENT, static_cast<uint8_t>(DAMAGE), 0, 0.1));
+
+	EXPECT_EQ(WeaponProficiencyAugments::cooldownSecondsToMilliseconds(-6.0), 6'000);
+	EXPECT_EQ(WeaponProficiencyAugments::cooldownSecondsToMilliseconds(-3'600.0), 3'600'000);
+	EXPECT_EQ(WeaponProficiencyAugments::cooldownSecondsToMilliseconds(6.0), 0);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToModifier(0.50), 5'000);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToModifier(0.07), 700);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToModifier(0.01), 100);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToModifier(std::numeric_limits<double>::max()), std::numeric_limits<int32_t>::max());
+	EXPECT_EQ(WeaponProficiencyAugments::cooldownSecondsToMilliseconds(-std::numeric_limits<double>::max()), std::numeric_limits<int32_t>::max());
+}
+
+TEST(WeaponProficiencyTest, CatalogUsesOnlySupportedRuntimeAugments) {
+	const auto proficiencies = loadProficiencyCatalog();
+	ASSERT_TRUE(proficiencies.is_array());
+
+	for (const auto &proficiency : proficiencies) {
+		for (const auto &level : proficiency.at("Levels")) {
+			for (const auto &perk : level.at("Perks")) {
+				const auto perkType = perk.at("Type").get<WeaponProficiencyBonus_t>();
+				const auto augmentType = perk.value("AugmentType", static_cast<uint8_t>(0));
+				const auto value = perkType == WeaponProficiencyBonus_t::HOMING_MISSILE ? 0.0 : perk.at("Value").get<double>();
+				EXPECT_TRUE(WeaponProficiencyAugments::isValidCatalogPerk(
+					perkType,
+					augmentType,
+					perk.value("SpellId", static_cast<uint16_t>(0)),
+					value
+				))
+					<< proficiency.at("ProficiencyId") << ":" << perk;
+
+				if (perkType == WeaponProficiencyBonus_t::SPELL_AUGMENT) {
+					EXPECT_TRUE(WeaponProficiencyAugments::isSupported(augmentType))
+						<< proficiency.at("ProficiencyId") << ":" << perk;
+					EXPECT_GT(perk.value("SpellId", static_cast<uint16_t>(0)), 0)
+						<< proficiency.at("ProficiencyId") << ":" << perk;
+				} else if (perkType == WeaponProficiencyBonus_t::WEAPON_PROFICIENCY_BESTIARY) {
+					EXPECT_GT(perk.value("BestiaryId", static_cast<uint16_t>(0)), 0)
+						<< proficiency.at("ProficiencyId") << ":" << perk;
+					EXPECT_FALSE(perk.value("BestiaryName", std::string {}).empty())
+						<< proficiency.at("ProficiencyId") << ":" << perk;
+				}
+			}
+		}
+	}
+}
+
+TEST(WeaponProficiencyTest, CatalogReferencesOnlyImplementedOrTrackedSpells) {
+	const auto proficiencies = loadProficiencyCatalog();
+	ASSERT_TRUE(proficiencies.is_array());
+	const auto registeredSpellIds = loadRegisteredSpellIds();
+	const std::unordered_set<uint16_t> explicitlyTrackedSpellIds = { 21, 270, 271 };
+
+	for (const auto &proficiency : proficiencies) {
+		for (const auto &level : proficiency.at("Levels")) {
+			for (const auto &perk : level.at("Perks")) {
+				if (perk.at("Type").get<WeaponProficiencyBonus_t>() != WeaponProficiencyBonus_t::SPELL_AUGMENT) {
+					continue;
+				}
+
+				const auto spellId = perk.at("SpellId").get<uint16_t>();
+				EXPECT_TRUE(registeredSpellIds.contains(spellId) || explicitlyTrackedSpellIds.contains(spellId))
+					<< "untracked proficiency spell ID " << spellId;
+			}
+		}
+	}
+}
 
 TEST(WeaponProficiencyTest, HomingMissilePerkKeepsOfficialTypeAndFields) {
 	static_assert(static_cast<uint8_t>(WeaponProficiencyBonus_t::HOMING_MISSILE) == 32);
@@ -40,12 +175,9 @@ TEST(WeaponProficiencyTest, HomingMissilePerkKeepsOfficialTypeAndFields) {
 }
 
 TEST(WeaponProficiencyTest, HomingMissileCatalogProvidesCompleteRuntimeData) {
-	const auto catalogPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/items/proficiencies.json";
-	std::ifstream catalog(catalogPath);
-	ASSERT_TRUE(catalog.is_open()) << catalogPath;
-
-	nlohmann::json proficiencies;
-	ASSERT_NO_THROW(catalog >> proficiencies);
+	const auto proficiencies = loadProficiencyCatalog();
+	ASSERT_TRUE(proficiencies.is_array());
+	const std::unordered_set<uint16_t> supportedElementIds = { 8, 16, 32, 64, 128, 256 };
 
 	size_t homingMissileCount = 0;
 	for (const auto &proficiency : proficiencies) {
@@ -57,15 +189,82 @@ TEST(WeaponProficiencyTest, HomingMissileCatalogProvidesCompleteRuntimeData) {
 
 				++homingMissileCount;
 				EXPECT_EQ(perk.value("Range", 0), 7);
-				EXPECT_GT(perk.value("ElementId", 0), 0);
+				EXPECT_TRUE(supportedElementIds.contains(perk.value("ElementId", static_cast<uint16_t>(0))));
 				EXPECT_GT(perk.value("MissileId", 0), 0);
 				EXPECT_GT(perk.value("Multiplier", 0.0), 0.0);
 				EXPECT_GT(perk.value("Probability", 0.0), 0.0);
+				EXPECT_LE(perk.value("Probability", 0.0), 1.0);
 			}
 		}
 	}
 
 	EXPECT_EQ(homingMissileCount, 22);
+}
+
+TEST(WeaponProficiencyTest, CatalogProvidesTheComplete1530ProfileSet) {
+	const auto proficiencies = loadProficiencyCatalog();
+	ASSERT_TRUE(proficiencies.is_array());
+	ASSERT_EQ(proficiencies.size(), 443);
+
+	std::unordered_set<uint16_t> proficiencyIds;
+	std::unordered_set<uint8_t> perkTypes;
+	for (const auto &proficiency : proficiencies) {
+		EXPECT_TRUE(proficiencyIds.insert(proficiency.at("ProficiencyId").get<uint16_t>()).second);
+		for (const auto &level : proficiency.at("Levels")) {
+			for (const auto &perk : level.at("Perks")) {
+				const auto perkType = perk.at("Type").get<uint8_t>();
+				EXPECT_LE(perkType, static_cast<uint8_t>(WeaponProficiencyBonus_t::HOMING_MISSILE));
+				perkTypes.insert(perkType);
+			}
+		}
+	}
+
+	EXPECT_EQ(proficiencyIds.size(), proficiencies.size());
+	EXPECT_EQ(perkTypes.size(), static_cast<size_t>(WeaponProficiencyBonus_t::HOMING_MISSILE) + 1);
+}
+
+TEST(WeaponProficiencyTest, CatalogKeepsVersionSensitive1530Adjustments) {
+	const auto proficiencies = loadProficiencyCatalog();
+	ASSERT_TRUE(proficiencies.is_array());
+
+	const std::unordered_map<uint16_t, uint8_t> expectedVersions = {
+		{ 6, 7 }, { 8, 7 }, { 9, 6 }, { 10, 5 }, { 11, 5 }, { 12, 5 },
+		{ 17, 5 }, { 18, 5 }, { 19, 5 }, { 20, 5 }, { 21, 5 }, { 22, 5 },
+		{ 134, 5 }, { 135, 5 }, { 136, 5 }, { 139, 5 }, { 140, 5 }, { 141, 5 },
+		{ 144, 5 }, { 145, 6 }, { 146, 6 }, { 238, 3 }, { 308, 3 }, { 349, 4 },
+		{ 407, 2 }, { 457, 12 }, { 458, 6 }, { 459, 6 },
+	};
+	for (const auto &[proficiencyId, version] : expectedVersions) {
+		const auto* proficiency = findProficiency(proficiencies, proficiencyId);
+		ASSERT_NE(proficiency, nullptr) << proficiencyId;
+		EXPECT_EQ(proficiency->at("Version").get<uint8_t>(), version) << proficiencyId;
+	}
+
+	const auto* sanguineSword = findProficiency(proficiencies, 6);
+	ASSERT_NE(sanguineSword, nullptr);
+	EXPECT_DOUBLE_EQ(sanguineSword->at("Levels").at(5).at("Perks").at(1).at("Value").get<double>(), 10.0);
+
+	const auto* cobraClub = findProficiency(proficiencies, 134);
+	ASSERT_NE(cobraClub, nullptr);
+	EXPECT_DOUBLE_EQ(cobraClub->at("Levels").at(3).at("Perks").at(2).at("Value").get<double>(), 0.2);
+
+	const auto* falconClub = findProficiency(proficiencies, 144);
+	ASSERT_NE(falconClub, nullptr);
+	EXPECT_DOUBLE_EQ(falconClub->at("Levels").at(3).at("Perks").at(2).at("Value").get<double>(), 0.28);
+
+	const auto* avenger = findProficiency(proficiencies, 308);
+	ASSERT_NE(avenger, nullptr);
+	EXPECT_DOUBLE_EQ(avenger->at("Levels").at(1).at("Perks").at(0).at("Value").get<double>(), 2.0);
+
+	const auto* phantasmalAxe = findProficiency(proficiencies, 349);
+	ASSERT_NE(phantasmalAxe, nullptr);
+	EXPECT_DOUBLE_EQ(phantasmalAxe->at("Levels").at(3).at("Perks").at(0).at("Value").get<double>(), 0.16);
+
+	for (const uint16_t cryptWeaponId : { 457, 458, 459 }) {
+		const auto* cryptWeapon = findProficiency(proficiencies, cryptWeaponId);
+		ASSERT_NE(cryptWeapon, nullptr);
+		EXPECT_DOUBLE_EQ(cryptWeapon->at("Levels").at(5).at("Perks").at(0).at("Value").get<double>(), 7.0);
+	}
 }
 
 TEST(WeaponProficiencyTest, HomingMissileOnlyTriggersForOffensiveInstantSpells) {
@@ -221,6 +420,15 @@ TEST_F(WeaponProficiencyShapingTest, ConfigurationUsesRealCatalogWithoutDuplicat
 
 	std::unordered_set<uint16_t> shapedBestiaryIds;
 	for (const auto &perk : shaping.at("Perks")) {
+		const auto perkType = perk.at("Type").get<WeaponProficiencyBonus_t>();
+		const auto augmentType = perk.value("AugmentType", static_cast<uint8_t>(0));
+		EXPECT_TRUE(WeaponProficiencyAugments::isValidPerkValue(perkType, augmentType, perk.at("MinimumValue").get<double>()));
+		EXPECT_TRUE(WeaponProficiencyAugments::isValidPerkValue(perkType, augmentType, perk.at("MaximumValue").get<double>()));
+		if (perkType == WeaponProficiencyBonus_t::SPELL_AUGMENT) {
+			EXPECT_TRUE(WeaponProficiencyAugments::isSupported(augmentType));
+			EXPECT_GT(perk.value("SpellId", static_cast<uint16_t>(0)), 0);
+		}
+
 		EXPECT_FALSE(perk.contains("BestiaryName"));
 		if (perk.contains("BestiaryId")) {
 			const auto bestiaryId = perk.at("BestiaryId").get<uint16_t>();

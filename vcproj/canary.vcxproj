@@ -72,6 +72,7 @@
     <ClInclude Include="..\src\creatures\players\components\pvp\player_pvp.hpp" />
     <ClInclude Include="..\src\creatures\players\components\wheel\player_wheel.hpp" />
     <ClInclude Include="..\src\creatures\players\components\weapon_proficiency.hpp" />
+    <ClInclude Include="..\src\creatures\players\components\weapon_proficiency_augments.hpp" />
     <ClInclude Include="..\src\creatures\players\components\weapon_proficiency_homing.hpp" />
     <ClInclude Include="..\src\creatures\players\wheel\wheel_definitions.hpp" />
     <ClInclude Include="..\src\database\database.hpp" />

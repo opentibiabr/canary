@@ -22,6 +22,7 @@
 
 // Player.hpp already includes the weapon
 #include "creatures/players/player.hpp"
+#include "creatures/players/components/weapon_proficiency_augments.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "items/weapons/weapons.hpp"
 #include "creatures/monsters/monsters.hpp"
@@ -39,16 +40,7 @@
 
 namespace {
 	constexpr uint8_t SHAPING_CONFIG_VERSION = 1;
-
-	enum class WeaponProficiencyAugmentType : uint8_t {
-		DAMAGE = 2,
-		HEAL = 3,
-		COOLDOWN = 6,
-		LIFE_LEECH = 14,
-		MANA_LEECH = 15,
-		CRITICAL_DAMAGE = 16,
-		CRITICAL_CHANCE = 17,
-	};
+	using WeaponProficiencyAugmentType = WeaponProficiencyAugments::Type;
 
 	enum class KnightHealingSpell : uint16_t {
 		WOUND_CLEANSING = 123,
@@ -164,16 +156,7 @@ namespace {
 	}
 
 	[[nodiscard]] bool isSupportedShapingAugment(uint8_t augmentType) {
-		switch (static_cast<WeaponProficiencyAugmentType>(augmentType)) {
-			case WeaponProficiencyAugmentType::DAMAGE:
-			case WeaponProficiencyAugmentType::LIFE_LEECH:
-			case WeaponProficiencyAugmentType::MANA_LEECH:
-			case WeaponProficiencyAugmentType::CRITICAL_DAMAGE:
-			case WeaponProficiencyAugmentType::CRITICAL_CHANCE:
-				return true;
-			default:
-				return false;
-		}
+		return WeaponProficiencyAugments::isSupported(augmentType);
 	}
 
 	[[nodiscard]] bool isSkillPercentageShapingPerk(WeaponProficiencyBonus_t type) {
@@ -341,6 +324,8 @@ namespace {
 				    || !isSupportedShapingPerkType(type)
 				    || !std::isfinite(perk.minimumValue) || !std::isfinite(perk.maximumValue)
 				    || perk.maximumValue < perk.minimumValue
+				    || !WeaponProficiencyAugments::isValidPerkValue(perk.type, perk.augmentType, perk.minimumValue)
+				    || !WeaponProficiencyAugments::isValidPerkValue(perk.type, perk.augmentType, perk.maximumValue)
 				    || (augment && (!isSupportedShapingAugment(perk.augmentType) || perk.spellId == 0))
 				    || (!augment && (perk.augmentType != 0 || perk.spellId != 0))
 				    || (bestiary && (perk.bestiaryId == 0 || perk.bestiaryName.empty()))
@@ -491,7 +476,7 @@ uint16_t WeaponProficiency::getShapingRefineCost(uint8_t currentRank) {
 	return currentRank < shapingConfig.refineDustCosts.size() ? shapingConfig.refineDustCosts[currentRank] : 0;
 }
 
-static void registerPerks(const nlohmann::json &perksJson, ProficiencyLevel &proficiencyLevel) {
+static void registerPerks(const nlohmann::json &perksJson, ProficiencyLevel &proficiencyLevel, uint16_t proficiencyId) {
 	using enum WeaponProficiencyBonus_t;
 
 	uint8_t perkIndex = 0;
@@ -551,6 +536,18 @@ static void registerPerks(const nlohmann::json &perksJson, ProficiencyLevel &pro
 			proficiencyPerk.bestiaryName = perkJson["BestiaryName"].get<std::string>();
 		}
 
+		if (!WeaponProficiencyAugments::isValidCatalogPerk(
+				proficiencyPerk.type,
+				proficiencyPerk.augmentType,
+				proficiencyPerk.spellId,
+				proficiencyPerk.value
+			)) {
+			throw FailedToInitializeCanary(fmt::format(
+				"{} - Invalid perk definition in proficiency ID {} (type {}, augment {}, spell {}, value {})",
+				__FUNCTION__, proficiencyId, static_cast<uint16_t>(proficiencyPerk.type), static_cast<uint16_t>(proficiencyPerk.augmentType), proficiencyPerk.spellId, proficiencyPerk.value
+			));
+		}
+
 		proficiencyPerk.index = perkIndex;
 
 		proficiencyLevel.perks.push_back(std::move(proficiencyPerk));
@@ -568,7 +565,7 @@ static void registerLevels(const nlohmann::json &levelsJson, Proficiency &profic
 		}
 
 		ProficiencyLevel proficiencyLevel;
-		registerPerks(levelJson["Perks"], proficiencyLevel);
+		registerPerks(levelJson["Perks"], proficiencyLevel, proficiency.id);
 
 		for (auto &perk : proficiencyLevel.perks) {
 			perk.level = levelIndex;
@@ -946,7 +943,7 @@ void WeaponProficiency::applyPerks(uint16_t weaponId, bool sendSkillUpdate /* = 
 						augmentBonus.increase.heal = augmentValue;
 						break;
 					case WeaponProficiencyAugmentType::COOLDOWN:
-						augmentBonus.decrease.cooldown = static_cast<int32_t>(std::lround(std::abs(augmentValue) * 1000.0));
+						augmentBonus.decrease.cooldown = WeaponProficiencyAugments::cooldownSecondsToMilliseconds(augmentValue);
 						break;
 					case WeaponProficiencyAugmentType::LIFE_LEECH:
 						augmentBonus.leech.life = augmentValue;
@@ -2312,10 +2309,10 @@ void WeaponProficiency::applySpellAugment(CombatDamage &damage, uint16_t spellId
 	if (auto it = m_spellsBonuses.find(spellId); it != m_spellsBonuses.end()) {
 		damage.damageMultiplier += static_cast<int32_t>(std::lround(it->second.increase.damage * 100));
 		damage.healingMultiplier += static_cast<int32_t>(std::lround(it->second.increase.heal * 100));
-		damage.criticalChance += it->second.increase.criticalChance * 10000;
-		damage.criticalDamage += it->second.increase.criticalDamage * 10000;
-		damage.lifeLeech += it->second.leech.life * 10000;
-		damage.manaLeech += it->second.leech.mana * 10000;
+		damage.criticalChance += WeaponProficiencyAugments::scaleFractionToModifier(it->second.increase.criticalChance);
+		damage.criticalDamage += WeaponProficiencyAugments::scaleFractionToModifier(it->second.increase.criticalDamage);
+		damage.lifeLeech += WeaponProficiencyAugments::scaleFractionToModifier(it->second.leech.life);
+		damage.manaLeech += WeaponProficiencyAugments::scaleFractionToModifier(it->second.leech.mana);
 	}
 }
 

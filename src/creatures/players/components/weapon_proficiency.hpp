@@ -26,6 +26,19 @@ class ValueWrapper;
 struct WeaponProficiencyData;
 struct Proficiency;
 
+namespace WeaponProficiencyCombat {
+	template <typename Component>
+	[[nodiscard]] constexpr bool isOffensive(const Component &component) {
+		return component.type != COMBAT_NONE
+			&& component.type != COMBAT_HEALING
+			&& component.value < 0;
+	}
+
+	[[nodiscard]] inline bool hasOffensiveDamage(const CombatDamage &damage) {
+		return isOffensive(damage.primary) || isOffensive(damage.secondary);
+	}
+}
+
 struct WeaponProficiencyHomingMissile {
 	CombatType_t element = COMBAT_NONE;
 	uint16_t missileId = 0;

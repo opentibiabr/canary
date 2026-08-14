@@ -22,6 +22,7 @@
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/components/pvp/expert_pvp.hpp"
+#include "creatures/players/components/weapon_proficiency.hpp"
 #include "creatures/players/components/weapon_proficiency_homing.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
 #include "game/game.hpp"
@@ -994,7 +995,7 @@ void Combat::CombatHealthFunc(const std::shared_ptr<Creature> &caster, const std
 		return;
 	}
 
-	if (attackerPlayer) {
+	if (attackerPlayer && WeaponProficiencyCombat::hasOffensiveDamage(damage)) {
 		applyWeaponProficiencyThresholdDamage(attackerPlayer, target, damage);
 		attackerPlayer->weaponProficiency().applyOn(WeaponProficiencyHealth_t::LIFE, WeaponProficiencyGain_t::HIT);
 		attackerPlayer->weaponProficiency().applyOn(WeaponProficiencyHealth_t::MANA, WeaponProficiencyGain_t::HIT);

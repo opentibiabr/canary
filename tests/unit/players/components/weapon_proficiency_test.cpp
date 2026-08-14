@@ -13,11 +13,26 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/players/player.hpp"
+#include "creatures/players/components/weapon_proficiency.hpp"
 #include "creatures/players/components/weapon_proficiency_augments.hpp"
 #include "creatures/players/components/weapon_proficiency_homing.hpp"
 #include "kv/value_wrapper.hpp"
 
 namespace {
+	[[nodiscard]] CombatDamage makeProficiencyDamage(
+		int32_t primaryValue,
+		CombatType_t primaryType,
+		int32_t secondaryValue = 0,
+		CombatType_t secondaryType = COMBAT_NONE
+	) {
+		CombatDamage damage;
+		damage.primary.value = primaryValue;
+		damage.primary.type = primaryType;
+		damage.secondary.value = secondaryValue;
+		damage.secondary.type = secondaryType;
+		return damage;
+	}
+
 	[[nodiscard]] nlohmann::json loadProficiencyCatalog() {
 		const auto catalogPath = std::filesystem::path { TESTS_SOURCE_DIR } / "data/items/proficiencies.json";
 		std::ifstream catalog(catalogPath);
@@ -55,6 +70,14 @@ namespace {
 		}
 		return spellIds;
 	}
+}
+
+TEST(WeaponProficiencyTest, GainOnHitRequiresOffensiveDamage) {
+	EXPECT_TRUE(WeaponProficiencyCombat::hasOffensiveDamage(makeProficiencyDamage(-100, COMBAT_PHYSICALDAMAGE)));
+	EXPECT_TRUE(WeaponProficiencyCombat::hasOffensiveDamage(makeProficiencyDamage(0, COMBAT_NONE, -50, COMBAT_FIREDAMAGE)));
+	EXPECT_FALSE(WeaponProficiencyCombat::hasOffensiveDamage(makeProficiencyDamage(100, COMBAT_HEALING)));
+	EXPECT_FALSE(WeaponProficiencyCombat::hasOffensiveDamage(makeProficiencyDamage(0, COMBAT_PHYSICALDAMAGE)));
+	EXPECT_FALSE(WeaponProficiencyCombat::hasOffensiveDamage(makeProficiencyDamage(50, COMBAT_FIREDAMAGE)));
 }
 
 TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {

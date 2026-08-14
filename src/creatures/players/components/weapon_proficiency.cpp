@@ -2192,24 +2192,18 @@ void WeaponProficiency::applyBestiaryDamage(CombatDamage &damage, const std::sha
 
 	const auto race = magic_enum::enum_integer(monsterType->info.bestiaryRace);
 	if (race > 0) {
-		const auto bestiaryDamage = getBestiaryDamage(race);
-		damage.primary.value *= 1 + bestiaryDamage;
-		damage.secondary.value *= 1 + bestiaryDamage;
+		WeaponProficiencyCombat::applyOffensiveBonus(damage, getBestiaryDamage(race));
 	}
 }
 
 void WeaponProficiency::applyPowerfulFoeDamage(CombatDamage &damage, const std::shared_ptr<Monster> &monster) const {
-	using enum WeaponProficiencyBonus_t;
 	if (!monster) {
 		return;
 	}
 
-	const auto forgeStack = monster->getForgeStack();
 	const auto mt = monster->getMonsterType();
-	if (forgeStack > 0 || (mt && mt->isBoss())) {
-		const auto bonusDamage = getPowerfulFoeDamage();
-		damage.primary.value *= 1 + bonusDamage;
-		damage.secondary.value *= 1 + bonusDamage;
+	if (WeaponProficiencyCombat::isPowerfulFoe(mt && mt->isBoss(), monster->getMonsterForgeClassification())) {
+		WeaponProficiencyCombat::applyOffensiveBonus(damage, getPowerfulFoeDamage());
 	}
 }
 

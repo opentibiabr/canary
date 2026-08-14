@@ -10,6 +10,7 @@
 #pragma once
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <cmath>
 	#include <optional>
 #endif
 
@@ -46,6 +47,26 @@ namespace WeaponProficiencyCombat {
 			return damage.secondary.type;
 		}
 		return COMBAT_NONE;
+	}
+
+	template <typename Component>
+	inline void applyOffensiveBonus(Component &component, double bonus) {
+		if (!isOffensive(component) || !std::isfinite(bonus) || bonus <= 0.0) {
+			return;
+		}
+
+		component.value += static_cast<int32_t>(static_cast<double>(component.value) * bonus);
+	}
+
+	inline void applyOffensiveBonus(CombatDamage &damage, double bonus) {
+		applyOffensiveBonus(damage.primary, bonus);
+		applyOffensiveBonus(damage.secondary, bonus);
+	}
+
+	[[nodiscard]] constexpr bool isPowerfulFoe(bool isBoss, ForgeClassifications_t classification) {
+		return isBoss
+			|| classification == ForgeClassifications_t::FORGE_INFLUENCED_MONSTER
+			|| classification == ForgeClassifications_t::FORGE_FIENDISH_MONSTER;
 	}
 }
 

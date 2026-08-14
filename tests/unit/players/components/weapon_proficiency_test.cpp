@@ -117,6 +117,32 @@ TEST(WeaponProficiencyTest, ElementalCriticalRequiresAnOffensiveSpellOrRuneCompo
 	EXPECT_EQ(healing.criticalDamage, 0);
 }
 
+TEST(WeaponProficiencyTest, DamageBonusesOnlyModifyOffensiveComponents) {
+	auto damage = makeProficiencyDamage(-100, COMBAT_PHYSICALDAMAGE, -200, COMBAT_FIREDAMAGE);
+	WeaponProficiencyCombat::applyOffensiveBonus(damage, 0.035);
+	EXPECT_EQ(damage.primary.value, -103);
+	EXPECT_EQ(damage.secondary.value, -207);
+
+	auto healing = makeProficiencyDamage(100, COMBAT_HEALING, 200, COMBAT_HEALING);
+	WeaponProficiencyCombat::applyOffensiveBonus(healing, 0.50);
+	EXPECT_EQ(healing.primary.value, 100);
+	EXPECT_EQ(healing.secondary.value, 200);
+
+	auto nonDamage = makeProficiencyDamage(100, COMBAT_PHYSICALDAMAGE, 0, COMBAT_FIREDAMAGE);
+	WeaponProficiencyCombat::applyOffensiveBonus(nonDamage, 0.50);
+	EXPECT_EQ(nonDamage.primary.value, 100);
+	EXPECT_EQ(nonDamage.secondary.value, 0);
+}
+
+TEST(WeaponProficiencyTest, PowerfulFoeUsesExactMonsterClassification) {
+	using enum ForgeClassifications_t;
+
+	EXPECT_FALSE(WeaponProficiencyCombat::isPowerfulFoe(false, FORGE_NORMAL_MONSTER));
+	EXPECT_TRUE(WeaponProficiencyCombat::isPowerfulFoe(false, FORGE_INFLUENCED_MONSTER));
+	EXPECT_TRUE(WeaponProficiencyCombat::isPowerfulFoe(false, FORGE_FIENDISH_MONSTER));
+	EXPECT_TRUE(WeaponProficiencyCombat::isPowerfulFoe(true, FORGE_NORMAL_MONSTER));
+}
+
 TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {
 	using enum WeaponProficiencyAugments::Type;
 

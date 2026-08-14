@@ -54,6 +54,66 @@ TEST(BestiaryProtocolTest, WritesNewProgressedModernEntry) {
 	EXPECT_FALSE(msg.canRead(1));
 }
 
+TEST(BestiaryProtocolTest, WritesEmptyModernCharmMonsterListWithoutShiftingBoundary) {
+	NetworkMessage msg;
+	ASSERT_TRUE(BestiaryProtocol::writeModernCharmMonsterEntries(msg, {}));
+	msg.addByte(0xA5);
+	rewind(msg);
+
+	EXPECT_EQ(msg.get<uint16_t>(), 0);
+	EXPECT_EQ(msg.getByte(), 0xA5);
+	EXPECT_FALSE(msg.canRead(1));
+}
+
+TEST(BestiaryProtocolTest, WritesSingleModernCharmMonsterWithoutAssignment) {
+	const std::array entries = {
+		BestiaryProtocol::CharmMonsterEntry {
+			.raceId = 0x1234,
+			.isFullyUnlocked = false,
+		},
+	};
+	NetworkMessage msg;
+	ASSERT_TRUE(BestiaryProtocol::writeModernCharmMonsterEntries(msg, entries));
+	msg.addByte(0xA5);
+	rewind(msg);
+
+	ASSERT_EQ(msg.get<uint16_t>(), 1);
+	EXPECT_EQ(msg.get<uint16_t>(), 0x1234);
+	EXPECT_EQ(msg.getByte(), 0);
+	EXPECT_EQ(msg.getByte(), 0);
+	EXPECT_EQ(msg.getByte(), 0xA5);
+	EXPECT_FALSE(msg.canRead(1));
+}
+
+TEST(BestiaryProtocolTest, WritesMultipleModernCharmMonstersWithOptionalAssignment) {
+	const std::array entries = {
+		BestiaryProtocol::CharmMonsterEntry {
+			.raceId = 0x1234,
+			.isFullyUnlocked = true,
+			.assignedCharmId = uint8_t { 0 },
+		},
+		BestiaryProtocol::CharmMonsterEntry {
+			.raceId = 0x5678,
+			.isFullyUnlocked = false,
+		},
+	};
+	NetworkMessage msg;
+	ASSERT_TRUE(BestiaryProtocol::writeModernCharmMonsterEntries(msg, entries));
+	msg.addByte(0xA5);
+	rewind(msg);
+
+	ASSERT_EQ(msg.get<uint16_t>(), 2);
+	EXPECT_EQ(msg.get<uint16_t>(), 0x1234);
+	EXPECT_EQ(msg.getByte(), 1);
+	EXPECT_EQ(msg.getByte(), 1);
+	EXPECT_EQ(msg.getByte(), 0);
+	EXPECT_EQ(msg.get<uint16_t>(), 0x5678);
+	EXPECT_EQ(msg.getByte(), 0);
+	EXPECT_EQ(msg.getByte(), 0);
+	EXPECT_EQ(msg.getByte(), 0xA5);
+	EXPECT_FALSE(msg.canRead(1));
+}
+
 TEST(BestiaryProtocolTest, WritesTrackerCompletionAsCanonicalBoolean) {
 	const std::array entries = {
 		BestiaryProtocol::MonsterTrackerEntry {

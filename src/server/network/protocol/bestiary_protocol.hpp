@@ -57,6 +57,12 @@ namespace BestiaryProtocol {
 		uint16_t animusBonus = 0;
 	};
 
+	struct CharmMonsterEntry {
+		uint16_t raceId = 0;
+		bool isFullyUnlocked = false;
+		std::optional<uint8_t> assignedCharmId;
+	};
+
 	struct MonsterTrackerEntry {
 		uint16_t raceId = 0;
 		uint32_t totalKills = 0;
@@ -145,6 +151,34 @@ namespace BestiaryProtocol {
 			msg.addByte(entry.occurrence);
 		}
 		msg.add<uint16_t>(entry.animusBonus);
+	}
+
+	[[nodiscard]] inline bool writeModernCharmMonsterEntries(NetworkMessage &msg, std::span<const CharmMonsterEntry> entries) {
+		if (entries.size() > std::numeric_limits<uint16_t>::max()) {
+			return false;
+		}
+
+		size_t payloadSize = sizeof(uint16_t);
+		for (const auto &entry : entries) {
+			payloadSize += sizeof(uint16_t) + sizeof(uint8_t) + sizeof(uint8_t);
+			if (entry.assignedCharmId) {
+				payloadSize += sizeof(uint8_t);
+			}
+		}
+		if (!msg.canAdd(payloadSize)) {
+			return false;
+		}
+
+		msg.add<uint16_t>(static_cast<uint16_t>(entries.size()));
+		for (const auto &entry : entries) {
+			msg.add<uint16_t>(entry.raceId);
+			msg.addByte(entry.isFullyUnlocked ? 0x01 : 0x00);
+			msg.addByte(entry.assignedCharmId ? 0x01 : 0x00);
+			if (entry.assignedCharmId) {
+				msg.addByte(*entry.assignedCharmId);
+			}
+		}
+		return true;
 	}
 
 	inline void writeMonsterTrackerEntries(NetworkMessage &msg, std::span<const MonsterTrackerEntry> entries) {

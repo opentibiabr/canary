@@ -4605,26 +4605,65 @@ void ProtocolGame::sendBestiaryCharms() {
 	msg.addByte(BestiaryProtocol::getAvailableCharmSlots(player->isPremium(), player->hasCharmExpansion(), usedCharms.size()));
 
 	auto finishedMonstersSet = g_iobestiary().getBestiaryStageTwo(player);
-	std::unordered_map<uint16_t, uint8_t> charmsAssigned;
+	struct AssignedCharmState {
+		charmRune_t id = CHARM_NONE;
+		uint8_t amount = 0;
+	};
+	std::unordered_map<uint16_t, AssignedCharmState> assignedCharmsByRace;
 	for (charmRune_t charmRune : usedCharms) {
 		const auto &tmpCharm = g_iobestiary().getBestiaryCharm(charmRune);
 		if (!tmpCharm) {
 			continue;
 		}
 
-		uint16_t tmpRaceId = player->parseRacebyCharm(tmpCharm->id);
-		charmsAssigned[tmpRaceId]++;
+		const uint16_t tmpRaceId = player->parseRacebyCharm(tmpCharm->id);
+		if (tmpRaceId == 0) {
+			continue;
+		}
+
+		auto &assignedCharm = assignedCharmsByRace[tmpRaceId];
+		if (assignedCharm.amount == 0) {
+			assignedCharm.id = charmRune;
+		}
+		assignedCharm.amount++;
 	}
 
-	for (const auto &[raceId, amount] : charmsAssigned) {
-		if (amount >= 2) {
+	for (const auto &[raceId, assignedCharm] : assignedCharmsByRace) {
+		if (assignedCharm.amount >= 2) {
 			std::erase(finishedMonstersSet, raceId);
 		}
 	}
 
-	msg.add<uint16_t>(finishedMonstersSet.size());
-	for (uint16_t tmpRaceId : finishedMonstersSet) {
-		msg.add<uint32_t>(tmpRaceId);
+	const bool usesReworkedPayload = hasProtocolFeature(protocolProfile, ProtocolFeature::ReworkedMonsterCyclopediaPayload);
+	if (usesReworkedPayload) {
+		std::vector<BestiaryProtocol::CharmMonsterEntry> entries;
+		entries.reserve(finishedMonstersSet.size());
+		for (const uint16_t tmpRaceId : finishedMonstersSet) {
+			const auto &mtype = g_monsters().getMonsterTypeByRaceId(tmpRaceId);
+			const bool isFullyUnlocked = mtype
+				&& player->getBestiaryKillCount(tmpRaceId) >= mtype->info.bestiaryToUnlock;
+
+			std::optional<uint8_t> assignedCharmId;
+			const auto assignedCharm = assignedCharmsByRace.find(tmpRaceId);
+			if (assignedCharm != assignedCharmsByRace.end()) {
+				assignedCharmId = static_cast<uint8_t>(assignedCharm->second.id);
+			}
+			entries.emplace_back(BestiaryProtocol::CharmMonsterEntry {
+				.raceId = tmpRaceId,
+				.isFullyUnlocked = isFullyUnlocked,
+				.assignedCharmId = assignedCharmId,
+			});
+		}
+
+		if (!BestiaryProtocol::writeModernCharmMonsterEntries(msg, entries)) {
+			g_logger().error("[{}] Cannot serialize {} modern charm monster entries for player '{}'", __FUNCTION__, entries.size(), player->getName());
+			return;
+		}
+	} else {
+		msg.add<uint16_t>(finishedMonstersSet.size());
+		for (const uint16_t tmpRaceId : finishedMonstersSet) {
+			msg.add<uint32_t>(tmpRaceId);
+		}
 	}
 
 	writeToOutputBuffer(msg);

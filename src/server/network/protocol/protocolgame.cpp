@@ -6587,15 +6587,11 @@ void ProtocolGame::sendIcons(const std::unordered_set<PlayerIcon> &iconSet, cons
 }
 
 void ProtocolGame::sendIconBakragore(const IconBakragore icon) {
-	if (oldProtocol || shouldSuppressPreLoginPacket()) {
+	if (!player || oldProtocol || shouldSuppressPreLoginPacket()) {
 		return;
 	}
 
-	NetworkMessage msg;
-	msg.addByte(0xA2);
-	msg.add<uint64_t>(0); // Send empty normal icons
-	msg.addByte(enumToValue(icon));
-	writeToOutputBuffer(msg);
+	sendIcons(player->getClientIcons(), icon);
 }
 
 void ProtocolGame::sendUnjustifiedPoints(const uint8_t &dayProgress, const uint8_t &dayLeft, const uint8_t &weekProgress, const uint8_t &weekLeft, const uint8_t &monthProgress, const uint8_t &monthLeft, const uint8_t &skullDuration) {

@@ -27,18 +27,6 @@ function Player:sendNormalIcons(icons)
 	msg:sendToPlayer(self)
 end
 
-function Player:sendIconBakragore(specialIcon)
-	if not usesModernIconPayload(self) then
-		return
-	end
-
-	local msg = NetworkMessage()
-	msg:addByte(0xA2)
-	msg:addU64(0)
-	msg:addByte(specialIcon)
-	msg:sendToPlayer(self)
-end
-
 --[[
 
 Usage (normal icons):

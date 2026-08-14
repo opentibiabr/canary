@@ -301,6 +301,14 @@ const static std::unordered_map<uint8_t, std::reference_wrapper<const std::vecto
 // To avoid conflict in other files that might use a function with the same name
 // Here are built-in helper functions
 namespace {
+	enum class PassiveAbility_t : uint8_t {
+		GiftOfLife = 1,
+	};
+
+	enum class PassiveAbilityDataType_t : uint8_t {
+		InterruptedCooldown = 0,
+	};
+
 	template <typename SpellType>
 	bool checkSpellArea(const std::array<SpellType, 5> &spellsTable, const std::string &spellName, uint8_t stage) {
 		for (const auto &spellTable : spellsTable) {
@@ -1650,16 +1658,12 @@ void PlayerWheel::sendGiftOfLifeCooldown() const {
 
 	NetworkMessage msg;
 	msg.addByte(0x5E);
-	msg.addByte(0x01); // Gift of life ID
-	msg.addByte(0x00); // Cooldown ENUM
+	msg.addByte(static_cast<uint8_t>(PassiveAbility_t::GiftOfLife));
+	msg.addByte(static_cast<uint8_t>(PassiveAbilityDataType_t::InterruptedCooldown));
 	msg.add<uint32_t>(getGiftOfCooldown());
 	msg.add<uint32_t>(getGiftOfLifeTotalCooldown());
-	// Checking if the cooldown if decreasing or it's stopped
-	if (m_player.getZoneType() != ZONE_PROTECTION && m_player.hasCondition(CONDITION_INFIGHT)) {
-		msg.addByte(0x01);
-	} else {
-		msg.addByte(0x00);
-	}
+	const bool cooldownRunning = m_player.getZoneType() != ZONE_PROTECTION && m_player.hasCondition(CONDITION_INFIGHT);
+	msg.addByte(cooldownRunning ? 0x01 : 0x00);
 
 	m_player.client->writeToOutputBuffer(msg);
 }

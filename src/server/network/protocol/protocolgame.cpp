@@ -6149,42 +6149,36 @@ void ProtocolGame::sendBasicData() {
 		msg.addByte(1); // has reached Main (allow player to open Prey window)
 	}
 
-	// Filter only valid ids
-	std::list<uint16_t> spellsList = g_spells().getSpellsByVocation(vocationId);
-	std::vector<std::shared_ptr<InstantSpell>> validSpells;
+	const std::list<uint16_t> spellsList = g_spells().getSpellsByVocation(vocationId);
+	std::vector<uint16_t> knownSpellIds;
+	knownSpellIds.reserve(std::min<size_t>(spellsList.size(), std::numeric_limits<uint16_t>::max()));
 	for (uint16_t sid : spellsList) {
-		auto spell = g_spells().getInstantSpellById(sid);
-		if (spell && spell->getSpellId() > 0) {
-			validSpells.emplace_back(spell);
+		const auto spell = g_spells().getInstantSpellById(sid);
+		if (!spell || spell->getSpellId() == 0) {
+			continue;
+		}
+
+		const uint16_t spellId = spell->getSpellId();
+		if (oldProtocol && spellId > std::numeric_limits<uint8_t>::max()) {
+			continue;
+		}
+
+		if (!oldProtocol && spell->isLearnable() && !player->hasLearnedInstantSpell(spell->getName())) {
+			continue;
+		}
+
+		knownSpellIds.emplace_back(spellId);
+		if (knownSpellIds.size() == std::numeric_limits<uint16_t>::max()) {
+			break;
 		}
 	}
 
-	// Send total size of spells
-	msg.add<uint16_t>(validSpells.size());
-	// Send each spell valid ids
-	for (const auto &spell : validSpells) {
-		if (!spell) {
-			continue;
-		}
-
-		// Only send valid spells to old client
+	msg.add<uint16_t>(static_cast<uint16_t>(knownSpellIds.size()));
+	for (uint16_t spellId : knownSpellIds) {
 		if (oldProtocol) {
-			msg.addByte(spell->getSpellId());
-			continue;
-		}
-
-		if (spell->isLearnable() && !player->hasLearnedInstantSpell(spell->getName())) {
-			msg.add<uint16_t>(0);
-		} else if (spell && spell->isLearnable() && player->hasLearnedInstantSpell(spell->getName())) {
-			// Ignore spell if not have wheel grade (or send if you have)
-			auto grade = player->wheel().getSpellUpgrade(spell->getName());
-			if (static_cast<uint8_t>(grade) == 0) {
-				msg.add<uint16_t>(0);
-			} else {
-				msg.add<uint16_t>(spell->getSpellId());
-			}
+			msg.addByte(static_cast<uint8_t>(spellId));
 		} else {
-			msg.add<uint16_t>(spell->getSpellId());
+			msg.add<uint16_t>(spellId);
 		}
 	}
 

@@ -61,6 +61,7 @@
 #include "server/network/protocol/message_dialog_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
+#include "server/network/protocol/sound_trigger.hpp"
 #include "server/network/protocol/spell_data_modification_payload.hpp"
 #include "server/network/protocol/transport_codec.hpp"
 #include "server/network/protocol/inventory_ids_payload.hpp"
@@ -12319,9 +12320,11 @@ void ProtocolGame::sendDisableLoginMusic() {
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0x85);
-	msg.addByte(0x01);
-	msg.add<uint16_t>(0x00);
+	SoundTriggerProtocol::write(
+		msg,
+		SoundTriggerProtocol::Type::MUSIC_TEMPLATE,
+		SoundTriggerProtocol::STOP_MUSIC_TEMPLATE_ID
+	);
 	writeToOutputBuffer(msg);
 }
 

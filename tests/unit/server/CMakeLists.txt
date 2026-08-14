@@ -13,6 +13,7 @@ target_sources(
             network/protocol/inventory_ids_payload_test.cpp
             network/protocol/message_dialog_payload_test.cpp
             network/protocol/offence_stats_payload_test.cpp
+            network/protocol/sound_trigger_test.cpp
             network/protocol/spell_data_modification_payload_test.cpp
             network/protocol/spell_target_config_payload_test.cpp
             network/protocol/multiprotocol_test.cpp

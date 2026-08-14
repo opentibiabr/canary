@@ -10122,6 +10122,8 @@ void ProtocolGame::AddCreature(NetworkMessage &msg, const std::shared_ptr<Creatu
 void ProtocolGame::AddPlayerStats(NetworkMessage &msg) {
 	msg.addByte(0xA0);
 
+	const uint32_t health = static_cast<uint32_t>(std::max<int32_t>(player->getHealth(), 0));
+	const uint32_t maxHealth = static_cast<uint32_t>(std::max<int32_t>(player->getMaxHealth(), 0));
 	if (isCipsoft860Profile(protocolProfile)) {
 		uint32_t clientLevel = player->getLevel();
 		uint64_t clientExperience = player->getExperience();
@@ -10132,14 +10134,14 @@ void ProtocolGame::AddPlayerStats(NetworkMessage &msg) {
 			clientLevelPercent = 0;
 		}
 
-		msg.add<uint16_t>(std::min<int32_t>(player->getHealth(), std::numeric_limits<uint16_t>::max()));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMaxHealth(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(health, std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(maxHealth, std::numeric_limits<uint16_t>::max()));
 		msg.add<uint32_t>(player->hasFlag(PlayerFlags_t::HasInfiniteCapacity) ? 1000000 : player->getFreeCapacity());
 		msg.add<uint32_t>(static_cast<uint32_t>(clientExperience));
 		msg.add<uint16_t>(std::min<uint32_t>(clientLevel, std::numeric_limits<uint16_t>::max()));
 		msg.addByte(std::min<uint8_t>(clientLevelPercent, 100));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
 		msg.addByte(static_cast<uint8_t>(std::min<uint32_t>(player->getMagicLevel(), std::numeric_limits<uint8_t>::max())));
 		msg.addByte(std::min<uint8_t>(static_cast<uint8_t>(player->getMagicLevelPercent()), 100));
 		msg.addByte(player->getSoul());
@@ -10148,11 +10150,11 @@ void ProtocolGame::AddPlayerStats(NetworkMessage &msg) {
 	}
 
 	if (oldProtocol) {
-		msg.add<uint16_t>(std::min<int32_t>(player->getHealth(), std::numeric_limits<uint16_t>::max()));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMaxHealth(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(health, std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(maxHealth, std::numeric_limits<uint16_t>::max()));
 	} else {
-		msg.add<uint32_t>(std::min<int32_t>(player->getHealth(), std::numeric_limits<int32_t>::max()));
-		msg.add<uint32_t>(std::min<int32_t>(player->getMaxHealth(), std::numeric_limits<int32_t>::max()));
+		msg.add<uint32_t>(health);
+		msg.add<uint32_t>(maxHealth);
 	}
 
 	msg.add<uint32_t>(player->hasFlag(PlayerFlags_t::HasInfiniteCapacity) ? 1000000 : player->getFreeCapacity());
@@ -10185,11 +10187,11 @@ void ProtocolGame::AddPlayerStats(NetworkMessage &msg) {
 	msg.add<uint16_t>(player->getStaminaXpBoost()); // stamina multiplier (100 = 1.0x)
 
 	if (!oldProtocol) {
-		msg.add<uint32_t>(std::min<int32_t>(player->getMana(), std::numeric_limits<int32_t>::max()));
-		msg.add<uint32_t>(std::min<int32_t>(player->getMaxMana(), std::numeric_limits<int32_t>::max()));
+		msg.add<uint32_t>(player->getMana());
+		msg.add<uint32_t>(player->getMaxMana());
 	} else {
-		msg.add<uint16_t>(std::min<int32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
 
 		msg.addByte(static_cast<uint8_t>(std::min<uint32_t>(player->getMagicLevel(), std::numeric_limits<uint8_t>::max())));
 		msg.addByte(static_cast<uint8_t>(std::min<uint32_t>(player->getBaseMagicLevel(), std::numeric_limits<uint8_t>::max())));

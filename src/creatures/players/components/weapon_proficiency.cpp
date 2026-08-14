@@ -2165,11 +2165,16 @@ void WeaponProficiency::applyRunesCritical(CombatDamage &damage, bool aggressive
 }
 
 void WeaponProficiency::applyElementCritical(CombatDamage &damage) const {
-	if (damage.primary.type == COMBAT_NONE || damage.primary.type >= COMBAT_COUNT) {
+	if (damage.instantSpellName.empty() && damage.runeSpellName.empty()) {
 		return;
 	}
 
-	const auto elementCritical = getElementCritical(damage.primary.type);
+	const auto elementType = WeaponProficiencyCombat::firstOffensiveType(damage);
+	if (elementType == COMBAT_NONE) {
+		return;
+	}
+
+	const auto &elementCritical = getElementCritical(elementType);
 	if (elementCritical.chance > 0 || elementCritical.damage > 0) {
 		damage.criticalChance += elementCritical.chance * 10000;
 		damage.criticalDamage += elementCritical.damage * 10000;

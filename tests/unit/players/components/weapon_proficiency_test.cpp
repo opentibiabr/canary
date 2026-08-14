@@ -80,6 +80,43 @@ TEST(WeaponProficiencyTest, GainOnHitRequiresOffensiveDamage) {
 	EXPECT_FALSE(WeaponProficiencyCombat::hasOffensiveDamage(makeProficiencyDamage(50, COMBAT_FIREDAMAGE)));
 }
 
+TEST(WeaponProficiencyTest, ElementalCriticalRequiresAnOffensiveSpellOrRuneComponent) {
+	Player player;
+	player.weaponProficiency().addElementCritical(COMBAT_FIREDAMAGE, {
+		.chance = 0.02,
+		.damage = 0.03,
+	});
+
+	auto autoAttack = makeProficiencyDamage(-100, COMBAT_FIREDAMAGE);
+	player.weaponProficiency().applyElementCritical(autoAttack);
+	EXPECT_EQ(autoAttack.criticalChance, 0);
+	EXPECT_EQ(autoAttack.criticalDamage, 0);
+
+	auto instant = makeProficiencyDamage(-100, COMBAT_FIREDAMAGE);
+	instant.instantSpellName = "test instant";
+	player.weaponProficiency().applyElementCritical(instant);
+	EXPECT_EQ(instant.criticalChance, 200);
+	EXPECT_EQ(instant.criticalDamage, 300);
+
+	auto secondaryOnly = makeProficiencyDamage(0, COMBAT_NONE, -100, COMBAT_FIREDAMAGE);
+	secondaryOnly.instantSpellName = "test secondary instant";
+	player.weaponProficiency().applyElementCritical(secondaryOnly);
+	EXPECT_EQ(secondaryOnly.criticalChance, 200);
+	EXPECT_EQ(secondaryOnly.criticalDamage, 300);
+
+	auto rune = makeProficiencyDamage(-100, COMBAT_FIREDAMAGE);
+	rune.runeSpellName = "test rune";
+	player.weaponProficiency().applyElementCritical(rune);
+	EXPECT_EQ(rune.criticalChance, 200);
+	EXPECT_EQ(rune.criticalDamage, 300);
+
+	auto healing = makeProficiencyDamage(100, COMBAT_HEALING);
+	healing.instantSpellName = "test healing";
+	player.weaponProficiency().applyElementCritical(healing);
+	EXPECT_EQ(healing.criticalChance, 0);
+	EXPECT_EQ(healing.criticalDamage, 0);
+}
+
 TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {
 	using enum WeaponProficiencyAugments::Type;
 

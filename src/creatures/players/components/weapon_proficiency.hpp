@@ -37,6 +37,16 @@ namespace WeaponProficiencyCombat {
 	[[nodiscard]] inline bool hasOffensiveDamage(const CombatDamage &damage) {
 		return isOffensive(damage.primary) || isOffensive(damage.secondary);
 	}
+
+	[[nodiscard]] inline CombatType_t firstOffensiveType(const CombatDamage &damage) {
+		if (isOffensive(damage.primary)) {
+			return damage.primary.type;
+		}
+		if (isOffensive(damage.secondary)) {
+			return damage.secondary.type;
+		}
+		return COMBAT_NONE;
+	}
 }
 
 struct WeaponProficiencyHomingMissile {

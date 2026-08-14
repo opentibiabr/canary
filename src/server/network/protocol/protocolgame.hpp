@@ -148,7 +148,7 @@ public:
 	explicit ProtocolGame(const Connection_ptr &initConnection);
 
 	void login(const std::string &name, uint32_t accnumber, OperatingSystem_t operatingSystem);
-	void logout(bool displayEffect, bool forced);
+	void logout(bool displayEffect, bool forced, SessionEndInformations information = SESSION_END_CONFIRM_QUIT_GAME);
 
 	void AddItem(NetworkMessage &msg, const std::shared_ptr<Item> &item);
 	void AddItem(NetworkMessage &msg, uint16_t id, uint8_t count, uint8_t tier) const;

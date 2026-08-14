@@ -660,7 +660,7 @@ std::string LivestreamManager::normalizeViewerName(const std::string &name) {
 void LivestreamManager::disconnectViewers(Session &session, bool clearMutes) {
 	for (const auto &[viewer, _] : session.viewers) {
 		if (viewer) {
-			viewer->sendSessionEndInformation(SESSION_END_LOGOUT);
+			viewer->sendSessionEndInformation(SESSION_END_CONFIRM_QUIT_GAME);
 			(void)viewerToCaster.erase(viewer.get());
 		}
 	}
@@ -680,7 +680,7 @@ void LivestreamManager::kickViewers(Session &session, const std::vector<std::str
 			}
 
 			if (entry.first) {
-				entry.first->sendSessionEndInformation(SESSION_END_LOGOUT);
+				entry.first->sendSessionEndInformation(SESSION_END_CONFIRM_QUIT_GAME);
 				(void)viewerToCaster.erase(entry.first.get());
 			}
 
@@ -712,7 +712,7 @@ void LivestreamManager::setBans(Session &session, const std::vector<std::string>
 
 		(void)session.bans.insert_or_assign(normalizedViewerName, it->second.ip);
 		if (it->first) {
-			it->first->sendSessionEndInformation(SESSION_END_LOGOUT);
+			it->first->sendSessionEndInformation(SESSION_END_CONFIRM_QUIT_GAME);
 			(void)viewerToCaster.erase(it->first.get());
 		}
 		it = session.viewers.erase(it);

@@ -62,6 +62,7 @@
 #include "server/network/protocol/message_dialog_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
+#include "server/network/protocol/session_end_payload.hpp"
 #include "server/network/protocol/sound_trigger.hpp"
 #include "server/network/protocol/spell_data_modification_payload.hpp"
 #include "server/network/protocol/transport_codec.hpp"
@@ -1247,7 +1248,7 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 		}
 
 		if (foundPlayer->client) {
-			foundPlayer->disconnect();
+			foundPlayer->client->sendSessionEndInformation(SESSION_END_TAKEOVER);
 			foundPlayer->isConnecting = true;
 
 			eventConnect = scheduleProtocolTask(
@@ -1313,13 +1314,13 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	acceptPackets = true;
 }
 
-void ProtocolGame::logout(bool displayEffect, bool forced) {
+void ProtocolGame::logout(bool displayEffect, bool forced, SessionEndInformations information) {
 	if (!player) {
 		return;
 	}
 
 	if (m_isLivestreamViewer) {
-		sendSessionEndInformation(SESSION_END_LOGOUT);
+		sendSessionEndInformation(information);
 		return;
 	}
 
@@ -1348,7 +1349,7 @@ void ProtocolGame::logout(bool displayEffect, bool forced) {
 
 	acceptPackets = false;
 	clearReusableSessionHints();
-	sendSessionEndInformation(forced ? SESSION_END_FORCECLOSE : SESSION_END_LOGOUT);
+	sendSessionEndInformation(forced ? SESSION_END_OTHER : information);
 
 	g_game().removeCreature(player, true);
 }
@@ -3156,8 +3157,7 @@ void ProtocolGame::parseInspectionObject(NetworkMessage &msg) {
 void ProtocolGame::sendSessionEndInformation(SessionEndInformations information) {
 	if (!oldProtocol) {
 		auto output = OutputMessagePool::getOutputMessage();
-		output->addByte(0x18);
-		output->addByte(information);
+		SessionEndProtocol::write(*output, information);
 		send(output);
 	}
 	disconnect();

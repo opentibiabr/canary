@@ -206,7 +206,7 @@ public:
 	void addSpellBonus(uint16_t spellId, const WeaponProficiencySpells::Bonus &bonus);
 
 	void setPerfectShotBonus(uint8_t range, double_t damage);
-	[[nodiscard]] const WeaponProficiencyPerfectShotBonus &getPerfectShotBonus() const;
+	[[nodiscard]] double_t getPerfectShotBonus(uint8_t range) const;
 	void resetPerfectShotBonus();
 	[[nodiscard]] const WeaponProficiencyHomingMissile &getHomingMissile() const;
 
@@ -283,7 +283,7 @@ private:
 
 	std::unordered_map<uint16_t, WeaponProficiencySpells::Bonus> m_spellsBonuses;
 
-	WeaponProficiencyPerfectShotBonus m_perfectShot;
+	std::unordered_map<uint8_t, double_t> m_perfectShot;
 	WeaponProficiencyHomingMissile m_homingMissile;
 
 	std::unordered_map<uint8_t, double_t> m_bestiaryDamage;

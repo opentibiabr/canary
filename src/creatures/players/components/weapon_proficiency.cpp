@@ -2077,12 +2077,12 @@ void WeaponProficiency::addSpellBonus(uint16_t spellId, const WeaponProficiencyS
 }
 
 void WeaponProficiency::setPerfectShotBonus(uint8_t range, double_t damage) {
-	m_perfectShot.range = range;
-	m_perfectShot.damage += damage;
+	m_perfectShot[range] += damage;
 }
 
-const WeaponProficiencyPerfectShotBonus &WeaponProficiency::getPerfectShotBonus() const {
-	return m_perfectShot;
+double_t WeaponProficiency::getPerfectShotBonus(uint8_t range) const {
+	const auto it = m_perfectShot.find(range);
+	return it != m_perfectShot.end() ? it->second : 0;
 }
 
 const WeaponProficiencyHomingMissile &WeaponProficiency::getHomingMissile() const {
@@ -2090,7 +2090,7 @@ const WeaponProficiencyHomingMissile &WeaponProficiency::getHomingMissile() cons
 }
 
 void WeaponProficiency::resetPerfectShotBonus() {
-	m_perfectShot = {};
+	m_perfectShot.clear();
 }
 
 double_t WeaponProficiency::getBestiaryDamage(uint8_t race) const {

@@ -159,11 +159,6 @@ struct WeaponProficiencyBonusStat {
 	uint32_t value = 0;
 };
 
-struct WeaponProficiencyPerfectShotBonus {
-	uint8_t range = 0;
-	double_t damage = 0;
-};
-
 struct SkillPercentage {
 	skills_t skill = SKILL_NONE;
 

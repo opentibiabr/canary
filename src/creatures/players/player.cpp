@@ -7643,10 +7643,7 @@ int32_t Player::getPerfectShotDamage(uint8_t range, bool useCharges) const {
 		result = it->second;
 	}
 
-	const auto &perfectShotBonus = weaponProficiency().getPerfectShotBonus();
-	if (perfectShotBonus.range == range) {
-		result += static_cast<int32_t>(std::lround(perfectShotBonus.damage));
-	}
+	result += static_cast<int32_t>(std::lround(weaponProficiency().getPerfectShotBonus(range)));
 
 	for (const auto &item : getEquippedItems()) {
 		const ItemType &itemType = Item::items[item->getID()];

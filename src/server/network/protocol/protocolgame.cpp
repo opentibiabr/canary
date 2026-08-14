@@ -63,6 +63,7 @@
 #include "server/network/protocol/login_world_profile_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/message_dialog_payload.hpp"
+#include "server/network/protocol/object_info_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/resource_balance_payload.hpp"
@@ -2253,8 +2254,10 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 			parseQuestLine(msg);
 			break;
 		// case 0xF2: parseRuleViolationReport(msg); break;
-		case 0xF3:
-			parseGetObjectInfo(msg);
+		case ObjectInfoPayload::REQUEST_OPCODE:
+			if (protocol_game_detail::routesObjectInformation(protocolProfile)) {
+				parseGetObjectInfo(msg);
+			}
 			break;
 		case 0xF4:
 			parseMarketLeave();
@@ -4889,32 +4892,25 @@ void ProtocolGame::parseGetTransactionDetails(NetworkMessage &msg) {
 }
 
 void ProtocolGame::parseGetObjectInfo(NetworkMessage &msg) {
-	struct ObjectInfoEntry {
-		uint16_t id = 0;
-		uint8_t data = 0;
-		std::string name;
-	};
-
-	const auto count = msg.getByte(true);
-	std::vector<ObjectInfoEntry> objects;
-	objects.reserve(count);
-	for (uint8_t index = 0; index < count && msg.canRead(3); ++index) {
-		const auto id = msg.get<uint16_t>();
-		const auto data = msg.getByte(true);
-		objects.push_back(ObjectInfoEntry { id, data, Item::items.hasItemType(id) ? Item::items[id].name : std::string() });
-	}
-
-	if (!hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload) || objects.empty()) {
+	const auto request = ObjectInfoPayload::readRequest(msg);
+	if (!request) {
 		return;
 	}
 
+	std::vector<ObjectInfoPayload::ResponseEntry> objects;
+	objects.reserve(request->size());
+	for (const auto &object : *request) {
+		objects.emplace_back(ObjectInfoPayload::ResponseEntry {
+			.id = object.id,
+			.data = object.data,
+			.name = Item::items.hasItemType(object.id) ? Item::items[object.id].name : std::string {},
+		});
+	}
+
 	NetworkMessage response;
-	response.addByte(0xF4);
-	response.addByte(static_cast<uint8_t>(objects.size()));
-	for (const auto &object : objects) {
-		response.add<uint16_t>(object.id);
-		response.addByte(object.data);
-		response.addString(object.name);
+	if (!ObjectInfoPayload::writeResponse(response, objects)) {
+		g_logger().warn("[{}] Object information response does not fit in one network message", __FUNCTION__);
+		return;
 	}
 	writeToOutputBuffer(response);
 }

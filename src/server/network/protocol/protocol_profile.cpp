@@ -229,6 +229,7 @@ namespace {
 			| ProtocolFeature::SpellDataModificationPayload
 			| ProtocolFeature::SelectedResourceBalanceRequest
 			| ProtocolFeature::ModernLoginWorldProfile
+			| ProtocolFeature::ObjectInformationPayload
 		),
 		.name = "current",
 		.supportLabel = "",

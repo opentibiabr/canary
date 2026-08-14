@@ -6,6 +6,7 @@ target_sources(
             network/protocol/creature_icon_payload.cpp
             network/protocol/login_world_profile_payload.cpp
             network/protocol/market_payload.cpp
+            network/protocol/object_info_payload.cpp
             network/protocol/spell_data_modification_payload.cpp
             network/protocol/protocol.cpp
             network/protocol/protocol_profile.cpp

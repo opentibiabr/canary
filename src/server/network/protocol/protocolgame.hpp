@@ -133,6 +133,10 @@ namespace protocol_game_detail {
 	[[nodiscard]] constexpr bool usesLegacyContainerRefresh(bool oldProtocol, bool isOtc, uint16_t otclientV8) {
 		return oldProtocol || isOtc || otclientV8 > 0;
 	}
+
+	[[nodiscard]] inline bool routesObjectInformation(const ProtocolProfile* profile) {
+		return profile && profile->hasFeature(ProtocolFeature::ObjectInformationPayload);
+	}
 }
 
 class ProtocolGame final : public Protocol {

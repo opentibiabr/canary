@@ -111,6 +111,9 @@ enum class ProtocolFeature : uint64_t {
 	// Tibia 15.30 confirmed: C2S 0xED carries exactly one u8 resource selector
 	// and requests one matching S2C 0xEE balance update.
 	SelectedResourceBalanceRequest = 1ULL << 35,
+	// Tibia 15.30 confirmed: C2S 0xF3 and S2C 0xF4 carry counted
+	// object identifiers, data bytes, and resolved names.
+	ObjectInformationPayload = 1ULL << 36,
 };
 
 [[nodiscard]] constexpr ProtocolFeature operator|(ProtocolFeature left, ProtocolFeature right) {

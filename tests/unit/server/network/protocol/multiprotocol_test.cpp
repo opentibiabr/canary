@@ -380,6 +380,23 @@ TEST(ProtocolProfileRegistryTest, TacticsLayoutsStayProfileSpecific) {
 	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ExpertPvpModeByte));
 }
 
+TEST(ProtocolProfileRegistryTest, ObjectInformationPayloadIsCurrentProfileOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	EXPECT_TRUE(protocol_game_detail::routesObjectInformation(&current));
+
+	for (const auto profileId : {
+			 ProtocolProfileId::Tibia1100,
+			 ProtocolProfileId::Cipsoft860Vanilla,
+			 ProtocolProfileId::Cipsoft860ExtendedAssets,
+			 ProtocolProfileId::Cipsoft860CanaryExtended,
+			 ProtocolProfileId::OTCv8Extended860,
+		 }) {
+		const auto* profile = ProtocolProfileRegistry::getProfile(profileId);
+		ASSERT_NE(nullptr, profile);
+		EXPECT_FALSE(protocol_game_detail::routesObjectInformation(profile));
+	}
+}
+
 TEST(ProtocolGameRecvbyteRoutingTest, KeepsLegacyContainerRefreshSeparateFromModernExiva) {
 	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(true, false, 0));
 	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(false, true, 0));

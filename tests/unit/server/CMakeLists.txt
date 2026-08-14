@@ -16,6 +16,7 @@ target_sources(
             network/protocol/inventory_ids_payload_test.cpp
             network/protocol/login_world_profile_payload_test.cpp
             network/protocol/message_dialog_payload_test.cpp
+            network/protocol/object_info_payload_test.cpp
             network/protocol/offence_stats_payload_test.cpp
             network/protocol/session_end_payload_test.cpp
             network/protocol/sound_trigger_test.cpp

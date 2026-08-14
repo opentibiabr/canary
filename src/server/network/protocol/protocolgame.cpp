@@ -1860,9 +1860,6 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 		case 0x75:
 			parseContainerAction(msg);
 			break;
-		case 0x76:
-			parseCharacterTradeConfigurationAction(msg);
-			break;
 		case 0x77:
 			parseHotkeyEquip(msg);
 			break;
@@ -3532,35 +3529,6 @@ void ProtocolGame::parseContainerAction(NetworkMessage &msg) {
 	}
 }
 
-void ProtocolGame::parseCharacterTradeConfigurationAction(NetworkMessage &msg) {
-	const auto action = msg.getByte(true);
-	if (action == 2 || action == 3) {
-		msg.get<uint32_t>();
-		msg.get<uint32_t>();
-
-		const auto sourceItemCount = msg.getByte(true);
-		for (uint8_t index = 0; index < sourceItemCount; ++index) {
-			const auto itemId = msg.get<uint16_t>();
-			if (itemTypeHasSubtype(itemId)) {
-				msg.getByte(true);
-			}
-		}
-
-		const auto targetItemCount = msg.getByte(true);
-		for (uint8_t index = 0; index < targetItemCount; ++index) {
-			const auto itemId = msg.get<uint16_t>();
-			if (itemTypeHasSubtype(itemId)) {
-				msg.getByte(true);
-			}
-		}
-
-		const auto storeItemCount = msg.getByte(true);
-		for (uint8_t index = 0; index < storeItemCount; ++index) {
-			msg.get<uint16_t>();
-		}
-	}
-}
-
 void ProtocolGame::parseJoinAggression(NetworkMessage &msg) {
 	msg.get<uint32_t>();
 }
@@ -3594,22 +3562,9 @@ void ProtocolGame::parseInspectPlayer(NetworkMessage &msg) {
 	}
 }
 
-void ProtocolGame::parseCyclopediaMapAction(NetworkMessage &msg) {
-	const auto action = msg.getByte(true);
-	switch (action) {
-		case 0:
-			msg.get<uint16_t>();
-			break;
-		case 1:
-			msg.get<uint16_t>();
-			msg.get<uint32_t>();
-			break;
-		case 2:
-			msg.get<uint16_t>();
-			break;
-		default:
-			break;
-	}
+void ProtocolGame::parseCyclopediaMapAction(NetworkMessage &) {
+	// This 15.30 notification is payloadless. Discovery Map remains unavailable
+	// until its catalog, progression and persistence have an authoritative backend.
 }
 
 void ProtocolGame::parseSetHirelingName(NetworkMessage &msg) {

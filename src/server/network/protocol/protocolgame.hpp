@@ -211,7 +211,6 @@ private:
 	void parseSetVocation(NetworkMessage &msg);
 	void parseStartOfflineTraining(NetworkMessage &msg);
 	void parseContainerAction(NetworkMessage &msg);
-	void parseCharacterTradeConfigurationAction(NetworkMessage &msg);
 	void parseJoinAggression(NetworkMessage &msg);
 	void parseEditGuildMessage(NetworkMessage &msg);
 	void parseGetTextForReport(NetworkMessage &msg);

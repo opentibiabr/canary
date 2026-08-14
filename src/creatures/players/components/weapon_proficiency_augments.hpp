@@ -17,6 +17,7 @@
 
 namespace WeaponProficiencyAugments {
 	constexpr int32_t MODIFIER_SCALE = 10'000;
+	constexpr int32_t PERCENTAGE_POINT_SCALE = 100;
 	constexpr int32_t MILLISECONDS_PER_SECOND = 1'000;
 
 	enum class Type : uint8_t {
@@ -70,6 +71,18 @@ namespace WeaponProficiencyAugments {
 		}
 
 		const double scaled = value * MODIFIER_SCALE;
+		if (scaled >= std::numeric_limits<int32_t>::max()) {
+			return std::numeric_limits<int32_t>::max();
+		}
+		return static_cast<int32_t>(std::lround(scaled));
+	}
+
+	[[nodiscard]] inline int32_t scaleFractionToPercentagePoints(double value) {
+		if (!std::isfinite(value) || value <= 0.0) {
+			return 0;
+		}
+
+		const double scaled = value * PERCENTAGE_POINT_SCALE;
 		if (scaled >= std::numeric_limits<int32_t>::max()) {
 			return std::numeric_limits<int32_t>::max();
 		}

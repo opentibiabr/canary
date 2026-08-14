@@ -191,7 +191,13 @@ TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {
 	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToModifier(0.50), 5'000);
 	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToModifier(0.07), 700);
 	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToModifier(0.01), 100);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToPercentagePoints(0.01), 1);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToPercentagePoints(0.02), 2);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToPercentagePoints(1.0), 100);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToPercentagePoints(0.0), 0);
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToPercentagePoints(-0.01), 0);
 	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToModifier(std::numeric_limits<double>::max()), std::numeric_limits<int32_t>::max());
+	EXPECT_EQ(WeaponProficiencyAugments::scaleFractionToPercentagePoints(std::numeric_limits<double>::max()), std::numeric_limits<int32_t>::max());
 	EXPECT_EQ(WeaponProficiencyAugments::cooldownSecondsToMilliseconds(-std::numeric_limits<double>::max()), std::numeric_limits<int32_t>::max());
 }
 

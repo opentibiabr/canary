@@ -11,6 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
+#include "creatures/players/components/weapon_proficiency_augments.hpp"
 #include "game/game.hpp"
 #include "lua/creature/events.hpp"
 #include "creatures/players/vocations/vocation.hpp"
@@ -842,7 +843,9 @@ bool WeaponDistance::useWeapon(const std::shared_ptr<Player> &player, const std:
 		const auto &bow = player->getWeapon(true);
 		if (bow && bow->getHitChance() != 0) {
 			chance += bow->getHitChance();
-			chance += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::RANGED_HIT_CHANCE);
+			chance += WeaponProficiencyAugments::scaleFractionToPercentagePoints(
+				player->weaponProficiency().getStat(WeaponProficiencyBonus_t::RANGED_HIT_CHANCE)
+			);
 		}
 	}
 

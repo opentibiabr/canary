@@ -24,7 +24,9 @@ namespace {
 	protected:
 		static constexpr uint16_t TEST_WEAPON_ID = 65020;
 		static constexpr uint16_t TEST_SHIELD_ID = 65021;
+		static constexpr uint16_t TEST_SELECTION_WEAPON_ID = 65022;
 		static constexpr uint16_t TEST_PROFICIENCY_ID = 457;
+		static constexpr uint16_t TEST_SELECTION_PROFICIENCY_ID = 126;
 
 		static void SetUpTestSuite() {
 			originalWorkingDirectory = std::filesystem::current_path();
@@ -44,8 +46,11 @@ namespace {
 			if (TEST_SHIELD_ID < originalItemsSize) {
 				originalShield.emplace(std::move(items[TEST_SHIELD_ID]));
 			}
-			if (items.size() <= TEST_SHIELD_ID) {
-				items.resize(TEST_SHIELD_ID + 1);
+			if (TEST_SELECTION_WEAPON_ID < originalItemsSize) {
+				originalSelectionWeapon.emplace(std::move(items[TEST_SELECTION_WEAPON_ID]));
+			}
+			if (items.size() <= TEST_SELECTION_WEAPON_ID) {
+				items.resize(TEST_SELECTION_WEAPON_ID + 1);
 			}
 
 			items[TEST_WEAPON_ID] = ItemType {};
@@ -55,6 +60,10 @@ namespace {
 			items[TEST_SHIELD_ID] = ItemType {};
 			items[TEST_SHIELD_ID].id = TEST_SHIELD_ID;
 			items[TEST_SHIELD_ID].weaponType = WEAPON_SHIELD;
+			items[TEST_SELECTION_WEAPON_ID] = ItemType {};
+			items[TEST_SELECTION_WEAPON_ID].id = TEST_SELECTION_WEAPON_ID;
+			items[TEST_SELECTION_WEAPON_ID].weaponType = WEAPON_SWORD;
+			items[TEST_SELECTION_WEAPON_ID].proficiencyId = TEST_SELECTION_PROFICIENCY_ID;
 		}
 
 		static void TearDownTestSuite() {
@@ -64,6 +73,9 @@ namespace {
 			}
 			if (originalShield && TEST_SHIELD_ID < items.size()) {
 				items[TEST_SHIELD_ID] = std::move(*originalShield);
+			}
+			if (originalSelectionWeapon && TEST_SELECTION_WEAPON_ID < items.size()) {
+				items[TEST_SELECTION_WEAPON_ID] = std::move(*originalSelectionWeapon);
 			}
 			if (items.size() > originalItemsSize) {
 				items.resize(originalItemsSize);
@@ -99,6 +111,7 @@ namespace {
 		inline static bool originalConfigExists = false;
 		inline static std::optional<ItemType> originalWeapon;
 		inline static std::optional<ItemType> originalShield;
+		inline static std::optional<ItemType> originalSelectionWeapon;
 	};
 }
 
@@ -209,4 +222,48 @@ TEST_F(WeaponProficiencyKillLifecycleTest, RefreshRestoresEquippedPerksBeforeSta
 
 	EXPECT_EQ(TEST_WEAPON_ID, player->refreshEquippedWeaponProficiency(CONST_SLOT_WHEREEVER, false));
 	EXPECT_EQ(1, player->weaponProficiency().getSkillBonus(SKILL_SWORD));
+}
+
+TEST_F(WeaponProficiencyKillLifecycleTest, ReplacesPerksOnlyAfterValidatingTheCompleteSelection) {
+	Player player;
+	const auto firstLevelExperience = player.weaponProficiency().nextLevelExperience(TEST_SELECTION_WEAPON_ID);
+	ASSERT_GT(firstLevelExperience, 0);
+	ASSERT_TRUE(player.weaponProficiency().addExperience(firstLevelExperience, TEST_SELECTION_WEAPON_ID, false));
+	player.weaponProficiency().setSelectedPerk(0, 0, TEST_SELECTION_WEAPON_ID);
+
+	const auto expectOriginalSelection = [&player]() {
+		const auto selectedPerks = player.weaponProficiency().getSelectedPerks(TEST_SELECTION_WEAPON_ID);
+		ASSERT_EQ(1, selectedPerks.size());
+		EXPECT_EQ(0, selectedPerks.front().level);
+		EXPECT_EQ(0, selectedPerks.front().index);
+	};
+	expectOriginalSelection();
+
+	const std::array<std::pair<uint8_t, uint8_t>, 2> tooManyPicks = { { { 0, 0 }, { 1, 0 } } };
+	EXPECT_FALSE(player.weaponProficiency().replaceSelectedPerks(tooManyPicks, TEST_SELECTION_WEAPON_ID));
+	expectOriginalSelection();
+
+	const std::array<std::pair<uint8_t, uint8_t>, 1> lockedLevel = { { { 1, 0 } } };
+	EXPECT_FALSE(player.weaponProficiency().replaceSelectedPerks(lockedLevel, TEST_SELECTION_WEAPON_ID));
+	expectOriginalSelection();
+
+	const std::array<std::pair<uint8_t, uint8_t>, 1> invalidIndex = { { { 0, 2 } } };
+	EXPECT_FALSE(player.weaponProficiency().replaceSelectedPerks(invalidIndex, TEST_SELECTION_WEAPON_ID));
+	expectOriginalSelection();
+
+	const auto secondLevelExperience = player.weaponProficiency().nextLevelExperience(TEST_SELECTION_WEAPON_ID);
+	ASSERT_GT(secondLevelExperience, 0);
+	ASSERT_TRUE(player.weaponProficiency().addExperience(secondLevelExperience, TEST_SELECTION_WEAPON_ID, false));
+	const std::array<std::pair<uint8_t, uint8_t>, 2> duplicateLevel = { { { 0, 0 }, { 0, 1 } } };
+	EXPECT_FALSE(player.weaponProficiency().replaceSelectedPerks(duplicateLevel, TEST_SELECTION_WEAPON_ID));
+	expectOriginalSelection();
+
+	const std::array<std::pair<uint8_t, uint8_t>, 2> validReplacement = { { { 0, 1 }, { 1, 0 } } };
+	ASSERT_TRUE(player.weaponProficiency().replaceSelectedPerks(validReplacement, TEST_SELECTION_WEAPON_ID));
+	const auto selectedPerks = player.weaponProficiency().getSelectedPerks(TEST_SELECTION_WEAPON_ID);
+	ASSERT_EQ(2, selectedPerks.size());
+	EXPECT_EQ(0, selectedPerks[0].level);
+	EXPECT_EQ(1, selectedPerks[0].index);
+	EXPECT_EQ(1, selectedPerks[1].level);
+	EXPECT_EQ(0, selectedPerks[1].index);
 }

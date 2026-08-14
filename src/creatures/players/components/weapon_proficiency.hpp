@@ -13,6 +13,8 @@
 	#include <algorithm>
 	#include <cmath>
 	#include <optional>
+	#include <span>
+	#include <utility>
 #endif
 
 #include "enums/weapon_proficiency.hpp"
@@ -152,6 +154,7 @@ public:
 	std::vector<ProficiencyPerk> getSelectedPerks(uint16_t itemId) const;
 	std::vector<ShapedProficiencyPerk> getShapedPerks(uint16_t weaponId) const;
 	void clearSelectedPerks(uint16_t weaponId);
+	bool replaceSelectedPerks(std::span<const std::pair<uint8_t, uint8_t>> picks, uint16_t weaponId = 0);
 	WeaponProficiencyShapingResult shapePerk(uint8_t level, uint8_t perkIndex, uint16_t weaponId = 0);
 	WeaponProficiencyShapingResult refineShapedPerk(uint8_t level, uint8_t perkIndex, uint16_t weaponId = 0);
 	WeaponProficiencyShapingResult maximizeShapedPerk(uint8_t level, uint8_t perkIndex, uint16_t weaponId = 0);

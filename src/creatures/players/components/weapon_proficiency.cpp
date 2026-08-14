@@ -1147,6 +1147,51 @@ void WeaponProficiency::clearSelectedPerks(uint16_t weaponId) {
 	}
 }
 
+bool WeaponProficiency::replaceSelectedPerks(std::span<const std::pair<uint8_t, uint8_t>> picks, uint16_t weaponId /* = 0 */) {
+	if (weaponId == 0) {
+		weaponId = m_player.getWeaponId(true);
+	}
+	if (!isValidWeaponId(weaponId)) {
+		return false;
+	}
+
+	const auto playerProficiencyIt = proficiency.find(weaponId);
+	if (playerProficiencyIt == proficiency.end()) {
+		return false;
+	}
+
+	const auto proficiencyIt = proficiencies.find(Item::items[weaponId].proficiencyId);
+	if (proficiencyIt == proficiencies.end()) {
+		return false;
+	}
+
+	const auto unlockedLevelCount = getUnlockedLevelCount(weaponId);
+	if (picks.size() > unlockedLevelCount) {
+		return false;
+	}
+
+	const auto &proficiencyInfo = proficiencyIt->second;
+	std::vector<bool> usedLevels(proficiencyInfo.level.size(), false);
+	std::vector<ProficiencyPerk> selectedPerks;
+	selectedPerks.reserve(picks.size());
+	for (const auto &[level, index] : picks) {
+		if (level >= unlockedLevelCount || level >= proficiencyInfo.level.size() || usedLevels[level]) {
+			return false;
+		}
+
+		const auto &levelPerks = proficiencyInfo.level[level].perks;
+		if (index >= levelPerks.size()) {
+			return false;
+		}
+
+		selectedPerks.push_back(levelPerks[index]);
+		usedLevels[level] = true;
+	}
+
+	playerProficiencyIt->second.perks = std::move(selectedPerks);
+	return true;
+}
+
 WeaponProficiencyShapingResult WeaponProficiency::shapePerk(uint8_t level, uint8_t perkIndex, uint16_t weaponId /* = 0 */) {
 	using enum WeaponProficiencyShapingResult;
 

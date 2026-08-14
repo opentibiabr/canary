@@ -3365,19 +3365,24 @@ void ProtocolGame::parseWeaponProficiency(NetworkMessage &msg) {
 		}
 	};
 	const auto pickPerks = [this, weaponId, isEquippedWeapon](const std::vector<WeaponProficiencyPerkPick> &picks) {
+		std::vector<std::pair<uint8_t, uint8_t>> selections;
+		selections.reserve(picks.size());
+		for (const auto &pick : picks) {
+			selections.emplace_back(pick.level, pick.index);
+		}
+		if (!player->weaponProficiency().replaceSelectedPerks(selections, weaponId)) {
+			return false;
+		}
+
 		if (isEquippedWeapon) {
 			player->weaponProficiency().clearAllStats();
-		}
-		player->weaponProficiency().clearSelectedPerks(weaponId);
-
-		for (const auto &pick : picks) {
-			player->weaponProficiency().setSelectedPerk(pick.level, pick.index, weaponId);
 		}
 
 		if (isEquippedWeapon) {
 			player->weaponProficiency().applyPerks(weaponId);
 			player->sendSpellDataModifications();
 		}
+		return true;
 	};
 	const auto canChangeSelectedPerks = [this, weaponId](const std::vector<WeaponProficiencyPerkPick> &picks) {
 		if (player->getZoneType() == ZONE_PROTECTION) {

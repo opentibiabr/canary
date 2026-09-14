@@ -3206,7 +3206,7 @@ void Combat::applyExtensions(const std::shared_ptr<Creature> &caster, const std:
 
 	if (player) {
 		const bool isAutoAttack = params.origin == ORIGIN_MELEE || params.origin == ORIGIN_RANGED || params.origin == ORIGIN_FIST;
-		const auto &primaryTarget = player->getAttackedCreature();
+		const auto primaryTarget = player->getAttackedCreature();
 		const auto canApplyOffensiveCharm = [&](const std::shared_ptr<Creature> &target) {
 			return !damage.suppressCharms && (!isAutoAttack || target == primaryTarget);
 		};
@@ -3285,6 +3285,7 @@ void Combat::applyExtensions(const std::shared_ptr<Creature> &caster, const std:
 		bool isSingleCombat = targets.size() == 1;
 		for (const auto &targetCreature : targets) {
 			CombatDamage targetDamage = damage;
+			targetDamage.suppressCharms = damage.suppressCharms || (isAutoAttack && targetCreature != primaryTarget);
 			int32_t finalBonus = baseBonus;
 			bool isTargetCritical = canApplyCritical;
 

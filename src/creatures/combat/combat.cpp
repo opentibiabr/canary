@@ -1556,7 +1556,7 @@ void Combat::setupChain(const std::shared_ptr<Weapon> &weapon) {
 
 bool Combat::doCombatChain(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, bool aggressive, ElementalSpellCastSnapshot elementalSpellCast) const {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (!params.chainCallback) {
+	if (!params.chainCallback || !caster) {
 		return false;
 	}
 
@@ -1566,7 +1566,9 @@ bool Combat::doCombatChain(const std::shared_ptr<Creature> &caster, const std::s
 	uint8_t damageReduction = 0;
 	bool backtracking = false;
 	bool fanOut = false;
-	params.chainCallback->getChainValues(caster, maxTargets, chainDistance, backtracking, fanOut, initialRange, damageReduction);
+	if (!params.chainCallback->getChainValues(caster, maxTargets, chainDistance, backtracking, fanOut, initialRange, damageReduction)) {
+		return false;
+	}
 	auto targets = fanOut
 	                 ? pickForkTargets(caster, params, chainDistance, maxTargets, initialRange, aggressive, target)
 	                 : pickChainTargets(caster, params, chainDistance, maxTargets, initialRange, aggressive, backtracking, target);
@@ -1580,20 +1582,30 @@ bool Combat::doCombatChain(const std::shared_ptr<Creature> &caster, const std::s
 	for (const auto &entry : targets) {
 		affected += static_cast<int>(entry.second.size());
 	}
-	int i = 0;
-	auto combat = this;
+	uint64_t chainIndex = 0;
+	const uint64_t chainDelay = std::max<int32_t>(50, g_configManager().getNumber(COMBAT_CHAIN_DELAY));
+	const auto weakCombat = weak_from_this();
+	if (weakCombat.expired()) {
+		g_logger().error("[{}] Chain combat requires shared ownership", __FUNCTION__);
+		return false;
+	}
+	const std::weak_ptr<Creature> weakCaster = caster;
 	for (const auto &[from, toVector] : targets) {
-		auto delay = i * std::max<int32_t>(50, g_configManager().getNumber(COMBAT_CHAIN_DELAY));
-		const double damageMultiplier = std::max(0.0, 1.0 - (static_cast<double>(damageReduction) / 100.0 * i));
-		++i;
+		const auto delay = static_cast<uint32_t>(std::min<uint64_t>(chainIndex * chainDelay, std::numeric_limits<uint32_t>::max()));
+		const double damageMultiplier = std::max(0.0, 1.0 - (static_cast<double>(damageReduction) / 100.0 * chainIndex));
+		++chainIndex;
 		for (const auto &to : toVector) {
 			const auto &nextTarget = g_game().getCreatureByID(to);
 			if (!nextTarget) {
 				continue;
 			}
+			const std::weak_ptr<Creature> weakTarget = nextTarget;
 			g_dispatcher().scheduleEvent(
-				delay, [combat, caster, nextTarget, from, affected, damageMultiplier, elementalSpellCast]() {
-					if (combat && caster && nextTarget) {
+				delay, [weakCombat, weakCaster, weakTarget, from, affected, damageMultiplier, elementalSpellCast]() {
+					const auto combat = weakCombat.lock();
+					const auto caster = weakCaster.lock();
+					const auto nextTarget = weakTarget.lock();
+					if (combat && caster && nextTarget && !caster->isRemoved() && !caster->isDead() && !nextTarget->isRemoved() && !nextTarget->isDead()) {
 						Combat::doChainEffect(caster, from, nextTarget->getPosition(), combat->params.chainEffect);
 						combat->doCombat(caster, nextTarget, from, affected, damageMultiplier, elementalSpellCast);
 					}
@@ -2556,10 +2568,9 @@ void TargetCallback::onTargetCombat(const std::shared_ptr<Creature> &creature, c
 ChainCallback::ChainCallback(const uint8_t &chainTargets, const uint8_t &chainDistance, const bool &backtracking, const bool &fanOut, const uint8_t &initialRange, const uint8_t &damageReduction) :
 	m_chainDistance(chainDistance), m_chainTargets(chainTargets), m_initialRange(initialRange), m_damageReduction(damageReduction), m_backtracking(backtracking), m_fanOut(fanOut) { }
 
-void ChainCallback::getChainValues(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction) {
+bool ChainCallback::getChainValues(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction) {
 	if (m_fromLua) {
-		onChainCombat(creature, maxTargets, chainDistance, backtracking, fanOut, initialRange, damageReduction);
-		return;
+		return onChainCombat(creature, maxTargets, chainDistance, backtracking, fanOut, initialRange, damageReduction);
 	}
 
 	if (m_chainTargets && m_chainDistance) {
@@ -2570,25 +2581,26 @@ void ChainCallback::getChainValues(const std::shared_ptr<Creature> &creature, ui
 		initialRange = m_initialRange;
 		damageReduction = m_damageReduction;
 	}
+	return true;
 }
 
 void ChainCallback::setFromLua(bool fromLua) {
 	m_fromLua = fromLua;
 }
 
-void ChainCallback::onChainCombat(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction) const {
+bool ChainCallback::onChainCombat(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction) const {
 	// onChainCombat(creature)
 	if (!LuaScriptInterface::reserveScriptEnv()) {
 		g_logger().error("[ChainCallback::onTargetCombat - Creature {}] "
 		                 "Call stack overflow. Too many lua script calls being nested.",
 		                 creature->getName());
-		return;
+		return false;
 	}
 
 	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
 	if (!env->setCallbackId(scriptId, scriptInterface)) {
 		LuaScriptInterface::resetScriptEnv();
-		return;
+		return false;
 	}
 
 	lua_State* L = scriptInterface->getLuaState();
@@ -2605,6 +2617,8 @@ void ChainCallback::onChainCombat(const std::shared_ptr<Creature> &creature, uin
 	int size0 = lua_gettop(L);
 	if (lua_pcall(L, 1, 6 /*nReturnValues*/, 0) != 0) {
 		LuaScriptInterface::reportError(nullptr, LuaScriptInterface::popString(L));
+		LuaScriptInterface::resetScriptEnv();
+		return false;
 	}
 	maxTargets = LuaScriptInterface::getNumber<uint8_t>(L, -6);
 	chainDistance = LuaScriptInterface::getNumber<uint8_t>(L, -5);
@@ -2619,6 +2633,7 @@ void ChainCallback::onChainCombat(const std::shared_ptr<Creature> &creature, uin
 	}
 
 	LuaScriptInterface::resetScriptEnv();
+	return true;
 }
 
 bool ChainPickerCallback::onChainCombat(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target) const {
@@ -2627,13 +2642,13 @@ bool ChainPickerCallback::onChainCombat(const std::shared_ptr<Creature> &creatur
 		g_logger().error("[ChainPickerCallback::onTargetCombat - Creature {}] "
 		                 "Call stack overflow. Too many lua script calls being nested.",
 		                 creature->getName());
-		return true;
+		return false;
 	}
 
 	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
 	if (!env->setCallbackId(scriptId, scriptInterface)) {
 		LuaScriptInterface::resetScriptEnv();
-		return true;
+		return false;
 	}
 
 	lua_State* L = scriptInterface->getLuaState();
@@ -2655,12 +2670,12 @@ bool ChainPickerCallback::onChainCombat(const std::shared_ptr<Creature> &creatur
 	}
 
 	int size0 = lua_gettop(L);
-	bool result = true;
-
 	if (lua_pcall(L, 2, 1 /*nReturnValues*/, 0) != 0) {
 		LuaScriptInterface::reportError(nullptr, LuaScriptInterface::popString(L));
+		LuaScriptInterface::resetScriptEnv();
+		return false;
 	}
-	result = LuaScriptInterface::getBoolean(L, -1);
+	const bool result = LuaScriptInterface::getBoolean(L, -1);
 	lua_pop(L, 1);
 
 	if ((lua_gettop(L) + 2 /*nParams*/ + 1) != size0) {

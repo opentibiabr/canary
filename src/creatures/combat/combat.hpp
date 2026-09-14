@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include <memory>
+
 #include "items/item.hpp"
 #include "lua/global/baseevents.hpp"
 
@@ -62,11 +64,11 @@ public:
 	ChainCallback() = default;
 	ChainCallback(const uint8_t &chainTargets, const uint8_t &chainDistance, const bool &backtracking, const bool &fanOut = false, const uint8_t &initialRange = 0, const uint8_t &damageReduction = 0);
 
-	void getChainValues(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction);
+	bool getChainValues(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction);
 	void setFromLua(bool fromLua);
 
 private:
-	void onChainCombat(const std::shared_ptr<Creature> &creature, uint8_t &chainTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction) const;
+	bool onChainCombat(const std::shared_ptr<Creature> &creature, uint8_t &chainTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction) const;
 
 	uint8_t m_chainDistance = 0;
 	uint8_t m_chainTargets = 0;
@@ -183,7 +185,7 @@ private:
 	bool hasExtArea = false;
 };
 
-class Combat {
+class Combat : public std::enable_shared_from_this<Combat> {
 public:
 	Combat() = default;
 

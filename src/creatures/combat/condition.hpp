@@ -161,6 +161,7 @@ public:
 	bool setParam(ConditionParam_t param, int32_t value) final;
 	uint8_t getShieldAttackDamageReductionBonus() const;
 	void setShieldAttackDamageReductionBonus(int32_t value);
+	uint64_t getShieldAttackRevision() const;
 
 	std::shared_ptr<Condition> clone() const override;
 
@@ -192,6 +193,7 @@ private:
 
 	int8_t charmChanceModifier = 0;
 	uint8_t shieldAttackDamageReductionBonus = 0;
+	uint64_t shieldAttackRevision = 0;
 
 	// 12.72 mechanics
 	std::array<int32_t, COMBAT_COUNT> absorbs = {};

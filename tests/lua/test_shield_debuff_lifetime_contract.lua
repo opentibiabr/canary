@@ -1,0 +1,47 @@
+-- Source-level lifetime contract, not native combat execution.
+-- Run from the repository root: lua tests/lua/test_shield_debuff_lifetime_contract.lua
+local function read(path)
+	local file = assert(io.open(path, "r"))
+	local text = file:read("*a")
+	file:close()
+	return text
+end
+
+local condition = read("src/creatures/combat/condition.cpp")
+local renewal =
+	assert(condition:match("void ConditionAttributes::addCondition(.-)bool ConditionAttributes::unserializeProp"))
+assert(
+	renewal:find(
+		"shieldAttackDamageReductionBonus = conditionAttrs%->shieldAttackDamageReductionBonus;%s*%+%+shieldAttackRevision;"
+	)
+)
+local setter = assert(
+	condition:match(
+		"void ConditionAttributes::setShieldAttackDamageReductionBonus(.-)uint64_t ConditionAttributes::getShieldAttackRevision"
+	)
+)
+assert(setter:find("std::clamp(value, 0, 50)", 1, true))
+assert(setter:find("++shieldAttackRevision", 1, true))
+assert(read("src/creatures/combat/condition.hpp"):find("uint64_t shieldAttackRevision = 0", 1, true))
+
+local game = read("src/game/game.cpp")
+local consume = assert(
+	game:match("%[weakAttacker = std::weak_ptr<Creature>%(attacker%), weakDebuff(.-)Game::consumeShieldAttackDebuff")
+)
+assert(consume:find("revision = conditionAttributes ? conditionAttributes->getShieldAttackRevision() : 0", 1, true))
+assert(consume:find("const auto debuff = weakDebuff.lock()", 1, true))
+assert(
+	consume:find("!debuffedAttacker->isRemoved() && debuff && debuff->getShieldAttackRevision() == revision", 1, true)
+)
+assert(consume:find("debuffedAttacker->removeCondition(debuff)", 1, true))
+local creature = read("src/creatures/creature.cpp")
+local remove = assert(
+	creature:match(
+		"void Creature::removeCondition%(const std::shared_ptr<Condition> &condition%)(.-)std::shared_ptr<Condition> Creature::getCondition"
+	)
+)
+assert(
+	remove:find("std::ranges::find(conditions, condition)", 1, true),
+	"remove only the captured condition, never its replacement"
+)
+print("PASS: shield debuff revision on renewal/mutation, weak ownership, removal and identity source contracts")

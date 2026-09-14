@@ -8801,9 +8801,11 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 				damage.secondary.value *= damageMultiplier;
 
 				g_dispatcher().addEvent(
-					[weakAttacker = std::weak_ptr<Creature>(attacker), shieldAttackDebuff] {
-						if (const auto debuffedAttacker = weakAttacker.lock()) {
-							debuffedAttacker->removeCondition(shieldAttackDebuff);
+					[weakAttacker = std::weak_ptr<Creature>(attacker), weakDebuff = std::weak_ptr<ConditionAttributes>(conditionAttributes), revision = conditionAttributes ? conditionAttributes->getShieldAttackRevision() : 0] {
+						const auto debuffedAttacker = weakAttacker.lock();
+						const auto debuff = weakDebuff.lock();
+						if (debuffedAttacker && !debuffedAttacker->isRemoved() && debuff && debuff->getShieldAttackRevision() == revision) {
+							debuffedAttacker->removeCondition(debuff);
 						}
 					},
 					"Game::consumeShieldAttackDebuff"

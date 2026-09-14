@@ -729,6 +729,7 @@ void ConditionAttributes::addCondition(std::shared_ptr<Creature> creature, const
 		increasesPercent = conditionAttrs->increasesPercent;
 		charmChanceModifier = conditionAttrs->charmChanceModifier;
 		shieldAttackDamageReductionBonus = conditionAttrs->shieldAttackDamageReductionBonus;
+		++shieldAttackRevision;
 
 		updatePercentBuffs(creature);
 		updateBuffs(creature);
@@ -1374,6 +1375,11 @@ uint8_t ConditionAttributes::getShieldAttackDamageReductionBonus() const {
 
 void ConditionAttributes::setShieldAttackDamageReductionBonus(int32_t value) {
 	shieldAttackDamageReductionBonus = static_cast<uint8_t>(std::clamp(value, 0, 50));
+	++shieldAttackRevision;
+}
+
+uint64_t ConditionAttributes::getShieldAttackRevision() const {
+	return shieldAttackRevision;
 }
 
 int32_t ConditionAttributes::getAbsorbByIndex(uint8_t index) const {

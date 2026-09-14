@@ -8819,7 +8819,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			damage.primary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 			damage.secondary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 		}
-		auto healthChange = damage.primary.value + damage.secondary.value;
+		auto healthChange = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
 		if (healthChange == 0) {
 			return true;
 		}
@@ -8925,7 +8925,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 				tmpPlayer->sendTextMessage(message);
 			}
 		};
-		auto drainManaBuffer = [&](uint32_t manaLoss, int32_t creditedDamage) {
+		auto drainConvertedMana = [&](uint32_t manaLoss, int32_t creditedDamage) {
 			bool firstDrain = true;
 			while (manaLoss > 0) {
 				const int32_t chunk = static_cast<int32_t>(std::min<uint32_t>(manaLoss, std::numeric_limits<int32_t>::max()));
@@ -8939,15 +8939,20 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 		if (target->hasCondition(CONDITION_MANASHIELD) && damage.primary.type != COMBAT_UNDEFINEDDAMAGE) {
 			auto getManaCostPerDamage = [&]() -> int32_t {
 				const auto &ring = targetPlayer ? targetPlayer->getInventoryItem(CONST_SLOT_RING) : nullptr;
-				return target->getManaShield() == 0 && ring && ring->getID() == ITEM_ENERGY_RING_ACTIVATED ? 2 : 1;
+				const bool energyRingShield = target->getManaShield() == 0 && ring && ring->getID() == ITEM_ENERGY_RING_ACTIVATED && target->getCondition(CONDITION_MANASHIELD, CONDITIONID_RING);
+				return energyRingShield ? 2 : 1;
 			};
 			auto getAbsorbedDamage = [&](int32_t manaCostPerDamage) -> int32_t {
-				int32_t absorbed = std::min<int32_t>(target->getMana() / manaCostPerDamage, healthChange);
+				if (!target->hasCondition(CONDITION_MANASHIELD) || damage.primary.type == COMBAT_UNDEFINEDDAMAGE) {
+					return 0;
+				}
+				uint32_t availableAbsorption = target->getMana() / manaCostPerDamage;
 				const uint32_t manaShieldCapacity = target->getManaShield();
 				if (manaShieldCapacity > 0) {
-					absorbed = std::min<int32_t>(absorbed, manaShieldCapacity);
+					availableAbsorption = std::min(availableAbsorption, manaShieldCapacity);
 				}
-				return std::max<int32_t>(0, absorbed);
+				const int64_t currentDamage = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
+				return static_cast<int32_t>(std::clamp<int64_t>(currentDamage, 0, std::min<uint32_t>(availableAbsorption, std::numeric_limits<int32_t>::max())));
 			};
 
 			int32_t manaCostPerDamage = getManaCostPerDamage();
@@ -8959,7 +8964,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 						for (const auto &creatureEvent : events) {
 							creatureEvent->executeManaChange(target, attacker, damage);
 						}
-						healthChange = damage.primary.value + damage.secondary.value;
+						healthChange = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
 						if (healthChange == 0) {
 							return true;
 						}
@@ -8971,7 +8976,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 				if (absorbedDamage > 0) {
 					uint32_t manaShield = target->getManaShield();
 					if (manaShield > 0) {
-						absorbedDamage = std::min<int32_t>(absorbedDamage, manaShield);
+						absorbedDamage = static_cast<int32_t>(std::min<uint32_t>(absorbedDamage, manaShield));
 						if (manaShield > absorbedDamage) {
 							target->setManaShield(manaShield - absorbedDamage);
 							manaShield -= absorbedDamage;
@@ -8981,14 +8986,12 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 						}
 					}
 
-					const int32_t manaDamage = absorbedDamage * manaCostPerDamage;
-					target->drainMana(attacker, manaDamage, absorbedDamage);
+					const uint32_t manaDamage = static_cast<uint32_t>(absorbedDamage) * manaCostPerDamage;
+					drainConvertedMana(manaDamage, absorbedDamage);
 
 					if (target->getMana() == 0 && manaShield > 0) {
 						target->removeCondition(CONDITION_MANASHIELD);
 					}
-
-					sendManaDamageMessage(manaDamage);
 
 					damage.primary.value -= absorbedDamage;
 					if (damage.primary.value < 0) {
@@ -9013,8 +9016,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			}
 		}
 
-		auto realDamage = damage.primary.value + damage.secondary.value;
-		if (realDamage == 0) {
+		if (static_cast<int64_t>(damage.primary.value) + damage.secondary.value == 0) {
 			return true;
 		}
 
@@ -9039,7 +9041,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 				const uint64_t manaCost = overkill * overkillMultiplier + surcharge;
 
 				if (targetPlayer->getMana() > manaCost) {
-					drainManaBuffer(static_cast<uint32_t>(manaCost), static_cast<int32_t>(overkill));
+					drainConvertedMana(static_cast<uint32_t>(manaCost), static_cast<int32_t>(overkill));
 					if (manaBufferSurchargeApplies) {
 						targetPlayer->updateLastManaBufferSurcharge();
 					}
@@ -9055,7 +9057,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 
 		auto targetHealth = target->getHealth();
 		const int64_t remainingDamage = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
-		realDamage = static_cast<int32_t>(std::min<int64_t>(targetHealth, remainingDamage));
+		auto realDamage = static_cast<int32_t>(std::min<int64_t>(targetHealth, remainingDamage));
 		if (realDamage == 0) {
 			return true;
 		} else if (realDamage >= targetHealth) {
@@ -9069,7 +9071,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 		if (failedManaBuffer) {
 			const uint32_t manaToDrain = targetPlayer->getMana();
 			if (manaToDrain > 0) {
-				drainManaBuffer(manaToDrain, 0);
+				drainConvertedMana(manaToDrain, 0);
 			}
 			if (manaBufferSurchargeApplies) {
 				targetPlayer->updateLastManaBufferSurcharge();

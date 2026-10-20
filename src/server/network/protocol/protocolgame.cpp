@@ -11819,18 +11819,11 @@ void ProtocolGame::sendBosstiaryCooldownTimer() {
 			continue;
 		}
 
-		auto scheduleTimerOpt = g_kv().scoped("eventscheduler")->get("boss-cooldown");
-		uint8_t schedulePercentage = 0;
-		if (scheduleTimerOpt) {
-			schedulePercentage = static_cast<uint8_t>(scheduleTimerOpt->getNumber());
-		}
-		if (schedulePercentage == 0) {
-			schedulePercentage = 100;
-		}
-
-		auto timer = timerValue->getNumber();
-		timer = static_cast<uint32_t>(timer * schedulePercentage / 100);
-		uint64_t sendTimer = timer > 0 ? static_cast<uint64_t>(timer) : 0;
+		// The KV value is an absolute expiry, also used to admit the player
+		// to the boss room. Scaling a Unix timestamp corrupts the displayed
+		// cooldown instead of reducing its duration.
+		const auto timer = timerValue->getNumber();
+		const uint64_t sendTimer = timer > 0 ? static_cast<uint64_t>(timer) : 0;
 		msg.add<uint32_t>(bossRaceId); // bossRaceId
 		msg.add<uint64_t>(sendTimer); // Boss cooldown in seconds
 		bossesCount++;

@@ -77,6 +77,9 @@ namespace InternalPlayerWheel {
 			if (increaseData.damage > 0) {
 				spell->setWheelOfDestinyBoost(WheelSpellBoost_t::DAMAGE, gradeType, increaseData.damage);
 			}
+			if (increaseData.damageReduction > 0) {
+				spell->setWheelOfDestinyBoost(WheelSpellBoost_t::DAMAGE_REDUCTION, gradeType, increaseData.damageReduction);
+			}
 			if (increaseData.heal > 0) {
 				spell->setWheelOfDestinyBoost(WheelSpellBoost_t::HEAL, gradeType, increaseData.heal);
 			}
@@ -289,7 +292,8 @@ void IOWheel::initializeKnightSpells() {
 void IOWheel::initializePaladinSpells() {
 	m_wheelBonusData.spells.paladin[0].name = "Ethereal Barrage";
 	m_wheelBonusData.spells.paladin[0].grade[1].leech.life = 10;
-	m_wheelBonusData.spells.paladin[0].grade[2].increase.criticalChance = 10;
+	// Spell critical chance is stored in basis points.
+	m_wheelBonusData.spells.paladin[0].grade[2].increase.criticalChance = 10 * 100;
 
 	m_wheelBonusData.spells.paladin[1].name = "Strong Ethereal Spear";
 	m_wheelBonusData.spells.paladin[1].grade[1].decrease.cooldown = 2;
@@ -548,12 +552,13 @@ void IOWheel::slotRed200(const std::shared_ptr<Player> &player, uint16_t points,
 				addSpell(player, bonusData, WheelSlots_t::SLOT_RED_200, points, focusSpellName);
 			}
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_200, points, "Strong Ice Wave");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_200, points, "Forked Glacier");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_200, points, "Forked Thorns");
 		}
 		bonusData.stats.health += 1 * points;
 		bonusData.stats.mana += 6 * points;
 	} else {
-		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_200, points, "Thousand Fist Blows");
+		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_200, points, "Chained Penance");
 		bonusData.stats.health += 2 * points;
 		bonusData.stats.mana += 2 * points;
 	}
@@ -629,8 +634,7 @@ void IOWheel::slotRedMiddle100(const std::shared_ptr<Player> &player, uint16_t p
 		if (isSorcerer(vocationCipId)) {
 			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_MIDDLE_100, points, "Death Echo");
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_MIDDLE_100, points, "Forked Glacier");
-			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_MIDDLE_100, points, "Forked Thorns");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_MIDDLE_100, points, "Strong Ice Wave");
 		}
 		bonusData.stats.mana += 6 * points;
 	} else {
@@ -662,7 +666,7 @@ void IOWheel::slotGreenBottom100(const std::shared_ptr<Player> &player, uint16_t
 		if (isPaladin(vocationCipId)) {
 			addSpell(player, bonusData, WheelSlots_t::SLOT_GREEN_BOTTOM_100, points, "Divine Barrage");
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_GREEN_BOTTOM_100, points, "Chained Penance");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_GREEN_BOTTOM_100, points, "Flurry of Blows");
 		}
 		bonusData.stats.health += 2 * points;
 	} else {
@@ -725,7 +729,7 @@ void IOWheel::slotRed50(const std::shared_ptr<Player> &player, uint16_t points, 
 	} else if (isDruid(vocationCipId)) {
 		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_50, points, "Heal Friend");
 	} else {
-		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_50, points, "Flurry of Blows");
+		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_50, points, "Thousand Fist Blows");
 	}
 }
 
@@ -791,11 +795,12 @@ void IOWheel::slotBlue50(const std::shared_ptr<Player> &player, uint16_t points,
 				addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_50, points, focusSpellName);
 			}
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_50, points, "Strong Ice Wave");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_50, points, "Forked Glacier");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_50, points, "Forked Thorns");
 		}
 		bonusData.stats.mana += 6 * points;
 	} else {
-		addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_50, points, "Thousand Fist Blows");
+		addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_50, points, "Chained Penance");
 		bonusData.stats.mana += 2 * points;
 	}
 }
@@ -884,8 +889,7 @@ void IOWheel::slotBlueMiddle100(const std::shared_ptr<Player> &player, uint16_t 
 		if (isSorcerer(vocationCipId)) {
 			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Death Echo");
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Forked Glacier");
-			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Forked Thorns");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Strong Ice Wave");
 		}
 	} else {
 		addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Mystic Repulse");
@@ -918,7 +922,7 @@ void IOWheel::slotPurpleMiddle100(const std::shared_ptr<Player> &player, uint16_
 		if (isKnight(vocationCipId)) {
 			addSpell(player, bonusData, WheelSlots_t::SLOT_PURPLE_MIDDLE_100, points, "Intense Wound Cleansing");
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_PURPLE_MIDDLE_100, points, "Chained Penance");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_PURPLE_MIDDLE_100, points, "Flurry of Blows");
 		}
 		bonusData.stats.capacity += 5 * points;
 	} else if (isPaladin(vocationCipId)) {
@@ -967,7 +971,7 @@ void IOWheel::slotBlue200(const std::shared_ptr<Player> &player, uint16_t points
 		bonusData.stats.health += 1 * points;
 		bonusData.stats.mana += 6 * points;
 	} else {
-		addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_200, points, "Flurry of Blows");
+		addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_200, points, "Thousand Fist Blows");
 		bonusData.stats.health += 2 * points;
 		bonusData.stats.mana += 2 * points;
 	}

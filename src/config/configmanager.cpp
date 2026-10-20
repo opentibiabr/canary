@@ -9,6 +9,7 @@
 
 #include "config/configmanager.hpp"
 
+#include "enums/forge_conversion.hpp"
 #include "lib/di/container.hpp"
 #include "game/game.hpp"
 #include "server/network/webhook/webhook.hpp"
@@ -277,7 +278,13 @@ bool ConfigManager::load() {
 	loadIntConfig(L, FORGE_FIENDISH_CREATURES_LIMIT, "forgeFiendishLimit", 3);
 	loadIntConfig(L, FORGE_FUSION_DUST_COST, "forgeFusionDustCost", 100);
 	loadIntConfig(L, FORGE_INFLUENCED_CREATURES_LIMIT, "forgeInfluencedLimit", 300);
-	loadIntConfig(L, FORGE_MAX_DUST, "forgeMaxDust", 4600);
+	const auto maximumForgeDust = static_cast<int32_t>(ForgeDustLimit::MAXIMUM);
+	if (loadIntConfig(L, FORGE_MAX_DUST, "forgeMaxDust", maximumForgeDust) == 225) {
+		// Existing pre-15.30 configs retain the retired 225-dust ceiling.
+		// Normalize before any getNumber() call caches the legacy value.
+		configs[FORGE_MAX_DUST] = maximumForgeDust;
+		g_logger().warn("[ConfigManager::load] - Legacy forgeMaxDust = 225 converted to {} for the 15.30 Forge. Update config.lua to this value.", maximumForgeDust);
+	}
 	loadIntConfig(L, FORGE_MAX_ITEM_TIER, "forgeMaxItemTier", 10);
 	loadIntConfig(L, FORGE_MAX_SLIVERS, "forgeMaxSlivers", 7);
 	loadIntConfig(L, FORGE_MIN_SLIVERS, "forgeMinSlivers", 3);

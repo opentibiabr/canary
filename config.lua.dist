@@ -173,6 +173,7 @@ forgeMaxItemTier = 10
 forgeCostOneSliver = 20
 forgeSliverAmount = 3
 forgeCoreCost = 50
+-- 15.30 capacity: 100 + upgrades * 20, up to 4600. The legacy 225 value is migrated on load.
 forgeMaxDust = 4600
 forgeFusionDustCost = 100
 forgeConvergenceFusionDustCost = 130

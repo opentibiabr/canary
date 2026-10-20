@@ -13363,15 +13363,35 @@ Virtue_t Player::getVirtue() const {
 }
 
 bool Player::hasVirtuePartyBonus(Vocation_t vocation) const {
-	if (vocation != VOCATION_KNIGHT_CIP && vocation != VOCATION_PALADIN_CIP && vocation != VOCATION_SORCERER_CIP && vocation != VOCATION_DRUID_CIP) {
-		return false;
+	return getVirtuePartyBonusPercent(vocation) != 0;
+}
+
+uint8_t Player::getVirtuePartyBonusPercent(Vocation_t vocation) const {
+	uint8_t bonusPercent;
+	switch (vocation) {
+		case VOCATION_KNIGHT_CIP:
+			bonusPercent = 3;
+			break;
+		case VOCATION_PALADIN_CIP:
+		case VOCATION_SORCERER_CIP:
+			bonusPercent = 6;
+			break;
+		case VOCATION_DRUID_CIP:
+			bonusPercent = 12;
+			break;
+		default:
+			return 0;
 	}
 
 	const auto &party = getParty();
 	if (!party) {
-		return false;
+		return 0;
 	}
 
+	// Guiding Presence raises the passive percentages by a third (3/6/6/12 to 4/8/8/16). Monks do not stack:
+	// the strongest eligible Monk source decides the value.
+	const uint8_t guidingPresencePercent = bonusPercent * 4 / 3;
+	bool hasBonus = false;
 	const auto playerVocation = getPlayerVocationEnum();
 	if (playerVocation == vocation) {
 		for (const auto &member : party->getPlayers()) {
@@ -13379,22 +13399,28 @@ bool Player::hasVirtuePartyBonus(Vocation_t vocation) const {
 				&& member->getPlayerVocationEnum() == VOCATION_MONK_CIP
 				&& member->getVirtue() != Virtue_t::None
 				&& isInGameWindow(*member, *this)) {
-				return true;
+				if (member->wheel().getInstant(WheelInstant_t::GUIDING_PRESENCE)) {
+					return guidingPresencePercent;
+				}
+				hasBonus = true;
 			}
 		}
-		return false;
+		return hasBonus ? bonusPercent : 0;
 	}
 
 	if (playerVocation != VOCATION_MONK_CIP || getVirtue() == Virtue_t::None || !hasCondition(CONDITION_SERENE)) {
-		return false;
+		return 0;
 	}
 
 	for (const auto &member : party->getPlayers()) {
 		if (isVisiblePartyMember(*this, member) && member->getPlayerVocationEnum() == vocation) {
-			return true;
+			if (wheel().getInstant(WheelInstant_t::GUIDING_PRESENCE)) {
+				return guidingPresencePercent;
+			}
+			hasBonus = true;
 		}
 	}
-	return false;
+	return hasBonus ? bonusPercent : 0;
 }
 
 void Player::setVirtue(Virtue_t newVirtue) {

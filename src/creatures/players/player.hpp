@@ -205,6 +205,7 @@ public:
 	 */
 	Virtue_t getVirtue() const;
 	[[nodiscard]] bool hasVirtuePartyBonus(Vocation_t vocation) const;
+	[[nodiscard]] uint8_t getVirtuePartyBonusPercent(Vocation_t vocation) const;
 
 	/**
 	 * @brief Sets the player's virtue.

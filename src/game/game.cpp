@@ -243,15 +243,16 @@ namespace {
 	}
 
 	void applyMonkVirtuePartyDamageReceivedBonus(CombatDamage &damage, const std::shared_ptr<Player> &targetPlayer) {
-		if (!targetPlayer || !targetPlayer->hasVirtuePartyBonus(VOCATION_KNIGHT_CIP)) {
+		const auto bonusPercent = targetPlayer ? targetPlayer->getVirtuePartyBonusPercent(VOCATION_KNIGHT_CIP) : 0;
+		if (bonusPercent == 0) {
 			return;
 		}
 
 		const auto isHealthDamage = [](CombatType_t combatType) {
 			return combatType != COMBAT_NONE && combatType != COMBAT_HEALING && combatType != COMBAT_MANADRAIN;
 		};
-		const auto applyReduction = [](int32_t &value) {
-			const int64_t scaledValue = static_cast<int64_t>(value) * 97 / 100;
+		const auto applyReduction = [bonusPercent](int32_t &value) {
+			const int64_t scaledValue = static_cast<int64_t>(value) * (100 - bonusPercent) / 100;
 			value = static_cast<int32_t>(std::clamp<int64_t>(scaledValue, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
 		};
 

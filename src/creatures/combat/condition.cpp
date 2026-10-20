@@ -2055,8 +2055,8 @@ bool ConditionDamage::doDamage(const std::shared_ptr<Creature> &creature, int32_
 	damage.primary.value = healthChange;
 	damage.primary.type = Combat::ConditionToDamageType(conditionType);
 	const bool isSpellOrRune = sourceSpellType == SPELL_INSTANT || sourceSpellType == SPELL_RUNE;
-	if (attackerPlayer && isSpellOrRune && attackerPlayer->hasVirtuePartyBonus(VOCATION_SORCERER_CIP)) {
-		damage.damageMultiplier += 6;
+	if (attackerPlayer && isSpellOrRune) {
+		damage.damageMultiplier += attackerPlayer->getVirtuePartyBonusPercent(VOCATION_SORCERER_CIP);
 	}
 
 	if (field && creature->getPlayer() && attackerPlayer) {

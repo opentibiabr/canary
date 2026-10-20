@@ -107,7 +107,7 @@ namespace {
 			case 1:
 				return 1500;
 			case 2:
-				return 2250;
+				return 2550;
 			default:
 				return 3000;
 		}

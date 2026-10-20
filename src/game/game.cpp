@@ -8574,10 +8574,14 @@ int32_t Game::applyHealthChange(const CombatDamage &damage, const std::shared_pt
 
 	// Wheel of destiny (Gift of Life)
 	if (std::shared_ptr<Player> targetPlayer = target->getPlayer()) {
-		if (targetPlayer->wheel().getInstant("Gift of Life") && targetPlayer->wheel().getGiftOfCooldown() == 0 && (damage.primary.value + damage.secondary.value) >= targetHealth) {
-			int32_t overkillMultiplier = (damage.primary.value + damage.secondary.value) - targetHealth;
-			overkillMultiplier = (overkillMultiplier * 100) / targetPlayer->getMaxHealth();
-			if (overkillMultiplier <= targetPlayer->wheel().getGiftOfLifeValue()) {
+		const int64_t maxHealth = targetPlayer->getMaxHealth();
+		const int64_t incomingDamage = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
+		if (targetHealth > 0 && maxHealth > 0 && damage.primary.type != COMBAT_AGONYDAMAGE && damage.secondary.type != COMBAT_AGONYDAMAGE && targetPlayer->wheel().getInstant("Gift of Life") && targetPlayer->wheel().getGiftOfCooldown() == 0 && incomingDamage >= targetHealth) {
+			const int64_t overkill = incomingDamage - targetHealth;
+			// Same rounding as the heal in PlayerWheel::checkGiftOfLife; the hit must also stay below the maximum
+			// health, which caps the heal. Otherwise the gift would be spent and the same hit would still kill.
+			const int64_t giftHealing = maxHealth * targetPlayer->wheel().getGiftOfLifeValue() / 100;
+			if (overkill < giftHealing && incomingDamage < maxHealth) {
 				targetPlayer->wheel().checkGiftOfLife();
 				targetHealth = target->getHealth();
 			}
@@ -9079,6 +9083,8 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 		}
 
 		targetHealth = applyHealthChange(damage, target);
+		// A Gift of Life heal raises the health the hit is applied against.
+		realDamage = static_cast<int32_t>(std::min<int64_t>(targetHealth, static_cast<int64_t>(damage.primary.value) + damage.secondary.value));
 		if (damage.primary.value >= targetHealth) {
 			damage.primary.value = targetHealth;
 			damage.secondary.value = 0;

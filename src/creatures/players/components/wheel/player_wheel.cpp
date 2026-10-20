@@ -3142,14 +3142,20 @@ int32_t PlayerWheel::checkDivineGrenade(const std::shared_ptr<Creature> &target)
 }
 
 void PlayerWheel::checkGiftOfLife() {
-	// Health and mana restoration
+	// Health recovery for every vocation, mana recovery for Sorcerers and Druids
+	const uint8_t recoveryPercent = getGiftOfLifeValue();
 	CombatDamage giftDamage;
-	giftDamage.primary.value = (m_player.getMaxHealth() * getGiftOfLifeValue()) / 100;
+	giftDamage.primary.value = static_cast<int32_t>(static_cast<int64_t>(m_player.getMaxHealth()) * recoveryPercent / 100);
 	giftDamage.primary.type = COMBAT_HEALING;
 	m_player.sendTextMessage(MESSAGE_EVENT_ADVANCE, "That was close! Fortunately, your were saved by the Gift of Life.");
 	g_game().addMagicEffect(m_player.getPosition(), CONST_ME_WATER_DROP);
 	g_game().combatChangeHealth(m_player.getPlayer(), m_player.getPlayer(), giftDamage);
-	m_player.changeMana((m_player.getMaxMana() * getGiftOfLifeValue()) / 100);
+	const auto vocation = m_player.getPlayerVocationEnum();
+	if (vocation == VOCATION_SORCERER_CIP || vocation == VOCATION_DRUID_CIP) {
+		// Widen before narrowing so large mana pools do not overflow the percentage product.
+		const auto manaRecovery = static_cast<int32_t>(static_cast<uint64_t>(m_player.getMaxMana()) * recoveryPercent / 100);
+		m_player.changeMana(manaRecovery);
+	}
 	// Condition cooldown reduction
 	constexpr uint16_t reductionTimer = 60000;
 	reduceAllSpellsCooldownTimer(reductionTimer);
@@ -3343,8 +3349,8 @@ int32_t PlayerWheel::checkElementSensitiveReduction(CombatType_t type) const {
 void PlayerWheel::onThink(bool force /* = false*/) {
 	bool updateClient = false;
 	m_creaturesNearby = 0;
-	// Gift of life (Cooldown)
-	if (getGiftOfCooldown() > 0 /*getInstant("Gift of Life")*/ && getOnThinkTimer(WheelOnThink_t::GIFT_OF_LIFE) <= OTSYS_TIME()) {
+	// Gift of life (Cooldown): it only counts down while the player has a battle sign
+	if (m_player.hasCondition(CONDITION_INFIGHT) && getGiftOfCooldown() > 0 && getOnThinkTimer(WheelOnThink_t::GIFT_OF_LIFE) <= OTSYS_TIME()) {
 		decreaseGiftOfCooldown(1);
 	}
 	if (!m_player.hasCondition(CONDITION_INFIGHT) || m_player.getZoneType() == ZONE_PROTECTION || (!getInstant("Battle Instinct") && !getInstant("Positional Tactics") && !getInstant("Ballistic Mastery") && !getInstant("Gift of Life") && !getInstant("Divine Empowerment") && getGiftOfCooldown() == 0)) {
@@ -3960,6 +3966,8 @@ void PlayerWheel::decreaseGiftOfCooldown(int32_t value) {
 	const int32_t cooldown = getGiftOfCooldown() - value;
 	if (cooldown <= 0) {
 		setOnThinkTimer(WheelOnThink_t::GIFT_OF_LIFE, OTSYS_TIME() + 3600000);
+		// Persist the finished cooldown, otherwise the last stored second keeps the perk unavailable forever.
+		setGiftOfCooldown(0, true);
 		return;
 	}
 	setOnThinkTimer(WheelOnThink_t::GIFT_OF_LIFE, OTSYS_TIME() + (value * 1000));

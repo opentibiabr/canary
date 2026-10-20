@@ -3508,7 +3508,11 @@ std::shared_ptr<Spell> PlayerWheel::getCombatDataSpell(CombatDamage &damage) {
 	if (spell) {
 		const auto &spellName = spell->getName();
 
-		damage.damageMultiplier += checkFocusMasteryDamage();
+		// The Focus Mastery token belongs to the next damaging cast. The numeric damage is not rolled yet at this
+		// point, so the combat type decides, and healing or support casts leave the token untouched.
+		if (damage.primary.type != COMBAT_NONE && damage.primary.type != COMBAT_HEALING) {
+			damage.damageMultiplier += checkFocusMasteryDamage();
+		}
 		if (getHealingLinkUpgrade(spellName)) {
 			damage.healingLink += 25;
 		}

@@ -815,6 +815,10 @@ public:
 	void setCombatDamage(const CombatDamage &damage);
 	CombatDamage getCombatDamage() const;
 
+	virtual bool isDead() const {
+		return false;
+	}
+
 protected:
 	enum FlagAsyncClass_t : uint8_t {
 		AsyncTaskRunning = 1 << 0,
@@ -826,9 +830,6 @@ protected:
 		CombatIntention = 1 << 6,
 	};
 
-	virtual bool isDead() const {
-		return false;
-	}
 	virtual bool isPlayerVisibleForScheduling() {
 		return true;
 	}

@@ -3084,22 +3084,18 @@ bool PlayerWheel::checkDivineEmpowerment() {
 	bool updateClient = false;
 	setOnThinkTimer(WheelOnThink_t::DIVINE_EMPOWERMENT, OTSYS_TIME() + 1000);
 
+	// A tile without items must still clear the bonus granted by a previous Divine Empowerment tile.
 	const auto &tile = m_player.getTile();
-	if (!tile) {
-		return updateClient;
-	}
-
-	const auto &items = tile->getItemList();
-	if (!items) {
-		return updateClient;
-	}
+	const auto* items = tile ? tile->getItemList() : nullptr;
 
 	int32_t damageBonus = 0;
 	bool isOwner = false;
-	for (const auto &item : *items) {
-		if (item->getID() == ITEM_DIVINE_EMPOWERMENT && item->isOwner(m_player.getGUID())) {
-			isOwner = true;
-			break;
+	if (items) {
+		for (const auto &item : *items) {
+			if (item->getID() == ITEM_DIVINE_EMPOWERMENT && item->isOwner(m_player.getGUID())) {
+				isOwner = true;
+				break;
+			}
 		}
 	}
 
@@ -3611,8 +3607,10 @@ void PlayerWheel::setSpellInstant(const std::string &name, bool value) {
 	} else if (name == "Positional Tactics") {
 		setInstant(WheelInstant_t::POSITIONAL_TACTICS, value);
 		if (!getInstant(WheelInstant_t::POSITIONAL_TACTICS)) {
-			setMajorStat(WheelMajor_t::MAGIC, 0);
-			setMajorStat(WheelMajor_t::HOLY_RESISTANCE, 0);
+			// Clear what checkPositionalTactics grants: the distance skill and the holy and healing magic levels.
+			setMajorStat(WheelMajor_t::DISTANCE, 0);
+			setSpecializedMagic(COMBAT_HOLYDAMAGE, 0);
+			setSpecializedMagic(COMBAT_HEALING, 0);
 		}
 	} else if (name == "Ballistic Mastery") {
 		setInstant(WheelInstant_t::BALLISTIC_MASTERY, value);
@@ -3724,6 +3722,7 @@ void PlayerWheel::resetResistance() {
 }
 
 void PlayerWheel::resetStats() {
+	m_specializedMagic.fill(0);
 	for (int32_t i = 0; i < static_cast<int>(WheelStat_t::TOTAL_COUNT); i++) {
 		m_stats[i] = 0;
 	}

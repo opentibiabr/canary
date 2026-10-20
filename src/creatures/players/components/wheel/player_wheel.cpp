@@ -2712,6 +2712,12 @@ void PlayerWheel::processActiveGems() {
 		}
 
 		auto count = m_playerBonusData.unlockedVesselResonances[static_cast<uint8_t>(affinity)];
+		// A vessel whose resonance matches the gem quality also grants the flat damage and healing bonus.
+		if (count == static_cast<uint8_t>(quality) + 1) {
+			const int flatBonus = quality == WheelGemQuality_t::Greater ? 2 : 1;
+			m_playerBonusData.stats.damage += flatBonus;
+			m_playerBonusData.stats.healing += flatBonus;
+		}
 		if (count >= 1) {
 			uint8_t grade = getGemGrade(WheelFragmentType_t::Lesser, static_cast<uint8_t>(basicModifier1));
 			std::string modifierName(magic_enum::enum_name(basicModifier1));

@@ -3198,8 +3198,8 @@ int32_t PlayerWheel::checkTwinBurstByTarget(const std::shared_ptr<Creature> &tar
 
 	int32_t damageBonus = 0;
 	const uint8_t stage = getStage(WheelStage_t::TWIN_BURST);
-	const int32_t healthPercent = std::round((static_cast<double>(target->getHealth()) * 100) / static_cast<double>(target->getMaxHealth()));
-	if (healthPercent > 60) {
+	// Exact comparison: rounding the percentage turned 60.1 percent into 60 and missed the threshold.
+	if (target->getMaxHealth() > 0 && static_cast<int64_t>(target->getHealth()) * 100 > static_cast<int64_t>(target->getMaxHealth()) * 60) {
 		if (stage >= 3) {
 			damageBonus = 60;
 		} else if (stage >= 2) {
@@ -3219,8 +3219,8 @@ int32_t PlayerWheel::checkExecutionersThrow(const std::shared_ptr<Creature> &tar
 
 	int32_t damageBonus = 0;
 	const uint8_t stage = getStage(WheelStage_t::EXECUTIONERS_THROW);
-	const int32_t healthPercent = std::round((static_cast<double>(target->getHealth()) * 100) / static_cast<double>(target->getMaxHealth()));
-	if (healthPercent <= 30) {
+	// Exact strict comparison against 30 percent, with wide products so large health pools cannot overflow.
+	if (target->getMaxHealth() > 0 && static_cast<int64_t>(target->getHealth()) * 100 < static_cast<int64_t>(target->getMaxHealth()) * 30) {
 		if (stage >= 3) {
 			damageBonus = 150;
 		} else if (stage >= 2) {

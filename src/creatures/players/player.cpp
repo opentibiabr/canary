@@ -7553,6 +7553,7 @@ uint16_t Player::getSkillLevel(skills_t skill) const {
 		skillLevel += m_wheelPlayer.getStat(WheelStat_t::FIST);
 	} else if (skill >= SKILL_CLUB && skill <= SKILL_AXE) {
 		skillLevel += m_wheelPlayer.getStat(WheelStat_t::MELEE);
+		skillLevel += m_wheelPlayer.getMajorStatConditional("Battle Instinct", WheelMajor_t::MELEE);
 	} else if (skill == SKILL_DISTANCE) {
 		skillLevel += m_wheelPlayer.getMajorStatConditional("Positional Tactics", WheelMajor_t::DISTANCE);
 		skillLevel += m_wheelPlayer.getStat(WheelStat_t::DISTANCE);

@@ -2994,8 +2994,8 @@ bool PlayerWheel::checkBallisticMastery() {
 	setOnThinkTimer(WheelOnThink_t::BALLISTIC_MASTERY, OTSYS_TIME() + 2000);
 	bool updateClient = false;
 	constexpr int32_t newCritical = 1000;
-	constexpr uint16_t newHolyBonus = 2; // 2%
-	constexpr uint16_t newPhysicalBonus = 2; // 2%
+	constexpr uint16_t newHolyBonus = 4; // 4%
+	constexpr uint16_t newPhysicalBonus = 4; // 4%
 
 	const auto &item = m_player.getWeapon();
 	if (item && item->getAmmoType() == AMMO_BOLT) {

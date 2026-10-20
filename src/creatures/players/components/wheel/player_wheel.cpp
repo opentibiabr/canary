@@ -1087,11 +1087,19 @@ std::vector<PlayerWheelGem> PlayerWheel::getActiveGems() const {
 	for (const auto &affinity : magic_enum::enum_values<WheelGemAffinity_t>()) {
 		const auto &gem = m_activeGems[static_cast<uint8_t>(affinity)];
 
-		if (!gem) {
+		if (!gem || gem.affinity != affinity) {
 			continue;
 		}
 
-		activeGems.emplace_back(gem);
+		// Effects come from the current revealed catalog; a stale, deleted or re-rotated snapshot provides nothing.
+		const auto it = std::ranges::find_if(m_revealedGems, [&gem](const auto &revealedGem) {
+			return revealedGem.uuid == gem.uuid;
+		});
+		if (it == m_revealedGems.end() || it->affinity != affinity) {
+			continue;
+		}
+
+		activeGems.emplace_back(*it);
 	}
 	return activeGems;
 }
@@ -1218,6 +1226,13 @@ void PlayerWheel::destroyGem(uint16_t index) {
 		return;
 	}
 
+	if (std::ranges::any_of(m_activeGems, [&gem](const auto &activeGem) {
+			return activeGem.uuid == gem.uuid;
+		})) {
+		m_player.sendCancelMessage("Remove the gem from its vessel and apply your wheel changes first.");
+		return;
+	}
+
 	if (gem.locked) {
 		g_logger().error("[{}] Player {} destroyed locked gem with index {}", std::source_location::current().function_name(), m_player.getName(), index);
 		return;
@@ -1290,6 +1305,13 @@ void PlayerWheel::destroyGem(uint16_t index) {
 void PlayerWheel::switchGemDomain(uint16_t index) {
 	auto &gem = getGem(index);
 	if (!gem) {
+		return;
+	}
+
+	if (std::ranges::any_of(m_activeGems, [&gem](const auto &activeGem) {
+			return activeGem.uuid == gem.uuid;
+		})) {
+		m_player.sendCancelMessage("Remove the gem from its vessel and apply your wheel changes first.");
 		return;
 	}
 

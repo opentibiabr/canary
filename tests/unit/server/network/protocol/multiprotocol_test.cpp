@@ -289,7 +289,7 @@ TEST(ProtocolProfileRegistryTest, CurrentAnd1100UseDifferentInitialWireBehavior)
 
 	ASSERT_NE(nullptr, tibia1100);
 	ASSERT_NE(nullptr, tibia860);
-	EXPECT_EQ(1530, current.clientVersion);
+	EXPECT_EQ(1532, current.clientVersion);
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::WeaponProficiencyShapingPayload));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::CompactExaltationBaseData));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExaltationDialogRefreshDustLimitUpgradeCount));

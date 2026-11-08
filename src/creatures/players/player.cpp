@@ -8706,7 +8706,8 @@ namespace {
 			if (!monster || monster->getMaster()) {
 				continue;
 			}
-			if (++count >= 6) {
+			// Monk Adjustments (Tibia news, 01/09/2026): Serene holds with up to 7 adjacent creatures (was 5).
+			if (++count >= 8) {
 				return true;
 			}
 		}
@@ -13737,10 +13738,12 @@ double_t Player::getHarmonyBonus() {
 		return 1;
 	}
 
-	double_t harmonyBaseBonus = 8.;
+	// Monk Adjustments (Tibia news, 01/09/2026): the base bonus scales with level, 7% + 0.005% per level, and
+	// Virtue of Harmony raises that base by 50% (100% while Serene). Each further Harmony point still doubles it.
+	double_t harmonyBaseBonus = 7. + 0.005 * static_cast<double_t>(level);
 
 	if (virtue == Virtue_t::Harmony) {
-		harmonyBaseBonus += hasCondition(CONDITION_SERENE) ? 8. : 4.;
+		harmonyBaseBonus *= hasCondition(CONDITION_SERENE) ? 2. : 1.5;
 	}
 
 	harmonyBaseBonus += m_wheelPlayer.getStage(WheelStage_t::ASCETIC);
@@ -13777,8 +13780,10 @@ std::unordered_set<uint16_t> Player::getAimAtTargetSpells() const {
 }
 
 void Player::healFromHarmony(uint8_t charges /* = 1 */) {
+	// Monk Adjustments (Tibia news, 01/09/2026): the Virtue heals the monk and its most injured visible party
+	// member, instead of only the most injured of the two.
 	auto thisPlayer = getPlayer();
-	auto targetPlayer = thisPlayer;
+	std::shared_ptr<Player> targetPlayer = nullptr;
 
 	// Check if the player is in a party
 	if (const auto &party = getParty()) {
@@ -13797,15 +13802,17 @@ void Player::healFromHarmony(uint8_t charges /* = 1 */) {
 				continue;
 			}
 
-			// Select the most injured visible party member over self
-			if (partyMember->getHealth() < targetPlayer->getHealth()) {
+			// Select the most injured visible party member
+			if (!targetPlayer || partyMember->getHealth() < targetPlayer->getHealth()) {
 				targetPlayer = partyMember;
 			}
 		}
 	}
 
-	// Apply Harmony healing to the selected target
-	Combat::harmonyHeal(thisPlayer, targetPlayer, charges);
+	Combat::harmonyHeal(thisPlayer, thisPlayer, charges);
+	if (targetPlayer) {
+		Combat::harmonyHeal(thisPlayer, targetPlayer, charges);
+	}
 }
 
 void Player::sendSpellCooldowns() {

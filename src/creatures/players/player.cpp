@@ -796,7 +796,13 @@ float Player::getMitigation() const {
 }
 
 double Player::getCombatTacticsMitigation() const {
-	double fightFactor = 0.0;
+	// 15.25 removed the combat modes and rewrote mitigation without them. Those clients are kept in
+	// offensive mode for the always-on attack bonus, which must not carry the old offensive mitigation penalty.
+	if (m_tacticsWithoutFightMode) {
+		return 1.0;
+	}
+
+	double fightFactor = 1.0;
 	switch (fightMode) {
 		case FIGHTMODE_ATTACK: {
 			fightFactor = 0.8f;

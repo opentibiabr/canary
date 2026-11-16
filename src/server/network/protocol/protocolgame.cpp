@@ -1104,6 +1104,7 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 		}
 
 		player->setOperatingSystem(operatingSystem);
+		player->setTacticsWithoutFightMode(hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode));
 
 		const auto tile = g_game().map.getOrCreateTile(player->getLoginPosition());
 		// moving from a pz tile to a non-pz tile
@@ -1190,6 +1191,7 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	g_chat().removeUserFromAllChannels(player);
 	player->clearModalWindows();
 	player->setOperatingSystem(operatingSystem);
+	player->setTacticsWithoutFightMode(hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode));
 	player->isConnecting = false;
 
 	player->client = getThis();

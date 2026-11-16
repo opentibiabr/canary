@@ -885,6 +885,13 @@ public:
 	uint8_t getWeaponSkillId(const std::shared_ptr<Item> &item) const;
 	uint16_t getDefenseEquipment() const;
 	double getCombatTacticsMitigation() const;
+	// Clients from 15.25 on have no combat modes; set from the protocol profile on login and reconnect.
+	void setTacticsWithoutFightMode(bool value) {
+		m_tacticsWithoutFightMode = value;
+	}
+	bool hasTacticsWithoutFightMode() const {
+		return m_tacticsWithoutFightMode;
+	}
 	std::vector<double> getDamageAccuracy(const ItemType &it) const;
 
 	void drainHealth(const std::shared_ptr<Creature> &attacker, int32_t damage) override;
@@ -1889,6 +1896,7 @@ private:
 	BlockType_t lastAttackBlockType = BLOCK_NONE;
 	TradeState_t tradeState = TRADE_NONE;
 	FightMode_t fightMode = FIGHTMODE_ATTACK;
+	bool m_tacticsWithoutFightMode = false;
 	Faction_t faction = FACTION_PLAYER;
 	QuickLootFilter_t quickLootFilter {};
 	PlayerPronoun_t pronoun = PLAYERPRONOUN_THEY;

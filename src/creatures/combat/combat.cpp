@@ -946,7 +946,10 @@ void Combat::CombatHealthFunc(const std::shared_ptr<Creature> &caster, const std
 				damage.primary.value *= targetPlayer->getBuff(BUFF_HEALINGRECEIVED) / 100.;
 			}
 
-			if (params.origin != ORIGIN_HARMONY && attackerPlayer->getVirtue() == Virtue_t::Sustain && attackerPlayer->getPlayerVocationEnum() == VOCATION_MONK_CIP) {
+			// Virtue of Sustain raises the healing of spells and runes, not potions: a potion reaches here as a heal the monk
+			// casts on himself, with no spell name.
+			const bool healingFromSpell = !damage.instantSpellName.empty() || !damage.runeSpellName.empty();
+			if (healingFromSpell && params.origin != ORIGIN_HARMONY && attackerPlayer->getVirtue() == Virtue_t::Sustain && attackerPlayer->getPlayerVocationEnum() == VOCATION_MONK_CIP) {
 				damage.primary.value *= attackerPlayer->hasCondition(CONDITION_SERENE) ? 1.70 : 1.35;
 			}
 		} else if (damage.origin == ORIGIN_FIST || damage.origin == ORIGIN_RANGED) {

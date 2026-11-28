@@ -1406,7 +1406,7 @@
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="10"/>
 	</item>
-	<item id="676" article="a" name="small enchanted ruby">
+	<item id="676" article="a" name="small enchanted ruby" plural="small enchanted rubies">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="10"/>
 	</item>
@@ -6789,7 +6789,7 @@
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="10"/>
 	</item>
-	<item id="3030" article="a" name="small ruby">
+	<item id="3030" article="a" name="small ruby" plural="small rubies">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="10"/>
 	</item>
@@ -43887,7 +43887,7 @@ Awarded by TibiaMagazine.com.ve"/>
 		<attribute key="primarytype" value="quest items"/>
 		<attribute key="weight" value="200"/>
 	</item>
-	<item id="22083" article="a" name="moonlight crystals">
+	<item id="22083" article="a" name="moonlight crystals" plural="moonlight crystals">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="400"/>
 	</item>
@@ -47401,7 +47401,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="description" value="The face design portrays the sun god Suon"/>
 		<attribute key="weight" value="30"/>
 	</item>
-	<item id="24391" article="a" name="coral brooch">
+	<item id="24391" article="a" name="coral brooch" plural="coral brooches">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="80"/>
 	</item>
@@ -47861,7 +47861,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="120"/>
 	</item>
-	<item id="24962" article="a" name="prismatic quartz">
+	<item id="24962" article="a" name="prismatic quartz" plural="prismatic quartz">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="120"/>
 	</item>
@@ -56028,7 +56028,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="primarytype" value="flowers"/>
 		<attribute key="weight" value="10"/>
 	</item>
-	<item id="30059" article="a" name="giant ruby">
+	<item id="30059" article="a" name="giant ruby" plural="giant rubies">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="150"/>
 	</item>
@@ -61800,7 +61800,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="showCount" value="1"/>
 		<attribute key="weight" value="170"/>
 	</item>
-	<item id="32623" article="a" name="giant topaz">
+	<item id="32623" article="a" name="giant topaz" plural="giant topazes">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="showCount" value="1"/>
 		<attribute key="weight" value="170"/>

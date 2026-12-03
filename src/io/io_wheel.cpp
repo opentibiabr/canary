@@ -329,7 +329,6 @@ void IOWheel::initializeSorcererSpells() {
 
 	m_wheelBonusData.spells.sorcerer[3].name = "Great Fire Wave";
 	m_wheelBonusData.spells.sorcerer[3].grade[1].increase.criticalDamage = 15;
-	m_wheelBonusData.spells.sorcerer[3].grade[1].increase.criticalChance = 10;
 	m_wheelBonusData.spells.sorcerer[3].grade[2].increase.damage = 5;
 
 	m_wheelBonusData.spells.sorcerer[4].name = "Any_Focus_Mage_Spell";

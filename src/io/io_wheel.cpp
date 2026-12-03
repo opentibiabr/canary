@@ -634,7 +634,7 @@ void IOWheel::slotRedMiddle100(const std::shared_ptr<Player> &player, uint16_t p
 		if (isSorcerer(vocationCipId)) {
 			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_MIDDLE_100, points, "Death Echo");
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_MIDDLE_100, points, "Strong Ice Wave");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_RED_MIDDLE_100, points, "Heal Friend");
 		}
 		bonusData.stats.mana += 6 * points;
 	} else {
@@ -727,7 +727,7 @@ void IOWheel::slotRed50(const std::shared_ptr<Player> &player, uint16_t points, 
 	} else if (isSorcerer(vocationCipId)) {
 		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_50, points, "Great Fire Wave");
 	} else if (isDruid(vocationCipId)) {
-		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_50, points, "Heal Friend");
+		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_50, points, "Strong Ice Wave");
 	} else {
 		addSpell(player, bonusData, WheelSlots_t::SLOT_RED_50, points, "Thousand Fist Blows");
 	}
@@ -889,7 +889,7 @@ void IOWheel::slotBlueMiddle100(const std::shared_ptr<Player> &player, uint16_t 
 		if (isSorcerer(vocationCipId)) {
 			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Death Echo");
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Strong Ice Wave");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Heal Friend");
 		}
 	} else {
 		addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_MIDDLE_100, points, "Mystic Repulse");
@@ -966,7 +966,7 @@ void IOWheel::slotBlue200(const std::shared_ptr<Player> &player, uint16_t points
 		if (isSorcerer(vocationCipId)) {
 			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_200, points, "Great Fire Wave");
 		} else {
-			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_200, points, "Heal Friend");
+			addSpell(player, bonusData, WheelSlots_t::SLOT_BLUE_200, points, "Strong Ice Wave");
 		}
 		bonusData.stats.health += 1 * points;
 		bonusData.stats.mana += 6 * points;

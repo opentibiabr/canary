@@ -11,8 +11,8 @@
 
 #define private public
 #include "creatures/players/management/ban.hpp"
-#include "server/network/protocol/protocolstatus.hpp"
 #undef private
+#include "server/network/protocol/protocolstatus.hpp"
 #include "config/configmanager.hpp"
 
 extern int64_t OTSYSTIME;
@@ -26,6 +26,16 @@ namespace {
 
 class IpThrottlePruneTest : public ::testing::Test {
 protected:
+	// ProtocolStatus befriends this fixture. Redefining `private` is not an option for it: MSVC encodes member
+	// access in decorated names, so the test would reference public symbols canary_core never defines.
+	static std::map<uint32_t, int64_t> &statusQueries() {
+		return ProtocolStatus::ipConnectMap;
+	}
+
+	static void pruneStatusQueries(int64_t currentTime) {
+		ProtocolStatus::pruneStaleEntries(currentTime);
+	}
+
 	int64_t originalSystemTime {};
 
 	void SetUp() override {
@@ -33,7 +43,7 @@ protected:
 	}
 
 	void TearDown() override {
-		ProtocolStatus::ipConnectMap.clear();
+		statusQueries().clear();
 		OTSYSTIME = originalSystemTime;
 	}
 };
@@ -87,11 +97,11 @@ TEST_F(IpThrottlePruneTest, BanKeepsAttemptsRecordedBeforeABackwardClockStep) {
 // backward clock step still throttles until its timeout elapses: it must stay.
 TEST_F(IpThrottlePruneTest, StatusKeepsQueriesRecordedBeforeABackwardClockStep) {
 	const auto now = static_cast<int64_t>(T);
-	ProtocolStatus::ipConnectMap[RECENT_IP] = now + 3'600'000;
+	statusQueries()[RECENT_IP] = now + 3'600'000;
 
-	ProtocolStatus::pruneStaleEntries(now);
+	pruneStatusQueries(now);
 
-	EXPECT_TRUE(ProtocolStatus::ipConnectMap.contains(RECENT_IP));
+	EXPECT_TRUE(statusQueries().contains(RECENT_IP));
 }
 
 // The maintainer's point on the first version: the 60 s interval limited how often
@@ -113,12 +123,12 @@ TEST_F(IpThrottlePruneTest, BanExaminesABoundedNumberOfEntriesPerCall) {
 TEST_F(IpThrottlePruneTest, StatusExaminesABoundedNumberOfEntriesPerCall) {
 	const auto now = static_cast<int64_t>(T);
 	for (uint32_t ip = 1; ip <= STALE_ENTRIES; ++ip) {
-		ProtocolStatus::ipConnectMap[ip] = now - 3'600'000;
+		statusQueries()[ip] = now - 3'600'000;
 	}
 
-	ProtocolStatus::pruneStaleEntries(now);
+	pruneStatusQueries(now);
 
-	EXPECT_GE(ProtocolStatus::ipConnectMap.size(), STALE_ENTRIES - MAX_ENTRIES_PER_CALL);
+	EXPECT_GE(statusQueries().size(), STALE_ENTRIES - MAX_ENTRIES_PER_CALL);
 }
 
 // Bounded steps must still reclaim everything: each call resumes where the last
@@ -148,16 +158,16 @@ TEST_F(IpThrottlePruneTest, StatusStepsReclaimTheWholeMapAndKeepFreshEntries) {
 	// inside its window, the stale ones are well past it.
 	const int64_t timeout = g_configManager().getNumber(STATUSQUERY_TIMEOUT);
 	for (uint32_t ip = 1; ip <= STALE_ENTRIES; ++ip) {
-		ProtocolStatus::ipConnectMap[ip] = now - timeout - 3'600'000;
+		statusQueries()[ip] = now - timeout - 3'600'000;
 	}
-	ProtocolStatus::ipConnectMap[OTHER_IP] = now - timeout + 1;
+	statusQueries()[OTHER_IP] = now - timeout + 1;
 
 	for (uint32_t call = 0; call < STALE_ENTRIES; ++call) {
-		ProtocolStatus::pruneStaleEntries(now);
+		pruneStatusQueries(now);
 	}
 
-	EXPECT_EQ(ProtocolStatus::ipConnectMap.size(), 1U);
-	EXPECT_TRUE(ProtocolStatus::ipConnectMap.contains(OTHER_IP));
+	EXPECT_EQ(statusQueries().size(), 1U);
+	EXPECT_TRUE(statusQueries().contains(OTHER_IP));
 }
 
 // A step that restarted from the beginning every time would keep examining the
@@ -187,15 +197,15 @@ TEST_F(IpThrottlePruneTest, StatusStepsResumeInsteadOfRestartingAtTheBeginning) 
 	const int64_t timeout = g_configManager().getNumber(STATUSQUERY_TIMEOUT);
 	constexpr uint32_t LIVE = MAX_ENTRIES_PER_CALL * 4;
 	for (uint32_t ip = 1; ip <= LIVE; ++ip) {
-		ProtocolStatus::ipConnectMap[ip] = now - timeout + 1;
+		statusQueries()[ip] = now - timeout + 1;
 	}
 	for (uint32_t ip = LIVE + 1; ip <= LIVE + 1'000; ++ip) {
-		ProtocolStatus::ipConnectMap[ip] = now - timeout - 3'600'000;
+		statusQueries()[ip] = now - timeout - 3'600'000;
 	}
 
 	for (uint32_t call = 0; call < 1'000; ++call) {
-		ProtocolStatus::pruneStaleEntries(now);
+		pruneStatusQueries(now);
 	}
 
-	EXPECT_EQ(ProtocolStatus::ipConnectMap.size(), LIVE);
+	EXPECT_EQ(statusQueries().size(), LIVE);
 }

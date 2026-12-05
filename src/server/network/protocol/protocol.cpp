@@ -17,6 +17,10 @@
 #include "game/scheduling/dispatcher.hpp"
 #include "utils/tools.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+#endif
+
 Protocol::Protocol(const Connection_ptr &initConnection) :
 	connectionPtr(initConnection) {
 	if (initConnection) {
@@ -238,39 +242,43 @@ bool Protocol::compression(OutputMessage &outputMessage) const {
 		return false;
 	}
 
-	static thread_local auto compress_ptr = std::make_unique<ZStream>();
-	static const auto &compress = compress_ptr;
-
+	// Each encoding thread owns its stream; a function-local static reference would pin every thread to the
+	// first thread's instance.
+	static thread_local const auto compress = std::make_unique<ZStream>();
 	if (!compress->stream) {
 		return false;
 	}
 
-	const auto outputMessageSize = outputMessage.getLength();
-	if (outputMessageSize > NETWORKMESSAGE_MAXSIZE) {
-		g_logger().error("[NetworkMessage::compression] - Exceded NetworkMessage max size: {}, actually size: {}", NETWORKMESSAGE_MAXSIZE, outputMessageSize);
+	return compressPayload(*compress->stream, compress->buffer, outputMessage);
+}
+
+bool Protocol::compressPayload(z_stream &stream, std::span<char> scratch, OutputMessage &msg) {
+	const size_t payloadSize = msg.getLength();
+	if (!msg.isPlainPayload() || payloadSize < 2 || scratch.empty()) {
 		return false;
 	}
 
-	compress->stream->next_in = outputMessage.getOutputBuffer();
-	compress->stream->avail_in = outputMessageSize;
-	compress->stream->next_out = reinterpret_cast<Bytef*>(compress->buffer.data());
-	compress->stream->avail_out = NETWORKMESSAGE_MAXSIZE;
+	stream.next_in = msg.getOutputBuffer();
+	stream.avail_in = static_cast<uInt>(payloadSize);
+	stream.next_out = reinterpret_cast<Bytef*>(scratch.data());
+	// Leaving room for at most payloadSize - 1 bytes makes deflate stop early when it cannot shrink the frame.
+	stream.avail_out = static_cast<uInt>(std::min(scratch.size(), payloadSize - 1));
 
-	const int32_t ret = deflate(compress->stream.get(), Z_FINISH);
-	if (ret != Z_OK && ret != Z_STREAM_END) {
+	const int32_t ret = deflate(&stream, Z_FINISH);
+	const auto compressedSize = static_cast<size_t>(stream.total_out);
+	deflateReset(&stream);
+
+	if (ret != Z_STREAM_END || compressedSize == 0 || compressedSize >= payloadSize) {
 		return false;
 	}
 
-	const auto totalSize = compress->stream->total_out;
-	deflateReset(compress->stream.get());
-
-	if (totalSize == 0) {
+	// Mirrors NetworkMessage::canAdd() for the reset message so the payload is never discarded half-written.
+	if (static_cast<size_t>(NetworkMessage::INITIAL_BUFFER_POSITION) + compressedSize >= static_cast<size_t>(MAX_BODY_LENGTH)) {
 		return false;
 	}
 
-	outputMessage.reset();
-	outputMessage.addBytes(compress->buffer.data(), totalSize);
-
+	msg.reset();
+	msg.addBytes(scratch.data(), compressedSize);
 	return true;
 }
 
@@ -286,7 +294,7 @@ Protocol::ZStream::ZStream() noexcept {
 	stream->opaque = nullptr;
 
 	if (deflateInit2(stream.get(), compressionLevel, Z_DEFLATED, -15, 9, Z_DEFAULT_STRATEGY) != Z_OK) {
-		stream.reset();
 		g_logger().error("[Protocol::enableCompression()] - Zlib deflateInit2 error: {}", (stream->msg ? stream->msg : " unknown error"));
+		stream.reset();
 	}
 }

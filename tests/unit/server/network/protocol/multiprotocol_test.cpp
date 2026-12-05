@@ -19,6 +19,10 @@
 	#include <array>
 	#include <cstddef>
 	#include <cstring>
+	#include <memory>
+	#include <random>
+	#include <vector>
+	#include <zlib.h>
 #endif
 
 namespace {
@@ -36,6 +40,17 @@ namespace {
 
 	[[nodiscard]] uint16_t readU16(const std::byte* buffer) {
 		return static_cast<uint16_t>(std::to_integer<uint8_t>(buffer[0])) | static_cast<uint16_t>(std::to_integer<uint8_t>(buffer[1]) << 8);
+	}
+
+	// Random bytes do not deflate, so the codec must keep them uncompressed even when compression is configured.
+	[[nodiscard]] std::vector<uint8_t> makeIncompressiblePayload(size_t length) {
+		std::mt19937 generator(0xC0FFEE);
+		std::uniform_int_distribution<uint32_t> distribution(0, 0xFF);
+		std::vector<uint8_t> payload(length);
+		for (auto &byte : payload) {
+			byte = static_cast<uint8_t>(distribution(generator));
+		}
+		return payload;
 	}
 
 	[[nodiscard]] uint32_t readU32(const std::byte* buffer) {
@@ -365,4 +380,86 @@ TEST(SessionHintTest, ConsumeReturnsMatchedAssetProfile) {
 	const auto matchedProfile = store.consumeAndResolveProfile(*lease, session, character, 860);
 	ASSERT_TRUE(matchedProfile);
 	EXPECT_EQ(ProtocolProfileId::Cipsoft860CanaryExtended, *matchedProfile);
+}
+
+TEST(ConnectionTransportTest, MaximumProtocolFramesRemainEncodableForEncryptedLayouts) {
+	constexpr std::array<uint32_t, 4> xteaKey {
+		0x0BADF00D,
+		0x13579BDF,
+		0x2468ACE0,
+		0xDEADBEEF,
+	};
+	for (const auto* codec : { &TransportCodecs::currentModern(), &TransportCodecs::legacyClassic() }) {
+		for (size_t length = MAX_PROTOCOL_BODY_LENGTH - XTEA_MULTIPLE; length <= MAX_PROTOCOL_BODY_LENGTH; ++length) {
+			SCOPED_TRACE(::testing::Message() << "codec=" << static_cast<const void*>(codec) << " payload=" << length);
+			CurrentTransportProtocol sender(xteaKey);
+			CurrentTransportProtocol receiver(xteaKey);
+			const auto payload = makeIncompressiblePayload(length);
+
+			const auto outgoing = std::make_unique<OutputMessage>();
+			outgoing->addBytes(reinterpret_cast<const char*>(payload.data()), payload.size());
+			ASSERT_EQ(length, outgoing->getLength());
+			codec->encodeOutbound(sender, *outgoing);
+
+			const size_t frameLength = outgoing->getLength();
+			ASSERT_LE(frameLength, static_cast<size_t>(NETWORKMESSAGE_MAXSIZE));
+			EXPECT_EQ(0, (frameLength - HEADER_LENGTH - CHECKSUM_LENGTH) % XTEA_MULTIPLE);
+
+			const auto incoming = std::make_unique<NetworkMessage>();
+			std::memcpy(incoming->getBuffer(), outgoing->getOutputBuffer(), frameLength);
+			incoming->setLength(static_cast<NetworkMessage::MsgSize_t>(frameLength));
+			incoming->setBufferPosition(HEADER_LENGTH);
+			ASSERT_TRUE(codec->prepareInbound(receiver, *incoming));
+			ASSERT_EQ(length, incoming->getUnreadBytes());
+			EXPECT_EQ(0, std::memcmp(incoming->getBuffer() + incoming->getBufferPosition(), payload.data(), length));
+		}
+	}
+}
+
+TEST(ConnectionTransportTest, CompressionOnlyReplacesPayloadWithSmallerCompleteOutput) {
+	z_stream stream {};
+	ASSERT_EQ(Z_OK, deflateInit2(&stream, 6, Z_DEFLATED, -15, 9, Z_DEFAULT_STRATEGY));
+	std::vector<char> scratch(NETWORKMESSAGE_MAXSIZE);
+
+	// Incompressible maximum-size frames would grow; they must stay byte-for-byte unchanged.
+	const auto noise = makeIncompressiblePayload(MAX_PROTOCOL_BODY_LENGTH);
+	const auto noisy = std::make_unique<OutputMessage>();
+	noisy->addBytes(reinterpret_cast<const char*>(noise.data()), noise.size());
+	EXPECT_FALSE(Protocol::compressPayload(stream, scratch, *noisy));
+	ASSERT_EQ(noise.size(), noisy->getLength());
+	EXPECT_EQ(0, std::memcmp(noisy->getOutputBuffer(), noise.data(), noise.size()));
+
+	// The stream is reset after the refused frame, so the next frame compresses and round-trips.
+	std::vector<uint8_t> pattern(MAX_PROTOCOL_BODY_LENGTH);
+	for (size_t index = 0; index < pattern.size(); ++index) {
+		pattern[index] = static_cast<uint8_t>(index % 7);
+	}
+	const auto repetitive = std::make_unique<OutputMessage>();
+	repetitive->addBytes(reinterpret_cast<const char*>(pattern.data()), pattern.size());
+	ASSERT_TRUE(Protocol::compressPayload(stream, scratch, *repetitive));
+	ASSERT_LT(repetitive->getLength(), pattern.size());
+	EXPECT_TRUE(repetitive->isPlainPayload());
+
+	z_stream inflater {};
+	ASSERT_EQ(Z_OK, inflateInit2(&inflater, -15));
+	std::vector<uint8_t> restored(pattern.size() + 1);
+	inflater.next_in = repetitive->getOutputBuffer();
+	inflater.avail_in = repetitive->getLength();
+	inflater.next_out = restored.data();
+	inflater.avail_out = static_cast<uInt>(restored.size());
+	EXPECT_EQ(Z_STREAM_END, inflate(&inflater, Z_FINISH));
+	ASSERT_EQ(pattern.size(), inflater.total_out);
+	restored.resize(pattern.size());
+	EXPECT_EQ(pattern, restored);
+	inflateEnd(&inflater);
+
+	// Messages whose transport header is already written are never replaced.
+	const auto headered = std::make_unique<OutputMessage>();
+	const std::vector<char> zeros(1024, 0);
+	headered->addBytes(zeros.data(), zeros.size());
+	headered->writeChecksum(0x01020304);
+	EXPECT_FALSE(Protocol::compressPayload(stream, scratch, *headered));
+	EXPECT_EQ(zeros.size() + CHECKSUM_LENGTH, headered->getLength());
+
+	deflateEnd(&stream);
 }

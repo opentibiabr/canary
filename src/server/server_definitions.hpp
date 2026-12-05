@@ -17,7 +17,11 @@ static constexpr int32_t HEADER_LENGTH = 2;
 static constexpr int32_t CHECKSUM_LENGTH = 4;
 static constexpr int32_t XTEA_MULTIPLE = 8;
 static constexpr int32_t MAX_BODY_LENGTH = NETWORKMESSAGE_MAXSIZE - HEADER_LENGTH - CHECKSUM_LENGTH - XTEA_MULTIPLE;
-static constexpr int32_t MAX_PROTOCOL_BODY_LENGTH = MAX_BODY_LENGTH - 10;
+// Outbound payloads start after the header staging area (NetworkMessage::INITIAL_BUFFER_POSITION) and transport
+// encoding may still append up to XTEA_MULTIPLE - 1 padding bytes, all bounded by NetworkMessage::canAdd(). Keep this
+// in sync with the static_assert in outputmessage.hpp so every frame up to this length remains encodable.
+static constexpr int32_t OUTBOUND_HEADER_STAGING_LENGTH = 8;
+static constexpr int32_t MAX_PROTOCOL_BODY_LENGTH = MAX_BODY_LENGTH - OUTBOUND_HEADER_STAGING_LENGTH - XTEA_MULTIPLE;
 
 // Enums
 enum ConnectionState_t : uint8_t {

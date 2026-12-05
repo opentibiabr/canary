@@ -24,31 +24,53 @@
 	#include <atomic>
 	#include <limits>
 	#include <magic_enum/magic_enum.hpp>
+	#include <mutex>
 	#include <optional>
 	#include <utility>
+	#include <vector>
 #endif
 
 namespace {
 	constexpr auto PROTOCOL_RELEASE_RETRY_DELAY = std::chrono::milliseconds(50);
 	constexpr auto PROTOCOL_RELEASE_WARNING_INTERVAL = std::chrono::seconds(5);
 	constexpr auto WRITE_ERROR_WARNING_INTERVAL = std::chrono::seconds(5);
+	constexpr auto SEND_QUEUE_OVERFLOW_WARNING_INTERVAL = std::chrono::seconds(5);
 	std::atomic<uint64_t> nextConnectionId { 1 };
 
-	std::optional<uint64_t> takeWriteErrorWarning() {
-		static std::mutex warningLock;
-		static auto nextWarningAt = std::chrono::steady_clock::time_point {};
-		static uint64_t suppressed = 0;
+	class WarningRateLimiter {
+	public:
+		explicit WarningRateLimiter(std::chrono::steady_clock::duration initInterval) :
+			interval(initInterval) { }
 
-		std::scoped_lock lock(warningLock);
-		const auto now = std::chrono::steady_clock::now();
-		if (now < nextWarningAt) {
-			if (suppressed < std::numeric_limits<uint64_t>::max()) {
-				++suppressed;
+		// Returns the number of warnings suppressed since the previous emitted one, or nullopt while throttled.
+		std::optional<uint64_t> take() {
+			std::scoped_lock lock(warningLock);
+			const auto now = std::chrono::steady_clock::now();
+			if (now < nextWarningAt) {
+				if (suppressed < std::numeric_limits<uint64_t>::max()) {
+					++suppressed;
+				}
+				return std::nullopt;
 			}
-			return std::nullopt;
+			nextWarningAt = now + interval;
+			return std::exchange(suppressed, 0);
 		}
-		nextWarningAt = now + WRITE_ERROR_WARNING_INTERVAL;
-		return std::exchange(suppressed, 0);
+
+	private:
+		std::mutex warningLock;
+		std::chrono::steady_clock::time_point nextWarningAt {};
+		uint64_t suppressed = 0;
+		const std::chrono::steady_clock::duration interval;
+	};
+
+	std::optional<uint64_t> takeWriteErrorWarning() {
+		static WarningRateLimiter limiter(WRITE_ERROR_WARNING_INTERVAL);
+		return limiter.take();
+	}
+
+	std::optional<uint64_t> takeSendQueueOverflowWarning() {
+		static WarningRateLimiter limiter(SEND_QUEUE_OVERFLOW_WARNING_INTERVAL);
+		return limiter.take();
 	}
 
 	bool shouldLogProtocolReleaseRetry() {
@@ -80,19 +102,30 @@ void ConnectionManager::releaseConnection(const Connection_ptr &connection) {
 }
 
 void ConnectionManager::closeAll() {
-	connections.for_each([&](const Connection_ptr &connection) {
-		if (connection->socket.is_open()) {
-			try {
-				std::error_code error;
-				connection->socket.shutdown(asio::ip::tcp::socket::shutdown_both, error);
-				if (error) {
-					g_logger().error("[ConnectionManager::closeAll] - Failed to close connection, system error code {}", error.message());
-				}
-			} catch (const std::system_error &systemError) {
-				g_logger().error("[ConnectionManager::closeAll] - Exception caught: {}", systemError.what());
-			}
-		}
+	// Connection::close() is called with connectionLock held and then locks this set, so snapshot the set before
+	// taking any connection lock instead of locking connections while the set is locked.
+	std::vector<Connection_ptr> snapshot;
+	connections.for_each([&snapshot](const Connection_ptr &connection) {
+		snapshot.emplace_back(connection);
 	});
+
+	for (const auto &connection : snapshot) {
+		// The io thread may still be running; socket access must be serialized with its handlers.
+		std::scoped_lock lock(connection->connectionLock);
+		if (!connection->socket.is_open()) {
+			continue;
+		}
+
+		try {
+			std::error_code error;
+			connection->socket.shutdown(asio::ip::tcp::socket::shutdown_both, error);
+			if (error) {
+				g_logger().error("[ConnectionManager::closeAll] - Failed to close connection, system error code {}", error.message());
+			}
+		} catch (const std::system_error &systemError) {
+			g_logger().error("[ConnectionManager::closeAll] - Exception caught: {}", systemError.what());
+		}
+	}
 
 	connections.clear();
 }
@@ -101,6 +134,7 @@ Connection::Connection(asio::io_service &initIoService, ConstServicePort_ptr ini
 	readTimer(initIoService),
 	writeTimer(initIoService),
 	protocolReleaseRetryTimer(initIoService),
+	closeLingerTimer(initIoService),
 	service_port(std::move(initservicePort)),
 	transportCodec(&TransportCodecs::rawClientFirst()),
 	socket(initIoService), m_msg(),
@@ -130,6 +164,21 @@ void Connection::close(bool force, const std::source_location &source) {
 	}
 
 	if (messageQueue.empty() || force) {
+		closeSocket();
+	} else {
+		// A peer that reads just fast enough to keep each write alive must not hold a released connection open
+		// for the whole queue; queued farewell messages only get a bounded delivery window.
+		armCloseLingerTimer();
+	}
+}
+
+void Connection::armCloseLingerTimer() {
+	std::scoped_lock lock(connectionLock);
+	try {
+		closeLingerTimer.expires_from_now(closeLingerTimeout);
+		closeLingerTimer.async_wait([self = std::weak_ptr<Connection>(shared_from_this())](const std::error_code &error) { Connection::handleTimeout(self, error); });
+	} catch (const std::system_error &e) {
+		g_logger().error("[Connection::armCloseLingerTimer] - Failed to arm close deadline, closing now: {}", e.what());
 		closeSocket();
 	}
 }
@@ -181,6 +230,7 @@ void Connection::closeSocket() {
 	try {
 		readTimer.cancel();
 		writeTimer.cancel();
+		closeLingerTimer.cancel();
 		socket.cancel();
 
 		std::error_code error;
@@ -199,6 +249,7 @@ void Connection::closeSocket() {
 }
 
 void Connection::accept(Protocol_ptr protocolPtr) {
+	std::scoped_lock lock(connectionLock);
 	connectionState = CONNECTION_STATE_IDENTIFYING;
 	protocol = std::move(protocolPtr);
 	protocol->onConnectionAccepted();
@@ -211,6 +262,16 @@ void Connection::accept(Protocol_ptr protocolPtr) {
 }
 
 void Connection::acceptInternal(bool toggleParseHeader) {
+	// Reads and timers are started under connectionLock so they cannot race closeSocket() on another thread.
+	std::scoped_lock lock(connectionLock);
+	if (connectionState == CONNECTION_STATE_CLOSED) {
+		return;
+	}
+	if (!socket.is_open()) {
+		close(FORCE_CLOSE);
+		return;
+	}
+
 	readTimer.expires_from_now(std::chrono::seconds(CONNECTION_READ_TIMEOUT));
 	readTimer.async_wait([self = std::weak_ptr<Connection>(shared_from_this())](const std::error_code &error) { Connection::handleTimeout(self, error); });
 
@@ -402,10 +463,18 @@ void Connection::parsePacket(const std::error_code &error) {
 }
 
 void Connection::resumeWork() {
-	readTimer.expires_from_now(std::chrono::seconds(CONNECTION_READ_TIMEOUT));
-	readTimer.async_wait([self = std::weak_ptr<Connection>(shared_from_this())](const std::error_code &error) { Connection::handleTimeout(self, error); });
+	// Called from the dispatcher after a packet was handled; serialize with io-thread handlers and closeSocket().
+	std::scoped_lock lock(connectionLock);
+	if (connectionState == CONNECTION_STATE_CLOSED || !socket.is_open()) {
+		// A closed connection only drains queued output (bounded by the close deadline); parseHeader() would
+		// discard any further input anyway.
+		return;
+	}
 
 	try {
+		readTimer.expires_from_now(std::chrono::seconds(CONNECTION_READ_TIMEOUT));
+		readTimer.async_wait([self = std::weak_ptr<Connection>(shared_from_this())](const std::error_code &error) { Connection::handleTimeout(self, error); });
+
 		asio::async_read(socket, asio::buffer(m_msg.getBuffer(), HEADER_LENGTH), [self = shared_from_this()](const std::error_code &error, std::size_t N) { self->parseHeader(error); });
 	} catch (const std::system_error &e) {
 		g_logger().error("[Connection::resumeWork] - Exception in async_read: {}", e.what());
@@ -414,8 +483,26 @@ void Connection::resumeWork() {
 }
 
 void Connection::send(const OutputMessage_ptr &outputMessage) {
+	if (!outputMessage) {
+		return;
+	}
+
 	std::scoped_lock lock(connectionLock);
 	if (connectionState == CONNECTION_STATE_CLOSED) {
+		return;
+	}
+
+	// The io thread encodes and writes the front entry without connectionLock, so only a later entry may absorb new
+	// payloads. Merging keeps a lagging peer's backlog proportional to its bytes instead of its packet count.
+	if (messageQueue.size() >= 2 && messageQueue.back()->tryAppend(*outputMessage)) {
+		return;
+	}
+
+	if (messageQueue.size() >= CONNECTION_MAX_QUEUED_MESSAGES) {
+		// The peer is not reading fast enough; growing the queue would let it exhaust server memory. Keep the
+		// queued entries: the front one may still be referenced by an in-flight write until its handler runs.
+		logSendQueueOverflow();
+		close(FORCE_CLOSE);
 		return;
 	}
 
@@ -452,8 +539,11 @@ void Connection::internalWorker() {
 	}
 
 	const auto outputMessage = messageQueue.front();
+	const auto currentProtocol = protocol;
 	lock.unlock();
-	protocol->onSendMessage(outputMessage);
+	if (currentProtocol) {
+		currentProtocol->onSendMessage(outputMessage);
+	}
 	lock.lock();
 
 	internalSend(outputMessage);
@@ -523,6 +613,19 @@ void Connection::internalSend(const OutputMessage_ptr &outputMessage) {
 	}
 }
 
+void Connection::logSendQueueOverflow() {
+	const auto warning = takeSendQueueOverflowWarning();
+	const auto message = fmt::format(
+		"[Connection::send] - Outbound queue limit of {} messages reached, forcing close; connection_id={}, remote={}:{}, local_port={}",
+		CONNECTION_MAX_QUEUED_MESSAGES, connectionId, remoteAddress, remotePort, localPort
+	);
+	if (warning) {
+		g_logger().warn("{}; suppressed_since_last_warning={}", message, *warning);
+	} else {
+		g_logger().debug(message);
+	}
+}
+
 void Connection::logWriteError(const std::error_code &error, size_t bytesTransferred, size_t requestedBytes, bool socketOpenAtStart) {
 	const auto warning = error == asio::error::operation_aborted ? std::nullopt : takeWriteErrorWarning();
 #ifndef DEBUG_LOG
@@ -566,8 +669,11 @@ void Connection::onWriteOperation(const std::error_code &error, size_t bytesTran
 
 	if (!messageQueue.empty()) {
 		const auto outputMessage = messageQueue.front();
+		const auto currentProtocol = protocol;
 		lock.unlock();
-		protocol->onSendMessage(outputMessage);
+		if (currentProtocol) {
+			currentProtocol->onSendMessage(outputMessage);
+		}
 		lock.lock();
 		internalSend(outputMessage);
 	} else if (connectionState == CONNECTION_STATE_CLOSED) {

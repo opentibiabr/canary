@@ -45,4 +45,6 @@ private:
 
 	static std::map<uint32_t, int64_t> ipConnectMap;
 	static uint32_t pruneCursor;
+
+	friend class IpThrottlePruneTest;
 };

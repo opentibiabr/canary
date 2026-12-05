@@ -63,6 +63,16 @@ namespace {
 		nextWarningAt = now + PROTOCOL_RELEASE_WARNING_INTERVAL;
 		return true;
 	}
+
+	bool canCoalesceWithQueuedTail(const OutputMessage &tail, const OutputMessage &incoming) {
+		if (!tail.allowsQueueCoalesce() || !incoming.allowsQueueCoalesce() || !tail.isPlainProtocolBody() || !incoming.isPlainProtocolBody()) {
+			return false;
+		}
+
+		const auto tailLength = static_cast<size_t>(tail.getLength());
+		const auto incomingLength = static_cast<size_t>(incoming.getLength());
+		return incomingLength <= static_cast<size_t>(MAX_PROTOCOL_BODY_LENGTH) && tailLength <= static_cast<size_t>(MAX_PROTOCOL_BODY_LENGTH) - incomingLength;
+	}
 }
 
 ConnectionManager &ConnectionManager::getInstance() {
@@ -417,6 +427,25 @@ void Connection::send(const OutputMessage_ptr &outputMessage) {
 	std::scoped_lock lock(connectionLock);
 	if (connectionState == CONNECTION_STATE_CLOSED) {
 		return;
+	}
+
+	// The front message may already be encrypted while the lock is released in
+	// onSendMessage. Only a later plain game body is safe to extend.
+	// The queue limit is at least 2, so a shorter queue cannot reach it.
+	if (messageQueue.size() >= 2) {
+		const auto &queuedTail = messageQueue.back();
+		if (queuedTail && canCoalesceWithQueuedTail(*queuedTail, *outputMessage)) {
+			queuedTail->append(outputMessage);
+			return;
+		}
+
+		if (messageQueue.size() >= CONNECTION_MAX_QUEUED_MESSAGES) {
+			const auto queuedMessages = messageQueue.size();
+			const auto address = convertIPToString(getIP());
+			g_logger().warn("[Connection::send] - {} disconnected: outgoing queue reached {} messages.", address, queuedMessages);
+			close(FORCE_CLOSE);
+			return;
+		}
 	}
 
 	bool noPendingWrite = messageQueue.empty();

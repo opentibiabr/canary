@@ -20,6 +20,9 @@
 
 static constexpr int32_t CONNECTION_WRITE_TIMEOUT = 30;
 static constexpr int32_t CONNECTION_READ_TIMEOUT = 30;
+// each OutputMessage holds a full NETWORKMESSAGE_MAXSIZE buffer; 100 -> 100 * 65500 = 6550 KB of packets per connection
+static constexpr uint64_t CONNECTION_MAX_QUEUED_MESSAGES = 100;
+static_assert(CONNECTION_MAX_QUEUED_MESSAGES >= 2, "Connection::send checks the limit only when the queue has 2+ messages");
 
 class Protocol;
 using Protocol_ptr = std::shared_ptr<Protocol>;

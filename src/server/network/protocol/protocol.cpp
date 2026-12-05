@@ -67,6 +67,8 @@ OutputMessage_ptr Protocol::getOutputBuffer(int32_t size) {
 		send(outputBuffer);
 		outputBuffer = OutputMessagePool::getOutputMessage();
 	}
+	// Direct sends (login challenge, disconnect, status) stay on their own queue slots.
+	outputBuffer->allowQueueCoalesce();
 	return outputBuffer;
 }
 

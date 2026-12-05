@@ -467,7 +467,6 @@ void IOLoginDataLoad::loadPlayerStashItems(const std::shared_ptr<Player> &player
 			player->addItemOnStash(itemId, result->getNumber<uint32_t>("item_count"));
 		} while (result->next());
 	}
-
 }
 
 void IOLoginDataLoad::loadPlayerBestiaryCharms(const std::shared_ptr<Player> &player, DBResult_ptr result) {
@@ -607,11 +606,11 @@ void IOLoginDataLoad::loadPlayerWizardData(const std::shared_ptr<Player> &player
 
 	player->clearWizardDiscoveryStates();
 	if (auto result = db.storeQuery(fmt::format(
-		"SELECT `discovery_id`, `state`, `assigned_location_id`, UNIX_TIMESTAMP(`assigned_at`) AS `assigned_at`, "
-		"UNIX_TIMESTAMP(`discovered_at`) AS `discovered_at`, UNIX_TIMESTAMP(`reward_applied_at`) AS `reward_applied_at` "
-		"FROM `player_wizard_discoveries` WHERE `player_id` = {}",
-		player->getGUID()
-	))) {
+			"SELECT `discovery_id`, `state`, `assigned_location_id`, UNIX_TIMESTAMP(`assigned_at`) AS `assigned_at`, "
+			"UNIX_TIMESTAMP(`discovered_at`) AS `discovered_at`, UNIX_TIMESTAMP(`reward_applied_at`) AS `reward_applied_at` "
+			"FROM `player_wizard_discoveries` WHERE `player_id` = {}",
+			player->getGUID()
+		))) {
 		do {
 			auto &state = player->getOrCreateWizardDiscoveryState(result->getString("discovery_id"));
 			state.state = result->getString("state") == "DISCOVERED" ? WizardDiscoveryStateKind::DISCOVERED : WizardDiscoveryStateKind::ASSIGNED;
@@ -933,7 +932,6 @@ void IOLoginDataLoad::loadPlayerPreyClass(const std::shared_ptr<Player> &player,
 			} while (result->next());
 		}
 	}
-
 }
 
 void IOLoginDataLoad::loadPlayerTaskHuntingClass(const std::shared_ptr<Player> &player, DBResult_ptr result) {

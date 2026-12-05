@@ -20,14 +20,18 @@ uint16_t WizardMasterySystem::calculateLevel(const uint64_t xp) {
 }
 
 uint64_t WizardMasterySystem::calculateMeaningfulUseXp(const std::size_t affectedTargets) {
-	if (affectedTargets == 0) return 0;
+	if (affectedTargets == 0) {
+		return 0;
+	}
 	const auto &config = g_wizardProgression().get().meaningfulUse;
 	const auto bonusTargets = std::min<std::size_t>(affectedTargets - 1, config.bonusTargetCap);
 	return config.baseXp + bonusTargets * config.additionalTargetBonus;
 }
 
 uint16_t WizardMasterySystem::addXp(const std::shared_ptr<Player> &player, const uint32_t spellId, const uint64_t xp) {
-	if (!player || !g_wizardSpells().getById(spellId) || !player->hasLearnedWizardSpell(spellId) || xp == 0) return 0;
+	if (!player || !g_wizardSpells().getById(spellId) || !player->hasLearnedWizardSpell(spellId) || xp == 0) {
+		return 0;
+	}
 	auto &progress = player->getOrCreateWizardSpellProgress(spellId);
 	const auto maximum = calculateThreshold(g_wizardProgression().get().spellMastery.limits.max);
 	progress.masteryXp = xp > maximum - std::min(progress.masteryXp, maximum) ? maximum : progress.masteryXp + xp;
@@ -37,14 +41,18 @@ uint16_t WizardMasterySystem::addXp(const std::shared_ptr<Player> &player, const
 
 uint16_t WizardMasterySystem::grantMeaningfulUse(const std::shared_ptr<Player> &player, const uint32_t spellId, const std::size_t affectedTargets) {
 	const auto baseXp = calculateMeaningfulUseXp(affectedTargets);
-	if (!player || baseXp == 0) return 0;
+	if (!player || baseXp == 0) {
+		return 0;
+	}
 	const auto &bonus = WizardSkillProgressionSystem::getAffinityBonus(player->getWizardSkills().getAffinity());
 	const auto scaledXp = static_cast<uint64_t>(std::floor(static_cast<double>(baseXp) * std::max(1.0, bonus.spellMasteryXpMultiplier)));
 	return addXp(player, spellId, std::max<uint64_t>(1, scaledXp));
 }
 
 bool WizardMasterySystem::setMastery(const std::shared_ptr<Player> &player, const uint32_t spellId, const int32_t level) {
-	if (!player || !g_wizardSpells().getById(spellId)) return false;
+	if (!player || !g_wizardSpells().getById(spellId)) {
+		return false;
+	}
 	const auto &limits = g_wizardProgression().get().spellMastery.limits;
 	auto &progress = player->getOrCreateWizardSpellProgress(spellId);
 	progress.mastery = static_cast<uint16_t>(std::clamp<int32_t>(level, limits.min, limits.max));

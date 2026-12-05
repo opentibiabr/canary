@@ -110,13 +110,7 @@ namespace {
 		const std::optional<Position> &requestedTarget
 	) {
 		const auto tile = g_game().map.getTile(resolvedTarget);
-		const bool lineOfSightClear = !spell.requiresLineOfSight || g_game().canThrowObjectTo(
-			player->getPosition(),
-			resolvedTarget,
-			SightLine_CheckSightLineAndFloor,
-			spell.range,
-			spell.range
-		);
+		const bool lineOfSightClear = !spell.requiresLineOfSight || g_game().canThrowObjectTo(player->getPosition(), resolvedTarget, SightLine_CheckSightLineAndFloor, spell.range, spell.range);
 		return WizardTargetingValidator::validate(
 			spell.targetType,
 			player->getPosition(),
@@ -189,7 +183,9 @@ bool WizardSpellCaster::cast(const std::shared_ptr<Player> &player, const uint32
 		return false;
 	}
 	const auto* progress = player->getWizardSpellProgress(spellId);
-	if (!progress) return false;
+	if (!progress) {
+		return false;
+	}
 
 	const Position resolvedTarget = spell->targetType == WizardTargetType::SELF ? player->getPosition() : targetPosition.value_or(Position {});
 	const auto tile = g_game().map.getTile(resolvedTarget);
@@ -233,9 +229,12 @@ bool WizardSpellCaster::cast(const std::shared_ptr<Player> &player, const uint32
 	if (castTime == 0) {
 		executeCast(player->getID(), spellId, resolvedTarget);
 	} else {
-		g_dispatcher().scheduleEvent(castTime, [playerId = player->getID(), spellId, resolvedTarget] {
-			WizardSpellCaster::executeCast(playerId, spellId, resolvedTarget);
-		}, "WizardSpellCaster::executeCast");
+		g_dispatcher().scheduleEvent(
+			castTime, [playerId = player->getID(), spellId, resolvedTarget] {
+				WizardSpellCaster::executeCast(playerId, spellId, resolvedTarget);
+			},
+			"WizardSpellCaster::executeCast"
+		);
 	}
 	return true;
 }
@@ -297,9 +296,12 @@ void WizardSpellCaster::executeCast(const uint32_t playerId, const uint32_t spel
 	if (spell->projectile.travelTimeMs == 0) {
 		impact(playerId, spellId, resolvedTarget, direction, power, control, combat, mastery);
 	} else {
-		g_dispatcher().scheduleEvent(spell->projectile.travelTimeMs, [playerId, spellId, resolvedTarget, direction, power, control, combat, mastery] {
-			WizardSpellCaster::impact(playerId, spellId, resolvedTarget, direction, power, control, combat, mastery);
-		}, "WizardSpellCaster::impact");
+		g_dispatcher().scheduleEvent(
+			spell->projectile.travelTimeMs, [playerId, spellId, resolvedTarget, direction, power, control, combat, mastery] {
+				WizardSpellCaster::impact(playerId, spellId, resolvedTarget, direction, power, control, combat, mastery);
+			},
+			"WizardSpellCaster::impact"
+		);
 	}
 }
 

@@ -6,14 +6,14 @@ local function jsonString(value)
 	local escaped = tostring(value):gsub('[%z\1-\31\\"]', function(character)
 		local replacements = {
 			['"'] = '\\"',
-			['\\'] = '\\\\',
-			['\b'] = '\\b',
-			['\f'] = '\\f',
-			['\n'] = '\\n',
-			['\r'] = '\\r',
-			['\t'] = '\\t',
+			["\\"] = "\\\\",
+			["\b"] = "\\b",
+			["\f"] = "\\f",
+			["\n"] = "\\n",
+			["\r"] = "\\r",
+			["\t"] = "\\t",
 		}
-		return replacements[character] or string.format('\\u%04x', character:byte())
+		return replacements[character] or string.format("\\u%04x", character:byte())
 	end)
 	return '"' .. escaped .. '"'
 end
@@ -24,33 +24,28 @@ local function wizardArmPayload(info)
 		areaOffsets[#areaOffsets + 1] = string.format('{"x":%d,"y":%d}', offset.x, offset.y)
 	end
 
-	return string.format(
-		'{"spellId":%d,"name":%s,"range":%d,"baseMana":%d,"finalMana":%d,"castTime":%d,"recovery":%d,"cooldown":%d,"effectiveSquares":%d,"areaOffsets":[%s]}',
-		info.id,
-		jsonString(info.name),
-		info.range,
-		info.baseMana,
-		info.finalMana,
-		info.castTime,
-		info.recovery,
-		info.cooldown,
-		info.effectiveSquares,
-		table.concat(areaOffsets, ',')
-	)
+	return string.format('{"spellId":%d,"name":%s,"range":%d,"baseMana":%d,"finalMana":%d,"castTime":%d,"recovery":%d,"cooldown":%d,"effectiveSquares":%d,"areaOffsets":[%s]}', info.id, jsonString(info.name), info.range, info.baseMana, info.finalMana, info.castTime, info.recovery, info.cooldown, info.effectiveSquares, table.concat(areaOffsets, ","))
 end
 
 local skills = TalkAction("!wskills")
 
 function skills.onSay(player)
-	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format(
-		"Wizard skills: Power %d (%d XP), Control %d (%d XP), Knowledge %d (%d XP), Combat %d (%d XP) | Affinity: %s | Wizard Max Mana: %d.",
-		player:getWizardSkill("power"), player:getWizardSkillXp("power"),
-		player:getWizardSkill("control"), player:getWizardSkillXp("control"),
-		player:getWizardSkill("knowledge"), player:getWizardSkillXp("knowledge"),
-		player:getWizardSkill("combat"), player:getWizardSkillXp("combat"),
-		player:getWizardAffinity(),
-		player:getWizardMaxMana()
-	))
+	player:sendTextMessage(
+		MESSAGE_EVENT_ADVANCE,
+		string.format(
+			"Wizard skills: Power %d (%d XP), Control %d (%d XP), Knowledge %d (%d XP), Combat %d (%d XP) | Affinity: %s | Wizard Max Mana: %d.",
+			player:getWizardSkill("power"),
+			player:getWizardSkillXp("power"),
+			player:getWizardSkill("control"),
+			player:getWizardSkillXp("control"),
+			player:getWizardSkill("knowledge"),
+			player:getWizardSkillXp("knowledge"),
+			player:getWizardSkill("combat"),
+			player:getWizardSkillXp("combat"),
+			player:getWizardAffinity(),
+			player:getWizardMaxMana()
+		)
+	)
 	return true
 end
 
@@ -62,10 +57,7 @@ local affinity = TalkAction("!waffinity")
 function affinity.onSay(player, words, param)
 	local chosen = normalized(param)
 	if chosen == "" then
-		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format(
-			"Current Wizard affinity: %s. Options: none, archmage, overlord, alchemist, duelist.",
-			player:getWizardAffinity()
-		))
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format("Current Wizard affinity: %s. Options: none, archmage, overlord, alchemist, duelist.", player:getWizardAffinity()))
 		return true
 	end
 	if not player:setWizardAffinity(chosen) then
@@ -147,12 +139,10 @@ function progress.onSay(player, words, param)
 		player:sendCancelMessage("Wizard spell not found.")
 		return true
 	end
-	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format(
-		"%s | Knowledge %d/%d | Magical Knowledge %d/%d | Profile %s | Learnable %s | Learned %s | Mastery %d | Mastery XP %d | Uses %d",
-		info.name, info.knowledge, info.knowledgeRequired, info.magicalKnowledge, info.magicalKnowledgeRequired,
-		info.acquisitionProfile, info.learnable and "yes" or "no", info.learned and "yes" or "no",
-		info.mastery, info.masteryXp, info.uses
-	))
+	player:sendTextMessage(
+		MESSAGE_EVENT_ADVANCE,
+		string.format("%s | Knowledge %d/%d | Magical Knowledge %d/%d | Profile %s | Learnable %s | Learned %s | Mastery %d | Mastery XP %d | Uses %d", info.name, info.knowledge, info.knowledgeRequired, info.magicalKnowledge, info.magicalKnowledgeRequired, info.acquisitionProfile, info.learnable and "yes" or "no", info.learned and "yes" or "no", info.mastery, info.masteryXp, info.uses)
+	)
 	return true
 end
 
@@ -201,12 +191,10 @@ function recipeProgress.onSay(player, words, param)
 		player:sendCancelMessage("Wizard recipe not found.")
 		return true
 	end
-	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format(
-		"%s | Knowledge %d/%d | Magical Knowledge %d/%d | Profile %s | Learnable %s | Learned %s | Brewing Mastery %d | Brewing XP %d | Brews %d",
-		info.name, info.knowledge, info.knowledgeRequired, info.magicalKnowledge, info.magicalKnowledgeRequired,
-		info.acquisitionProfile, info.learnable and "yes" or "no", info.learned and "yes" or "no",
-		info.mastery, info.masteryXp, info.brews
-	))
+	player:sendTextMessage(
+		MESSAGE_EVENT_ADVANCE,
+		string.format("%s | Knowledge %d/%d | Magical Knowledge %d/%d | Profile %s | Learnable %s | Learned %s | Brewing Mastery %d | Brewing XP %d | Brews %d", info.name, info.knowledge, info.knowledgeRequired, info.magicalKnowledge, info.magicalKnowledgeRequired, info.acquisitionProfile, info.learnable and "yes" or "no", info.learned and "yes" or "no", info.mastery, info.masteryXp, info.brews)
+	)
 	return true
 end
 

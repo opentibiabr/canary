@@ -52,7 +52,9 @@ TEST(WizardMasterySystemTest, MeaningfulUseIsOncePerCastCappedAndHasNoTimer) {
 	EXPECT_EQ(WizardMasterySystem::calculateMeaningfulUseXp(100), 16);
 	auto player = std::make_shared<Player>();
 	ASSERT_TRUE(player->learnWizardSpell(9001));
-	for (int cast = 0; cast < 200; ++cast) WizardMasterySystem::grantMeaningfulUse(player, 9001, 1);
+	for (int cast = 0; cast < 200; ++cast) {
+		WizardMasterySystem::grantMeaningfulUse(player, 9001, 1);
+	}
 	EXPECT_EQ(player->getWizardSpellProgress(9001)->masteryXp, 2000);
 }
 

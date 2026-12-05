@@ -16,7 +16,9 @@ uint16_t WizardBrewingMasterySystem::calculateLevel(const uint64_t xp) {
 }
 
 uint16_t WizardBrewingMasterySystem::addXp(const std::shared_ptr<Player> &player, const uint32_t recipeId, const uint64_t xp) {
-	if (!player || !g_wizardPotions().getById(recipeId) || !player->hasLearnedWizardRecipe(recipeId) || xp == 0) return 0;
+	if (!player || !g_wizardPotions().getById(recipeId) || !player->hasLearnedWizardRecipe(recipeId) || xp == 0) {
+		return 0;
+	}
 	auto &progress = player->getOrCreateWizardRecipeProgress(recipeId);
 	const auto maximum = calculateThreshold(g_wizardProgression().get().brewingMastery.limits.max);
 	progress.masteryXp = xp > maximum - std::min(progress.masteryXp, maximum) ? maximum : progress.masteryXp + xp;
@@ -25,7 +27,9 @@ uint16_t WizardBrewingMasterySystem::addXp(const std::shared_ptr<Player> &player
 }
 
 bool WizardBrewingMasterySystem::setMastery(const std::shared_ptr<Player> &player, const uint32_t recipeId, const int32_t level) {
-	if (!player || !g_wizardPotions().getById(recipeId)) return false;
+	if (!player || !g_wizardPotions().getById(recipeId)) {
+		return false;
+	}
 	const auto &limits = g_wizardProgression().get().brewingMastery.limits;
 	auto &progress = player->getOrCreateWizardRecipeProgress(recipeId);
 	progress.mastery = static_cast<uint16_t>(std::clamp<int32_t>(level, limits.min, limits.max));

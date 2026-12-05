@@ -8,7 +8,8 @@ local function columnExists(tableName, columnName)
 end
 
 local function backfillSkillXp(levelCol, xpCol)
-	return db.query(string.format([[
+	return db.query(string.format(
+		[[
 		UPDATE `player_wizard_skills`
 		SET `%s` = CASE
 			WHEN `%s` <= 1 THEN 0
@@ -19,7 +20,21 @@ local function backfillSkillXp(levelCol, xpCol)
 			ELSE 49900 + (`%s` - 95) * 3000
 		END
 		WHERE `%s` > 1 AND `%s` = 0;
-	]], xpCol, levelCol, levelCol, levelCol, levelCol, levelCol, levelCol, levelCol, levelCol, levelCol, levelCol, levelCol, xpCol))
+	]],
+		xpCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		levelCol,
+		xpCol
+	))
 end
 
 function onUpdateDatabase()
@@ -60,10 +75,18 @@ function onUpdateDatabase()
 		return false
 	end
 
-	if not backfillSkillXp("magical_power", "magical_power_xp") then return false end
-	if not backfillSkillXp("magical_control", "magical_control_xp") then return false end
-	if not backfillSkillXp("magical_knowledge", "magical_knowledge_xp") then return false end
-	if not backfillSkillXp("skill_combat", "skill_combat_xp") then return false end
+	if not backfillSkillXp("magical_power", "magical_power_xp") then
+		return false
+	end
+	if not backfillSkillXp("magical_control", "magical_control_xp") then
+		return false
+	end
+	if not backfillSkillXp("magical_knowledge", "magical_knowledge_xp") then
+		return false
+	end
+	if not backfillSkillXp("skill_combat", "skill_combat_xp") then
+		return false
+	end
 
 	return true
 end

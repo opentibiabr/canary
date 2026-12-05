@@ -3685,19 +3685,35 @@ int PlayerFunctions::luaPlayerLearnWizardSpell(lua_State* L) {
 
 int PlayerFunctions::luaPlayerTryLearnWizardSpell(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto query = Lua::getString(L, 2);
 	const auto* spell = g_wizardSpells().getByName(query) ? g_wizardSpells().getByName(query) : g_wizardSpells().getByIncantation(query);
 	const auto result = WizardLearningSystem::learn(player, spell ? spell->id : 0);
 	const char* name = "SPELL_NOT_FOUND";
 	switch (result) {
-		case WizardLearningResult::SPELL_NOT_FOUND: break;
-		case WizardLearningResult::ALREADY_LEARNED: name = "ALREADY_LEARNED"; break;
-		case WizardLearningResult::INSUFFICIENT_SPELL_KNOWLEDGE: name = "INSUFFICIENT_SPELL_KNOWLEDGE"; break;
-		case WizardLearningResult::INSUFFICIENT_MAGICAL_KNOWLEDGE: name = "INSUFFICIENT_MAGICAL_KNOWLEDGE"; break;
-		case WizardLearningResult::SOURCE_REQUIREMENT_NOT_MET: name = "SOURCE_REQUIREMENT_NOT_MET"; break;
-		case WizardLearningResult::NOT_LEARNABLE: name = "NOT_LEARNABLE"; break;
-		case WizardLearningResult::SUCCESS: name = "SUCCESS"; break;
+		case WizardLearningResult::SPELL_NOT_FOUND:
+			break;
+		case WizardLearningResult::ALREADY_LEARNED:
+			name = "ALREADY_LEARNED";
+			break;
+		case WizardLearningResult::INSUFFICIENT_SPELL_KNOWLEDGE:
+			name = "INSUFFICIENT_SPELL_KNOWLEDGE";
+			break;
+		case WizardLearningResult::INSUFFICIENT_MAGICAL_KNOWLEDGE:
+			name = "INSUFFICIENT_MAGICAL_KNOWLEDGE";
+			break;
+		case WizardLearningResult::SOURCE_REQUIREMENT_NOT_MET:
+			name = "SOURCE_REQUIREMENT_NOT_MET";
+			break;
+		case WizardLearningResult::NOT_LEARNABLE:
+			name = "NOT_LEARNABLE";
+			break;
+		case WizardLearningResult::SUCCESS:
+			name = "SUCCESS";
+			break;
 	}
 	Lua::pushString(L, name);
 	return 1;
@@ -3705,18 +3721,27 @@ int PlayerFunctions::luaPlayerTryLearnWizardSpell(lua_State* L) {
 
 int PlayerFunctions::luaPlayerSetWizardSpellKnowledge(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto query = Lua::getString(L, 2);
 	const auto* spell = g_wizardSpells().getByName(query) ? g_wizardSpells().getByName(query) : g_wizardSpells().getByIncantation(query);
 	WizardKnowledgeSource source;
-	if (!parseWizardKnowledgeSource(Lua::getString(L, 4, "ADMIN"), source)) { Lua::pushBoolean(L, false); return 1; }
+	if (!parseWizardKnowledgeSource(Lua::getString(L, 4, "ADMIN"), source)) {
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
 	Lua::pushBoolean(L, spell && WizardKnowledgeSystem::setKnowledge(player, spell->id, Lua::getNumber<int32_t>(L, 3), source) == WizardKnowledgeResult::SUCCESS);
 	return 1;
 }
 
 int PlayerFunctions::luaPlayerSetWizardSpellMastery(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto query = Lua::getString(L, 2);
 	const auto* spell = g_wizardSpells().getByName(query) ? g_wizardSpells().getByName(query) : g_wizardSpells().getByIncantation(query);
 	Lua::pushBoolean(L, spell && WizardMasterySystem::setMastery(player, spell->id, Lua::getNumber<int32_t>(L, 3)));
@@ -3781,17 +3806,31 @@ int PlayerFunctions::luaPlayerGetWizardSpellInfo(lua_State* L) {
 
 int PlayerFunctions::luaPlayerTryLearnWizardRecipe(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto* recipe = g_wizardPotions().getByName(Lua::getString(L, 2));
 	const auto result = WizardRecipeLearningSystem::learn(player, recipe ? recipe->id : 0);
 	const char* name = "RECIPE_NOT_FOUND";
 	switch (result) {
-		case WizardRecipeLearningResult::RECIPE_NOT_FOUND: break;
-		case WizardRecipeLearningResult::ALREADY_LEARNED: name = "ALREADY_LEARNED"; break;
-		case WizardRecipeLearningResult::INSUFFICIENT_RECIPE_KNOWLEDGE: name = "INSUFFICIENT_RECIPE_KNOWLEDGE"; break;
-		case WizardRecipeLearningResult::INSUFFICIENT_MAGICAL_KNOWLEDGE: name = "INSUFFICIENT_MAGICAL_KNOWLEDGE"; break;
-		case WizardRecipeLearningResult::SOURCE_REQUIREMENT_NOT_MET: name = "SOURCE_REQUIREMENT_NOT_MET"; break;
-		case WizardRecipeLearningResult::SUCCESS: name = "SUCCESS"; break;
+		case WizardRecipeLearningResult::RECIPE_NOT_FOUND:
+			break;
+		case WizardRecipeLearningResult::ALREADY_LEARNED:
+			name = "ALREADY_LEARNED";
+			break;
+		case WizardRecipeLearningResult::INSUFFICIENT_RECIPE_KNOWLEDGE:
+			name = "INSUFFICIENT_RECIPE_KNOWLEDGE";
+			break;
+		case WizardRecipeLearningResult::INSUFFICIENT_MAGICAL_KNOWLEDGE:
+			name = "INSUFFICIENT_MAGICAL_KNOWLEDGE";
+			break;
+		case WizardRecipeLearningResult::SOURCE_REQUIREMENT_NOT_MET:
+			name = "SOURCE_REQUIREMENT_NOT_MET";
+			break;
+		case WizardRecipeLearningResult::SUCCESS:
+			name = "SUCCESS";
+			break;
 	}
 	Lua::pushString(L, name);
 	return 1;
@@ -3799,17 +3838,26 @@ int PlayerFunctions::luaPlayerTryLearnWizardRecipe(lua_State* L) {
 
 int PlayerFunctions::luaPlayerSetWizardRecipeKnowledge(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto* recipe = g_wizardPotions().getByName(Lua::getString(L, 2));
 	WizardKnowledgeSource source;
-	if (!parseWizardKnowledgeSource(Lua::getString(L, 4, "ADMIN"), source)) { Lua::pushBoolean(L, false); return 1; }
+	if (!parseWizardKnowledgeSource(Lua::getString(L, 4, "ADMIN"), source)) {
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
 	Lua::pushBoolean(L, recipe && WizardRecipeKnowledgeSystem::setKnowledge(player, recipe->id, Lua::getNumber<int32_t>(L, 3), source) == WizardRecipeKnowledgeResult::SUCCESS);
 	return 1;
 }
 
 int PlayerFunctions::luaPlayerSetWizardRecipeMastery(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto* recipe = g_wizardPotions().getByName(Lua::getString(L, 2));
 	Lua::pushBoolean(L, recipe && WizardBrewingMasterySystem::setMastery(player, recipe->id, Lua::getNumber<int32_t>(L, 3)));
 	return 1;
@@ -3817,9 +3865,15 @@ int PlayerFunctions::luaPlayerSetWizardRecipeMastery(lua_State* L) {
 
 int PlayerFunctions::luaPlayerGetWizardRecipeInfo(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto* recipe = g_wizardPotions().getByName(Lua::getString(L, 2));
-	if (!recipe) { lua_pushnil(L); return 1; }
+	if (!recipe) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto* progress = player->getWizardRecipeProgress(recipe->id);
 	lua_createtable(L, 0, 13);
 	Lua::setField(L, "id", recipe->id);
@@ -3840,12 +3894,20 @@ int PlayerFunctions::luaPlayerGetWizardRecipeInfo(lua_State* L) {
 
 int PlayerFunctions::luaPlayerBrewWizardRecipeForTest(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto* recipe = g_wizardPotions().getByName(Lua::getString(L, 2));
-	if (!recipe) { lua_pushnil(L); return 1; }
+	if (!recipe) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto quality = Lua::getNumber<uint16_t>(L, 3, g_wizardProgression().get().brewing.defaultIngredientQuality);
 	std::vector<WizardIngredientInput> ingredients;
-	for (const auto &required : recipe->ingredients) ingredients.push_back({ required.itemId, required.amount, static_cast<uint16_t>(std::min<uint16_t>(100, quality)) });
+	for (const auto &required : recipe->ingredients) {
+		ingredients.push_back({ required.itemId, required.amount, static_cast<uint16_t>(std::min<uint16_t>(100, quality)) });
+	}
 	const auto result = WizardBrewingSystem::brew(player, recipe->id, ingredients);
 	lua_createtable(L, 0, 7);
 	Lua::setField(L, "success", result.code == WizardBrewResultCode::SUCCESS);
@@ -3860,16 +3922,23 @@ int PlayerFunctions::luaPlayerBrewWizardRecipeForTest(lua_State* L) {
 
 int PlayerFunctions::luaPlayerGetWizardDiscoveryInfo(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto id = Lua::getString(L, 2);
 	const auto* definition = g_wizardDiscoveries().getById(id);
-	if (!definition) { lua_pushnil(L); return 1; }
+	if (!definition) {
+		lua_pushnil(L);
+		return 1;
+	}
 	(void)WizardDiscoverySystem::assignDiscovery(player, id, true);
 	const auto* state = WizardDiscoverySystem::getDiscoveryState(player, id);
 	const auto* location = state ? g_wizardDiscoveries().getLocation(state->assignedLocationId) : nullptr;
 	lua_createtable(L, 0, 12);
 	Lua::setField(L, "id", definition->id);
-	Lua::setField(L, "state", !state ? "UNASSIGNED" : state->state == WizardDiscoveryStateKind::DISCOVERED ? "DISCOVERED" : "ASSIGNED");
+	Lua::setField(L, "state", !state ? "UNASSIGNED" : state->state == WizardDiscoveryStateKind::DISCOVERED ? "DISCOVERED"
+	                                                                                                       : "ASSIGNED");
 	Lua::setField(L, "assignedLocationId", state ? state->assignedLocationId : "");
 	Lua::setField(L, "assignedAt", state ? state->assignedAt : 0);
 	Lua::setField(L, "discoveredAt", state ? state->discoveredAt : 0);
@@ -3885,7 +3954,10 @@ int PlayerFunctions::luaPlayerGetWizardDiscoveryInfo(lua_State* L) {
 
 int PlayerFunctions::luaPlayerGetWizardDiscoveries(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	lua_createtable(L, static_cast<int>(player->getWizardDiscoveryStateMap().size()), 0);
 	int index = 0;
 	for (const auto &[id, state] : player->getWizardDiscoveryStateMap()) {
@@ -3900,7 +3972,10 @@ int PlayerFunctions::luaPlayerGetWizardDiscoveries(lua_State* L) {
 
 int PlayerFunctions::luaPlayerAssignWizardDiscovery(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto result = WizardDiscoverySystem::assignDiscovery(player, Lua::getString(L, 2), true);
 	Lua::pushBoolean(L, result == WizardDiscoveryResult::SUCCESS || result == WizardDiscoveryResult::ALREADY_DISCOVERED);
 	return 1;
@@ -3908,7 +3983,10 @@ int PlayerFunctions::luaPlayerAssignWizardDiscovery(lua_State* L) {
 
 int PlayerFunctions::luaPlayerDiscoverWizardDiscovery(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	const auto result = WizardDiscoverySystem::discover(player, Lua::getString(L, 2), player->getPosition(), true);
 	Lua::pushBoolean(L, result == WizardDiscoveryResult::SUCCESS || result == WizardDiscoveryResult::ALREADY_DISCOVERED);
 	return 1;
@@ -3916,7 +3994,10 @@ int PlayerFunctions::luaPlayerDiscoverWizardDiscovery(lua_State* L) {
 
 int PlayerFunctions::luaPlayerResetWizardDiscovery(lua_State* L) {
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player) { lua_pushnil(L); return 1; }
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
 	Lua::pushBoolean(L, WizardDiscoverySystem::reset(player, Lua::getString(L, 2), Lua::getBoolean(L, 3, false)));
 	return 1;
 }

@@ -18,11 +18,15 @@ namespace {
 		}
 		if (json.is_number_unsigned()) {
 			const auto value = json.get<uint64_t>();
-			if (value == 0) throw std::runtime_error(std::string(field) + " must be positive");
+			if (value == 0) {
+				throw std::runtime_error(std::string(field) + " must be positive");
+			}
 			return value;
 		}
 		const auto value = json.get<int64_t>();
-		if (value <= 0) throw std::runtime_error(std::string(field) + " must be positive");
+		if (value <= 0) {
+			throw std::runtime_error(std::string(field) + " must be positive");
+		}
 		return static_cast<uint64_t>(value);
 	}
 
@@ -175,10 +179,18 @@ bool WizardProgressionConfig::load(const std::string &path, std::string &error) 
 		}
 		if (json.contains("affinities")) {
 			const auto &affinities = json.at("affinities");
-			if (affinities.contains("ARCHMAGE")) candidate.affinities.archmage = parseAffinityBonus(affinities.at("ARCHMAGE"), candidate.affinities.archmage);
-			if (affinities.contains("OVERLORD")) candidate.affinities.overlord = parseAffinityBonus(affinities.at("OVERLORD"), candidate.affinities.overlord);
-			if (affinities.contains("ALCHEMIST")) candidate.affinities.alchemist = parseAffinityBonus(affinities.at("ALCHEMIST"), candidate.affinities.alchemist);
-			if (affinities.contains("DUELIST")) candidate.affinities.duelist = parseAffinityBonus(affinities.at("DUELIST"), candidate.affinities.duelist);
+			if (affinities.contains("ARCHMAGE")) {
+				candidate.affinities.archmage = parseAffinityBonus(affinities.at("ARCHMAGE"), candidate.affinities.archmage);
+			}
+			if (affinities.contains("OVERLORD")) {
+				candidate.affinities.overlord = parseAffinityBonus(affinities.at("OVERLORD"), candidate.affinities.overlord);
+			}
+			if (affinities.contains("ALCHEMIST")) {
+				candidate.affinities.alchemist = parseAffinityBonus(affinities.at("ALCHEMIST"), candidate.affinities.alchemist);
+			}
+			if (affinities.contains("DUELIST")) {
+				candidate.affinities.duelist = parseAffinityBonus(affinities.at("DUELIST"), candidate.affinities.duelist);
+			}
 		}
 
 		if (candidate.skills.min < 1 || candidate.skills.max > 100 || candidate.skills.min > candidate.skills.max) {

@@ -14,21 +14,29 @@
 #endif
 
 bool WizardBrewingSystem::validateIngredients(const WizardPotionDefinition &recipe, const std::vector<WizardIngredientInput> &ingredients) {
-	if (ingredients.size() != recipe.ingredients.size()) return false;
+	if (ingredients.size() != recipe.ingredients.size()) {
+		return false;
+	}
 	std::unordered_map<uint16_t, uint32_t> supplied;
 	for (const auto &ingredient : ingredients) {
-		if (ingredient.itemId == 0 || ingredient.amount == 0 || ingredient.quality > 100) return false;
+		if (ingredient.itemId == 0 || ingredient.amount == 0 || ingredient.quality > 100) {
+			return false;
+		}
 		supplied[ingredient.itemId] += ingredient.amount;
 	}
 	for (const auto &required : recipe.ingredients) {
 		const auto found = supplied.find(required.itemId);
-		if (found == supplied.end() || found->second != required.amount) return false;
+		if (found == supplied.end() || found->second != required.amount) {
+			return false;
+		}
 	}
 	return true;
 }
 
 uint16_t WizardBrewingSystem::calculateQuality(const WizardPotionDefinition &recipe, const std::vector<WizardIngredientInput> &ingredients, const uint16_t magicalControl, const uint16_t brewingMastery) {
-	if (!validateIngredients(recipe, ingredients)) return 0;
+	if (!validateIngredients(recipe, ingredients)) {
+		return 0;
+	}
 	uint64_t weightedQuality = 0;
 	uint64_t totalAmount = 0;
 	for (const auto &ingredient : ingredients) {
@@ -66,9 +74,17 @@ WizardPotionEffectResult WizardBrewingSystem::calculateEffects(const WizardPotio
 WizardBrewResult WizardBrewingSystem::brew(const std::shared_ptr<Player> &player, const uint32_t recipeId, const std::vector<WizardIngredientInput> &ingredients) {
 	WizardBrewResult result;
 	const auto* recipe = g_wizardPotions().getById(recipeId);
-	if (!player || !recipe) return result;
-	if (!player->hasLearnedWizardRecipe(recipeId)) { result.code = WizardBrewResultCode::RECIPE_NOT_LEARNED; return result; }
-	if (!validateIngredients(*recipe, ingredients)) { result.code = WizardBrewResultCode::INVALID_INGREDIENTS; return result; }
+	if (!player || !recipe) {
+		return result;
+	}
+	if (!player->hasLearnedWizardRecipe(recipeId)) {
+		result.code = WizardBrewResultCode::RECIPE_NOT_LEARNED;
+		return result;
+	}
+	if (!validateIngredients(*recipe, ingredients)) {
+		result.code = WizardBrewResultCode::INVALID_INGREDIENTS;
+		return result;
+	}
 	auto &progress = player->getOrCreateWizardRecipeProgress(recipeId);
 	const auto &config = g_wizardProgression().get();
 	const auto &affinityBonus = WizardSkillProgressionSystem::getAffinityBonus(player->getWizardSkills().getAffinity());

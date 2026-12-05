@@ -17,14 +17,18 @@ uint64_t WizardMasteryCurve::calculateThreshold(const uint16_t level, const Wiza
 			threshold += levels * band.xpPerLevel;
 		}
 		previousLevel = std::max(previousLevel, band.throughLevel);
-		if (bandEnd == cappedLevel) break;
+		if (bandEnd == cappedLevel) {
+			break;
+		}
 	}
 	return threshold;
 }
 
 uint16_t WizardMasteryCurve::calculateLevel(const uint64_t xp, const WizardMasteryCurveConfig &config) {
 	for (uint16_t level = config.limits.max; level > config.limits.min; --level) {
-		if (xp >= calculateThreshold(level, config)) return level;
+		if (xp >= calculateThreshold(level, config)) {
+			return level;
+		}
 	}
 	return config.limits.min;
 }

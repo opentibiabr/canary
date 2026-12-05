@@ -133,8 +133,11 @@ TEST_F(WizardPersistenceDBTest, DiscoveryAssignmentClaimAndReconnectArePersisten
 	std::ifstream input(std::string(TESTS_SOURCE_DIR) + "/data/wizard/discoveries.json");
 	auto json = nlohmann::json::parse(input);
 	for (auto &location : json["locations"]) {
-		if (location.contains("position")) location["position"] = { { "x", 1 }, { "y", 1 }, { "z", 0 } };
-		else location["area"] = { { "from", { { "x", 1 }, { "y", 1 }, { "z", 0 } } }, { "to", { { "x", 1 }, { "y", 1 }, { "z", 0 } } } };
+		if (location.contains("position")) {
+			location["position"] = { { "x", 1 }, { "y", 1 }, { "z", 0 } };
+		} else {
+			location["area"] = { { "from", { { "x", 1 }, { "y", 1 }, { "z", 0 } } }, { "to", { { "x", 1 }, { "y", 1 }, { "z", 0 } } } };
+		}
 	}
 	const auto path = std::filesystem::temp_directory_path() / "wizard_discovery_db_it.json";
 	std::ofstream output(path);

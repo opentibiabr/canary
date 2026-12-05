@@ -269,10 +269,14 @@ ReturnValue Actions::internalUseItem(const std::shared_ptr<Player> &player, cons
 		const auto actionId = item->getAttribute<uint16_t>(ItemAttribute_t::ACTIONID);
 		if (const auto* discovery = g_wizardDiscoveries().getByActionId(actionId)) {
 			const auto result = WizardDiscoverySystem::interact(player, actionId, pos);
-			if (!discovery->text.empty()) player->sendTextMessage(MESSAGE_EVENT_ADVANCE, discovery->text);
+			if (!discovery->text.empty()) {
+				player->sendTextMessage(MESSAGE_EVENT_ADVANCE, discovery->text);
+			}
 			if (result == WizardDiscoveryResult::SUCCESS) {
 				player->sendTextMessage(MESSAGE_STATUS, "You understand something new.");
-				if (discovery->personalObject) player->sendUpdateTile(item->getTile(), pos);
+				if (discovery->personalObject) {
+					player->sendUpdateTile(item->getTile(), pos);
+				}
 			} else if (result == WizardDiscoveryResult::ALREADY_DISCOVERED) {
 				player->sendTextMessage(MESSAGE_STATUS, "You have already studied this.");
 			} else {

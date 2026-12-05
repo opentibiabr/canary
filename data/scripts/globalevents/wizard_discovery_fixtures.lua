@@ -14,7 +14,9 @@ local fixtures = {
 
 local function hasFixture(tile, actionId)
 	for _, item in ipairs(tile:getItems() or {}) do
-		if item:getActionId() == actionId then return true end
+		if item:getActionId() == actionId then
+			return true
+		end
 	end
 	return false
 end
@@ -28,7 +30,9 @@ function event.onStartup()
 			logger.error("[WizardDiscoveryFixtures] Missing curated tile at {},{},{}", fixture.position.x, fixture.position.y, fixture.position.z)
 		elseif not hasFixture(tile, fixture.actionId) then
 			local item = Game.createItem(fixture.itemId, 1, fixture.position)
-			if item then item:setActionId(fixture.actionId) end
+			if item then
+				item:setActionId(fixture.actionId)
+			end
 		end
 	end
 	return true

@@ -125,8 +125,11 @@ TEST_F(WizardSkillProgressionTest, DiscoveryAndLearningOrganicallyAdvanceMagical
 	std::ifstream input(std::string(TESTS_SOURCE_DIR) + "/data/wizard/discoveries.json");
 	auto json = nlohmann::json::parse(input);
 	for (auto &location : json["locations"]) {
-		if (location.contains("position")) location["position"] = { { "x", 1 }, { "y", 1 }, { "z", 0 } };
-		else location["area"] = { { "from", { { "x", 1 }, { "y", 1 }, { "z", 0 } } }, { "to", { { "x", 1 }, { "y", 1 }, { "z", 0 } } } };
+		if (location.contains("position")) {
+			location["position"] = { { "x", 1 }, { "y", 1 }, { "z", 0 } };
+		} else {
+			location["area"] = { { "from", { { "x", 1 }, { "y", 1 }, { "z", 0 } } }, { "to", { { "x", 1 }, { "y", 1 }, { "z", 0 } } } };
+		}
 	}
 	json["discoveries"][1]["rewards"].push_back({ { "type", "MAGICAL_KNOWLEDGE_XP" }, { "amount", 70 } });
 	const auto path = std::filesystem::temp_directory_path() / "wizard_discovery_knowledge_xp.json";
@@ -152,9 +155,15 @@ TEST_F(WizardSkillProgressionTest, DiscoveryAndLearningOrganicallyAdvanceMagical
 TEST_F(WizardSkillProgressionTest, WizardModeSyncsPlayerMaxManaAndBlocksTraditionalSpells) {
 	class TestTraditionalSpell final : public Spell {
 	public:
-		bool castSpell(const std::shared_ptr<Creature> &) override { return false; }
-		bool castSpell(const std::shared_ptr<Creature> &, const std::shared_ptr<Creature> &) override { return false; }
-		[[nodiscard]] bool isInstant() const override { return true; }
+		bool castSpell(const std::shared_ptr<Creature> &) override {
+			return false;
+		}
+		bool castSpell(const std::shared_ptr<Creature> &, const std::shared_ptr<Creature> &) override {
+			return false;
+		}
+		[[nodiscard]] bool isInstant() const override {
+			return true;
+		}
 		bool check(const std::shared_ptr<Player> &player) const {
 			return playerSpellCheck(player);
 		}

@@ -27,9 +27,13 @@ namespace {
 			auto json = nlohmann::json::parse(input);
 			for (auto &location : json["locations"]) {
 				const auto id = location.at("id").get<std::string>();
-				const auto x = (id == "dev_secret_a" || id == "dev_hidden_area_a") ? 2 : (id == "dev_secret_c" || id == "dev_hidden_area_c") ? 3 : 1;
-				if (location.contains("position")) location["position"] = { { "x", x }, { "y", 1 }, { "z", 0 } };
-				else location["area"] = { { "from", { { "x", x }, { "y", 1 }, { "z", 0 } } }, { "to", { { "x", x }, { "y", 1 }, { "z", 0 } } } };
+				const auto x = (id == "dev_secret_a" || id == "dev_hidden_area_a") ? 2 : (id == "dev_secret_c" || id == "dev_hidden_area_c") ? 3
+																																			 : 1;
+				if (location.contains("position")) {
+					location["position"] = { { "x", x }, { "y", 1 }, { "z", 0 } };
+				} else {
+					location["area"] = { { "from", { { "x", x }, { "y", 1 }, { "z", 0 } } }, { "to", { { "x", x }, { "y", 1 }, { "z", 0 } } } };
+				}
 			}
 			const auto path = std::filesystem::temp_directory_path() / "wizard_discovery_system.json";
 			std::ofstream output(path);
@@ -174,7 +178,6 @@ TEST_F(WizardDiscoverySystemTest, ConcurrentDuplicateAttemptRewardsOnce) {
 	std::thread b([&] { second = WizardDiscoverySystem::interact(player, 62002, { 1, 1, 0 }); });
 	a.join();
 	b.join();
-	EXPECT_TRUE((first == WizardDiscoveryResult::SUCCESS && second == WizardDiscoveryResult::ALREADY_DISCOVERED)
-		|| (second == WizardDiscoveryResult::SUCCESS && first == WizardDiscoveryResult::ALREADY_DISCOVERED));
+	EXPECT_TRUE((first == WizardDiscoveryResult::SUCCESS && second == WizardDiscoveryResult::ALREADY_DISCOVERED) || (second == WizardDiscoveryResult::SUCCESS && first == WizardDiscoveryResult::ALREADY_DISCOVERED));
 	EXPECT_EQ(WizardKnowledgeSystem::getKnowledge(player, 9001), 10);
 }

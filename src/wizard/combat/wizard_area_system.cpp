@@ -45,15 +45,13 @@ uint16_t WizardAreaSystem::calculateEffectiveSquares(
 
 	const auto availableSquares = maxSquares - minSquares;
 
-	const double powerRatio =
-		static_cast<double>(power) / 100.0;
+	const double powerRatio = static_cast<double>(power) / 100.0;
 
-	const auto unlockedSquares =
-		static_cast<uint16_t>(
-			std::floor(
-				static_cast<double>(availableSquares) * powerRatio
-			)
-		);
+	const auto unlockedSquares = static_cast<uint16_t>(
+		std::floor(
+			static_cast<double>(availableSquares) * powerRatio
+		)
+	);
 
 	return minSquares + unlockedSquares;
 }

@@ -21,17 +21,9 @@ namespace {
 		spell.id = json.at("id").get<uint32_t>();
 		spell.name = json.at("name").get<std::string>();
 		spell.incantation = json.at("incantation").get<std::string>();
-		spell.element = parseEnum<WizardElement>(json.at("element").get<std::string>(), {
-			{ "ARCANE", WizardElement::ARCANE }, { "FIRE", WizardElement::FIRE }, { "ICE", WizardElement::ICE },
-			{ "EARTH", WizardElement::EARTH }, { "AIR", WizardElement::AIR }, { "LIGHT", WizardElement::LIGHT }, { "DARK", WizardElement::DARK }
-		}, "element");
-		spell.category = parseEnum<WizardSpellCategory>(json.at("category").get<std::string>(), {
-			{ "OFFENSIVE", WizardSpellCategory::OFFENSIVE }, { "DEFENSIVE", WizardSpellCategory::DEFENSIVE },
-			{ "UTILITY", WizardSpellCategory::UTILITY }, { "CONTROL", WizardSpellCategory::CONTROL }
-		}, "category");
-		spell.targetType = parseEnum<WizardTargetType>(json.at("targetType").get<std::string>(), {
-			{ "TILE", WizardTargetType::TILE }, { "AREA", WizardTargetType::AREA }, { "SELF", WizardTargetType::SELF }, { "DIRECTION", WizardTargetType::DIRECTION }
-		}, "targetType");
+		spell.element = parseEnum<WizardElement>(json.at("element").get<std::string>(), { { "ARCANE", WizardElement::ARCANE }, { "FIRE", WizardElement::FIRE }, { "ICE", WizardElement::ICE }, { "EARTH", WizardElement::EARTH }, { "AIR", WizardElement::AIR }, { "LIGHT", WizardElement::LIGHT }, { "DARK", WizardElement::DARK } }, "element");
+		spell.category = parseEnum<WizardSpellCategory>(json.at("category").get<std::string>(), { { "OFFENSIVE", WizardSpellCategory::OFFENSIVE }, { "DEFENSIVE", WizardSpellCategory::DEFENSIVE }, { "UTILITY", WizardSpellCategory::UTILITY }, { "CONTROL", WizardSpellCategory::CONTROL } }, "category");
+		spell.targetType = parseEnum<WizardTargetType>(json.at("targetType").get<std::string>(), { { "TILE", WizardTargetType::TILE }, { "AREA", WizardTargetType::AREA }, { "SELF", WizardTargetType::SELF }, { "DIRECTION", WizardTargetType::DIRECTION } }, "targetType");
 
 		spell.manaCost = json.at("manaCost").get<uint32_t>();
 		spell.castTimeMs = json.at("castTimeMs").get<uint32_t>();
@@ -74,11 +66,7 @@ namespace {
 		}
 
 		const auto &area = json.at("area");
-		spell.area.pattern = parseEnum<WizardAreaPattern>(area.at("pattern").get<std::string>(), {
-			{ "NONE", WizardAreaPattern::NONE }, { "CIRCLE", WizardAreaPattern::CIRCLE }, { "CROSS", WizardAreaPattern::CROSS },
-			{ "CONE", WizardAreaPattern::CONE }, { "LINE", WizardAreaPattern::LINE }, { "RING", WizardAreaPattern::RING },
-			{ "WAVE", WizardAreaPattern::WAVE }, { "CUSTOM", WizardAreaPattern::CUSTOM }
-		}, "area.pattern");
+		spell.area.pattern = parseEnum<WizardAreaPattern>(area.at("pattern").get<std::string>(), { { "NONE", WizardAreaPattern::NONE }, { "CIRCLE", WizardAreaPattern::CIRCLE }, { "CROSS", WizardAreaPattern::CROSS }, { "CONE", WizardAreaPattern::CONE }, { "LINE", WizardAreaPattern::LINE }, { "RING", WizardAreaPattern::RING }, { "WAVE", WizardAreaPattern::WAVE }, { "CUSTOM", WizardAreaPattern::CUSTOM } }, "area.pattern");
 		spell.area.minSquares = area.at("minSquares").get<uint16_t>();
 		spell.area.maxSquares = area.at("maxSquares").get<uint16_t>();
 

@@ -1,7 +1,8 @@
 function onUpdateDatabase()
 	logger.info("Updating database to version 60 (Wizard Magic Core persistence)")
 
-	if not db.query([[
+	if
+		not db.query([[
 		CREATE TABLE IF NOT EXISTS `player_wizard_skills` (
 			`player_id` int(11) NOT NULL,
 			`magical_power` tinyint(3) UNSIGNED NOT NULL DEFAULT '1',
@@ -11,7 +12,8 @@ function onUpdateDatabase()
 			PRIMARY KEY (`player_id`),
 			FOREIGN KEY (`player_id`) REFERENCES `players` (`id`) ON DELETE CASCADE
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-	]]) then
+	]])
+	then
 		return false
 	end
 

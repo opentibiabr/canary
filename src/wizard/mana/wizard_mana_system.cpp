@@ -21,29 +21,23 @@ uint32_t WizardManaSystem::calculateSpellManaCost(
 	const uint16_t mastery,
 	const WizardManaConfig &config
 ) {
-	const auto control =
-		std::clamp<uint16_t>(magicalControl, 1, 100);
+	const auto control = std::clamp<uint16_t>(magicalControl, 1, 100);
 
-	const auto spellMastery =
-		std::clamp<uint16_t>(mastery, 0, 100);
+	const auto spellMastery = std::clamp<uint16_t>(mastery, 0, 100);
 
 	// Controle pode economizar até 15%.
-	const double controlReduction =
-		(static_cast<double>(control) / 100.0) * config.controlMaxReduction;
+	const double controlReduction = (static_cast<double>(control) / 100.0) * config.controlMaxReduction;
 
 	// Mastery pode economizar até 10%.
-	const double masteryReduction =
-		(static_cast<double>(spellMastery) / 100.0) * config.masteryMaxReduction;
+	const double masteryReduction = (static_cast<double>(spellMastery) / 100.0) * config.masteryMaxReduction;
 
 	// Nunca reduzimos mais que 25%.
-	const double totalReduction =
-		std::min(
-			controlReduction + masteryReduction,
-			config.maxTotalReduction
-		);
+	const double totalReduction = std::min(
+		controlReduction + masteryReduction,
+		config.maxTotalReduction
+	);
 
-	const double finalCost =
-		static_cast<double>(baseManaCost)
+	const double finalCost = static_cast<double>(baseManaCost)
 		* (1.0 - totalReduction);
 
 	return std::max<uint32_t>(

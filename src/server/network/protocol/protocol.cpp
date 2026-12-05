@@ -266,9 +266,10 @@ bool Protocol::compressPayload(z_stream &stream, std::span<char> scratch, Output
 
 	const int32_t ret = deflate(&stream, Z_FINISH);
 	const auto compressedSize = static_cast<size_t>(stream.total_out);
-	deflateReset(&stream);
+	// A stream that cannot be reset is inconsistent; its output is not trusted and later frames stay uncompressed.
+	const bool streamReset = deflateReset(&stream) == Z_OK;
 
-	if (ret != Z_STREAM_END || compressedSize == 0 || compressedSize >= payloadSize) {
+	if (!streamReset || ret != Z_STREAM_END || compressedSize == 0 || compressedSize >= payloadSize) {
 		return false;
 	}
 

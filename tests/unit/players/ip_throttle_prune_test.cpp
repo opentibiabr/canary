@@ -28,7 +28,7 @@ class IpThrottlePruneTest : public ::testing::Test {
 protected:
 	// ProtocolStatus befriends this fixture. Redefining `private` is not an option for it: MSVC encodes member
 	// access in decorated names, so the test would reference public symbols canary_core never defines.
-	static std::map<uint32_t, int64_t> &statusQueries() {
+	[[nodiscard]] static std::map<uint32_t, int64_t> &statusQueries() {
 		return ProtocolStatus::ipConnectMap;
 	}
 

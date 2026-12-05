@@ -106,7 +106,7 @@ void ConnectionManager::closeAll() {
 	// taking any connection lock instead of locking connections while the set is locked.
 	std::vector<Connection_ptr> snapshot;
 	connections.for_each([&snapshot](const Connection_ptr &connection) {
-		snapshot.emplace_back(connection);
+		snapshot.push_back(connection);
 	});
 
 	for (const auto &connection : snapshot) {

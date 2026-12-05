@@ -181,7 +181,7 @@ protected:
 	}
 
 	static OutputMessage_ptr makeMessage(size_t length, uint8_t fill) {
-		const std::vector<char> payload(length, static_cast<char>(fill));
+		const std::vector payload(length, static_cast<char>(fill));
 		auto message = OutputMessagePool::getOutputMessage();
 		message->addBytes(payload.data(), payload.size());
 		EXPECT_EQ(length, message->getLength());
@@ -192,19 +192,19 @@ protected:
 		connection->send(message);
 	}
 
-	size_t queuedMessages() const {
+	[[nodiscard]] size_t queuedMessages() const {
 		return connection->messageQueue.size();
 	}
 
-	const OutputMessage_ptr &queuedFront() const {
+	[[nodiscard]] const OutputMessage_ptr &queuedFront() const {
 		return connection->messageQueue.front();
 	}
 
-	const OutputMessage_ptr &queuedBack() const {
+	[[nodiscard]] const OutputMessage_ptr &queuedBack() const {
 		return connection->messageQueue.back();
 	}
 
-	bool connectionClosed() const {
+	[[nodiscard]] bool connectionClosed() const {
 		return connection->connectionState == CONNECTION_STATE_CLOSED;
 	}
 
@@ -225,7 +225,7 @@ protected:
 		connection->acceptInternal();
 	}
 
-	std::error_code firstReadError() const {
+	[[nodiscard]] std::error_code firstReadError() const {
 		return connection->firstReadError;
 	}
 
@@ -234,21 +234,19 @@ protected:
 		received.reserve(expected);
 		std::array<uint8_t, 4096> chunk {};
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-		while (received.size() < expected && std::chrono::steady_clock::now() < deadline) {
-			std::error_code error;
+		std::error_code error;
+		while (!error && received.size() < expected && std::chrono::steady_clock::now() < deadline) {
 			const auto available = peer.available(error);
 			if (error) {
-				break;
+				continue;
 			}
 			if (available == 0) {
 				std::this_thread::sleep_for(std::chrono::milliseconds(1));
 				continue;
 			}
 			const auto wanted = std::min({ chunk.size(), available, expected - received.size() });
+			// read_some() reports zero bytes on error, and the loop condition then stops reading.
 			const auto count = peer.read_some(asio::buffer(chunk.data(), wanted), error);
-			if (error) {
-				break;
-			}
 			received.insert(received.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(count));
 		}
 		return received;

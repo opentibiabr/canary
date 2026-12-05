@@ -20,7 +20,6 @@
 	#include <cstddef>
 	#include <cstring>
 	#include <memory>
-	#include <random>
 	#include <vector>
 	#include <zlib.h>
 #endif
@@ -42,13 +41,21 @@ namespace {
 		return static_cast<uint16_t>(std::to_integer<uint8_t>(buffer[0])) | static_cast<uint16_t>(std::to_integer<uint8_t>(buffer[1]) << 8);
 	}
 
-	// Random bytes do not deflate, so the codec must keep them uncompressed even when compression is configured.
-	[[nodiscard]] std::vector<uint8_t> makeIncompressiblePayload(size_t length) {
-		std::mt19937 generator(0xC0FFEE);
-		std::uniform_int_distribution<uint32_t> distribution(0, 0xFF);
-		std::vector<uint8_t> payload(length);
-		for (auto &byte : payload) {
-			byte = static_cast<uint8_t>(distribution(generator));
+	// High-entropy bytes do not deflate, so the codec must keep them uncompressed even when compression is configured.
+	// The bytes are a fixed hash of their position (SplitMix64 finalizer), so every run sends the same frames; this is
+	// test data only and is never used where unpredictability matters.
+	[[nodiscard]] std::vector<char> makeIncompressiblePayload(size_t length) {
+		std::vector<char> payload(length);
+		uint64_t word = 0;
+		for (size_t index = 0; index < length; ++index) {
+			const size_t byteInWord = index % sizeof(uint64_t);
+			if (byteInWord == 0) {
+				uint64_t mixed = (index / sizeof(uint64_t) + 1) * 0x9E3779B97F4A7C15ULL;
+				mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9ULL;
+				mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EBULL;
+				word = mixed ^ (mixed >> 31);
+			}
+			payload[index] = static_cast<char>(static_cast<uint8_t>(word >> (8 * byteInWord)));
 		}
 		return payload;
 	}
@@ -397,7 +404,7 @@ TEST(ConnectionTransportTest, MaximumProtocolFramesRemainEncodableForEncryptedLa
 			const auto payload = makeIncompressiblePayload(length);
 
 			const auto outgoing = std::make_unique<OutputMessage>();
-			outgoing->addBytes(reinterpret_cast<const char*>(payload.data()), payload.size());
+			outgoing->addBytes(payload.data(), payload.size());
 			ASSERT_EQ(length, outgoing->getLength());
 			codec->encodeOutbound(sender, *outgoing);
 
@@ -424,7 +431,7 @@ TEST(ConnectionTransportTest, CompressionOnlyReplacesPayloadWithSmallerCompleteO
 	// Incompressible maximum-size frames would grow; they must stay byte-for-byte unchanged.
 	const auto noise = makeIncompressiblePayload(MAX_PROTOCOL_BODY_LENGTH);
 	const auto noisy = std::make_unique<OutputMessage>();
-	noisy->addBytes(reinterpret_cast<const char*>(noise.data()), noise.size());
+	noisy->addBytes(noise.data(), noise.size());
 	EXPECT_FALSE(Protocol::compressPayload(stream, scratch, *noisy));
 	ASSERT_EQ(noise.size(), noisy->getLength());
 	EXPECT_EQ(0, std::memcmp(noisy->getOutputBuffer(), noise.data(), noise.size()));
@@ -451,7 +458,7 @@ TEST(ConnectionTransportTest, CompressionOnlyReplacesPayloadWithSmallerCompleteO
 	ASSERT_EQ(pattern.size(), inflater.total_out);
 	restored.resize(pattern.size());
 	EXPECT_EQ(pattern, restored);
-	inflateEnd(&inflater);
+	EXPECT_EQ(Z_OK, inflateEnd(&inflater));
 
 	// Messages whose transport header is already written are never replaced.
 	const auto headered = std::make_unique<OutputMessage>();
@@ -461,5 +468,5 @@ TEST(ConnectionTransportTest, CompressionOnlyReplacesPayloadWithSmallerCompleteO
 	EXPECT_FALSE(Protocol::compressPayload(stream, scratch, *headered));
 	EXPECT_EQ(zeros.size() + CHECKSUM_LENGTH, headered->getLength());
 
-	deflateEnd(&stream);
+	EXPECT_EQ(Z_OK, deflateEnd(&stream));
 }

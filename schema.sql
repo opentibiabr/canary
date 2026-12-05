@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS `server_config` (
     CONSTRAINT `server_config_pk` PRIMARY KEY (`config`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-INSERT INTO `server_config` (`config`, `value`) VALUES ('db_version', '60'), ('motd_hash', ''), ('motd_num', '0'), ('players_record', '0');
+INSERT INTO `server_config` (`config`, `value`) VALUES ('db_version', '63'), ('motd_hash', ''), ('motd_num', '0'), ('players_record', '0');
 
 -- Table structure `accounts`
 CREATE TABLE IF NOT EXISTS `accounts` (
@@ -788,13 +788,18 @@ CREATE TABLE IF NOT EXISTS `player_spells` (
     CONSTRAINT `player_spells_pk` PRIMARY KEY (`player_id`, `name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
--- Wizard Magic Core player skills
+-- Wizard Magic Core player skills, XP, and archetype affinity
 CREATE TABLE IF NOT EXISTS `player_wizard_skills` (
     `player_id` int(11) NOT NULL,
     `magical_power` tinyint(3) UNSIGNED NOT NULL DEFAULT '1',
+    `magical_power_xp` bigint(20) UNSIGNED NOT NULL DEFAULT '0',
     `magical_control` tinyint(3) UNSIGNED NOT NULL DEFAULT '1',
+    `magical_control_xp` bigint(20) UNSIGNED NOT NULL DEFAULT '0',
     `magical_knowledge` tinyint(3) UNSIGNED NOT NULL DEFAULT '1',
+    `magical_knowledge_xp` bigint(20) UNSIGNED NOT NULL DEFAULT '0',
     `skill_combat` tinyint(3) UNSIGNED NOT NULL DEFAULT '1',
+    `skill_combat_xp` bigint(20) UNSIGNED NOT NULL DEFAULT '0',
+    `wizard_affinity` varchar(32) NOT NULL DEFAULT 'NONE',
     CONSTRAINT `player_wizard_skills_pk` PRIMARY KEY (`player_id`),
     CONSTRAINT `player_wizard_skills_players_fk` FOREIGN KEY (`player_id`) REFERENCES `players` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;

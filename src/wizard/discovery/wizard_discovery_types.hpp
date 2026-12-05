@@ -35,6 +35,7 @@ enum class WizardDiscoveryRewardType : uint8_t {
 	SPELL_KNOWLEDGE,
 	RECIPE_KNOWLEDGE,
 	DISCOVERY_UNLOCK,
+	MAGICAL_KNOWLEDGE_XP,
 };
 
 enum class WizardDiscoveryStateKind : uint8_t {

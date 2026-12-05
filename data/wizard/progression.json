@@ -79,5 +79,50 @@
     "masteryMaxBonus": 0.10,
     "linkedSpellMaxBonus": 0.05,
     "maxCombinedBonus": 0.25
+  },
+  "globalSkillCurve": {
+    "min": 1,
+    "max": 100,
+    "bands": [
+      { "throughLevel": 20, "xpPerLevel": 100 },
+      { "throughLevel": 50, "xpPerLevel": 250 },
+      { "throughLevel": 80, "xpPerLevel": 600 },
+      { "throughLevel": 95, "xpPerLevel": 1500 },
+      { "throughLevel": 100, "xpPerLevel": 3000 }
+    ]
+  },
+  "globalSkillXp": {
+    "combatPowerBaseXp": 12,
+    "combatPowerPerExtraTarget": 3,
+    "combatControlBaseXp": 8,
+    "combatSkillBaseXp": 10,
+    "pvpBonusMultiplier": 1.5,
+    "brewingControlXp": 12,
+    "discoveryReadingKnowledgeXp": 40,
+    "discoveryExplorationKnowledgeXp": 30,
+    "learnSpellKnowledgeXp": 60,
+    "learnRecipeKnowledgeXp": 40
+  },
+  "affinities": {
+    "ARCHMAGE": {
+      "knowledgeXpMultiplier": 1.20,
+      "controlXpMultiplier": 1.10,
+      "spellPotencyBonus": 0.02,
+      "manaReductionBonus": 0.03
+    },
+    "OVERLORD": {
+      "powerXpMultiplier": 1.25,
+      "spellPotencyBonus": 0.05
+    },
+    "ALCHEMIST": {
+      "controlXpMultiplier": 1.20,
+      "brewingXpMultiplier": 1.25,
+      "potionQualityBonus": 5.0
+    },
+    "DUELIST": {
+      "combatXpMultiplier": 1.25,
+      "spellMasteryXpMultiplier": 1.15,
+      "castTimeReductionBonus": 0.05
+    }
   }
 }

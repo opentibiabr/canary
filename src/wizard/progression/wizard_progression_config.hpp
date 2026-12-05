@@ -79,6 +79,39 @@ struct WizardPotionEffectConfig {
 	double maxCombinedBonus = 0.25;
 };
 
+struct WizardGlobalSkillXpConfig {
+	uint64_t combatPowerBaseXp = 12;
+	uint64_t combatPowerPerExtraTarget = 3;
+	uint64_t combatControlBaseXp = 8;
+	uint64_t combatSkillBaseXp = 10;
+	double pvpBonusMultiplier = 1.5;
+	uint64_t brewingControlXp = 12;
+	uint64_t discoveryReadingKnowledgeXp = 40;
+	uint64_t discoveryExplorationKnowledgeXp = 30;
+	uint64_t learnSpellKnowledgeXp = 60;
+	uint64_t learnRecipeKnowledgeXp = 40;
+};
+
+struct WizardAffinityBonusConfig {
+	double powerXpMultiplier = 1.0;
+	double controlXpMultiplier = 1.0;
+	double knowledgeXpMultiplier = 1.0;
+	double combatXpMultiplier = 1.0;
+	double spellMasteryXpMultiplier = 1.0;
+	double brewingXpMultiplier = 1.0;
+	double spellPotencyBonus = 0.0;
+	double manaReductionBonus = 0.0;
+	double castTimeReductionBonus = 0.0;
+	double potionQualityBonus = 0.0;
+};
+
+struct WizardAffinitiesConfig {
+	WizardAffinityBonusConfig archmage { 1.0, 1.10, 1.20, 1.0, 1.0, 1.0, 0.02, 0.03, 0.0, 0.0 };
+	WizardAffinityBonusConfig overlord { 1.25, 1.0, 1.0, 1.0, 1.0, 1.0, 0.05, 0.0, 0.0, 0.0 };
+	WizardAffinityBonusConfig alchemist { 1.0, 1.20, 1.0, 1.0, 1.0, 1.25, 0.0, 0.0, 0.0, 5.0 };
+	WizardAffinityBonusConfig duelist { 1.0, 1.0, 1.0, 1.25, 1.15, 1.0, 0.0, 0.0, 0.05, 0.0 };
+};
+
 struct WizardProgressionConfigData {
 	WizardSkillLimits skills;
 	WizardManaConfig mana;
@@ -93,6 +126,18 @@ struct WizardProgressionConfigData {
 	WizardBrewingConfig brewing;
 	WizardPotionQualityConfig potionQuality;
 	WizardPotionEffectConfig potionEffect;
+	WizardMasteryCurveConfig globalSkillCurve {
+		{ 1, 100 },
+		{
+			{ 20, 100 },
+			{ 50, 250 },
+			{ 80, 600 },
+			{ 95, 1500 },
+			{ 100, 3000 },
+		}
+	};
+	WizardGlobalSkillXpConfig globalSkillXp;
+	WizardAffinitiesConfig affinities;
 };
 
 class WizardProgressionConfig {

@@ -37,6 +37,7 @@ namespace {
 		if (value == "SPELL_KNOWLEDGE") return WizardDiscoveryRewardType::SPELL_KNOWLEDGE;
 		if (value == "RECIPE_KNOWLEDGE") return WizardDiscoveryRewardType::RECIPE_KNOWLEDGE;
 		if (value == "DISCOVERY_UNLOCK" || value == "CLUE") return WizardDiscoveryRewardType::DISCOVERY_UNLOCK;
+		if (value == "MAGICAL_KNOWLEDGE_XP" || value == "MAGICAL_KNOWLEDGE") return WizardDiscoveryRewardType::MAGICAL_KNOWLEDGE_XP;
 		throw std::runtime_error("unknown discovery reward type: " + value);
 	}
 
@@ -95,7 +96,7 @@ namespace {
 			reward.type = parseRewardType(rewardJson.at("type").get<std::string>());
 			if (reward.type == WizardDiscoveryRewardType::SPELL_KNOWLEDGE) reward.numericId = rewardJson.at("spellId").get<uint32_t>();
 			else if (reward.type == WizardDiscoveryRewardType::RECIPE_KNOWLEDGE) reward.numericId = rewardJson.at("recipeId").get<uint32_t>();
-			else reward.discoveryId = rewardJson.at("discoveryId").get<std::string>();
+			else if (reward.type == WizardDiscoveryRewardType::DISCOVERY_UNLOCK) reward.discoveryId = rewardJson.at("discoveryId").get<std::string>();
 			if (reward.type != WizardDiscoveryRewardType::DISCOVERY_UNLOCK) {
 				const auto amount = rewardJson.at("amount").get<int64_t>();
 				if (amount <= 0 || amount > std::numeric_limits<uint16_t>::max()) {
@@ -160,6 +161,7 @@ bool WizardDiscoveryRegistry::load(const std::string &path, std::string &error) 
 			for (const auto &reward : definition.rewards) {
 				if (reward.type == WizardDiscoveryRewardType::SPELL_KNOWLEDGE && (!g_wizardSpells().getById(reward.numericId) || reward.amount == 0)) throw std::runtime_error("invalid spell knowledge reward: " + id);
 				if (reward.type == WizardDiscoveryRewardType::RECIPE_KNOWLEDGE && (!g_wizardPotions().getById(reward.numericId) || reward.amount == 0)) throw std::runtime_error("invalid recipe knowledge reward: " + id);
+				if (reward.type == WizardDiscoveryRewardType::MAGICAL_KNOWLEDGE_XP && reward.amount == 0) throw std::runtime_error("invalid magical knowledge reward: " + id);
 				if (reward.type == WizardDiscoveryRewardType::DISCOVERY_UNLOCK) {
 					const auto target = candidate.definitions.find(reward.discoveryId);
 					if (target == candidate.definitions.end() || target->second.id == id) throw std::runtime_error("invalid discovery unlock reward: " + id);

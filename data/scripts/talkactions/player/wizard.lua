@@ -43,15 +43,46 @@ local skills = TalkAction("!wskills")
 
 function skills.onSay(player)
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format(
-		"Wizard skills: Power %d, Control %d, Knowledge %d, Combat %d.",
-		player:getWizardSkill("power"), player:getWizardSkill("control"),
-		player:getWizardSkill("knowledge"), player:getWizardSkill("combat")
+		"Wizard skills: Power %d (%d XP), Control %d (%d XP), Knowledge %d (%d XP), Combat %d (%d XP) | Affinity: %s | Wizard Max Mana: %d.",
+		player:getWizardSkill("power"), player:getWizardSkillXp("power"),
+		player:getWizardSkill("control"), player:getWizardSkillXp("control"),
+		player:getWizardSkill("knowledge"), player:getWizardSkillXp("knowledge"),
+		player:getWizardSkill("combat"), player:getWizardSkillXp("combat"),
+		player:getWizardAffinity(),
+		player:getWizardMaxMana()
 	))
 	return true
 end
 
 skills:groupType("normal")
 skills:register()
+
+local affinity = TalkAction("!waffinity")
+
+function affinity.onSay(player, words, param)
+	local chosen = normalized(param)
+	if chosen == "" then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format(
+			"Current Wizard affinity: %s. Options: none, archmage, overlord, alchemist, duelist.",
+			player:getWizardAffinity()
+		))
+		return true
+	end
+	if not player:setWizardAffinity(chosen) then
+		player:sendCancelMessage("Invalid affinity. Options: none, archmage, overlord, alchemist, duelist.")
+		return true
+	end
+	if not player:save() then
+		player:sendCancelMessage("Affinity updated in memory, but your progress could not be saved.")
+		return true
+	end
+	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format("Your Wizard affinity is now %s.", player:getWizardAffinity()))
+	return true
+end
+
+affinity:separator(" ")
+affinity:groupType("normal")
+affinity:register()
 
 local armSpell = TalkAction("!wspell")
 

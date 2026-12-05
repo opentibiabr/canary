@@ -48,6 +48,12 @@ public:
 	[[nodiscard]] float getFloat(const ConfigKey_t &key, const std::source_location &location = std::source_location::current()) const;
 	OTCFeatures getEnabledFeaturesOTC() const;
 	OTCFeatures getDisabledFeaturesOTC() const;
+#ifdef BUILD_TESTS
+	void setBooleanForTesting(const ConfigKey_t &key, bool value) {
+		configs[key] = value;
+		m_configBoolean[key] = value;
+	}
+#endif
 
 private:
 	mutable std::unordered_map<ConfigKey_t, std::string> m_configString;
@@ -55,7 +61,7 @@ private:
 	mutable std::unordered_map<ConfigKey_t, int32_t> m_configInteger;
 	mutable std::unordered_map<ConfigKey_t, float> m_configFloat;
 
-	std::unordered_map<ConfigKey_t, ConfigValue> configs;
+	std::unordered_map<ConfigKey_t, ConfigValue> configs { { WIZARD_MODE_ONLY, false } };
 	std::string loadStringConfig(lua_State* L, const ConfigKey_t &key, const char* identifier, const std::string &defaultValue);
 	int32_t loadIntConfig(lua_State* L, const ConfigKey_t &key, const char* identifier, const int32_t &defaultValue);
 	bool loadBoolConfig(lua_State* L, const ConfigKey_t &key, const char* identifier, const bool &defaultValue);

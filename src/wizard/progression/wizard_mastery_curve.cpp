@@ -5,7 +5,7 @@
 
 uint64_t WizardMasteryCurve::calculateThreshold(const uint16_t level, const WizardMasteryCurveConfig &config) {
 	const auto cappedLevel = std::clamp<uint16_t>(level, config.limits.min, config.limits.max);
-	uint16_t previousLevel = 0;
+	uint16_t previousLevel = config.limits.min;
 	uint64_t threshold = 0;
 	for (const auto &band : config.bands) {
 		const auto bandEnd = std::min(cappedLevel, band.throughLevel);
@@ -16,7 +16,7 @@ uint64_t WizardMasteryCurve::calculateThreshold(const uint16_t level, const Wiza
 			}
 			threshold += levels * band.xpPerLevel;
 		}
-		previousLevel = band.throughLevel;
+		previousLevel = std::max(previousLevel, band.throughLevel);
 		if (bandEnd == cappedLevel) break;
 	}
 	return threshold;

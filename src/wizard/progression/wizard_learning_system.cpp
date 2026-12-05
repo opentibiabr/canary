@@ -1,6 +1,7 @@
 #include "wizard/progression/wizard_learning_system.hpp"
 
 #include "creatures/players/player.hpp"
+#include "wizard/progression/wizard_skill_progression_system.hpp"
 #include "wizard/spells/wizard_spell_registry.hpp"
 
 WizardLearningResult WizardLearningSystem::check(const std::shared_ptr<Player> &player, const uint32_t spellId) {
@@ -17,7 +18,10 @@ WizardLearningResult WizardLearningSystem::check(const std::shared_ptr<Player> &
 
 WizardLearningResult WizardLearningSystem::learn(const std::shared_ptr<Player> &player, const uint32_t spellId) {
 	const auto result = check(player, spellId);
-	if (result == WizardLearningResult::SUCCESS) player->getOrCreateWizardSpellProgress(spellId).learned = true;
+	if (result == WizardLearningResult::SUCCESS) {
+		player->getOrCreateWizardSpellProgress(spellId).learned = true;
+		(void)WizardSkillProgressionSystem::grantLearningExperience(player, false);
+	}
 	return result;
 }
 

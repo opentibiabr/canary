@@ -70,6 +70,8 @@
 #include "utils/tools.hpp"
 #include "wizard/spells/wizard_spell_registry.hpp"
 #include "wizard/discovery/wizard_discovery_system.hpp"
+#include "wizard/mana/wizard_mana_system.hpp"
+#include "wizard/progression/wizard_skill_progression_system.hpp"
 
 namespace {
 	[[nodiscard]] double getItemImbuementSkillEquipment(const std::shared_ptr<Item> &item, uint16_t skill) {
@@ -6762,8 +6764,49 @@ const WizardSkillSnapshot &Player::getWizardSkills() const {
 	return wizardSkills;
 }
 
+WizardSkillSnapshot &Player::getMutableWizardSkills() {
+	return wizardSkills;
+}
+
+void Player::replaceWizardSkills(const WizardSkillSnapshot &skills) {
+	wizardSkills = skills;
+	syncWizardMaxMana();
+}
+
 void Player::setWizardSkill(const WizardSkill skill, const int32_t value) {
 	wizardSkills.set(skill, value);
+	wizardSkills.setXp(skill, WizardSkillProgressionSystem::calculateThreshold(wizardSkills.get(skill)));
+	if (skill == WizardSkill::MAGICAL_POWER || skill == WizardSkill::MAGICAL_CONTROL) {
+		syncWizardMaxMana();
+	}
+}
+
+WizardAffinity Player::getWizardAffinity() const {
+	return wizardSkills.getAffinity();
+}
+
+void Player::setWizardAffinity(const WizardAffinity affinity) {
+	wizardSkills.setAffinity(affinity);
+}
+
+uint32_t Player::getWizardMaxMana() const {
+	return WizardManaSystem::calculateMaxMana(wizardSkills, g_wizardProgression().get().mana);
+}
+
+void Player::syncWizardMaxMana() {
+	if (!g_configManager().getBoolean(WIZARD_MODE_ONLY) || !g_wizardProgression().isLoaded()) {
+		return;
+	}
+	const uint32_t wizardMax = getWizardMaxMana();
+	if (manaMax != wizardMax) {
+		manaMax = wizardMax;
+	}
+	if (mana > getMaxMana()) {
+		mana = getMaxMana();
+	}
+	if (!isRemoved() && client) {
+		sendStats();
+	}
 }
 
 bool Player::hasLearnedWizardSpell(const uint32_t spellId) const {

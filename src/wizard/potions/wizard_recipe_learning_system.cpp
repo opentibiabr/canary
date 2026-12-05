@@ -2,6 +2,7 @@
 
 #include "creatures/players/player.hpp"
 #include "wizard/potions/wizard_potion_registry.hpp"
+#include "wizard/progression/wizard_skill_progression_system.hpp"
 
 WizardRecipeLearningResult WizardRecipeLearningSystem::check(const std::shared_ptr<Player> &player, const uint32_t recipeId) {
 	const auto* recipe = g_wizardPotions().getById(recipeId);
@@ -16,7 +17,10 @@ WizardRecipeLearningResult WizardRecipeLearningSystem::check(const std::shared_p
 
 WizardRecipeLearningResult WizardRecipeLearningSystem::learn(const std::shared_ptr<Player> &player, const uint32_t recipeId) {
 	const auto result = check(player, recipeId);
-	if (result == WizardRecipeLearningResult::SUCCESS) player->getOrCreateWizardRecipeProgress(recipeId).learned = true;
+	if (result == WizardRecipeLearningResult::SUCCESS) {
+		player->getOrCreateWizardRecipeProgress(recipeId).learned = true;
+		(void)WizardSkillProgressionSystem::grantLearningExperience(player, true);
+	}
 	return result;
 }
 

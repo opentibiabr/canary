@@ -60,6 +60,11 @@ TEST_F(WizardPersistenceDBTest, SkillsAndSpellProgressRoundTripThroughDatabase) 
 		saved->setWizardSkill(WizardSkill::MAGICAL_CONTROL, 54);
 		saved->setWizardSkill(WizardSkill::MAGICAL_KNOWLEDGE, 81);
 		saved->setWizardSkill(WizardSkill::SKILL_COMBAT, 67);
+		saved->setWizardAffinity(WizardAffinity::ARCHMAGE);
+		const auto expectedPowerXp = saved->getWizardSkills().getXp(WizardSkill::MAGICAL_POWER);
+		const auto expectedControlXp = saved->getWizardSkills().getXp(WizardSkill::MAGICAL_CONTROL);
+		const auto expectedKnowledgeXp = saved->getWizardSkills().getXp(WizardSkill::MAGICAL_KNOWLEDGE);
+		const auto expectedCombatXp = saved->getWizardSkills().getXp(WizardSkill::SKILL_COMBAT);
 		auto &ignis = saved->getOrCreateWizardSpellProgress(9001);
 		ignis.knowledge = 42;
 		ignis.mastery = 37;
@@ -83,6 +88,11 @@ TEST_F(WizardPersistenceDBTest, SkillsAndSpellProgressRoundTripThroughDatabase) 
 		EXPECT_EQ(loaded->getWizardSkills().getMagicalControl(), 54);
 		EXPECT_EQ(loaded->getWizardSkills().getMagicalKnowledge(), 81);
 		EXPECT_EQ(loaded->getWizardSkills().getSkillCombat(), 67);
+		EXPECT_EQ(loaded->getWizardSkills().getXp(WizardSkill::MAGICAL_POWER), expectedPowerXp);
+		EXPECT_EQ(loaded->getWizardSkills().getXp(WizardSkill::MAGICAL_CONTROL), expectedControlXp);
+		EXPECT_EQ(loaded->getWizardSkills().getXp(WizardSkill::MAGICAL_KNOWLEDGE), expectedKnowledgeXp);
+		EXPECT_EQ(loaded->getWizardSkills().getXp(WizardSkill::SKILL_COMBAT), expectedCombatXp);
+		EXPECT_EQ(loaded->getWizardAffinity(), WizardAffinity::ARCHMAGE);
 		const auto* loadedIgnis = loaded->getWizardSpellProgress(9001);
 		ASSERT_NE(loadedIgnis, nullptr);
 		EXPECT_EQ(loadedIgnis->knowledge, 42);

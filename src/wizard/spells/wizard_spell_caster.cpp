@@ -11,6 +11,7 @@
 #include "wizard/mana/wizard_mana_system.hpp"
 #include "wizard/progression/wizard_progression_config.hpp"
 #include "wizard/progression/wizard_mastery_system.hpp"
+#include "wizard/progression/wizard_skill_progression_system.hpp"
 #include "wizard/progression/wizard_spell_effect_scaling_system.hpp"
 #include "wizard/spells/wizard_spell_registry.hpp"
 #include "wizard/spells/wizard_targeting_validator.hpp"
@@ -59,14 +60,32 @@ namespace {
 		return COMBAT_ENERGYDAMAGE;
 	}
 
-	int32_t calculateDamage(const WizardSpellDefinition &spell, const uint16_t magicalPower, const uint16_t magicalControl, const uint16_t skillCombat, const uint16_t mastery) {
+	int32_t calculateDamage(const WizardSpellDefinition &spell, const uint16_t magicalPower, const uint16_t magicalControl, const uint16_t skillCombat, const uint16_t mastery, const WizardAffinity affinity) {
 		const double powerScale = 0.5 + static_cast<double>(std::clamp<uint16_t>(magicalPower, 1, 100)) / 200.0;
 		const auto &effectConfig = g_wizardProgression().get().spellEffect;
-		const int32_t maximum = std::max(1, WizardSpellEffectScalingSystem::scalePotency(static_cast<int32_t>(std::floor(static_cast<double>(spell.maxPower) * powerScale)), magicalControl, mastery, effectConfig));
-		const int32_t rawMinimum = std::max(1, WizardSpellEffectScalingSystem::scalePotency(static_cast<int32_t>(std::floor(static_cast<double>(spell.minPower) * powerScale)), magicalControl, mastery, effectConfig));
+		const auto &affinityBonus = WizardSkillProgressionSystem::getAffinityBonus(affinity);
+		const double affinityPotencyScale = 1.0 + std::max(0.0, affinityBonus.spellPotencyBonus);
+		const int32_t maximum = std::max(1, static_cast<int32_t>(std::floor(static_cast<double>(WizardSpellEffectScalingSystem::scalePotency(static_cast<int32_t>(std::floor(static_cast<double>(spell.maxPower) * powerScale)), magicalControl, mastery, effectConfig)) * affinityPotencyScale)));
+		const int32_t rawMinimum = std::max(1, static_cast<int32_t>(std::floor(static_cast<double>(WizardSpellEffectScalingSystem::scalePotency(static_cast<int32_t>(std::floor(static_cast<double>(spell.minPower) * powerScale)), magicalControl, mastery, effectConfig)) * affinityPotencyScale)));
 		const double stability = (static_cast<double>(std::clamp<uint16_t>(skillCombat, 1, 100)) + static_cast<double>(std::clamp<uint16_t>(mastery, 0, 100))) / 400.0;
 		const int32_t minimum = std::min(maximum, rawMinimum + static_cast<int32_t>(std::floor(static_cast<double>(maximum - rawMinimum) * stability)));
 		return normal_random(minimum, maximum);
+	}
+
+	uint32_t applyAffinityManaReduction(const uint32_t manaCost, const WizardAffinity affinity) {
+		const auto &affinityBonus = WizardSkillProgressionSystem::getAffinityBonus(affinity);
+		if (affinityBonus.manaReductionBonus <= 0.0) {
+			return manaCost;
+		}
+		return std::max<uint32_t>(1, static_cast<uint32_t>(std::ceil(static_cast<double>(manaCost) * (1.0 - std::min(0.25, affinityBonus.manaReductionBonus)))));
+	}
+
+	uint32_t applyAffinityCastTimeReduction(const uint32_t castTimeMs, const WizardAffinity affinity) {
+		const auto &affinityBonus = WizardSkillProgressionSystem::getAffinityBonus(affinity);
+		if (castTimeMs == 0 || affinityBonus.castTimeReductionBonus <= 0.0) {
+			return castTimeMs;
+		}
+		return static_cast<uint32_t>(std::ceil(static_cast<double>(castTimeMs) * (1.0 - std::min(0.25, affinityBonus.castTimeReductionBonus))));
 	}
 
 	bool cannotCast(const std::shared_ptr<Player> &player) {
@@ -198,7 +217,8 @@ bool WizardSpellCaster::cast(const std::shared_ptr<Player> &player, const uint32
 		return false;
 	}
 	const auto &config = g_wizardProgression().get();
-	const uint32_t manaCost = WizardManaSystem::calculateSpellManaCost(spell->manaCost, player->getWizardSkills().getMagicalControl(), progress->mastery, config.mana);
+	const auto affinity = player->getWizardSkills().getAffinity();
+	const uint32_t manaCost = applyAffinityManaReduction(WizardManaSystem::calculateSpellManaCost(spell->manaCost, player->getWizardSkills().getMagicalControl(), progress->mastery, config.mana), affinity);
 	if (!hasEnoughMana(player, manaCost)) {
 		sendFailure(player, "You do not have enough mana.");
 		return false;
@@ -208,7 +228,7 @@ bool WizardSpellCaster::cast(const std::shared_ptr<Player> &player, const uint32
 		return false;
 	}
 
-	const uint32_t castTime = WizardExhaustionSystem::calculateCastTime(spell->castTimeMs, player->getWizardSkills().getSkillCombat(), progress->mastery, config.cast);
+	const uint32_t castTime = applyAffinityCastTimeReduction(WizardExhaustionSystem::calculateCastTime(spell->castTimeMs, player->getWizardSkills().getSkillCombat(), progress->mastery, config.cast), affinity);
 	player->setWizardRecoveryUntil(now + castTime);
 	if (castTime == 0) {
 		executeCast(player->getID(), spellId, resolvedTarget);
@@ -254,7 +274,7 @@ void WizardSpellCaster::executeCast(const uint32_t playerId, const uint32_t spel
 
 	auto &progress = player->getOrCreateWizardSpellProgress(spellId);
 	const auto &config = g_wizardProgression().get();
-	const uint32_t manaCost = WizardManaSystem::calculateSpellManaCost(spell->manaCost, player->getWizardSkills().getMagicalControl(), progress.mastery, config.mana);
+	const uint32_t manaCost = applyAffinityManaReduction(WizardManaSystem::calculateSpellManaCost(spell->manaCost, player->getWizardSkills().getMagicalControl(), progress.mastery, config.mana), player->getWizardSkills().getAffinity());
 	if (!hasEnoughMana(player, manaCost)) {
 		abortCast("The spell failed because your mana changed during casting.");
 		return;
@@ -297,19 +317,29 @@ void WizardSpellCaster::impact(const uint32_t playerId, const uint32_t spellId, 
 
 	const auto affectedTargets = collectImpactTargets(player, *spell, targetPosition, direction, magicalPower);
 	const auto affected = affectedTargets.size();
+	const auto affinity = player->getWizardSkills().getAffinity();
 	std::size_t effectivelyAffected = 0;
+	std::size_t effectivelyAffectedPlayers = 0;
 	for (const auto &target : affectedTargets) {
 		CombatDamage damage;
 		damage.origin = ORIGIN_SPELL;
 		damage.primary.type = combatParams.combatType;
-		damage.primary.value = -calculateDamage(*spell, magicalPower, magicalControl, skillCombat, mastery);
+		damage.primary.value = -calculateDamage(*spell, magicalPower, magicalControl, skillCombat, mastery, affinity);
 		setAffectedCount(damage, affected);
 		damage.instantSpellName = spell->name;
 		const auto healthBefore = target->getHealth();
 		Combat::doCombatHealth(player, target, damage, combatParams);
-		if (target->getHealth() != healthBefore) ++effectivelyAffected;
+		if (target->getHealth() != healthBefore) {
+			++effectivelyAffected;
+			if (target->getPlayer()) {
+				++effectivelyAffectedPlayers;
+			}
+		}
 	}
-	if (effectivelyAffected > 0) WizardMasterySystem::grantMeaningfulUse(player, spellId, effectivelyAffected);
+	if (effectivelyAffected > 0) {
+		WizardMasterySystem::grantMeaningfulUse(player, spellId, effectivelyAffected);
+		WizardSkillProgressionSystem::grantCombatExperience(player, effectivelyAffected, effectivelyAffectedPlayers);
+	}
 }
 
 std::vector<std::shared_ptr<Creature>> WizardSpellCaster::collectImpactTargets(const std::shared_ptr<Player> &player, const WizardSpellDefinition &spell, const Position targetPosition, const Direction direction, const uint16_t magicalPower) {

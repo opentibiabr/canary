@@ -16,6 +16,7 @@ target_sources(
             progression/wizard_mastery_curve.cpp
             progression/wizard_mastery_system.cpp
             progression/wizard_progression_config.cpp
+            progression/wizard_skill_progression_system.cpp
             progression/wizard_spell_effect_scaling_system.cpp
             spells/wizard_spell_caster.cpp
             spells/wizard_spell_registry.cpp

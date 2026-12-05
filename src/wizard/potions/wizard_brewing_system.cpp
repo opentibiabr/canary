@@ -4,11 +4,14 @@
 #include "wizard/potions/wizard_brewing_mastery_system.hpp"
 #include "wizard/potions/wizard_potion_registry.hpp"
 #include "wizard/progression/wizard_progression_config.hpp"
+#include "wizard/progression/wizard_skill_progression_system.hpp"
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
-#include <unordered_map>
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <cmath>
+	#include <limits>
+	#include <unordered_map>
+#endif
 
 bool WizardBrewingSystem::validateIngredients(const WizardPotionDefinition &recipe, const std::vector<WizardIngredientInput> &ingredients) {
 	if (ingredients.size() != recipe.ingredients.size()) return false;
@@ -67,7 +70,14 @@ WizardBrewResult WizardBrewingSystem::brew(const std::shared_ptr<Player> &player
 	if (!player->hasLearnedWizardRecipe(recipeId)) { result.code = WizardBrewResultCode::RECIPE_NOT_LEARNED; return result; }
 	if (!validateIngredients(*recipe, ingredients)) { result.code = WizardBrewResultCode::INVALID_INGREDIENTS; return result; }
 	auto &progress = player->getOrCreateWizardRecipeProgress(recipeId);
-	result.quality = calculateQuality(*recipe, ingredients, player->getWizardSkills().getMagicalControl(), progress.mastery);
+	const auto &config = g_wizardProgression().get();
+	const auto &affinityBonus = WizardSkillProgressionSystem::getAffinityBonus(player->getWizardSkills().getAffinity());
+	const auto baseQuality = calculateQuality(*recipe, ingredients, player->getWizardSkills().getMagicalControl(), progress.mastery);
+	result.quality = static_cast<uint16_t>(std::clamp<double>(
+		std::floor(static_cast<double>(baseQuality) + affinityBonus.potionQualityBonus),
+		config.potionQuality.min,
+		config.potionQuality.max
+	));
 	uint16_t linkedMastery = 0;
 	if (recipe->linkedSpellId) {
 		const auto* linkedProgress = player->getWizardSpellProgress(*recipe->linkedSpellId);
@@ -75,8 +85,10 @@ WizardBrewResult WizardBrewingSystem::brew(const std::shared_ptr<Player> &player
 	}
 	result.effects = calculateEffects(*recipe, result.quality, player->getWizardSkills().getMagicalControl(), progress.mastery, linkedMastery);
 	++progress.brews;
-	result.xpGranted = g_wizardProgression().get().brewing.xpPerValidBrew;
+	const uint64_t scaledBrewXp = static_cast<uint64_t>(std::floor(static_cast<double>(config.brewing.xpPerValidBrew) * std::max(1.0, affinityBonus.brewingXpMultiplier)));
+	result.xpGranted = std::max<uint64_t>(1, scaledBrewXp);
 	WizardBrewingMasterySystem::addXp(player, recipeId, result.xpGranted);
+	WizardSkillProgressionSystem::grantBrewingExperience(player);
 	result.code = WizardBrewResultCode::SUCCESS;
 	return result;
 }

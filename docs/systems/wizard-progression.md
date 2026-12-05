@@ -127,3 +127,43 @@ GOD:
 ## Extensão para discovery
 
 Fontes concretas não são implementadas nesta sprint. A Sprint 4 poderá chamar o serviço central e persistir estado de discovery por jogador. Objetos pessoais ou temporários podem, portanto, desaparecer para um jogador sem afetar a disponibilidade para outros, sem acoplar essa regra ao registry de spells.
+
+## Sprint 5: Progressão Global das 4 Skills, Arquétipos e Modo 100% Wizard
+
+### Evolução orgânica das 4 skills globais
+
+As 4 skills globais (`MAGICAL_POWER`, `MAGICAL_CONTROL`, `MAGICAL_KNOWLEDGE` e `SKILL_COMBAT`) evoluem em `1..100` usando uma curva cumulativa configurável em `data/wizard/progression.json` (`globalSkillCurve`), gerida por `WizardSkillProgressionSystem`:
+
+| Nível | XP cumulativo |
+| ---: | ---: |
+| 1 | 0 |
+| 20 | 1.900 |
+| 50 | 9.400 |
+| 80 | 27.400 |
+| 95 | 49.900 |
+| 100 | 64.900 |
+
+Fontes orgânicas de XP (`globalSkillXp`, sem cooldown temporal):
+
+- **Combate efetivo (`WizardSpellCaster::impact`):** após alteração real de vida em ao menos um alvo, concede XP para `MAGICAL_POWER` (escalado por alvos adicionais até `bonusTargetCap`), `MAGICAL_CONTROL` e `SKILL_COMBAT`. Batalhas contra jogadores (PvP) aplicam `pvpBonusMultiplier` (`1.5x`) em Power e Combat. Tile vazio, dodge e rejeições concedem zero.
+- **Alquimia (`WizardBrewingSystem::brew`):** cada preparo válido concede XP de `MAGICAL_CONTROL`.
+- **Descobertas (`WizardDiscoverySystem`):** cada descoberta concluída concede XP orgânico de `MAGICAL_KNOWLEDGE` (`READING` ou `EXPLORATION`), além de suportar rewards explícitos `MAGICAL_KNOWLEDGE_XP` dentro da mesma transação MariaDB.
+- **Aprendizado (`WizardLearningSystem` / `WizardRecipeLearningSystem`):** aprender uma nova magia ou receita concede XP de `MAGICAL_KNOWLEDGE`.
+
+### Afinidades / Arquétipos emergentes (`WizardAffinity`)
+
+Sem travar o jogador em vocações rígidas, `!waffinity <opção>` permite escolher um foco de construção (`NONE`, `ARCHMAGE`, `OVERLORD`, `ALCHEMIST`, `DUELIST`) configurado em `progression.json`:
+
+- **ARCHMAGE:** bônus de XP em `Magical Knowledge` (+20%) e `Magical Control` (+10%), +2% potência de magia e +3% redução de mana.
+- **OVERLORD:** bônus de XP em `Magical Power` (+25%) e +5% potência ofensiva.
+- **ALCHEMIST:** bônus de XP em `Magical Control` (+20%) e `Brewing Mastery` (+25%), +5 pontos na qualidade das poções (limitada a `0..100`).
+- **DUELIST:** bônus de XP em `Skill Combat` (+25%) e `Spell Mastery` (+15%), +5% redução de `castTime`.
+
+### Modo 100% Wizard e Mana Máxima
+
+- `wizardModeOnly = true` em `config.lua` bloqueia a conjuração de magias instantâneas e runas tradicionais do Tibia para jogadores normais (preservando bypass de GOD com `IgnoreSpellCheck`).
+- `Player::syncWizardMaxMana()` conecta `WizardManaSystem::calculateMaxMana` diretamente ao `manaMax` do personagem no login e sempre que `MAGICAL_POWER` ou `MAGICAL_CONTROL` mudam.
+
+### Persistência (Migration 63)
+
+A migration `63.lua` adiciona `magical_power_xp`, `magical_control_xp`, `magical_knowledge_xp`, `skill_combat_xp` e `wizard_affinity` em `player_wizard_skills`, com backfill determinístico para skills já existentes acima do nível 1. `schema.sql` foi alinhado com `db_version = 63` e as mesmas colunas.

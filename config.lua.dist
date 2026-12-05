@@ -6,6 +6,7 @@ useAnyDatapackFolder = false
 dataPackDirectory = "data-otservbr-global"
 -- Don't change this unless you know what you're doing
 coreDirectory = "data"
+wizardModeOnly = true
 generateLuaApiDocs = true
 luaApiDocsOutputDirectory = "docs/lua-api"
 

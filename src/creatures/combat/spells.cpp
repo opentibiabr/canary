@@ -500,6 +500,11 @@ bool Spell::playerSpellCheck(const std::shared_ptr<Player> &player) const {
 		return true;
 	}
 
+	if (g_configManager().getBoolean(WIZARD_MODE_ONLY)) {
+		player->sendCancelMessage("Traditional spells are disabled in Wizard mode. Use your Wizard spells.");
+		return false;
+	}
+
 	if (player->hasCondition(CONDITION_FEARED)) {
 		player->sendTextMessage(MESSAGE_FAILURE, "You are feared.");
 		return false;

@@ -454,13 +454,18 @@ bool IOLoginDataSave::savePlayerWizardData(const std::shared_ptr<Player> &player
 	const auto playerGuid = player->getGUID();
 	const auto &skills = player->getWizardSkills();
 	if (!db.executeQuery(fmt::format(
-			"INSERT INTO `player_wizard_skills` (`player_id`, `magical_power`, `magical_control`, `magical_knowledge`, `skill_combat`) VALUES ({}, {}, {}, {}, {}) "
-			"ON DUPLICATE KEY UPDATE `magical_power` = VALUES(`magical_power`), `magical_control` = VALUES(`magical_control`), `magical_knowledge` = VALUES(`magical_knowledge`), `skill_combat` = VALUES(`skill_combat`)",
+			"INSERT INTO `player_wizard_skills` (`player_id`, `magical_power`, `magical_power_xp`, `magical_control`, `magical_control_xp`, `magical_knowledge`, `magical_knowledge_xp`, `skill_combat`, `skill_combat_xp`, `wizard_affinity`) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}) "
+			"ON DUPLICATE KEY UPDATE `magical_power` = VALUES(`magical_power`), `magical_power_xp` = VALUES(`magical_power_xp`), `magical_control` = VALUES(`magical_control`), `magical_control_xp` = VALUES(`magical_control_xp`), `magical_knowledge` = VALUES(`magical_knowledge`), `magical_knowledge_xp` = VALUES(`magical_knowledge_xp`), `skill_combat` = VALUES(`skill_combat`), `skill_combat_xp` = VALUES(`skill_combat_xp`), `wizard_affinity` = VALUES(`wizard_affinity`)",
 			playerGuid,
 			skills.getMagicalPower(),
+			skills.magicalPowerXp,
 			skills.getMagicalControl(),
+			skills.magicalControlXp,
 			skills.getMagicalKnowledge(),
-			skills.getSkillCombat()
+			skills.magicalKnowledgeXp,
+			skills.getSkillCombat(),
+			skills.skillCombatXp,
+			db.escapeString(wizardAffinityToString(skills.getAffinity()))
 		))) {
 		return false;
 	}

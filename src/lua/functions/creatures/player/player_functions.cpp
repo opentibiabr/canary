@@ -38,6 +38,7 @@
 #include "wizard/progression/wizard_knowledge_system.hpp"
 #include "wizard/progression/wizard_learning_system.hpp"
 #include "wizard/progression/wizard_mastery_system.hpp"
+#include "wizard/progression/wizard_skill_progression_system.hpp"
 #include "wizard/potions/wizard_brewing_mastery_system.hpp"
 #include "wizard/potions/wizard_brewing_system.hpp"
 #include "wizard/potions/wizard_potion_registry.hpp"
@@ -358,6 +359,11 @@ void PlayerFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Player", "hasLearnedSpell", PlayerFunctions::luaPlayerHasLearnedSpell);
 	Lua::registerMethod(L, "Player", "getWizardSkill", PlayerFunctions::luaPlayerGetWizardSkill);
 	Lua::registerMethod(L, "Player", "setWizardSkill", PlayerFunctions::luaPlayerSetWizardSkill);
+	Lua::registerMethod(L, "Player", "getWizardSkillXp", PlayerFunctions::luaPlayerGetWizardSkillXp);
+	Lua::registerMethod(L, "Player", "addWizardSkillXp", PlayerFunctions::luaPlayerAddWizardSkillXp);
+	Lua::registerMethod(L, "Player", "getWizardAffinity", PlayerFunctions::luaPlayerGetWizardAffinity);
+	Lua::registerMethod(L, "Player", "setWizardAffinity", PlayerFunctions::luaPlayerSetWizardAffinity);
+	Lua::registerMethod(L, "Player", "getWizardMaxMana", PlayerFunctions::luaPlayerGetWizardMaxMana);
 	Lua::registerMethod(L, "Player", "learnWizardSpell", PlayerFunctions::luaPlayerLearnWizardSpell);
 	Lua::registerMethod(L, "Player", "tryLearnWizardSpell", PlayerFunctions::luaPlayerTryLearnWizardSpell);
 	Lua::registerMethod(L, "Player", "setWizardSpellKnowledge", PlayerFunctions::luaPlayerSetWizardSpellKnowledge);
@@ -3572,6 +3578,93 @@ int PlayerFunctions::luaPlayerSetWizardSkill(lua_State* L) {
 		return 1;
 	}
 	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+int PlayerFunctions::luaPlayerGetWizardSkillXp(lua_State* L) {
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const auto name = asLowerCaseString(Lua::getString(L, 2));
+	const auto &skills = player->getWizardSkills();
+	if (name == "power") {
+		lua_pushnumber(L, static_cast<lua_Number>(skills.getXp(WizardSkill::MAGICAL_POWER)));
+	} else if (name == "control") {
+		lua_pushnumber(L, static_cast<lua_Number>(skills.getXp(WizardSkill::MAGICAL_CONTROL)));
+	} else if (name == "knowledge") {
+		lua_pushnumber(L, static_cast<lua_Number>(skills.getXp(WizardSkill::MAGICAL_KNOWLEDGE)));
+	} else if (name == "combat") {
+		lua_pushnumber(L, static_cast<lua_Number>(skills.getXp(WizardSkill::SKILL_COMBAT)));
+	} else {
+		lua_pushnil(L);
+	}
+	return 1;
+}
+
+int PlayerFunctions::luaPlayerAddWizardSkillXp(lua_State* L) {
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+	const auto name = asLowerCaseString(Lua::getString(L, 2));
+	const auto amount = Lua::getNumber<int64_t>(L, 3);
+	if (amount <= 0) {
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+	WizardSkill skill;
+	if (name == "power") {
+		skill = WizardSkill::MAGICAL_POWER;
+	} else if (name == "control") {
+		skill = WizardSkill::MAGICAL_CONTROL;
+	} else if (name == "knowledge") {
+		skill = WizardSkill::MAGICAL_KNOWLEDGE;
+	} else if (name == "combat") {
+		skill = WizardSkill::SKILL_COMBAT;
+	} else {
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+	const auto result = WizardSkillProgressionSystem::addSkillXp(player, skill, static_cast<uint64_t>(amount));
+	Lua::pushBoolean(L, result.xpGranted > 0);
+	return 1;
+}
+
+int PlayerFunctions::luaPlayerGetWizardAffinity(lua_State* L) {
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+	Lua::pushString(L, wizardAffinityToString(player->getWizardAffinity()));
+	return 1;
+}
+
+int PlayerFunctions::luaPlayerSetWizardAffinity(lua_State* L) {
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+	WizardAffinity affinity = WizardAffinity::NONE;
+	if (!parseWizardAffinity(Lua::getString(L, 2), affinity)) {
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+	Lua::pushBoolean(L, WizardSkillProgressionSystem::setAffinity(player, affinity));
+	return 1;
+}
+
+int PlayerFunctions::luaPlayerGetWizardMaxMana(lua_State* L) {
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+	lua_pushnumber(L, static_cast<lua_Number>(player->getWizardMaxMana()));
 	return 1;
 }
 

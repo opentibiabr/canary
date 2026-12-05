@@ -128,6 +128,7 @@
     <ClInclude Include="..\src\wizard\progression\wizard_learning_system.hpp" />
     <ClInclude Include="..\src\wizard\progression\wizard_mastery_curve.hpp" />
     <ClInclude Include="..\src\wizard\progression\wizard_mastery_system.hpp" />
+    <ClInclude Include="..\src\wizard\progression\wizard_skill_progression_system.hpp" />
     <ClInclude Include="..\src\wizard\progression\wizard_spell_effect_scaling_system.hpp" />
     <ClInclude Include="..\src\wizard\wizard_magic.hpp" />
     <ClInclude Include="..\src\items\bed.hpp" />
@@ -515,6 +516,7 @@
     <ClCompile Include="..\src\wizard\progression\wizard_learning_system.cpp" />
     <ClCompile Include="..\src\wizard\progression\wizard_mastery_curve.cpp" />
     <ClCompile Include="..\src\wizard\progression\wizard_mastery_system.cpp" />
+    <ClCompile Include="..\src\wizard\progression\wizard_skill_progression_system.cpp" />
     <ClCompile Include="..\src\wizard\progression\wizard_spell_effect_scaling_system.cpp" />
     <ClCompile Include="..\src\wizard\wizard_magic.cpp" />
   </ItemGroup>

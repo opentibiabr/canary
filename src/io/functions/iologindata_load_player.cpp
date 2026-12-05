@@ -549,18 +549,29 @@ void IOLoginDataLoad::loadPlayerWizardData(const std::shared_ptr<Player> &player
 
 	Database &db = Database::getInstance();
 	if (const auto result = db.storeQuery(fmt::format(
-			"SELECT `magical_power`, `magical_control`, `magical_knowledge`, `skill_combat` FROM `player_wizard_skills` WHERE `player_id` = {}",
+			"SELECT `magical_power`, `magical_power_xp`, `magical_control`, `magical_control_xp`, `magical_knowledge`, `magical_knowledge_xp`, `skill_combat`, `skill_combat_xp`, `wizard_affinity` FROM `player_wizard_skills` WHERE `player_id` = {}",
 			player->getGUID()
 		))) {
 		player->wizardSkills.magicalPower = result->getNumber<uint16_t>("magical_power");
+		player->wizardSkills.magicalPowerXp = result->getNumber<uint64_t>("magical_power_xp");
 		player->wizardSkills.magicalControl = result->getNumber<uint16_t>("magical_control");
+		player->wizardSkills.magicalControlXp = result->getNumber<uint64_t>("magical_control_xp");
 		player->wizardSkills.magicalKnowledge = result->getNumber<uint16_t>("magical_knowledge");
+		player->wizardSkills.magicalKnowledgeXp = result->getNumber<uint64_t>("magical_knowledge_xp");
 		player->wizardSkills.skillCombat = result->getNumber<uint16_t>("skill_combat");
+		player->wizardSkills.skillCombatXp = result->getNumber<uint64_t>("skill_combat_xp");
+		WizardAffinity loadedAffinity = WizardAffinity::NONE;
+		if (parseWizardAffinity(result->getString("wizard_affinity"), loadedAffinity)) {
+			player->wizardSkills.affinity = loadedAffinity;
+		} else {
+			player->wizardSkills.affinity = WizardAffinity::NONE;
+		}
 	}
 	player->wizardSkills.magicalPower = player->wizardSkills.getMagicalPower();
 	player->wizardSkills.magicalControl = player->wizardSkills.getMagicalControl();
 	player->wizardSkills.magicalKnowledge = player->wizardSkills.getMagicalKnowledge();
 	player->wizardSkills.skillCombat = player->wizardSkills.getSkillCombat();
+	player->syncWizardMaxMana();
 
 	player->clearWizardSpellProgress();
 	if (auto result = db.storeQuery(fmt::format(

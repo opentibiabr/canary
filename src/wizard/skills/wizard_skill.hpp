@@ -1,7 +1,10 @@
 #pragma once
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
+#include <string>
+#include <string_view>
 
 #include "wizard/progression/wizard_progression_config.hpp"
 #include "wizard/progression/wizard_knowledge_types.hpp"
@@ -13,11 +16,72 @@ enum class WizardSkill : uint8_t {
 	SKILL_COMBAT
 };
 
+enum class WizardAffinity : uint8_t {
+	NONE,
+	ARCHMAGE,
+	OVERLORD,
+	ALCHEMIST,
+	DUELIST
+};
+
+inline const char* wizardAffinityToString(const WizardAffinity affinity) {
+	switch (affinity) {
+		case WizardAffinity::ARCHMAGE:
+			return "ARCHMAGE";
+		case WizardAffinity::OVERLORD:
+			return "OVERLORD";
+		case WizardAffinity::ALCHEMIST:
+			return "ALCHEMIST";
+		case WizardAffinity::DUELIST:
+			return "DUELIST";
+		case WizardAffinity::NONE:
+		default:
+			return "NONE";
+	}
+}
+
+inline bool parseWizardAffinity(std::string_view value, WizardAffinity &out) {
+	std::string upper;
+	upper.reserve(value.size());
+	for (const unsigned char ch : value) {
+		if (!std::isspace(ch)) {
+			upper.push_back(static_cast<char>(std::toupper(ch)));
+		}
+	}
+	if (upper == "NONE") {
+		out = WizardAffinity::NONE;
+		return true;
+	}
+	if (upper == "ARCHMAGE") {
+		out = WizardAffinity::ARCHMAGE;
+		return true;
+	}
+	if (upper == "OVERLORD") {
+		out = WizardAffinity::OVERLORD;
+		return true;
+	}
+	if (upper == "ALCHEMIST") {
+		out = WizardAffinity::ALCHEMIST;
+		return true;
+	}
+	if (upper == "DUELIST") {
+		out = WizardAffinity::DUELIST;
+		return true;
+	}
+	return false;
+}
+
 struct WizardSkillSnapshot {
 	uint16_t magicalPower = 1;
 	uint16_t magicalControl = 1;
 	uint16_t magicalKnowledge = 1;
 	uint16_t skillCombat = 1;
+
+	uint64_t magicalPowerXp = 0;
+	uint64_t magicalControlXp = 0;
+	uint64_t magicalKnowledgeXp = 0;
+	uint64_t skillCombatXp = 0;
+	WizardAffinity affinity = WizardAffinity::NONE;
 
 	[[nodiscard]] static uint16_t normalize(const int32_t value) {
 		const auto &limits = g_wizardProgression().get().skills;
@@ -70,6 +134,45 @@ struct WizardSkillSnapshot {
 				skillCombat = normalized;
 				break;
 		}
+	}
+
+	[[nodiscard]] uint64_t getXp(WizardSkill skill) const {
+		switch (skill) {
+			case WizardSkill::MAGICAL_POWER:
+				return magicalPowerXp;
+			case WizardSkill::MAGICAL_CONTROL:
+				return magicalControlXp;
+			case WizardSkill::MAGICAL_KNOWLEDGE:
+				return magicalKnowledgeXp;
+			case WizardSkill::SKILL_COMBAT:
+				return skillCombatXp;
+		}
+		return 0;
+	}
+
+	void setXp(WizardSkill skill, uint64_t xp) {
+		switch (skill) {
+			case WizardSkill::MAGICAL_POWER:
+				magicalPowerXp = xp;
+				break;
+			case WizardSkill::MAGICAL_CONTROL:
+				magicalControlXp = xp;
+				break;
+			case WizardSkill::MAGICAL_KNOWLEDGE:
+				magicalKnowledgeXp = xp;
+				break;
+			case WizardSkill::SKILL_COMBAT:
+				skillCombatXp = xp;
+				break;
+		}
+	}
+
+	[[nodiscard]] WizardAffinity getAffinity() const {
+		return affinity;
+	}
+
+	void setAffinity(WizardAffinity newAffinity) {
+		affinity = newAffinity;
 	}
 };
 

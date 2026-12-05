@@ -250,6 +250,11 @@ class PlayerFunctions {
 	static int luaPlayerHasLearnedSpell(lua_State* L);
 	static int luaPlayerGetWizardSkill(lua_State* L);
 	static int luaPlayerSetWizardSkill(lua_State* L);
+	static int luaPlayerGetWizardSkillXp(lua_State* L);
+	static int luaPlayerAddWizardSkillXp(lua_State* L);
+	static int luaPlayerGetWizardAffinity(lua_State* L);
+	static int luaPlayerSetWizardAffinity(lua_State* L);
+	static int luaPlayerGetWizardMaxMana(lua_State* L);
 	static int luaPlayerLearnWizardSpell(lua_State* L);
 	static int luaPlayerTryLearnWizardSpell(lua_State* L);
 	static int luaPlayerSetWizardSpellKnowledge(lua_State* L);

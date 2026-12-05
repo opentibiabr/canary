@@ -7,6 +7,7 @@
 #include "wizard/discovery/wizard_discovery_registry.hpp"
 #include "wizard/potions/wizard_recipe_knowledge_system.hpp"
 #include "wizard/progression/wizard_knowledge_system.hpp"
+#include "wizard/progression/wizard_skill_progression_system.hpp"
 
 #include <chrono>
 #include <mutex>
@@ -66,7 +67,30 @@ namespace {
 
 	}
 
+	bool persistWizardSkills(Database &db, const std::shared_ptr<Player> &player) {
+		const auto &skills = player->getWizardSkills();
+		return db.executeQuery(fmt::format(
+			"INSERT INTO `player_wizard_skills` (`player_id`, `magical_power`, `magical_power_xp`, `magical_control`, `magical_control_xp`, `magical_knowledge`, `magical_knowledge_xp`, `skill_combat`, `skill_combat_xp`, `wizard_affinity`) "
+			"VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}) ON DUPLICATE KEY UPDATE "
+			"`magical_power` = VALUES(`magical_power`), `magical_power_xp` = VALUES(`magical_power_xp`), "
+			"`magical_control` = VALUES(`magical_control`), `magical_control_xp` = VALUES(`magical_control_xp`), "
+			"`magical_knowledge` = VALUES(`magical_knowledge`), `magical_knowledge_xp` = VALUES(`magical_knowledge_xp`), "
+			"`skill_combat` = VALUES(`skill_combat`), `skill_combat_xp` = VALUES(`skill_combat_xp`), `wizard_affinity` = VALUES(`wizard_affinity`)",
+			player->getGUID(),
+			skills.getMagicalPower(),
+			skills.magicalPowerXp,
+			skills.getMagicalControl(),
+			skills.magicalControlXp,
+			skills.getMagicalKnowledge(),
+			skills.magicalKnowledgeXp,
+			skills.getSkillCombat(),
+			skills.skillCombatXp,
+			db.escapeString(wizardAffinityToString(skills.getAffinity()))
+		));
+	}
+
 	bool applyRewards(const std::shared_ptr<Player> &player, const WizardDiscoveryDefinition &definition, Database* db) {
+		bool skillsChanged = false;
 		for (const auto &reward : definition.rewards) {
 			switch (reward.type) {
 				case WizardDiscoveryRewardType::SPELL_KNOWLEDGE: {
@@ -77,6 +101,11 @@ namespace {
 				case WizardDiscoveryRewardType::RECIPE_KNOWLEDGE: {
 					const auto result = WizardRecipeKnowledgeSystem::addKnowledge(player, reward.numericId, reward.amount, definition.progressionSource);
 					if (result == WizardRecipeKnowledgeResult::SUCCESS && db && !persistRecipeProgress(*db, player, reward.numericId)) return false;
+					break;
+				}
+				case WizardDiscoveryRewardType::MAGICAL_KNOWLEDGE_XP: {
+					const auto gain = WizardSkillProgressionSystem::addSkillXp(player, WizardSkill::MAGICAL_KNOWLEDGE, reward.amount);
+					if (gain.xpGranted > 0) skillsChanged = true;
 					break;
 				}
 				case WizardDiscoveryRewardType::DISCOVERY_UNLOCK: {
@@ -92,6 +121,13 @@ namespace {
 					break;
 				}
 			}
+		}
+		if (!definition.rewards.empty() || !definition.text.empty() || definition.type == WizardDiscoveryType::LOCATION || definition.type == WizardDiscoveryType::INGREDIENT) {
+			const auto gain = WizardSkillProgressionSystem::grantDiscoveryExperience(player, definition.progressionSource);
+			if (gain.xpGranted > 0) skillsChanged = true;
+		}
+		if (skillsChanged && db && !persistWizardSkills(*db, player)) {
+			return false;
 		}
 		return true;
 	}
@@ -197,6 +233,7 @@ WizardDiscoveryResult WizardDiscoverySystem::discover(const std::shared_ptr<Play
 	WizardDiscoveryResult positionFailure;
 	if (!adminOverride && !validatePosition(player, *definition, position, positionFailure)) return positionFailure;
 
+	const auto skillBackup = player->getWizardSkills();
 	const auto spellBackup = player->getWizardSpellProgressMap();
 	const auto recipeBackup = player->getWizardRecipeProgressMap();
 	const auto discoveryBackup = player->getWizardDiscoveryStateMap();
@@ -232,6 +269,7 @@ WizardDiscoveryResult WizardDiscoverySystem::discover(const std::shared_ptr<Play
 		return true;
 	});
 	if (!committed || alreadyDiscovered) {
+		player->replaceWizardSkills(skillBackup);
 		player->replaceWizardSpellProgress(spellBackup);
 		player->replaceWizardRecipeProgress(recipeBackup);
 		player->replaceWizardDiscoveryStates(discoveryBackup);

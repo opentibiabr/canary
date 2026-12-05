@@ -822,7 +822,13 @@ public:
 	void changeMana(int32_t manaChange) override;
 
 	[[nodiscard]] const WizardSkillSnapshot &getWizardSkills() const;
+	WizardSkillSnapshot &getMutableWizardSkills();
+	void replaceWizardSkills(const WizardSkillSnapshot &skills);
 	void setWizardSkill(WizardSkill skill, int32_t value);
+	[[nodiscard]] WizardAffinity getWizardAffinity() const;
+	void setWizardAffinity(WizardAffinity affinity);
+	[[nodiscard]] uint32_t getWizardMaxMana() const;
+	void syncWizardMaxMana();
 	[[nodiscard]] bool hasLearnedWizardSpell(uint32_t spellId) const;
 	bool learnWizardSpell(uint32_t spellId);
 	WizardSpellProgress &getOrCreateWizardSpellProgress(uint32_t spellId);

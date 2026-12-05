@@ -316,3 +316,64 @@ end
 discoveryReset:separator(" ")
 discoveryReset:groupType("god")
 discoveryReset:register()
+
+local skillXp = TalkAction("/wskillxp")
+
+function skillXp.onSay(player, words, param)
+	logCommand(player, words, param)
+	local parts = param:split(",")
+	if #parts ~= 3 then
+		player:sendCancelMessage("Usage: /wskillxp <player>, <power|control|knowledge|combat>, <xp>")
+		return true
+	end
+	local target = findTarget(player, parts[1])
+	if not target then return true end
+	local skill = normalized(parts[2])
+	local xp = tonumber(parts[3]:trim())
+	if not xp or xp <= 0 or xp ~= math.floor(xp) or not target:addWizardSkillXp(skill, xp) then
+		player:sendCancelMessage("Usage: /wskillxp <player>, <power|control|knowledge|combat>, <xp>")
+		return true
+	end
+	if not target:save() then
+		player:sendCancelMessage("Skill XP added in memory, but the player could not be saved.")
+		return true
+	end
+	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format(
+		"%s's wizard skill %s is now %d (%d XP).",
+		target:getName(), skill, target:getWizardSkill(skill), target:getWizardSkillXp(skill)
+	))
+	return true
+end
+
+skillXp:separator(" ")
+skillXp:groupType("god")
+skillXp:register()
+
+local setAffinity = TalkAction("/waffinity")
+
+function setAffinity.onSay(player, words, param)
+	logCommand(player, words, param)
+	local parts = param:split(",")
+	if #parts ~= 2 then
+		player:sendCancelMessage("Usage: /waffinity <player>, <none|archmage|overlord|alchemist|duelist>")
+		return true
+	end
+	local target = findTarget(player, parts[1])
+	if not target then return true end
+	local chosen = normalized(parts[2])
+	if not target:setWizardAffinity(chosen) then
+		player:sendCancelMessage("Usage: /waffinity <player>, <none|archmage|overlord|alchemist|duelist>")
+		return true
+	end
+	if not target:save() then
+		player:sendCancelMessage("Affinity updated in memory, but the player could not be saved.")
+		return true
+	end
+	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format("%s's Wizard affinity is now %s.", target:getName(), target:getWizardAffinity()))
+	target:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format("%s set your Wizard affinity to %s.", player:getName(), target:getWizardAffinity()))
+	return true
+end
+
+setAffinity:separator(" ")
+setAffinity:groupType("god")
+setAffinity:register()

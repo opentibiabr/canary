@@ -39,12 +39,12 @@ namespace {
 		return limits.min <= limits.max && limits.max <= 100;
 	}
 
-	bool validCurve(const WizardMasteryCurveConfig &curve, std::string &error, const std::string &name) {
-		if (!validLimits(curve.limits) || curve.limits.min != 0 || curve.limits.max == 0 || curve.bands.empty()) {
-			error = name + " must cover a non-empty 0..max domain";
+	bool validCurve(const WizardMasteryCurveConfig &curve, std::string &error, const std::string &name, const uint16_t requiredMin = 0) {
+		if (!validLimits(curve.limits) || curve.limits.min != requiredMin || curve.limits.max <= requiredMin || curve.bands.empty()) {
+			error = name + " must cover a non-empty " + std::to_string(requiredMin) + "..max domain";
 			return false;
 		}
-		uint16_t previous = 0;
+		uint16_t previous = requiredMin;
 		uint64_t previousXp = 0;
 		for (const auto &band : curve.bands) {
 			if (band.throughLevel <= previous || band.throughLevel > curve.limits.max || band.xpPerLevel == 0 || band.xpPerLevel < previousXp) {
@@ -59,6 +59,34 @@ namespace {
 			return false;
 		}
 		return true;
+	}
+
+	WizardAffinityBonusConfig parseAffinityBonus(const nlohmann::json &json, const WizardAffinityBonusConfig &defaults) {
+		WizardAffinityBonusConfig bonus = defaults;
+		bonus.powerXpMultiplier = json.value("powerXpMultiplier", defaults.powerXpMultiplier);
+		bonus.controlXpMultiplier = json.value("controlXpMultiplier", defaults.controlXpMultiplier);
+		bonus.knowledgeXpMultiplier = json.value("knowledgeXpMultiplier", defaults.knowledgeXpMultiplier);
+		bonus.combatXpMultiplier = json.value("combatXpMultiplier", defaults.combatXpMultiplier);
+		bonus.spellMasteryXpMultiplier = json.value("spellMasteryXpMultiplier", defaults.spellMasteryXpMultiplier);
+		bonus.brewingXpMultiplier = json.value("brewingXpMultiplier", defaults.brewingXpMultiplier);
+		bonus.spellPotencyBonus = json.value("spellPotencyBonus", defaults.spellPotencyBonus);
+		bonus.manaReductionBonus = json.value("manaReductionBonus", defaults.manaReductionBonus);
+		bonus.castTimeReductionBonus = json.value("castTimeReductionBonus", defaults.castTimeReductionBonus);
+		bonus.potionQualityBonus = json.value("potionQualityBonus", defaults.potionQualityBonus);
+		return bonus;
+	}
+
+	bool validAffinityBonus(const WizardAffinityBonusConfig &bonus) {
+		return bonus.powerXpMultiplier >= 1.0 && bonus.powerXpMultiplier <= 3.0
+			&& bonus.controlXpMultiplier >= 1.0 && bonus.controlXpMultiplier <= 3.0
+			&& bonus.knowledgeXpMultiplier >= 1.0 && bonus.knowledgeXpMultiplier <= 3.0
+			&& bonus.combatXpMultiplier >= 1.0 && bonus.combatXpMultiplier <= 3.0
+			&& bonus.spellMasteryXpMultiplier >= 1.0 && bonus.spellMasteryXpMultiplier <= 3.0
+			&& bonus.brewingXpMultiplier >= 1.0 && bonus.brewingXpMultiplier <= 3.0
+			&& bonus.spellPotencyBonus >= 0.0 && bonus.spellPotencyBonus <= 0.25
+			&& bonus.manaReductionBonus >= 0.0 && bonus.manaReductionBonus <= 0.25
+			&& bonus.castTimeReductionBonus >= 0.0 && bonus.castTimeReductionBonus <= 0.25
+			&& bonus.potionQualityBonus >= 0.0 && bonus.potionQualityBonus <= 25.0;
 	}
 }
 
@@ -129,6 +157,30 @@ bool WizardProgressionConfig::load(const std::string &path, std::string &error) 
 		candidate.potionEffect.linkedSpellMaxBonus = potionEffect.at("linkedSpellMaxBonus").get<double>();
 		candidate.potionEffect.maxCombinedBonus = potionEffect.at("maxCombinedBonus").get<double>();
 
+		if (json.contains("globalSkillCurve")) {
+			candidate.globalSkillCurve = parseCurve(json.at("globalSkillCurve"));
+		}
+		if (json.contains("globalSkillXp")) {
+			const auto &gxp = json.at("globalSkillXp");
+			candidate.globalSkillXp.combatPowerBaseXp = parsePositiveXp(gxp.at("combatPowerBaseXp"), "globalSkillXp.combatPowerBaseXp");
+			candidate.globalSkillXp.combatPowerPerExtraTarget = gxp.at("combatPowerPerExtraTarget").get<uint64_t>();
+			candidate.globalSkillXp.combatControlBaseXp = parsePositiveXp(gxp.at("combatControlBaseXp"), "globalSkillXp.combatControlBaseXp");
+			candidate.globalSkillXp.combatSkillBaseXp = parsePositiveXp(gxp.at("combatSkillBaseXp"), "globalSkillXp.combatSkillBaseXp");
+			candidate.globalSkillXp.pvpBonusMultiplier = gxp.at("pvpBonusMultiplier").get<double>();
+			candidate.globalSkillXp.brewingControlXp = parsePositiveXp(gxp.at("brewingControlXp"), "globalSkillXp.brewingControlXp");
+			candidate.globalSkillXp.discoveryReadingKnowledgeXp = parsePositiveXp(gxp.at("discoveryReadingKnowledgeXp"), "globalSkillXp.discoveryReadingKnowledgeXp");
+			candidate.globalSkillXp.discoveryExplorationKnowledgeXp = parsePositiveXp(gxp.at("discoveryExplorationKnowledgeXp"), "globalSkillXp.discoveryExplorationKnowledgeXp");
+			candidate.globalSkillXp.learnSpellKnowledgeXp = parsePositiveXp(gxp.at("learnSpellKnowledgeXp"), "globalSkillXp.learnSpellKnowledgeXp");
+			candidate.globalSkillXp.learnRecipeKnowledgeXp = parsePositiveXp(gxp.at("learnRecipeKnowledgeXp"), "globalSkillXp.learnRecipeKnowledgeXp");
+		}
+		if (json.contains("affinities")) {
+			const auto &affinities = json.at("affinities");
+			if (affinities.contains("ARCHMAGE")) candidate.affinities.archmage = parseAffinityBonus(affinities.at("ARCHMAGE"), candidate.affinities.archmage);
+			if (affinities.contains("OVERLORD")) candidate.affinities.overlord = parseAffinityBonus(affinities.at("OVERLORD"), candidate.affinities.overlord);
+			if (affinities.contains("ALCHEMIST")) candidate.affinities.alchemist = parseAffinityBonus(affinities.at("ALCHEMIST"), candidate.affinities.alchemist);
+			if (affinities.contains("DUELIST")) candidate.affinities.duelist = parseAffinityBonus(affinities.at("DUELIST"), candidate.affinities.duelist);
+		}
+
 		if (candidate.skills.min < 1 || candidate.skills.max > 100 || candidate.skills.min > candidate.skills.max) {
 			error = "skills must define a valid range inside 1..100";
 			return false;
@@ -149,7 +201,7 @@ bool WizardProgressionConfig::load(const std::string &path, std::string &error) 
 			error = "knowledge limits must define valid ranges inside 0..100";
 			return false;
 		}
-		if (!validCurve(candidate.spellMastery, error, "spellMastery") || !validCurve(candidate.brewingMastery, error, "brewingMastery")) {
+		if (!validCurve(candidate.spellMastery, error, "spellMastery", 0) || !validCurve(candidate.brewingMastery, error, "brewingMastery", 0) || !validCurve(candidate.globalSkillCurve, error, "globalSkillCurve", 1)) {
 			return false;
 		}
 		if (candidate.meaningfulUse.baseXp == 0 || candidate.meaningfulUse.bonusTargetCap == 0) {
@@ -166,6 +218,15 @@ bool WizardProgressionConfig::load(const std::string &path, std::string &error) 
 		}
 		if (!validReduction(candidate.potionEffect.qualityMaxBonus) || !validReduction(candidate.potionEffect.controlMaxBonus) || !validReduction(candidate.potionEffect.masteryMaxBonus) || !validReduction(candidate.potionEffect.linkedSpellMaxBonus) || !validReduction(candidate.potionEffect.maxCombinedBonus)) {
 			error = "potion effect caps must be between 0 and 1";
+			return false;
+		}
+		if (candidate.globalSkillXp.pvpBonusMultiplier < 1.0 || candidate.globalSkillXp.pvpBonusMultiplier > 5.0) {
+			error = "globalSkillXp.pvpBonusMultiplier must be between 1.0 and 5.0";
+			return false;
+		}
+		if (!validAffinityBonus(candidate.affinities.archmage) || !validAffinityBonus(candidate.affinities.overlord)
+		    || !validAffinityBonus(candidate.affinities.alchemist) || !validAffinityBonus(candidate.affinities.duelist)) {
+			error = "affinity bonus configuration is out of bounds";
 			return false;
 		}
 

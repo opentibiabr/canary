@@ -3,9 +3,13 @@
 #include "creatures/players/player.hpp"
 #include "wizard/progression/wizard_mastery_curve.hpp"
 #include "wizard/progression/wizard_progression_config.hpp"
+#include "wizard/progression/wizard_skill_progression_system.hpp"
 #include "wizard/spells/wizard_spell_registry.hpp"
 
-#include <algorithm>
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <cmath>
+#endif
 
 uint64_t WizardMasterySystem::calculateThreshold(const uint16_t level) {
 	return WizardMasteryCurve::calculateThreshold(level, g_wizardProgression().get().spellMastery);
@@ -32,7 +36,11 @@ uint16_t WizardMasterySystem::addXp(const std::shared_ptr<Player> &player, const
 }
 
 uint16_t WizardMasterySystem::grantMeaningfulUse(const std::shared_ptr<Player> &player, const uint32_t spellId, const std::size_t affectedTargets) {
-	return addXp(player, spellId, calculateMeaningfulUseXp(affectedTargets));
+	const auto baseXp = calculateMeaningfulUseXp(affectedTargets);
+	if (!player || baseXp == 0) return 0;
+	const auto &bonus = WizardSkillProgressionSystem::getAffinityBonus(player->getWizardSkills().getAffinity());
+	const auto scaledXp = static_cast<uint64_t>(std::floor(static_cast<double>(baseXp) * std::max(1.0, bonus.spellMasteryXpMultiplier)));
+	return addXp(player, spellId, std::max<uint64_t>(1, scaledXp));
 }
 
 bool WizardMasterySystem::setMastery(const std::shared_ptr<Player> &player, const uint32_t spellId, const int32_t level) {

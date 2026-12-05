@@ -18,8 +18,19 @@
 // TODO: Remove circular includes (maybe shared_ptr?)
 #include "server/network/message/networkmessage.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <list>
+	#include <mutex>
+#endif
+
 static constexpr int32_t CONNECTION_WRITE_TIMEOUT = 30;
 static constexpr int32_t CONNECTION_READ_TIMEOUT = 30;
+// Upper bound for delivering output queued before a graceful close; afterwards the socket is force-closed.
+static constexpr int32_t CONNECTION_CLOSE_LINGER_TIMEOUT = 5;
+// Every queued OutputMessage owns a fixed NETWORKMESSAGE_MAXSIZE buffer (~64 KiB), so this bounds a connection's
+// pending output to ~4 MiB. Small payloads are coalesced behind the in-flight entry before the limit applies.
+static constexpr size_t CONNECTION_MAX_QUEUED_MESSAGES = 64;
+static_assert(CONNECTION_MAX_QUEUED_MESSAGES >= 2, "Coalescing needs the in-flight entry plus one open entry");
 
 class Protocol;
 using Protocol_ptr = std::shared_ptr<Protocol>;
@@ -84,6 +95,7 @@ public:
 
 	uint32_t getIP();
 	[[nodiscard]] uint16_t getLocalPort() const {
+		std::scoped_lock lock(connectionLock);
 		std::error_code error;
 		const auto endpoint = socket.local_endpoint(error);
 		return error ? 0 : endpoint.port();
@@ -106,6 +118,8 @@ private:
 
 	void dispatchProtocolRelease();
 	void closeSocket();
+	void armCloseLingerTimer();
+	void logSendQueueOverflow();
 	void internalWorker();
 	void internalSend(const OutputMessage_ptr &outputMessage);
 
@@ -116,8 +130,11 @@ private:
 	asio::high_resolution_timer readTimer;
 	asio::high_resolution_timer writeTimer;
 	asio::high_resolution_timer protocolReleaseRetryTimer;
+	asio::high_resolution_timer closeLingerTimer;
+	std::chrono::milliseconds closeLingerTimeout = std::chrono::seconds(CONNECTION_CLOSE_LINGER_TIMEOUT);
 
-	std::recursive_mutex connectionLock;
+	// Guards the socket, timers and queue: asio objects are not safe for concurrent use from the io and dispatcher threads.
+	mutable std::recursive_mutex connectionLock;
 
 	std::list<OutputMessage_ptr> messageQueue;
 

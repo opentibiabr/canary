@@ -11,8 +11,18 @@
 
 #include "server/network/message/networkmessage.hpp"
 #include "server/network/connection/connection.hpp"
+#include "server/server_definitions.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <cstring>
+#endif
 
 class Protocol;
+
+static_assert(NetworkMessage::INITIAL_BUFFER_POSITION == OUTBOUND_HEADER_STAGING_LENGTH, "MAX_PROTOCOL_BODY_LENGTH must reserve the outbound header staging area");
+// Transport encoding pads payloads in place through NetworkMessage::canAdd(); a maximum-size frame must still accept the
+// largest XTEA padding or the encrypted frame is truncated.
+static_assert(NetworkMessage::INITIAL_BUFFER_POSITION + MAX_PROTOCOL_BODY_LENGTH + (XTEA_MULTIPLE - 1) < MAX_BODY_LENGTH, "MAX_PROTOCOL_BODY_LENGTH must leave room for transport padding");
 
 class OutputMessage : public NetworkMessage {
 public:
@@ -75,6 +85,40 @@ public:
 		}
 		info.length += msgLen;
 		info.position += msgLen;
+	}
+
+	/**
+	 * Reports whether this message still holds an unencoded payload stored contiguously from
+	 * INITIAL_BUFFER_POSITION. Messages with transport headers already written, or whose write cursor was
+	 * repositioned to build a self-framed packet, do not have this layout and must not be merged.
+	 */
+	[[nodiscard]] bool isPlainPayload() const {
+		return outputBufferStart == INITIAL_BUFFER_POSITION && static_cast<size_t>(info.position) == static_cast<size_t>(INITIAL_BUFFER_POSITION) + info.length;
+	}
+
+	/**
+	 * Appends another unencoded payload to this one so both are delivered in a single transport frame.
+	 *
+	 * The merge is refused, leaving both messages untouched, when either payload is not plain, when
+	 * @p other is this message, or when the combined payload would exceed MAX_PROTOCOL_BODY_LENGTH and
+	 * could no longer be encoded.
+	 *
+	 * @return true when @p other was appended.
+	 */
+	[[nodiscard]] bool tryAppend(const OutputMessage &other) {
+		if (&other == this || !isPlainPayload() || !other.isPlainPayload()) {
+			return false;
+		}
+
+		const size_t otherLength = other.info.length;
+		if (static_cast<size_t>(info.length) + otherLength > static_cast<size_t>(MAX_PROTOCOL_BODY_LENGTH)) {
+			return false;
+		}
+
+		std::memcpy(buffer.data() + info.position, other.buffer.data() + INITIAL_BUFFER_POSITION, otherLength);
+		info.length = static_cast<MsgSize_t>(info.length + otherLength);
+		info.position = static_cast<MsgSize_t>(info.position + otherLength);
+		return true;
 	}
 
 private:

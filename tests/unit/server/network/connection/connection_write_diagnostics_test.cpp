@@ -13,7 +13,10 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <gtest/gtest.h>
+	#include <algorithm>
 	#include <array>
+	#include <cstddef>
+	#include <initializer_list>
 	#include <iostream>
 	#include <mutex>
 	#include <string>
@@ -167,6 +170,97 @@ protected:
 		for (const auto &[level, diagnostic] : writeDiagnostics()) {
 			std::cout << "Queued-write diagnostic: " << diagnostic << '\n';
 		}
+	}
+
+	static OutputMessage_ptr makeMessage(std::initializer_list<uint8_t> bytes) {
+		auto message = OutputMessagePool::getOutputMessage();
+		for (const auto byte : bytes) {
+			message->addByte(byte);
+		}
+		return message;
+	}
+
+	static OutputMessage_ptr makeMessage(size_t length, uint8_t fill) {
+		const std::vector payload(length, static_cast<char>(fill));
+		auto message = OutputMessagePool::getOutputMessage();
+		message->addBytes(payload.data(), payload.size());
+		EXPECT_EQ(length, message->getLength());
+		return message;
+	}
+
+	void sendMessage(const OutputMessage_ptr &message) {
+		connection->send(message);
+	}
+
+	[[nodiscard]] size_t queuedMessages() const {
+		return connection->messageQueue.size();
+	}
+
+	[[nodiscard]] const OutputMessage_ptr &queuedFront() const {
+		return connection->messageQueue.front();
+	}
+
+	[[nodiscard]] const OutputMessage_ptr &queuedBack() const {
+		return connection->messageQueue.back();
+	}
+
+	[[nodiscard]] bool connectionClosed() const {
+		return connection->connectionState == CONNECTION_STATE_CLOSED;
+	}
+
+	void setCloseLinger(std::chrono::milliseconds timeout) {
+		connection->closeLingerTimeout = timeout;
+	}
+
+	void runFor(std::chrono::milliseconds duration) {
+		io.restart();
+		io.run_for(duration);
+	}
+
+	void resumeReading() {
+		connection->resumeWork();
+	}
+
+	void acceptReading() {
+		connection->acceptInternal();
+	}
+
+	[[nodiscard]] std::error_code firstReadError() const {
+		return connection->firstReadError;
+	}
+
+	std::vector<uint8_t> readFromPeer(size_t expected) {
+		std::vector<uint8_t> received;
+		received.reserve(expected);
+		std::array<uint8_t, 4096> chunk {};
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+		std::error_code error;
+		while (!error && received.size() < expected && std::chrono::steady_clock::now() < deadline) {
+			const auto available = peer.available(error);
+			if (error) {
+				continue;
+			}
+			if (available == 0) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
+				continue;
+			}
+			const auto wanted = std::min({ chunk.size(), available, expected - received.size() });
+			// read_some() reports zero bytes on error, and the loop condition then stops reading.
+			const auto count = peer.read_some(asio::buffer(chunk.data(), wanted), error);
+			received.insert(received.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(count));
+		}
+		return received;
+	}
+
+	std::vector<std::pair<std::string, std::string>> queueOverflowDiagnostics() const {
+		std::vector<std::pair<std::string, std::string>> diagnostics;
+		for (size_t index = 0; index < logger->logCount(); ++index) {
+			auto entry = logger->getLogEntry(index);
+			if (entry.second.find("[Connection::send] - Outbound queue limit") != std::string::npos) {
+				diagnostics.push_back(std::move(entry));
+			}
+		}
+		return diagnostics;
 	}
 
 	void completeWriteAfterClose() {
@@ -440,4 +534,161 @@ TEST_F(ConnectionWriteDiagnosticsTest, QueuedGracefulCloseSendsAllMessages) {
 	ASSERT_EQ(6, asio::read(peer, asio::buffer(received), error));
 	EXPECT_FALSE(error);
 	EXPECT_EQ((std::array<uint8_t, 6> { 0x31, 0x72, 0xA5, 0x31, 0x72, 0xA5 }), received);
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, CoalescesPayloadsBehindInFlightFront) {
+	const auto protocol = useQueuedProtocol();
+	sendMessage(makeMessage({ 0x01 }));
+	sendMessage(makeMessage({ 0x02 }));
+	sendMessage(makeMessage({ 0x03, 0x04 }));
+	sendMessage(makeMessage({ 0x05 }));
+
+	// The front entry may be prepared without connectionLock, so only the second entry absorbs payloads.
+	ASSERT_EQ(2, queuedMessages());
+	EXPECT_EQ(1, queuedFront()->getLength());
+	EXPECT_EQ(4, queuedBack()->getLength());
+
+	runQueuedWork();
+	EXPECT_EQ(2, protocol->preparedMessages);
+	expectDrained();
+	EXPECT_TRUE(socketOpen());
+	EXPECT_EQ((std::vector<uint8_t> { 0x01, 0x02, 0x03, 0x04, 0x05 }), readFromPeer(5));
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, CoalescingKeepsFramesWithinProtocolBodyLimit) {
+	useQueuedProtocol();
+	sendMessage(makeMessage(1, 0xA1));
+	sendMessage(makeMessage(MAX_PROTOCOL_BODY_LENGTH - 1, 0xB2));
+	sendMessage(makeMessage(1, 0xC3));
+	ASSERT_EQ(2, queuedMessages());
+	EXPECT_EQ(MAX_PROTOCOL_BODY_LENGTH, queuedBack()->getLength());
+
+	sendMessage(makeMessage(1, 0xD4));
+	ASSERT_EQ(3, queuedMessages());
+	EXPECT_EQ(1, queuedBack()->getLength());
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, PreframedMessagesAreNeverCoalesced) {
+	useQueuedProtocol();
+	sendMessage(makeMessage({ 0x01 }));
+
+	const auto headered = makeMessage({ 0x02 });
+	headered->writeChecksum(0x01020304);
+	sendMessage(headered);
+	const auto plain = makeMessage({ 0x03 });
+	sendMessage(plain);
+	ASSERT_EQ(3, queuedMessages());
+	EXPECT_EQ(1 + CHECKSUM_LENGTH, headered->getLength());
+
+	// Mirrors the current login challenge: the write cursor is moved back to fill an in-body checksum.
+	const auto selfFramed = OutputMessagePool::getOutputMessage();
+	selfFramed->skipBytes(sizeof(uint32_t));
+	selfFramed->addByte(0x04);
+	selfFramed->addByte(0x05);
+	selfFramed->skipBytes(-6);
+	selfFramed->add<uint32_t>(0xAABBCCDD);
+	ASSERT_FALSE(selfFramed->isPlainPayload());
+	sendMessage(selfFramed);
+	ASSERT_EQ(4, queuedMessages());
+	EXPECT_EQ(1, plain->getLength());
+
+	sendMessage(makeMessage({ 0x06 }));
+	ASSERT_EQ(5, queuedMessages());
+	EXPECT_EQ(6, selfFramed->getLength());
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, RepeatedSendOfTailDoesNotAppendToItself) {
+	useQueuedProtocol();
+	sendMessage(makeMessage({ 0x01 }));
+	const auto tail = makeMessage({ 0x02, 0x03 });
+	sendMessage(tail);
+	sendMessage(tail);
+	EXPECT_EQ(3, queuedMessages());
+	EXPECT_EQ(2, tail->getLength());
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, QueueOverflowForcesSingleCloseAndRelease) {
+	const auto protocol = useQueuedProtocol();
+	// Two of these never fit in one frame, so each send needs its own queue entry.
+	constexpr size_t largePayload = MAX_PROTOCOL_BODY_LENGTH / 2 + 1;
+	for (size_t index = 0; index < CONNECTION_MAX_QUEUED_MESSAGES; ++index) {
+		sendMessage(makeMessage(largePayload, static_cast<uint8_t>(index)));
+	}
+	ASSERT_EQ(CONNECTION_MAX_QUEUED_MESSAGES, queuedMessages());
+	ASSERT_FALSE(connectionClosed());
+	ASSERT_TRUE(socketOpen());
+
+	sendMessage(makeMessage(largePayload, 0xEE));
+	EXPECT_TRUE(connectionClosed());
+	EXPECT_FALSE(socketOpen());
+	// Queued entries stay owned until the write path observes the closed socket.
+	EXPECT_EQ(CONNECTION_MAX_QUEUED_MESSAGES, queuedMessages());
+
+	sendMessage(makeMessage({ 0x01 }));
+	EXPECT_EQ(CONNECTION_MAX_QUEUED_MESSAGES, queuedMessages());
+	EXPECT_EQ(1, queueOverflowDiagnostics().size());
+
+	executeProtocolRelease();
+	EXPECT_EQ(1, protocol->releaseCount);
+	runQueuedWork();
+	EXPECT_EQ(0, protocol->preparedMessages);
+	expectDrained();
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, SmallMessageBurstStaysWithinQueueLimit) {
+	const auto protocol = useQueuedProtocol();
+	constexpr size_t burst = 10000;
+	std::vector<uint8_t> expected;
+	expected.reserve(burst);
+	for (size_t index = 0; index < burst; ++index) {
+		const auto byte = static_cast<uint8_t>(index);
+		expected.push_back(byte);
+		sendMessage(makeMessage({ byte }));
+	}
+	EXPECT_EQ(2, queuedMessages());
+	EXPECT_FALSE(connectionClosed());
+	EXPECT_TRUE(queueOverflowDiagnostics().empty());
+
+	runQueuedWork();
+	EXPECT_EQ(2, protocol->preparedMessages);
+	expectDrained();
+	EXPECT_TRUE(socketOpen());
+	EXPECT_EQ(expected, readFromPeer(burst));
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, GracefulCloseDeadlineForcesStalledDrain) {
+	const auto protocol = useQueuedProtocol();
+	setCloseLinger(std::chrono::milliseconds(50));
+	queueMessage();
+	closeGracefully();
+	ASSERT_TRUE(socketOpen());
+
+	runFor(std::chrono::seconds(1));
+	EXPECT_FALSE(socketOpen());
+	executeProtocolRelease();
+	EXPECT_EQ(1, protocol->releaseCount);
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, CompletedGracefulDrainCancelsCloseDeadline) {
+	useQueuedProtocol();
+	setCloseLinger(std::chrono::milliseconds(200));
+	queuePublicSend();
+	closeGracefully();
+	ASSERT_TRUE(socketOpen());
+
+	const auto started = std::chrono::steady_clock::now();
+	runQueuedWork();
+	// The drain closes the socket and cancels the deadline, so the io loop runs out of work right away.
+	EXPECT_LT(std::chrono::steady_clock::now() - started, std::chrono::milliseconds(150));
+	EXPECT_FALSE(socketOpen());
+	expectDrained();
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, ClosedConnectionDoesNotStartReads) {
+	closeBeforeWrite();
+	resumeReading();
+	acceptReading();
+	runFor(std::chrono::milliseconds(200));
+	// Starting a read on the closed socket would complete with an error recorded as the first read failure.
+	EXPECT_FALSE(firstReadError());
 }

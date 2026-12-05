@@ -13,7 +13,9 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <functional>
+	#include <span>
 	#include <string_view>
+	#include <zlib.h>
 #endif
 
 class OutputMessage;
@@ -58,6 +60,17 @@ public:
 
 	void send(OutputMessage_ptr msg) const;
 
+	/**
+	 * Replaces an unencoded payload with its raw-deflate encoding.
+	 *
+	 * The payload is replaced only when deflate finishes inside @p scratch and the result is strictly
+	 * smaller than the input, so compression can never grow a frame past MAX_PROTOCOL_BODY_LENGTH or
+	 * send truncated data. The stream is reset on every path so a failed frame cannot affect the next one.
+	 *
+	 * @return true when @p msg now holds compressed data; false leaves @p msg unchanged.
+	 */
+	static bool compressPayload(z_stream &stream, std::span<char> scratch, OutputMessage &msg);
+
 protected:
 	void disconnect() const;
 	bool dispatchProtocolTask(std::function<void()> &&task, std::string_view context, uint32_t expiresAfterMs = 0) const;
@@ -90,7 +103,9 @@ private:
 		ZStream() noexcept;
 
 		~ZStream() {
-			deflateEnd(stream.get());
+			if (stream) {
+				deflateEnd(stream.get());
+			}
 		}
 
 		std::unique_ptr<z_stream> stream;

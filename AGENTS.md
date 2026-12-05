@@ -21,6 +21,17 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 - Removal, replacement, reload, or reinterpretation must cancel pending work or advance a checked generation. Callback-owning types are non-movable unless moving cancels or safely rebinds every event.
 - Use bounded arithmetic for intervals; stale work must become a no-op before gameplay, Lua, combat, movement, persistence, or client output. Cover destroyed/replaced owners, reused IDs, shutdown, and ownership transfer where practical.
 
+## Network Output Safety
+
+- Never let peer-paced state grow without a bound: per-connection output queues, buffers, and graceful-close drains must have a size or time limit that force-closes the connection.
+- Touch the socket, its timers, and `messageQueue` only under `connectionLock`. Mutate or merge only queued entries the io thread cannot be encoding or writing (never the queue front), and only through `OutputMessage::tryAppend`.
+- Keep outbound frames within `MAX_PROTOCOL_BODY_LENGTH` and its `outputmessage.hpp` headroom `static_assert`; compression may only replace a payload with complete, strictly smaller output.
+- Validate with `ConnectionWriteDiagnosticsTest` and the `ConnectionTransportTest` frame/compression cases, including overflow, close-deadline, and maximum-frame encoding.
+
+## Test Access to Private Members
+
+- Never `#define private public` (or `protected`) around a header whose private static members or member functions a test uses: MSVC encodes access in decorated names, so `canary_ut` fails to link on Windows. Befriend the fixture and expose accessors from it; validate by linking the `windows-release-enabled-tests` preset.
+
 ## Static Ownership Lifetime Safety
 
 - Never rely on cross-translation-unit static destruction order for caches, registries, or other global owners of gameplay objects. Prefer runtime-owned state; when global ownership is unavoidable, provide an explicit idempotent drain during controlled shutdown.

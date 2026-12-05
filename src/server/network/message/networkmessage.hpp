@@ -26,6 +26,8 @@ public:
 	// 2 bytes for outer message size, 4 bytes for checksum/sequence, and
 	// either 1 modern padding byte or 2 legacy encrypted inner-length bytes.
 	static constexpr MsgSize_t INITIAL_BUFFER_POSITION = 8;
+	static_assert(MAX_PROTOCOL_BODY_LENGTH == MAX_BODY_LENGTH - INITIAL_BUFFER_POSITION - XTEA_MULTIPLE);
+	static_assert(static_cast<int32_t>(INITIAL_BUFFER_POSITION) + MAX_PROTOCOL_BODY_LENGTH + (XTEA_MULTIPLE - 1) < MAX_BODY_LENGTH);
 
 	int32_t decodeHeader();
 

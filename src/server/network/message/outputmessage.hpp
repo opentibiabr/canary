@@ -77,6 +77,19 @@ public:
 		info.position += msgLen;
 	}
 
+	void allowQueueCoalesce() {
+		queueCoalescable = true;
+	}
+
+	[[nodiscard]] bool allowsQueueCoalesce() const {
+		return queueCoalescable;
+	}
+
+	// True only before transport framing moves the header or the write cursor.
+	[[nodiscard]] bool isPlainProtocolBody() const {
+		return outputBufferStart == INITIAL_BUFFER_POSITION && static_cast<size_t>(info.position) == static_cast<size_t>(INITIAL_BUFFER_POSITION) + static_cast<size_t>(info.length);
+	}
+
 private:
 	template <typename T>
 	void add_header(T addHeader) {
@@ -105,6 +118,7 @@ private:
 	}
 
 	MsgSize_t outputBufferStart = INITIAL_BUFFER_POSITION;
+	bool queueCoalescable = false;
 };
 
 class OutputMessagePool {

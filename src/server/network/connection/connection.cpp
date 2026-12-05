@@ -63,6 +63,25 @@ namespace {
 		nextWarningAt = now + PROTOCOL_RELEASE_WARNING_INTERVAL;
 		return true;
 	}
+
+	bool canCoalesceWithQueuedTail(const OutputMessage &tail, const OutputMessage &incoming) {
+		// The same object would be extended while another queue slot may already
+		// alias it. A plain body is copied to the bytes immediately after itself,
+		// so keep the combined length inside both the frame limit and the buffer.
+		if (&tail == &incoming || !tail.allowsQueueCoalesce() || !incoming.allowsQueueCoalesce() || !tail.isPlainProtocolBody() || !incoming.isPlainProtocolBody()) {
+			return false;
+		}
+
+		const auto tailLength = static_cast<size_t>(tail.getLength());
+		const auto incomingLength = static_cast<size_t>(incoming.getLength());
+		const auto maxBody = static_cast<size_t>(MAX_PROTOCOL_BODY_LENGTH);
+		if (incomingLength > maxBody || tailLength > maxBody - incomingLength) {
+			return false;
+		}
+
+		const auto writeEnd = static_cast<size_t>(tail.getBufferPosition()) + incomingLength;
+		return writeEnd <= static_cast<size_t>(NETWORKMESSAGE_MAXSIZE);
+	}
 }
 
 ConnectionManager &ConnectionManager::getInstance() {
@@ -414,9 +433,32 @@ void Connection::resumeWork() {
 }
 
 void Connection::send(const OutputMessage_ptr &outputMessage) {
+	if (!outputMessage) {
+		return;
+	}
+
 	std::scoped_lock lock(connectionLock);
 	if (connectionState == CONNECTION_STATE_CLOSED) {
 		return;
+	}
+
+	// The front message may already be encrypted while the lock is released in
+	// onSendMessage. Only a later, distinct plain game body is safe to extend.
+	// The queue limit is at least 2, so a shorter queue cannot reach it.
+	if (messageQueue.size() >= 2) {
+		const auto &queuedTail = messageQueue.back();
+		if (queuedTail && queuedTail != outputMessage && queuedTail != messageQueue.front() && canCoalesceWithQueuedTail(*queuedTail, *outputMessage)) {
+			queuedTail->append(outputMessage);
+			return;
+		}
+
+		if (messageQueue.size() >= CONNECTION_MAX_QUEUED_MESSAGES) {
+			const auto queuedMessages = messageQueue.size();
+			const auto address = convertIPToString(getIP());
+			g_logger().warn("[Connection::send] - {} disconnected: outgoing queue reached {} messages.", address, queuedMessages);
+			close(FORCE_CLOSE);
+			return;
+		}
 	}
 
 	bool noPendingWrite = messageQueue.empty();

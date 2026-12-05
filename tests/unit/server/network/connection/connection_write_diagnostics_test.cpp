@@ -169,6 +169,17 @@ protected:
 		return message;
 	}
 
+	OutputMessage_ptr queuePlainBody(size_t length, uint8_t fill) {
+		auto message = OutputMessagePool::getOutputMessage();
+		std::vector<char> bytes(length, static_cast<char>(fill));
+		if (!bytes.empty()) {
+			message->addBytes(bytes.data(), bytes.size());
+		}
+		message->allowQueueCoalesce();
+		connection->send(message);
+		return message;
+	}
+
 	void runQueuedWork() {
 		io.restart();
 		io.run_for(std::chrono::seconds(2));
@@ -496,6 +507,79 @@ TEST_F(ConnectionWriteDiagnosticsTest, UnflaggedMessagesStayOnSeparateQueueSlots
 	ASSERT_EQ(2, connection->messageQueue.size());
 	EXPECT_EQ(3, connection->messageQueue.front()->getLength());
 	EXPECT_EQ(3, connection->messageQueue.back()->getLength());
+	EXPECT_TRUE(socketOpen());
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, CoalesceStopsAtFrameableBodyLimit) {
+	const auto maxBody = static_cast<size_t>(MAX_PROTOCOL_BODY_LENGTH);
+	queueGameBody(0x01);
+	queuePlainBody(maxBody - 1, 0x22);
+	queuePlainBody(1, 0x33);
+
+	ASSERT_EQ(2, connection->messageQueue.size());
+	EXPECT_EQ(1, connection->messageQueue.front()->getLength());
+	const auto tail = connection->messageQueue.back();
+	ASSERT_EQ(maxBody, tail->getLength());
+	EXPECT_EQ(0x22, tail->getBuffer()[NetworkMessage::INITIAL_BUFFER_POSITION]);
+	EXPECT_EQ(0x33, tail->getBuffer()[NetworkMessage::INITIAL_BUFFER_POSITION + maxBody - 1]);
+
+	queuePlainBody(1, 0x44);
+
+	ASSERT_EQ(3, connection->messageQueue.size());
+	auto queued = connection->messageQueue.begin();
+	EXPECT_EQ(1, (*queued)->getLength());
+	++queued;
+	EXPECT_EQ(maxBody, (*queued)->getLength());
+	++queued;
+	ASSERT_EQ(1, (*queued)->getLength());
+	EXPECT_EQ(0x44, (*queued)->getBuffer()[NetworkMessage::INITIAL_BUFFER_POSITION]);
+	EXPECT_TRUE(socketOpen());
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, FullQueueCoalescesAFittingBodyInsteadOfDisconnecting) {
+	const auto queuedLimit = static_cast<size_t>(CONNECTION_MAX_QUEUED_MESSAGES);
+	for (size_t sent = 0; sent + 1 < queuedLimit; ++sent) {
+		queuePublicSend();
+	}
+
+	auto tail = OutputMessagePool::getOutputMessage();
+	for (uint8_t value = 0; value < 10; ++value) {
+		tail->addByte(0x40 + value);
+	}
+	tail->allowQueueCoalesce();
+	connection->send(tail);
+
+	ASSERT_EQ(queuedLimit, connection->messageQueue.size());
+	EXPECT_TRUE(socketOpen());
+
+	queueGameBody(0x7F);
+	EXPECT_EQ(queuedLimit, connection->messageQueue.size());
+	EXPECT_EQ(11, connection->messageQueue.back()->getLength());
+	EXPECT_EQ(0x7F, connection->messageQueue.back()->getBuffer()[NetworkMessage::INITIAL_BUFFER_POSITION + 10]);
+	EXPECT_TRUE(socketOpen());
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, RepeatedGameBodyIsNotAppendedOntoItself) {
+	queueGameBody(0x01);
+	auto repeated = OutputMessagePool::getOutputMessage();
+	repeated->addByte(0x02);
+	repeated->allowQueueCoalesce();
+	connection->send(repeated);
+	connection->send(repeated);
+
+	ASSERT_EQ(3, connection->messageQueue.size());
+	EXPECT_EQ(1, connection->messageQueue.front()->getLength());
+	EXPECT_EQ(1, connection->messageQueue.back()->getLength());
+	EXPECT_EQ(0x02, connection->messageQueue.back()->getBuffer()[NetworkMessage::INITIAL_BUFFER_POSITION]);
+	EXPECT_TRUE(socketOpen());
+}
+
+TEST_F(ConnectionWriteDiagnosticsTest, NullOutputMessageDoesNotCrashOrQueue) {
+	queueGameBody(0x01);
+	queueGameBody(0x02);
+	connection->send(nullptr);
+
+	EXPECT_EQ(2, connection->messageQueue.size());
 	EXPECT_TRUE(socketOpen());
 }
 

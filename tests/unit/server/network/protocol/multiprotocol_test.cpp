@@ -19,6 +19,7 @@
 	#include <array>
 	#include <cstddef>
 	#include <cstring>
+	#include <vector>
 #endif
 
 namespace {
@@ -33,6 +34,52 @@ namespace {
 
 		void onRecvFirstMessage(NetworkMessage &) override { }
 	};
+
+	class KeyedTransportProtocol final : public Protocol {
+	public:
+		KeyedTransportProtocol(const std::array<uint32_t, 4> &xteaKey, ChecksumMethods_t checksum) :
+			Protocol(nullptr) {
+			setXTEAKey(xteaKey.data());
+			setChecksumMethod(checksum);
+			enableXTEAEncryption();
+		}
+
+		void onRecvFirstMessage(NetworkMessage &) override { }
+	};
+
+	void expectEncryptedBodyRoundTrip(const TransportCodec &codec, ChecksumMethods_t checksum, size_t bodyLength) {
+		constexpr std::array<uint32_t, 4> xteaKey {
+			0x10203040,
+			0x11223344,
+			0x55667788,
+			0x90ABCDEF,
+		};
+		KeyedTransportProtocol sender(xteaKey, checksum);
+		KeyedTransportProtocol receiver(xteaKey, checksum);
+
+		std::vector<uint8_t> body(bodyLength);
+		for (size_t index = 0; index < body.size(); ++index) {
+			body[index] = static_cast<uint8_t>((index * 17) + 3);
+		}
+
+		OutputMessage outgoing;
+		outgoing.addBytes(reinterpret_cast<const char*>(body.data()), body.size());
+		ASSERT_EQ(body.size(), outgoing.getLength());
+
+		codec.encodeOutbound(sender, outgoing);
+		const auto framedLength = outgoing.getLength();
+		ASSERT_GT(framedLength, static_cast<NetworkMessage::MsgSize_t>(HEADER_LENGTH + CHECKSUM_LENGTH));
+		EXPECT_EQ(0, (framedLength - HEADER_LENGTH - CHECKSUM_LENGTH) % XTEA_MULTIPLE);
+		ASSERT_LE(framedLength, NETWORKMESSAGE_MAXSIZE);
+
+		NetworkMessage incoming;
+		std::memcpy(incoming.getBuffer(), outgoing.getOutputBuffer(), framedLength);
+		incoming.setLength(framedLength);
+		incoming.setBufferPosition(HEADER_LENGTH);
+		ASSERT_TRUE(codec.prepareInbound(receiver, incoming));
+		ASSERT_EQ(body.size(), incoming.getUnreadBytes());
+		EXPECT_EQ(0, std::memcmp(incoming.getBuffer() + incoming.getBufferPosition(), body.data(), body.size()));
+	}
 
 	[[nodiscard]] uint16_t readU16(const std::byte* buffer) {
 		return static_cast<uint16_t>(std::to_integer<uint8_t>(buffer[0])) | static_cast<uint16_t>(std::to_integer<uint8_t>(buffer[1]) << 8);
@@ -211,6 +258,17 @@ TEST(ConnectionTransportTest, CurrentEncryptedPayloadExcludesPaddingHeader) {
 	EXPECT_EQ(0x01, incoming.getByte());
 	EXPECT_EQ(0, incoming.getUnreadBytes());
 	EXPECT_FALSE(incoming.canRead(1));
+}
+
+TEST(ConnectionTransportTest, MaximumPlainBodySurvivesModernAndLegacyFraming) {
+	// Lengths cover the largest safe body and the residue that needs 7 padding bytes.
+	expectEncryptedBodyRoundTrip(TransportCodecs::currentModern(), CHECKSUM_METHOD_ADLER32, MAX_PROTOCOL_BODY_LENGTH);
+	expectEncryptedBodyRoundTrip(TransportCodecs::currentModern(), CHECKSUM_METHOD_ADLER32, MAX_PROTOCOL_BODY_LENGTH - (MAX_PROTOCOL_BODY_LENGTH % XTEA_MULTIPLE));
+	expectEncryptedBodyRoundTrip(TransportCodecs::legacyClassic(), CHECKSUM_METHOD_ADLER32, MAX_PROTOCOL_BODY_LENGTH);
+	// Legacy framing prepends a uint16 before the end padding, so 7 padding bytes are required when body % 8 == 7.
+	const auto legacyRemainder = static_cast<size_t>(MAX_PROTOCOL_BODY_LENGTH % XTEA_MULTIPLE);
+	const auto legacyWorstPadding = static_cast<size_t>(MAX_PROTOCOL_BODY_LENGTH) - ((legacyRemainder + 1) % XTEA_MULTIPLE);
+	expectEncryptedBodyRoundTrip(TransportCodecs::legacyClassic(), CHECKSUM_METHOD_ADLER32, legacyWorstPadding);
 }
 
 TEST(ConnectionTransportTest, LegacyLoginChallengeIncludesInnerMessageSize) {

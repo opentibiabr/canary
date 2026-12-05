@@ -17,7 +17,13 @@ static constexpr int32_t HEADER_LENGTH = 2;
 static constexpr int32_t CHECKSUM_LENGTH = 4;
 static constexpr int32_t XTEA_MULTIPLE = 8;
 static constexpr int32_t MAX_BODY_LENGTH = NETWORKMESSAGE_MAXSIZE - HEADER_LENGTH - CHECKSUM_LENGTH - XTEA_MULTIPLE;
-static constexpr int32_t MAX_PROTOCOL_BODY_LENGTH = MAX_BODY_LENGTH - 10;
+// Largest plain body that can still accept a worst-case XTEA trailer.
+// The body is staged after NetworkMessage::INITIAL_BUFFER_POSITION (8) bytes,
+// and NetworkMessage::canAdd rejects position + extra >= MAX_BODY_LENGTH.
+// Reserve that 8-byte prefix plus one full XTEA block so 7 padding bytes fit
+// under the strict bound. networkmessage.hpp static_asserts the formula.
+static constexpr int32_t MAX_PROTOCOL_BODY_LENGTH = MAX_BODY_LENGTH - 8 - XTEA_MULTIPLE;
+static_assert(MAX_PROTOCOL_BODY_LENGTH > 0);
 
 // Enums
 enum ConnectionState_t : uint8_t {

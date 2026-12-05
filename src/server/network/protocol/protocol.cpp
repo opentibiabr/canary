@@ -127,7 +127,14 @@ void Protocol::XTEA_transform(uint8_t* buffer, size_t messageLength, bool encryp
 		}
 	}
 
-	while (readPos < messageLength) {
+	// A short final block would read past the message and, near the end of the
+	// allocation, past the buffer. Callers pad to a multiple of 8 before encrypting.
+	if ((messageLength % 8) != 0) {
+		g_logger().error("[{}] refusing to transform {} bytes that are not a multiple of 8", __FUNCTION__, messageLength);
+		return;
+	}
+
+	while (readPos + 8 <= messageLength) {
 		std::array<uint8_t, 8> tempBuffer;
 		if (std::memcpy(tempBuffer.data(), buffer + readPos, tempBuffer.size()) == nullptr) {
 			g_logger().error("[{}] memcpy failed while preparing XTEA block", __FUNCTION__);
@@ -259,21 +266,23 @@ bool Protocol::compression(OutputMessage &outputMessage) const {
 	compress->stream->avail_out = NETWORKMESSAGE_MAXSIZE;
 
 	const int32_t ret = deflate(compress->stream.get(), Z_FINISH);
-	if (ret != Z_OK && ret != Z_STREAM_END) {
-		return false;
-	}
-
-	const auto totalSize = compress->stream->total_out;
+	const auto totalSize = static_cast<size_t>(compress->stream->total_out);
+	// The stream is thread-local and reused. Reset it on every attempt so a
+	// buffer that could not finish does not poison the next packet.
 	deflateReset(compress->stream.get());
 
-	if (totalSize == 0) {
+	// Z_OK means the output buffer filled before the stream finished. Keep the
+	// original body instead of framing a truncated, or empty, compressed packet.
+	if (ret != Z_STREAM_END || totalSize == 0 || totalSize > static_cast<size_t>(MAX_PROTOCOL_BODY_LENGTH)) {
+		return false;
+	}
+	if (totalSize + static_cast<size_t>(NetworkMessage::INITIAL_BUFFER_POSITION) >= static_cast<size_t>(MAX_BODY_LENGTH)) {
 		return false;
 	}
 
 	outputMessage.reset();
 	outputMessage.addBytes(compress->buffer.data(), totalSize);
-
-	return true;
+	return outputMessage.getLength() == totalSize;
 }
 
 Protocol::ZStream::ZStream() noexcept {

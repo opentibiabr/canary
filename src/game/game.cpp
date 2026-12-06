@@ -9499,8 +9499,17 @@ void Game::shutdown() {
 	g_webhook().sendMessage(":red_circle: Server is shutting down...");
 
 	g_logger().info("Shutting down...");
+	// Spawn destructors cancel their pending check through g_dispatcher(), so every
+	// spawn list must be released here, while the dispatcher is alive. A list left
+	// to ~Map is destroyed during static teardown, after the Dispatcher singleton.
 	map.spawnsMonster.clear();
 	map.spawnsNpc.clear();
+	for (auto &spawnsMonster : map.spawnsMonsterCustomMaps) {
+		spawnsMonster.clear();
+	}
+	for (auto &spawnsNpc : map.spawnsNpcCustomMaps) {
+		spawnsNpc.clear();
+	}
 	raids.clear();
 
 	if (serviceManager) {

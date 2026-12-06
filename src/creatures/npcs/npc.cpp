@@ -436,8 +436,6 @@ Npc::Npc(const std::shared_ptr<NpcType> &npcType) :
 			g_logger().warn("Unknown event name: {}", scriptName);
 		}
 	}
-
-	npcType->registerGlobalPrices();
 }
 
 std::shared_ptr<Npc> Npc::getNpc() {
@@ -456,6 +454,10 @@ void Npc::setID() {
 
 void Npc::addList() {
 	g_game().addNpc(static_self_cast<Npc>());
+	// Game::internalPlaceCreature calls this only after the NPC is on the map, on
+	// every placement path (the startup spawn skips onPlacedCreature), so a failed
+	// placement never sets global prices.
+	npcType->onPlacedInWorld();
 }
 
 const std::string &Npc::getName() const {
@@ -508,7 +510,11 @@ uint16_t Npc::getCurrency() const {
 }
 
 void Npc::setCurrency(uint16_t currency) {
-	npcType->info.currencyId = currency;
+	npcType->setCurrency(currency);
+}
+
+void Npc::registerGlobalPrices() const {
+	npcType->registerGlobalPrices();
 }
 
 const std::vector<ShopBlock> &Npc::getShopItemVector(uint32_t playerGUID) const {

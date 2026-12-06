@@ -203,6 +203,9 @@ bool GameReload::reloadScripts() {
 
 bool GameReload::reloadItems() {
 	const bool result = Item::items.reload();
+	// Items::reload recreates every ItemType with zero prices: the NPCs in the world
+	// set them again, as they did when they were placed.
+	g_game().registerNpcGlobalPrices();
 	g_game().map.invalidateNavigationEpoch();
 	logReloadStatus("Items", result);
 	return result;

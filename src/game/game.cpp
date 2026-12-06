@@ -767,6 +767,12 @@ Game &Game::getInstance() {
 	return inject<Game>();
 }
 
+void Game::registerNpcGlobalPrices() const {
+	for (const auto &npc : npcs) {
+		npc->registerGlobalPrices();
+	}
+}
+
 void Game::resetMonsters() const {
 	for (const auto &monster : getMonsters()) {
 		monster->clearTargetList();

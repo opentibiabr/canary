@@ -74,15 +74,23 @@ bool NpcType::loadCallback(LuaScriptInterface* scriptInterface) {
 	return true;
 }
 
-void NpcType::registerGlobalPrices() {
-	if (globalPricesRegistered) {
+void NpcType::onPlacedInWorld() {
+	if (placedInWorld) {
 		return;
 	}
-	globalPricesRegistered = true;
+	placedInWorld = true;
+	registerGlobalPrices();
+}
 
+void NpcType::setCurrency(uint16_t currencyId) {
+	info.currencyId = currencyId;
+	registerGlobalPrices();
+}
+
+void NpcType::registerGlobalPrices() const {
 	// Gold shops only: a shop that takes another currency (tokens) would set
 	// gold prices from token amounts.
-	if (info.currencyId != ITEM_GOLD_COIN) {
+	if (!placedInWorld || info.currencyId != ITEM_GOLD_COIN) {
 		return;
 	}
 
@@ -103,9 +111,8 @@ void NpcType::registerGlobalPrices() {
 void NpcType::loadShop(const std::shared_ptr<NpcType> &npcType, ShopBlock shopBlock) {
 	const ItemType &iType = Item::items.getItemType(shopBlock.itemId);
 
-	// Global prices are registered when an NPC of this type is placed in the
-	// world (registerGlobalPrices), not here: a type that is loaded but never
-	// spawned (test NPCs, inactive events) must not set the price of an item.
+	// Global prices are registered once an NPC of this type is in the world
+	// (registerGlobalPrices, at the end), not for a type that is only loaded.
 
 	// Check if the item already exists in the shop vector and ignore it
 	if (std::ranges::any_of(npcType->info.shopItemVector, [&shopBlock](const auto &shopIterator) {
@@ -123,6 +130,8 @@ void NpcType::loadShop(const std::shared_ptr<NpcType> &npcType, ShopBlock shopBl
 		}
 	}
 	npcType->info.shopItemVector.emplace_back(shopBlock);
+	// A block added to a type already in the world (script reload) is priced now.
+	npcType->registerGlobalPrices();
 }
 
 bool Npcs::load(bool loadLibs /* = true*/, bool loadNpcs /* = true*/, bool reloading /* = false*/) const {

@@ -603,7 +603,7 @@ int NpcTypeFunctions::luaNpcTypeCurrency(lua_State* L) {
 	if (lua_gettop(L) == 1) {
 		lua_pushnumber(L, npcType->info.currencyId);
 	} else {
-		npcType->info.currencyId = Lua::getNumber<uint16_t>(L, 2);
+		npcType->setCurrency(Lua::getNumber<uint16_t>(L, 2));
 		Lua::pushBoolean(L, true);
 	}
 	return 1;

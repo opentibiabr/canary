@@ -17,6 +17,7 @@
 #include "creatures/npcs/spawns/spawn_npc.hpp"
 #include "game/game.hpp"
 #include "lib/logging/in_memory_logger.hpp"
+#include "lib/thread/thread_pool.hpp"
 #include "lua/test_lua_environment.hpp"
 
 // Spawn destructors cancel their pending check event through g_dispatcher().
@@ -42,6 +43,10 @@ namespace {
 		}
 
 		void TearDown() override {
+			// Game::shutdown created a Webhook, whose constructor posts a task that
+			// uses it. The container may destroy the Webhook before the ThreadPool,
+			// so let that task finish first.
+			g_threadPool().wait_for_tasks();
 			DI::setTestContainer(previousTestContainer);
 			injector.reset();
 		}

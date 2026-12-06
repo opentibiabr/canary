@@ -12,6 +12,7 @@
 #include "config/configmanager.hpp"
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/interactions/chat.hpp"
+#include "game/functions/game_reload.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "game/scheduling/monster_compute_service.hpp"
@@ -121,9 +122,9 @@ void Signals::sighupHandler() {
 	g_game().raids.startup();
 	g_logger().info("Reloaded raids");
 
-	Item::items.reload();
-	g_game().map.invalidateNavigationEpoch();
-	g_logger().info("Reloaded items");
+	// The same path as /reload items: it also registers the NPC prices again,
+	// which Items::reload resets to zero.
+	GameReload::init(Reload_t::RELOAD_TYPE_ITEMS);
 
 	g_game().mounts->reload();
 	g_logger().info("Reloaded mounts");

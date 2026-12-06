@@ -768,6 +768,10 @@ Game &Game::getInstance() {
 }
 
 void Game::registerNpcGlobalPrices() const {
+	// The loaded types first: a type whose last NPC left the world keeps its
+	// prices. Then the NPCs in the world, whose type may be an older copy that a
+	// /reload npcs replaced in the registry.
+	g_npcs().registerGlobalPrices();
 	for (const auto &npc : npcs) {
 		npc->registerGlobalPrices();
 	}

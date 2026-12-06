@@ -166,6 +166,12 @@ Npcs &Npcs::getInstance() {
 	return inject<Npcs>();
 }
 
+void Npcs::registerGlobalPrices() const {
+	for (const auto &[name, npcType] : npcs) {
+		npcType->registerGlobalPrices();
+	}
+}
+
 std::shared_ptr<NpcType> Npcs::getNpcType(const std::string &name, bool create /* = false*/) {
 	const std::string key = asLowerCaseString(name);
 	auto it = npcs.find(key);

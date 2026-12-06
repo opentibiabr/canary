@@ -212,6 +212,30 @@ TEST_F(NpcGlobalPricesTest, ReloadingItemsGetsThePricesBackFromTheNpcsInTheWorld
 	EXPECT_EQ(40u, itemType(kFirstItemId).sellPrice);
 }
 
+TEST_F(NpcGlobalPricesTest, ReloadingItemsKeepsThePricesOfAPlacedTypeWithNoNpcLeft) {
+	// A type from the registry, as the datapack loads them, whose last NPC has
+	// left the world: it keeps what it registered, and a reload of items must
+	// not take that away.
+	const auto npcType = g_npcs().getNpcType("NpcGlobalPricesGone", true);
+	npcType->name = "NpcGlobalPricesGone";
+	npcType->nameDescription = "NpcGlobalPricesGone";
+	npcType->info.currencyId = ITEM_GOLD_COIN;
+	npcType->loadShop(npcType, shopBlock(kFirstItemId, 100, 40));
+	const auto npc = placedNpc(npcType);
+	g_game().removeCreature(npc, false);
+	std::erase(placed, npc);
+	EXPECT_EQ(100u, itemType(kFirstItemId).buyPrice);
+
+	auto &items = Item::items.getItems();
+	items[kFirstItemId] = ItemType {};
+	items[kFirstItemId].id = kFirstItemId;
+	g_game().registerNpcGlobalPrices();
+
+	EXPECT_EQ(100u, itemType(kFirstItemId).buyPrice);
+	EXPECT_EQ(100u, itemType(kFirstItemId).lowestBuyPrice);
+	EXPECT_EQ(40u, itemType(kFirstItemId).sellPrice);
+}
+
 // The limits, written down: registration never undoes a price.
 TEST_F(NpcGlobalPricesTest, ACheaperBlockAddedLaterDoesNotLowerTheHighestPrice) {
 	const auto npcType = shopType("NpcGlobalPricesCheaperLater", ITEM_GOLD_COIN, { shopBlock(kFirstItemId, 100, 40) });

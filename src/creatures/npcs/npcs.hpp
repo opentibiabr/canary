@@ -119,6 +119,10 @@ public:
 
 	std::shared_ptr<NpcType> getNpcType(const std::string &name, bool create = false);
 
+	// Registers again the prices of every loaded type that has been in the world
+	// (NpcType::registerGlobalPrices), including types with no NPC left in it.
+	void registerGlobalPrices() const;
+
 	// Reset npcs informations on reload
 	bool load(bool loadLibs = true, bool loadNpcs = true, bool reloading = false) const;
 	bool reload();

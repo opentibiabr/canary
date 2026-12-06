@@ -122,8 +122,7 @@ void Signals::sighupHandler() {
 	g_game().raids.startup();
 	g_logger().info("Reloaded raids");
 
-	// The same path as /reload items: it also registers the NPC prices again,
-	// which Items::reload resets to zero.
+	// The same path as /reload items, which also registers the NPC prices again.
 	GameReload::init(Reload_t::RELOAD_TYPE_ITEMS);
 
 	g_game().mounts->reload();

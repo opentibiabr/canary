@@ -234,6 +234,11 @@ TEST_F(NpcGlobalPricesTest, ReloadingItemsKeepsThePricesOfAPlacedTypeWithNoNpcLe
 	EXPECT_EQ(100u, itemType(kFirstItemId).buyPrice);
 	EXPECT_EQ(100u, itemType(kFirstItemId).lowestBuyPrice);
 	EXPECT_EQ(40u, itemType(kFirstItemId).sellPrice);
+
+	// The registry lives for the whole suite: leave nothing that a later
+	// registerNpcGlobalPrices() would pick up.
+	npcType->info.shopItemVector.clear();
+	npcType->placedInWorld = false;
 }
 
 // The limits, written down: registration never undoes a price.

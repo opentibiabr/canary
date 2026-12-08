@@ -253,7 +253,7 @@ jobs:
           key: ${{ steps.global-map.outputs.key }}
 
       - name: Import Database Schema
-        if: matrix.buildtype == 'linux-debug'
+        if: startsWith(matrix.buildtype, 'linux-debug')
         run: |
           sudo apt-get update && sudo apt-get install -y mysql-client
           mysql -h 127.0.0.1 -u root -proot canary_test < schema.sql
@@ -261,7 +261,7 @@ jobs:
           mysql -h 127.0.0.1 -u root -proot canary_test < docker/data/02-test_account_players.sql
 
       - name: Run Tests
-        if: matrix.buildtype == 'linux-debug'
+        if: startsWith(matrix.buildtype, 'linux-debug')
         env:
           TEST_DB_USER: root
           TEST_DB_PASSWORD: root
@@ -291,7 +291,7 @@ jobs:
             2>&1 | tee build/${{ matrix.buildtype }}/test-logs/ctest-linux-debug.log
 
       - name: Summarize test failure
-        if: matrix.buildtype == 'linux-debug' && failure()
+        if: startsWith(matrix.buildtype, 'linux-debug') && failure()
         shell: bash
         run: |
           python3 - <<'PY'
@@ -332,10 +332,10 @@ jobs:
           PY
 
       - name: Upload test logs
-        if: matrix.buildtype == 'linux-debug' && always()
+        if: startsWith(matrix.buildtype, 'linux-debug') && always()
         uses: actions/upload-artifact@v7
         with:
-          name: linux-debug-test-logs
+          name: ${{ matrix.buildtype }}-test-logs
           path: |
             build/${{ matrix.buildtype }}/test-logs/
             build/${{ matrix.buildtype }}/Testing/Temporary/LastTest.log

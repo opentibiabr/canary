@@ -232,6 +232,15 @@
       }
     },
     {
+      "name": "linux-debug-modules",
+      "inherits": "linux-debug",
+      "displayName": "Linux - Debug + Native Modules",
+      "description": "Linux Debug Build with tests and the native modules under modules/",
+      "cacheVariables": {
+        "FEATURE_MODULES": "ON"
+      }
+    },
+    {
       "name": "windows-release-link-audit",
       "inherits": "windows-release",
       "displayName": "Windows - Release Link Audit",
@@ -299,6 +308,10 @@
     {
       "name": "linux-release-modules",
       "configurePreset": "linux-release-modules"
+    },
+    {
+      "name": "linux-debug-modules",
+      "configurePreset": "linux-debug-modules"
     },
     {
       "name": "windows-release-link-audit",

@@ -143,6 +143,7 @@
     <ClInclude Include="..\src\lib\messaging\message.hpp" />
     <ClInclude Include="..\src\lua\callbacks\creaturecallback.hpp" />
     <ClInclude Include="..\src\lua\callbacks\event_callback.hpp" />
+    <ClInclude Include="..\src\lua\callbacks\event_signatures.hpp" />
     <ClInclude Include="..\src\lua\callbacks\events_callbacks.hpp" />
     <ClInclude Include="..\src\lua\creature\actions.hpp" />
     <ClInclude Include="..\src\lua\creature\creatureevent.hpp" />

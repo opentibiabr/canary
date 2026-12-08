@@ -13,8 +13,11 @@
 #include "lua/scripts/scripts.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
 	#include <filesystem>
 	#include <ranges>
+
+	#include <magic_enum/magic_enum.hpp>
 #endif
 
 ModuleContext::ModuleContext(NativeModules &registry, std::size_t index) :
@@ -34,6 +37,16 @@ void ModuleContext::onLuaInit(LuaCallback callback) {
 
 const std::string &ModuleContext::name() const {
 	return registry.modules[index].name;
+}
+
+void ModuleContext::addSubscriberRelease(void (*release)()) {
+	if (std::ranges::find(registry.subscriberReleases, release) == registry.subscriberReleases.end()) {
+		registry.subscriberReleases.emplace_back(release);
+	}
+}
+
+void ModuleContext::logHotSubscription(EventCallback_t event, std::string_view reason) const {
+	g_logger().warn("[modules] {} subscribes to the hot event {}: {}", name(), magic_enum::enum_name(event), reason);
 }
 
 NativeModules &NativeModules::getInstance() {
@@ -76,6 +89,10 @@ void NativeModules::runShutdown() {
 		module.shutdown.clear();
 		module.luaInit.clear();
 	}
+	for (const auto release : subscriberReleases) {
+		release();
+	}
+	subscriberReleases.clear();
 }
 
 void NativeModules::runLuaInit(lua_State* L) {

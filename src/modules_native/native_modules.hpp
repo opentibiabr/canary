@@ -14,8 +14,12 @@
 	#include <functional>
 	#include <string>
 	#include <string_view>
+	#include <type_traits>
+	#include <utility>
 	#include <vector>
 #endif
+
+#include "lua/callbacks/event_signatures.hpp"
 
 struct lua_State;
 class NativeModules;
@@ -49,11 +53,38 @@ public:
 	/// Runs once with the global Lua state, before the first script is loaded. The state is never closed by /reload.
 	void onLuaInit(LuaCallback callback);
 
+	/**
+	 * Subscribes to an event declared in event_signatures.hpp. The subscriber must be callable
+	 * as EventSignature<E>::Fn; it runs after the Lua callbacks of the event, on the thread that
+	 * dispatches it. Cold and Warm events only: a Hot event needs subscribeHot().
+	 */
+	template <EventCallback_t E, typename F>
+	void subscribe(F &&subscriber) {
+		static_assert(EventSignature<E>::kCost != EventCost::Hot, "a Hot event needs subscribeHot(subscriber, reason)");
+		addSubscriber<E>(std::forward<F>(subscriber));
+	}
+
+	/// Subscribes to any declared event, Hot included; the reason is logged at startup.
+	template <EventCallback_t E, typename F>
+	void subscribeHot(F &&subscriber, std::string_view reason) {
+		logHotSubscription(E, reason);
+		addSubscriber<E>(std::forward<F>(subscriber));
+	}
+
 	[[nodiscard]] const std::string &name() const;
 
 private:
 	friend class NativeModules;
 	ModuleContext(NativeModules &registry, std::size_t index);
+
+	template <EventCallback_t E, typename F>
+	void addSubscriber(F &&subscriber) {
+		static_assert(std::is_constructible_v<typename NativeSubscribers<E>::Function, F>, "subscriber does not match EventSignature<E> (event_signatures.hpp)");
+		NativeSubscribers<E>::list.emplace_back(std::forward<F>(subscriber));
+		addSubscriberRelease(&NativeSubscribers<E>::clear);
+	}
+	void addSubscriberRelease(void (*release)());
+	void logHotSubscription(EventCallback_t event, std::string_view reason) const;
 
 	NativeModules &registry;
 	std::size_t index;
@@ -79,7 +110,7 @@ public:
 	void add(std::string_view name, EntryPoint entryPoint);
 
 	void runStartup();
-	/// Idempotent. Runs the onShutdown callbacks (only if onStartup ran), then releases every callback.
+	/// Idempotent. Runs the onShutdown callbacks (only if onStartup ran), then releases every callback and event subscriber.
 	void runShutdown();
 	void runLuaInit(lua_State* L);
 	/// Loads modules/<name>/data/scripts of every module that has that folder.
@@ -99,6 +130,8 @@ private:
 	};
 
 	std::vector<Module> modules;
+	// NativeSubscribers<E>::clear of every event a module subscribed to, called by runShutdown().
+	std::vector<void (*)()> subscriberReleases;
 	bool started = false;
 	bool stopped = false;
 };

@@ -103,10 +103,7 @@ include(CanaryLib)
 
 # Native modules (modules/<name>/src) are compiled into the core target
 if(FEATURE_MODULES)
-    add_subdirectory(
-        ${CMAKE_SOURCE_DIR}/modules
-        ${CMAKE_BINARY_DIR}/modules
-    )
+    add_subdirectory(${CMAKE_SOURCE_DIR}/modules ${CMAKE_BINARY_DIR}/modules)
 endif()
 
 # Compiler warnings and options

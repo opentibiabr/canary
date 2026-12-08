@@ -28,7 +28,10 @@ foreach(
     set(MODULE_PATH
         ${CMAKE_CURRENT_SOURCE_DIR}/${MODULE_FOLDER}
     )
-    if(NOT IS_DIRECTORY ${MODULE_PATH}/src)
+    if(NOT
+       IS_DIRECTORY
+       ${MODULE_PATH}/src
+    )
         continue()
     endif()
 
@@ -51,7 +54,8 @@ foreach(
     )
 
     file(
-        GLOB_RECURSE MODULE_SOURCES
+        GLOB_RECURSE
+        MODULE_SOURCES
         CONFIGURE_DEPENDS
         ${MODULE_PATH}/src/*.cpp
     )
@@ -63,7 +67,8 @@ foreach(
     # file-local names can never collide with the core's.
     set_source_files_properties(
         ${MODULE_SOURCES}
-        TARGET_DIRECTORY ${CORE_TARGET_NAME}
+        TARGET_DIRECTORY
+        ${CORE_TARGET_NAME}
         PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON
     )
 
@@ -100,7 +105,8 @@ target_sources(
 )
 set_source_files_properties(
     ${CMAKE_CURRENT_BINARY_DIR}/ModulesLoader.cpp
-    TARGET_DIRECTORY ${CORE_TARGET_NAME}
+    TARGET_DIRECTORY
+    ${CORE_TARGET_NAME}
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON
 )
 

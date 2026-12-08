@@ -41,6 +41,10 @@
 #include "creatures/players/vocations/vocation.hpp"
 #include "utils/benchmark.hpp"
 
+#ifdef FEATURE_MODULES
+	#include "modules_native/native_modules.hpp"
+#endif
+
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <string_view>
 #endif
@@ -205,9 +209,15 @@ int CanaryServer::run() {
 #endif
 				rsa.start();
 				initializeDatabase();
+#ifdef FEATURE_MODULES
+				loadNativeModules(g_nativeModules());
+#endif
 				loadModules();
 				setWorldType();
 				loadMaps();
+#ifdef FEATURE_MODULES
+				g_nativeModules().runStartup();
+#endif
 
 				MonsterComputeConfig monsterComputeConfig;
 				monsterComputeConfig.configuredThreads = static_cast<uint32_t>(std::max<int32_t>(0, g_configManager().getNumber(MONSTER_COMPUTE_THREADS)));
@@ -512,6 +522,9 @@ void CanaryServer::loadModules() {
 	if (!g_luaEnvironment().getLuaState()) {
 		g_luaEnvironment().initState();
 	}
+#ifdef FEATURE_MODULES
+	g_nativeModules().runLuaInit(g_luaEnvironment().getLuaState());
+#endif
 
 	logger.info("Loading modules and scripts...");
 	const auto startupLoadTelemetry = g_configManager().getBoolean(LUA_STARTUP_LOAD_TELEMETRY);
@@ -601,6 +614,11 @@ void CanaryServer::loadModules() {
 	timedLoad("npc", [] {
 		return g_npcs().load(false, true);
 	});
+#ifdef FEATURE_MODULES
+	timedLoad("native modules scripts", [] {
+		return g_nativeModules().loadScripts(false);
+	});
+#endif
 
 	// It needs to be loaded after the revscript is read in order to use the scripting interface.
 	timedLoad("json/eventscheduler/events.json", [] {

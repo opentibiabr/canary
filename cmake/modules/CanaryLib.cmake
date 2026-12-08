@@ -17,6 +17,9 @@ add_subdirectory(protobuf)
 add_subdirectory(security)
 add_subdirectory(server)
 add_subdirectory(utils)
+if(FEATURE_MODULES)
+    add_subdirectory(modules_native)
+endif()
 
 # Add more global sources Note: target_sources works on a specific target, we
 # use the primary core name

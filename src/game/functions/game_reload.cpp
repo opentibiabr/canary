@@ -24,6 +24,10 @@
 #include "lua/scripts/scripts.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 
+#ifdef FEATURE_MODULES
+	#include "modules_native/native_modules.hpp"
+#endif
+
 GameReload::GameReload() = default;
 GameReload::~GameReload() = default;
 
@@ -192,6 +196,9 @@ bool GameReload::reloadScripts() {
 	g_scripts().loadScripts(coreFolder + "/scripts/lib", true, false);
 	g_scripts().loadScripts(datapackFolder + "/scripts", false, true);
 	g_scripts().loadScripts(coreFolder + "/scripts", false, true);
+#ifdef FEATURE_MODULES
+	g_nativeModules().loadScripts(true);
+#endif
 
 	// It should come last, after everything else has been cleaned up.
 	reloadMonsters();

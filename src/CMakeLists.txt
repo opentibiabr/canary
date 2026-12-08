@@ -101,6 +101,14 @@ endif()
 # Include CanaryLib which populates sources/settings on CORE_TARGET_NAME
 include(CanaryLib)
 
+# Native modules (modules/<name>/src) are compiled into the core target
+if(FEATURE_MODULES)
+    add_subdirectory(
+        ${CMAKE_SOURCE_DIR}/modules
+        ${CMAKE_BINARY_DIR}/modules
+    )
+endif()
+
 # Compiler warnings and options
 if(UNIX)
     if(CMAKE_BUILD_TYPE

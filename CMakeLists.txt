@@ -166,6 +166,11 @@ option(
     "Enable metrics feature"
     OFF
 )
+option(
+    FEATURE_MODULES
+    "Enable native modules (modules/<name>/src compiled into the server)"
+    OFF
+)
 
 # *****************************************************************************
 # Options Code
@@ -206,6 +211,12 @@ if(FEATURE_METRICS)
     log_option_enabled("metrics")
 else()
     log_option_disabled("metrics")
+endif()
+
+if(FEATURE_MODULES)
+    log_option_enabled("native modules")
+else()
+    log_option_disabled("native modules")
 endif()
 
 # === CCACHE ===

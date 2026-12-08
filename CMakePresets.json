@@ -214,6 +214,24 @@
       }
     },
     {
+      "name": "windows-release-modules",
+      "inherits": "windows-release",
+      "displayName": "Windows - Release + Native Modules",
+      "description": "Windows Release Build with the native modules under modules/",
+      "cacheVariables": {
+        "FEATURE_MODULES": "ON"
+      }
+    },
+    {
+      "name": "linux-release-modules",
+      "inherits": "linux-release",
+      "displayName": "Linux - Release + Native Modules",
+      "description": "Linux Release Build with the native modules under modules/",
+      "cacheVariables": {
+        "FEATURE_MODULES": "ON"
+      }
+    },
+    {
       "name": "windows-release-link-audit",
       "inherits": "windows-release",
       "displayName": "Windows - Release Link Audit",
@@ -273,6 +291,14 @@
     {
       "name": "macos-release-metrics",
       "configurePreset": "macos-release-metrics"
+    },
+    {
+      "name": "windows-release-modules",
+      "configurePreset": "windows-release-modules"
+    },
+    {
+      "name": "linux-release-modules",
+      "configurePreset": "linux-release-modules"
     },
     {
       "name": "windows-release-link-audit",

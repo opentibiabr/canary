@@ -11,5 +11,6 @@ points.
 - [Lua API documentation generator](lua-api-docgen.md)
 - [Lua shared userdata ownership](lua-shared-userdata.md)
 - [Multiprotocol runtime profiles](multiprotocol.md)
+- [Native modules](native-modules/system-contract.md)
 - [Performance and lifetime roadmap](performance-lifetime/README.md)
 - [Parallel monster AI and dispatcher fairness roadmap](performance-lifetime/parallel-monster-ai-roadmap.md)

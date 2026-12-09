@@ -201,12 +201,13 @@ bool GameReload::reloadScripts() {
 	reloadMonsters();
 	reloadNpcs();
 	reloadItems();
+	bool result = true;
 #ifdef FEATURE_EXTENSIONS
 	// After the registries above are rebuilt, as at startup, so what an extension script registers is kept.
-	g_extensions().loadScripts(true);
+	result = g_extensions().loadScripts(true);
 #endif
-	logReloadStatus("Scripts", true);
-	return true;
+	logReloadStatus("Scripts", result);
+	return result;
 }
 
 bool GameReload::reloadItems() {

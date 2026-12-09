@@ -37,6 +37,15 @@ foreach(
        IS_DIRECTORY
        ${EXTENSION_PATH}/src
     )
+        # Watch the folder, so a src/ created later re-runs CMake by itself.
+        if(IS_DIRECTORY ${EXTENSION_PATH})
+            file(
+                GLOB EXTENSION_ENTRIES
+                LIST_DIRECTORIES true
+                CONFIGURE_DEPENDS
+                ${EXTENSION_PATH}/*
+            )
+        endif()
         continue()
     endif()
 

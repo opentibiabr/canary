@@ -73,7 +73,13 @@ void Extensions::runStartup() {
 	started = true;
 	// A throwing callback stops the startup: the extensions after it are not started (and get no onShutdown), and
 	// the exception, renamed with the extension, goes to the caller, which fails the server start.
+	// A callback may start the shutdown (Game::setGameState): runShutdown() then defers the release of the
+	// callback lists to the end of this loop, and the loop stops.
+	LifecycleGuard guard(*this);
 	for (auto &extension : extensions) {
+		if (stopped) {
+			break;
+		}
 		extension.started = true;
 		for (const auto &callback : extension.startup) {
 			try {
@@ -83,7 +89,30 @@ void Extensions::runStartup() {
 			} catch (...) {
 				throw std::runtime_error(fmt::format("{}: onStartup threw an unknown exception", extension.name));
 			}
+			if (stopped) {
+				break;
+			}
 		}
+	}
+}
+
+Extensions::LifecycleGuard::LifecycleGuard(Extensions &registry) :
+	registry(registry) {
+	++registry.lifecycleDepth;
+}
+
+Extensions::LifecycleGuard::~LifecycleGuard() {
+	if (--registry.lifecycleDepth == 0 && registry.releasePending) {
+		registry.releasePending = false;
+		registry.releaseCallbacks();
+	}
+}
+
+void Extensions::releaseCallbacks() {
+	for (auto &extension : extensions) {
+		extension.startup.clear();
+		extension.shutdown.clear();
+		extension.luaInit.clear();
 	}
 }
 
@@ -110,10 +139,11 @@ void Extensions::runShutdown() {
 			}
 		}
 	}
-	for (auto &extension : extensions) {
-		extension.startup.clear();
-		extension.shutdown.clear();
-		extension.luaInit.clear();
+	// Called from inside an onStartup / onLuaInit callback: the running callback must not be destroyed.
+	if (lifecycleDepth > 0) {
+		releasePending = true;
+	} else {
+		releaseCallbacks();
 	}
 	for (const auto release : subscriberReleases) {
 		release();
@@ -122,8 +152,12 @@ void Extensions::runShutdown() {
 }
 
 void Extensions::runLuaInit(lua_State* L) {
+	LifecycleGuard guard(*this);
 	for (const auto &extension : extensions) {
 		for (const auto &callback : extension.luaInit) {
+			if (stopped) {
+				return;
+			}
 			callback(L);
 		}
 	}
@@ -136,15 +170,32 @@ bool Extensions::loadScripts(bool reload) {
 		if (!std::filesystem::is_directory(std::filesystem::current_path() / folder)) {
 			continue;
 		}
-		// Like the core: data/scripts/lib first as libraries, then the rest (which skips lib/ and events/).
+		// data/scripts/lib first, recursively, as libraries; then every other subfolder. The subfolders are
+		// loaded one by one so no file under lib/ (nested folders included) runs a second time. Scripts sit in
+		// subfolders (talkactions/, actions/, ...); a file directly in data/scripts is not loaded.
 		const auto libFolder = folder + "/lib";
 		if (std::filesystem::is_directory(std::filesystem::current_path() / libFolder) && !g_scripts().loadScripts(libFolder, true, false)) {
 			g_logger().error("[extensions] {}: failed to load scripts from {}", extension.name, libFolder);
 			result = false;
 		}
-		if (!g_scripts().loadScripts(folder, false, reload)) {
-			g_logger().error("[extensions] {}: failed to load scripts from {}", extension.name, folder);
-			result = false;
+		std::vector<std::string> subfolders;
+		for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::current_path() / folder)) {
+			const auto entryName = entry.path().filename().string();
+			if (entry.is_directory()) {
+				if (entryName != "lib") {
+					subfolders.emplace_back(entryName);
+				}
+			} else if (entry.path().extension() == ".lua") {
+				g_logger().warn("[extensions] {}: {}/{} is not loaded: put scripts in a subfolder", extension.name, folder, entryName);
+			}
+		}
+		std::ranges::sort(subfolders);
+		for (const auto &subfolder : subfolders) {
+			const auto path = folder + "/" + subfolder;
+			if (!g_scripts().loadScripts(path, false, reload)) {
+				g_logger().error("[extensions] {}: failed to load scripts from {}", extension.name, path);
+				result = false;
+			}
 		}
 	}
 	return result;

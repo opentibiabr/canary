@@ -137,6 +137,18 @@ private:
 	std::vector<void (*)()> subscriberReleases;
 	bool started = false;
 	bool stopped = false;
+
+	// runStartup() / runLuaInit() in progress: runShutdown() then defers releaseCallbacks() to the guard.
+	struct LifecycleGuard {
+		explicit LifecycleGuard(Extensions &registry);
+		~LifecycleGuard();
+		LifecycleGuard(const LifecycleGuard &) = delete;
+		LifecycleGuard &operator=(const LifecycleGuard &) = delete;
+		Extensions &registry;
+	};
+	void releaseCallbacks();
+	uint32_t lifecycleDepth = 0;
+	bool releasePending = false;
 };
 
 constexpr auto g_extensions = Extensions::getInstance;

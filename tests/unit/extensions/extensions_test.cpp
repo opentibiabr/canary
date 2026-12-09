@@ -98,6 +98,29 @@ TEST_F(ExtensionsTest, ThrowingStartupStopsLaterExtensionsAndSkipsTheirShutdown)
 	EXPECT_EQ(trace, (std::vector<std::string> { "start:a", "start:t", "stop:t", "stop:a" }));
 }
 
+TEST_F(ExtensionsTest, ShutdownFromInsideStartupKeepsTheRunningCallback) {
+	static Extensions* registry = nullptr;
+	Extensions extensions;
+	registry = &extensions;
+	extensions.add("a", &addExtensionA);
+	extensions.add("s", [](ExtensionContext &context) {
+		// The captured string lives in the std::function: it must still be valid after runShutdown().
+		context.onStartup([label = std::string("after:s")] {
+			trace.emplace_back("start:s");
+			registry->runShutdown();
+			trace.emplace_back(label);
+		});
+		context.onShutdown([] { trace.emplace_back("stop:s"); });
+	});
+	extensions.add("b", &addExtensionB);
+
+	extensions.runStartup();
+	extensions.runShutdown();
+
+	EXPECT_EQ(trace, (std::vector<std::string> { "start:a", "start:s", "stop:s", "stop:a", "after:s" }));
+	registry = nullptr;
+}
+
 TEST_F(ExtensionsTest, ShutdownWithoutStartupOnlyReleasesCallbacks) {
 	Extensions extensions;
 	extensions.add("a", &addExtensionA);

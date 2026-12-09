@@ -274,6 +274,11 @@ int CanaryServer::run() {
 					loaderCV.notify_all();
 				}
 			} catch (FailedToInitializeCanary &err) {
+#ifdef FEATURE_EXTENSIONS
+				// Still on the dispatcher thread: run the onShutdown callbacks here, before the main thread
+				// starts tearing the server down (runShutdown() is idempotent).
+				g_extensions().runShutdown();
+#endif
 				{
 					std::scoped_lock lock(loaderMutex);
 					loaderStatus = LoaderStatus::FAILED;

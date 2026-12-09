@@ -12,7 +12,7 @@ extensions/
   ext-example/
     src/*.cpp              compiled into the server (required)
     data/scripts/lib/*.lua libraries, loaded before the extension's other scripts (optional)
-    data/scripts/**.lua    revscripts loaded after the datapack scripts (optional)
+    data/scripts/<kind>/**.lua  revscripts in subfolders (talkactions/, actions/, ...), loaded after the datapack scripts (optional)
     extension.cmake           extra build settings for this extension (optional)
     README.md
 ```

@@ -75,7 +75,7 @@ list extension sources.
 |---|---|---|
 | entry point `AddExtension_<name>` | startup, before the datapack is loaded; register callbacks only; an exception fails the server start | dispatcher |
 | `onLuaInit(lua_State *)` | once, with the global Lua state, before the first core or datapack script is loaded; an exception fails the server start | dispatcher |
-| `onStartup()` | after the map is loaded, once; an exception stops the startup (the later extensions are not started) and fails the server start with the extension's name | dispatcher |
+| `onStartup()` | after the map is loaded, once; an exception stops the startup (the later extensions are not started) and fails the server start with the extension's name, and the `onShutdown` callbacks of the started extensions run on the dispatcher before the server stops; a callback that starts the shutdown also stops the startup, and the running callback is released only after it returns | dispatcher |
 | `onShutdown()` | first step of `GAME_STATE_SHUTDOWN`, before players are kicked and saved, in reverse extension order, once, and only for extensions whose `onStartup` was called (also if it threw); an exception is logged and the next callback runs, so the saves always happen | dispatcher |
 
 `Game::dieSafely()` calls `shutdown()` directly and skips `onShutdown`. That is
@@ -112,9 +112,13 @@ Lua callbacks only.
 datapack scripts, monsters and NPCs, and again by
 `GameReload::reloadScripts()` (which `/reload scripts`, `/reload all` and the
 vocation reload go through) after it has rebuilt the monster, NPC and item
-registries, so what an extension script registers there is kept. As in the core,
-`data/scripts/lib` is loaded first as libraries, and a file whose folder is
-named `events` is not loaded as a revscript. `/reload monsters` (also run as a
+registries, so what an extension script registers there is kept.
+`data/scripts/lib` (nested folders included) is loaded first as libraries.
+Then each other subfolder is loaded in name order, so no library file runs
+twice. A `.lua` file directly in `data/scripts` is not loaded (a warning names
+it), and, as in the core, a file whose folder is named `events` is not loaded
+as a revscript. A failed extension script makes `/reload scripts` report
+failure. `/reload monsters` (also run as a
 step of `/reload all`, after the script step) reloads only the datapack
 monster folder: a monster type registered by an extension script is lost until
 the next `/reload scripts`, exactly like one registered by a datapack

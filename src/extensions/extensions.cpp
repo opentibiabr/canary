@@ -166,36 +166,50 @@ void Extensions::runLuaInit(lua_State* L) {
 bool Extensions::loadScripts(bool reload) {
 	bool result = true;
 	for (const auto &extension : extensions) {
-		const auto folder = "extensions/" + extension.name + "/data/scripts";
-		if (!std::filesystem::is_directory(std::filesystem::current_path() / folder)) {
-			continue;
-		}
-		// data/scripts/lib first, recursively, as libraries; then every other subfolder. The subfolders are
-		// loaded one by one so no file under lib/ (nested folders included) runs a second time. Scripts sit in
-		// subfolders (talkactions/, actions/, ...); a file directly in data/scripts is not loaded.
-		const auto libFolder = folder + "/lib";
-		if (std::filesystem::is_directory(std::filesystem::current_path() / libFolder) && !g_scripts().loadScripts(libFolder, true, false)) {
-			g_logger().error("[extensions] {}: failed to load scripts from {}", extension.name, libFolder);
-			result = false;
-		}
-		std::vector<std::string> subfolders;
-		for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::current_path() / folder)) {
-			const auto entryName = entry.path().filename().string();
-			if (entry.is_directory()) {
-				if (entryName != "lib") {
-					subfolders.emplace_back(entryName);
-				}
-			} else if (entry.path().extension() == ".lua") {
-				g_logger().warn("[extensions] {}: {}/{} is not loaded: put scripts in a subfolder", extension.name, folder, entryName);
-			}
-		}
-		std::ranges::sort(subfolders);
-		for (const auto &subfolder : subfolders) {
-			const auto path = folder + "/" + subfolder;
-			if (!g_scripts().loadScripts(path, false, reload)) {
-				g_logger().error("[extensions] {}: failed to load scripts from {}", extension.name, path);
+		// A folder that cannot be read (permissions, broken link) fails this extension's scripts, not the start.
+		try {
+			if (!loadExtensionScripts(extension.name, reload)) {
 				result = false;
 			}
+		} catch (const std::filesystem::filesystem_error &e) {
+			g_logger().error("[extensions] {}: cannot read its scripts: {}", extension.name, e.what());
+			result = false;
+		}
+	}
+	return result;
+}
+
+bool Extensions::loadExtensionScripts(const std::string &name, bool reload) {
+	const auto folder = "extensions/" + name + "/data/scripts";
+	if (!std::filesystem::is_directory(std::filesystem::current_path() / folder)) {
+		return true;
+	}
+	bool result = true;
+	// data/scripts/lib first, recursively, as libraries; then every other subfolder. The subfolders are
+	// loaded one by one so no file under lib/ (nested folders included) runs a second time. Scripts sit in
+	// subfolders (talkactions/, actions/, ...); a file directly in data/scripts is not loaded.
+	const auto libFolder = folder + "/lib";
+	if (std::filesystem::is_directory(std::filesystem::current_path() / libFolder) && !g_scripts().loadScripts(libFolder, true, false)) {
+		g_logger().error("[extensions] {}: failed to load scripts from {}", name, libFolder);
+		result = false;
+	}
+	std::vector<std::string> subfolders;
+	for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::current_path() / folder)) {
+		const auto entryName = entry.path().filename().string();
+		if (entry.is_directory()) {
+			if (entryName != "lib") {
+				subfolders.emplace_back(entryName);
+			}
+		} else if (entry.path().extension() == ".lua") {
+			g_logger().warn("[extensions] {}: {}/{} is not loaded: put scripts in a subfolder", name, folder, entryName);
+		}
+	}
+	std::ranges::sort(subfolders);
+	for (const auto &subfolder : subfolders) {
+		const auto path = folder + "/" + subfolder;
+		if (!g_scripts().loadScripts(path, false, reload)) {
+			g_logger().error("[extensions] {}: failed to load scripts from {}", name, path);
+			result = false;
 		}
 	}
 	return result;

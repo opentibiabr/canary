@@ -48,7 +48,8 @@ public:
 
 	/// Runs once, on the dispatcher thread, after the map and all scripts are loaded.
 	void onStartup(Callback callback);
-	/// Runs once at GAME_STATE_SHUTDOWN, before players are removed, in reverse extension order.
+	/// Runs once, in reverse extension order, for each extension whose onStartup was entered: at GAME_STATE_SHUTDOWN
+	/// before players are removed, or on the dispatcher thread after a failed startup.
 	void onShutdown(Callback callback);
 	/// Runs once with the global Lua state, before the first script is loaded. The state is never closed by /reload.
 	void onLuaInit(LuaCallback callback);
@@ -147,6 +148,7 @@ private:
 		Extensions &registry;
 	};
 	void releaseCallbacks();
+	static bool loadExtensionScripts(const std::string &name, bool reload);
 	uint32_t lifecycleDepth = 0;
 	bool releasePending = false;
 };

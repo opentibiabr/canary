@@ -76,7 +76,7 @@ list extension sources.
 | entry point `AddExtension_<name>` | startup, before the datapack is loaded; register callbacks only; an exception fails the server start | dispatcher |
 | `onLuaInit(lua_State *)` | once, with the global Lua state, before the first core or datapack script is loaded; an exception fails the server start | dispatcher |
 | `onStartup()` | after the map is loaded, once; an exception stops the startup (the later extensions are not started) and fails the server start with the extension's name, and the `onShutdown` callbacks of the started extensions run on the dispatcher before the server stops; a callback that starts the shutdown also stops the startup, and the running callback is released only after it returns | dispatcher |
-| `onShutdown()` | first step of `GAME_STATE_SHUTDOWN`, before players are kicked and saved, in reverse extension order, once, and only for extensions whose `onStartup` was called (also if it threw); an exception is logged and the next callback runs, so the saves always happen | dispatcher |
+| `onShutdown()` | first step of `GAME_STATE_SHUTDOWN`, before players are kicked and saved, or right after a failed startup (no players exist then), in reverse extension order, once, and only for extensions whose `onStartup` was called (also if it threw); an exception is logged and the next callback runs, so the saves always happen | dispatcher |
 
 `Game::dieSafely()` calls `shutdown()` directly and skips `onShutdown`. That is
 a crash path; an extension must not depend on `onShutdown` for data integrity.
@@ -194,9 +194,9 @@ or per-node event.
 ### Reload
 
 - The global Lua state is never closed by `/reload`, so tables registered in
-  `onLuaInit` survive. The state already exists when the extensions are added
-  (core singletons create it while the server object is built), so
-  `onLuaInit` is called from `CanaryServer::loadModules()`, not from
+  `onLuaInit` survive. The state is created lazily (`LuaEnvironment::getLuaState()`
+  / `initState()`), and `CanaryServer::loadModules()` creates it if needed right
+  before it calls `onLuaInit`, so `onLuaInit` is called from there, not from
   `LuaEnvironment::initState()`. A future change that rebuilds the state must
   call `Extensions::runLuaInit()` again.
 - `/reload scripts` clears all revscripts and the Lua event callbacks, then

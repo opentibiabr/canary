@@ -119,8 +119,9 @@ twice. A `.lua` file directly in `data/scripts` is not loaded (a warning names
 it), and, as in the core, a file whose folder is named `events` is not loaded
 as a revscript. A failed extension script makes `/reload scripts` report
 failure. `/reload monsters` (also run as a
-step of `/reload all`, after the script step) reloads only the datapack
-monster folder: a monster type registered by an extension script is lost until
+step of `/reload all`, after the script step) clears the monster types, runs
+the core `scripts/lib` again and reloads the datapack monster folder; it does
+not reload extension scripts, so a monster type registered by an extension script is lost until
 the next `/reload scripts`, exactly like one registered by a datapack
 revscript. The path is
 relative to the server's working directory: a deployment must ship `extensions/`

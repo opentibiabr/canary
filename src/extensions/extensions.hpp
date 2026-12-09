@@ -25,7 +25,7 @@ struct lua_State;
 class Extensions;
 
 /**
- * @brief What a extension sees while its entry point runs.
+ * @brief What an extension sees while its entry point runs.
  *
  * @details An extension's entry point, AddExtension_<name>(ExtensionContext &), registers
  * its callbacks here. The context is only valid during that call; do not keep it.

@@ -1,6 +1,6 @@
 # Extensions
 
-A extension is a folder under `extensions/` that is compiled into the server
+An extension is a folder under `extensions/` that is compiled into the server
 when CMake is configured with `-DFEATURE_EXTENSIONS=ON` (presets
 `linux-release-extensions`, `windows-release-extensions`). The option is OFF by
 default; with it OFF this folder is ignored. Extensions build through the CMake

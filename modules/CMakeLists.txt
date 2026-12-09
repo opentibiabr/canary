@@ -12,10 +12,14 @@ set(NATIVE_MODULES_CALLS
 set(NATIVE_MODULES_NAMES
     ""
 )
+set(NATIVE_MODULES_SYMBOLS
+    ""
+)
 
 file(
     GLOB NATIVE_MODULE_FOLDERS
     LIST_DIRECTORIES true
+    CONFIGURE_DEPENDS
     RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/*
 )
@@ -51,6 +55,35 @@ foreach(
                 "_"
                 MODULE_SYMBOL
                 ${MODULE_FOLDER}
+    )
+    # 'mod-a' and 'mod_a' would both define AddModule_mod_a: refuse here instead
+    # of failing at link time without naming the folders.
+    list(
+        FIND
+        NATIVE_MODULES_SYMBOLS
+        ${MODULE_SYMBOL}
+        MODULE_SYMBOL_INDEX
+    )
+    if(NOT
+       MODULE_SYMBOL_INDEX
+       EQUAL
+       -1
+    )
+        list(
+            GET
+            NATIVE_MODULES_NAMES
+            ${MODULE_SYMBOL_INDEX}
+            MODULE_SYMBOL_OWNER
+        )
+        message(
+            FATAL_ERROR
+                "Native module folders '${MODULE_SYMBOL_OWNER}' and '${MODULE_FOLDER}' both map to the entry point AddModule_${MODULE_SYMBOL}; rename one of them."
+        )
+    endif()
+    list(
+        APPEND
+        NATIVE_MODULES_SYMBOLS
+        ${MODULE_SYMBOL}
     )
 
     file(

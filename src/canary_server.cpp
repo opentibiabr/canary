@@ -210,7 +210,11 @@ int CanaryServer::run() {
 				rsa.start();
 				initializeDatabase();
 #ifdef FEATURE_MODULES
-				loadNativeModules(g_nativeModules());
+				try {
+					loadNativeModules(g_nativeModules());
+				} catch (const std::exception &err) {
+					throw FailedToInitializeCanary(fmt::format("[modules] a module entry point threw: {}", err.what()));
+				}
 #endif
 				loadModules();
 				setWorldType();
@@ -527,7 +531,11 @@ void CanaryServer::loadModules() {
 		g_luaEnvironment().initState();
 	}
 #ifdef FEATURE_MODULES
-	g_nativeModules().runLuaInit(g_luaEnvironment().getLuaState());
+	try {
+		g_nativeModules().runLuaInit(g_luaEnvironment().getLuaState());
+	} catch (const std::exception &err) {
+		throw FailedToInitializeCanary(fmt::format("[modules] onLuaInit threw: {}", err.what()));
+	}
 #endif
 
 	logger.info("Loading modules and scripts...");

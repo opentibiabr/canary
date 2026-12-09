@@ -73,8 +73,8 @@ list module sources.
 
 | Callback | When | Thread |
 |---|---|---|
-| entry point `AddModule_<name>` | startup, before the datapack is loaded; register callbacks only | dispatcher |
-| `onLuaInit(lua_State *)` | once, with the global Lua state, before the first core or datapack script is loaded | dispatcher |
+| entry point `AddModule_<name>` | startup, before the datapack is loaded; register callbacks only; an exception fails the server start | dispatcher |
+| `onLuaInit(lua_State *)` | once, with the global Lua state, before the first core or datapack script is loaded; an exception fails the server start | dispatcher |
 | `onStartup()` | after the map is loaded, once; an exception stops the startup (the later modules are not started) and fails the server start with the module's name | dispatcher |
 | `onShutdown()` | first step of `GAME_STATE_SHUTDOWN`, before players are kicked and saved, in reverse module order, once, and only for modules whose `onStartup` was called (also if it threw); an exception is logged and the next callback runs, so the saves always happen | dispatcher |
 

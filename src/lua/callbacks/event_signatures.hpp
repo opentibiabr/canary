@@ -70,7 +70,8 @@ void logNativeSubscriberError(EventCallback_t event, const char* what);
  * checkCallback<E>() or dispatchReturnValue<E>(), false cancels the action.
  *
  * An exception thrown by a subscriber is caught and logged here and counts as
- * true, so it never unwinds into the engine call site.
+ * false (a refusal, like a Lua script error), so it never unwinds into the
+ * engine call site. executeCallback<E>() ignores results and runs the next one.
  *
  * clear() during a dispatch (a subscriber that starts the shutdown) does not
  * destroy the running subscriber: the dispatch stops calling subscribers and

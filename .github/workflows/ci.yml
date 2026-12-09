@@ -7,7 +7,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "src/**"
-      - "modules/**"
+      - "extensions/**"
       - "tests/**"
       - "data/**"
       - "data-canary/**"
@@ -32,7 +32,7 @@ on:
       - main
     paths:
       - "src/**"
-      - "modules/**"
+      - "extensions/**"
       - "tests/**"
       - "data/**"
       - "data-canary/**"
@@ -85,7 +85,7 @@ jobs:
           filters: |
             engine:
               - "src/**"
-              - "modules/**"
+              - "extensions/**"
               - "tests/**"
               - "cmake/**"
               - "vcproj/**"
@@ -168,8 +168,8 @@ jobs:
       run_global_smoke: ${{ needs.changes.outputs.run_global_smoke == 'true' }}
     secrets: inherit
 
-  build-linux-modules:
-    name: Build - Linux (native modules)
+  build-linux-extensions:
+    name: Build - Linux (extensions)
     needs: [changes, checks, tests-lua]
     if: needs.changes.outputs.full_matrix == 'true' && needs.checks.result == 'success' && needs.tests-lua.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false)
     permissions:
@@ -177,7 +177,7 @@ jobs:
       packages: write
     uses: ./.github/workflows/reusable-build-linux.yml
     with:
-      buildtypes: '["linux-debug-modules"]'
+      buildtypes: '["linux-debug-extensions"]'
       run_canary_smoke: false
       run_global_smoke: false
     secrets: inherit

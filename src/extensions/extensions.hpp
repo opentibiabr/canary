@@ -22,33 +22,33 @@
 #include "lua/callbacks/event_signatures.hpp"
 
 struct lua_State;
-class NativeModules;
+class Extensions;
 
 /**
- * @brief What a native module sees while its entry point runs.
+ * @brief What a extension sees while its entry point runs.
  *
- * @details A module's entry point, AddModule_<name>(ModuleContext &), registers
+ * @details An extension's entry point, AddExtension_<name>(ExtensionContext &), registers
  * its callbacks here. The context is only valid during that call; do not keep it.
  *
- * Lifetime rules (see docs/systems/native-modules/system-contract.md):
+ * Lifetime rules (see docs/systems/extensions/system-contract.md):
  * - the registry owns every callback and releases all of them in
- *   NativeModules::runShutdown();
+ *   Extensions::runShutdown();
  * - a callback must not capture a raw pointer to an object that can die before
- *   shutdown; module state is owned by the module (a static object or a
+ *   shutdown; extension state is owned by the extension (a static object or a
  *   std::shared_ptr captured by value);
- * - a module cancels its own dispatcher events in its onShutdown callback.
+ * - an extension cancels its own dispatcher events in its onShutdown callback.
  */
-class ModuleContext {
+class ExtensionContext {
 public:
 	using Callback = std::function<void()>;
 	using LuaCallback = std::function<void(lua_State*)>;
 
-	ModuleContext(const ModuleContext &) = delete;
-	ModuleContext &operator=(const ModuleContext &) = delete;
+	ExtensionContext(const ExtensionContext &) = delete;
+	ExtensionContext &operator=(const ExtensionContext &) = delete;
 
 	/// Runs once, on the dispatcher thread, after the map and all scripts are loaded.
 	void onStartup(Callback callback);
-	/// Runs once at GAME_STATE_SHUTDOWN, before players are removed, in reverse module order.
+	/// Runs once at GAME_STATE_SHUTDOWN, before players are removed, in reverse extension order.
 	void onShutdown(Callback callback);
 	/// Runs once with the global Lua state, before the first script is loaded. The state is never closed by /reload.
 	void onLuaInit(LuaCallback callback);
@@ -74,8 +74,8 @@ public:
 	[[nodiscard]] const std::string &name() const;
 
 private:
-	friend class NativeModules;
-	ModuleContext(NativeModules &registry, std::size_t index);
+	friend class Extensions;
+	ExtensionContext(Extensions &registry, std::size_t index);
 
 	template <EventCallback_t E, typename F>
 	void addSubscriber(F &&subscriber) {
@@ -86,60 +86,60 @@ private:
 	void addSubscriberRelease(void (*release)());
 	void logHotSubscription(EventCallback_t event, std::string_view reason) const;
 
-	NativeModules &registry;
+	Extensions &registry;
 	std::size_t index;
 };
 
 /**
- * @brief Registry of the native modules compiled into the server (FEATURE_MODULES).
+ * @brief Registry of the extensions compiled into the server (FEATURE_EXTENSIONS).
  *
- * @details Modules are added once at startup by the generated loadNativeModules().
+ * @details Extensions are added once at startup by the generated loadExtensions().
  * All run* functions are called on the dispatcher thread.
  */
-class NativeModules {
+class Extensions {
 public:
-	using EntryPoint = void (*)(ModuleContext &);
+	using EntryPoint = void (*)(ExtensionContext &);
 
-	NativeModules() = default;
-	NativeModules(const NativeModules &) = delete;
-	NativeModules &operator=(const NativeModules &) = delete;
+	Extensions() = default;
+	Extensions(const Extensions &) = delete;
+	Extensions &operator=(const Extensions &) = delete;
 
-	static NativeModules &getInstance();
+	static Extensions &getInstance();
 
-	/// Records a module and calls its entry point.
+	/// Records an extension and calls its entry point.
 	void add(std::string_view name, EntryPoint entryPoint);
 
-	/// Runs once. If a callback throws, the later modules are not started and a std::runtime_error naming the module is thrown.
+	/// Runs once. If a callback throws, the later extensions are not started and a std::runtime_error naming the extension is thrown.
 	void runStartup();
-	/// Idempotent. Runs the onShutdown callbacks of every module whose onStartup was called (also if it threw), then
+	/// Idempotent. Runs the onShutdown callbacks of every extension whose onStartup was called (also if it threw), then
 	/// releases every callback and event subscriber.
 	void runShutdown();
 	void runLuaInit(lua_State* L);
-	/// Loads modules/<name>/data/scripts of every module that has that folder.
+	/// Loads extensions/<name>/data/scripts of every extension that has that folder.
 	bool loadScripts(bool reload);
 
 	[[nodiscard]] std::size_t size() const;
 	[[nodiscard]] std::vector<std::string> names() const;
 
 private:
-	friend class ModuleContext;
+	friend class ExtensionContext;
 
-	struct Module {
+	struct Extension {
 		std::string name;
-		std::vector<ModuleContext::Callback> startup;
-		std::vector<ModuleContext::Callback> shutdown;
-		std::vector<ModuleContext::LuaCallback> luaInit;
+		std::vector<ExtensionContext::Callback> startup;
+		std::vector<ExtensionContext::Callback> shutdown;
+		std::vector<ExtensionContext::LuaCallback> luaInit;
 		bool started = false;
 	};
 
-	std::vector<Module> modules;
-	// NativeSubscribers<E>::clear of every event a module subscribed to, called by runShutdown().
+	std::vector<Extension> extensions;
+	// NativeSubscribers<E>::clear of every event an extension subscribed to, called by runShutdown().
 	std::vector<void (*)()> subscriberReleases;
 	bool started = false;
 	bool stopped = false;
 };
 
-constexpr auto g_nativeModules = NativeModules::getInstance;
+constexpr auto g_extensions = Extensions::getInstance;
 
-/// Defined in the ModulesLoader.cpp that CMake generates from modules/ModulesLoader.cpp.in.
-void loadNativeModules(NativeModules &modules);
+/// Defined in the ExtensionsLoader.cpp that CMake generates from extensions/ExtensionsLoader.cpp.in.
+void loadExtensions(Extensions &extensions);

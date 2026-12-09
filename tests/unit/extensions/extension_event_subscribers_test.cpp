@@ -11,7 +11,7 @@
 #include "lua/callbacks/events_callbacks.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 #include "lua/scripts/luascript.hpp"
-#include "modules_native/native_modules.hpp"
+#include "extensions/extensions.hpp"
 
 #include <stdexcept>
 
@@ -19,7 +19,7 @@ namespace {
 	using enum EventCallback_t;
 
 	std::vector<std::string> trace;
-	NativeModules* activeModules = nullptr;
+	Extensions* activeExtensions = nullptr;
 
 	// Stands in for a Lua callback: records the call instead of running a function.
 	struct RecordingScriptInterface final : LuaScriptInterface {
@@ -47,22 +47,22 @@ namespace {
 		void SetUp() override {
 			trace.clear();
 			g_callbacks().clear();
-			activeModules = &modules;
+			activeExtensions = &extensions;
 		}
 		void TearDown() override {
-			activeModules = nullptr;
-			modules.runShutdown();
+			activeExtensions = nullptr;
+			extensions.runShutdown();
 			g_callbacks().clear();
 		}
 
-		NativeModules modules;
+		Extensions extensions;
 		const std::shared_ptr<Player> player;
 		const std::shared_ptr<Creature> target;
 	};
 }
 
 TEST_F(NativeEventSubscribersTest, SubscriberIsCalledAndReleasedAtShutdown) {
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
 			trace.emplace_back("cpp");
 			return true;
@@ -72,7 +72,7 @@ TEST_F(NativeEventSubscribersTest, SubscriberIsCalledAndReleasedAtShutdown) {
 	g_callbacks().executeCallback<playerOnLoginComplete>(player);
 	EXPECT_EQ(trace, (std::vector<std::string> { "cpp" }));
 
-	modules.runShutdown();
+	extensions.runShutdown();
 	EXPECT_TRUE(NativeSubscribers<playerOnLoginComplete>::list.empty());
 
 	g_callbacks().executeCallback<playerOnLoginComplete>(player);
@@ -80,7 +80,7 @@ TEST_F(NativeEventSubscribersTest, SubscriberIsCalledAndReleasedAtShutdown) {
 }
 
 TEST_F(NativeEventSubscribersTest, NoSubscriberNoCall) {
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
 			trace.emplace_back("login");
 			return true;
@@ -96,7 +96,7 @@ TEST_F(NativeEventSubscribersTest, NoSubscriberNoCall) {
 }
 
 TEST_F(NativeEventSubscribersTest, ReferenceArgumentIsModified) {
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnGainExperience>([](const std::shared_ptr<Player> &, const std::shared_ptr<Creature> &, uint64_t &exp, uint64_t &) {
 			exp *= 2;
 			return true;
@@ -112,7 +112,7 @@ TEST_F(NativeEventSubscribersTest, ReferenceArgumentIsModified) {
 }
 
 TEST_F(NativeEventSubscribersTest, RefusalStopsCheckAndDispatch) {
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
 			trace.emplace_back("first");
 			return false;
@@ -139,7 +139,7 @@ TEST_F(NativeEventSubscribersTest, LuaCallbacksRunFirst) {
 	callback->setScriptId(1);
 	g_callbacks().addCallback(callback);
 
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
 			trace.emplace_back("cpp");
 			return true;
@@ -159,7 +159,7 @@ TEST_F(NativeEventSubscribersTest, OldStyleCallSiteRunsOnlyLua) {
 	callback->setScriptId(1);
 	g_callbacks().addCallback(callback);
 
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
 			trace.emplace_back("cpp");
 			return true;
@@ -173,7 +173,7 @@ TEST_F(NativeEventSubscribersTest, OldStyleCallSiteRunsOnlyLua) {
 }
 
 TEST_F(NativeEventSubscribersTest, ThrowingSubscriberIsCaughtAndRefusesChecks) {
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) -> bool {
 			trace.emplace_back("throw");
 			throw std::runtime_error("subscriber failure");
@@ -196,10 +196,10 @@ TEST_F(NativeEventSubscribersTest, ThrowingSubscriberIsCaughtAndRefusesChecks) {
 }
 
 TEST_F(NativeEventSubscribersTest, ShutdownDuringDispatchStopsAndReleasesAfterwards) {
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
 			trace.emplace_back("first");
-			activeModules->runShutdown();
+			activeExtensions->runShutdown();
 			// The running subscriber is still alive while it returns.
 			trace.emplace_back(NativeSubscribers<playerOnLoginComplete>::list.empty() ? "released" : "kept");
 			return true;
@@ -209,7 +209,7 @@ TEST_F(NativeEventSubscribersTest, ShutdownDuringDispatchStopsAndReleasesAfterwa
 			return true;
 		});
 	});
-	modules.runStartup();
+	extensions.runStartup();
 
 	EXPECT_TRUE(g_callbacks().checkCallback<playerOnLoginComplete>(player));
 	EXPECT_EQ(trace, (std::vector<std::string> { "first", "kept" }));
@@ -220,10 +220,10 @@ TEST_F(NativeEventSubscribersTest, ShutdownDuringDispatchStopsAndReleasesAfterwa
 }
 
 TEST_F(NativeEventSubscribersTest, ShutdownDuringNotifyStopsAndReleasesAfterwards) {
-	modules.add("test", [](ModuleContext &context) {
+	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
 			trace.emplace_back("first");
-			activeModules->runShutdown();
+			activeExtensions->runShutdown();
 			return false;
 		});
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {

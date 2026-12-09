@@ -70,8 +70,8 @@
 
 #include <appearances.pb.h>
 
-#ifdef FEATURE_MODULES
-	#include "modules_native/native_modules.hpp"
+#ifdef FEATURE_EXTENSIONS
+	#include "extensions/extensions.hpp"
 #endif
 
 #ifndef USE_PRECOMPILED_HEADERS
@@ -997,8 +997,8 @@ void Game::setGameState(GameState_t newState) {
 		}
 
 		case GAME_STATE_SHUTDOWN: {
-#ifdef FEATURE_MODULES
-			g_nativeModules().runShutdown();
+#ifdef FEATURE_EXTENSIONS
+			g_extensions().runShutdown();
 #endif
 			g_globalEvents().save();
 			g_globalEvents().shutdown();

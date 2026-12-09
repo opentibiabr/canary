@@ -167,8 +167,8 @@ option(
     OFF
 )
 option(
-    FEATURE_MODULES
-    "Enable native modules (modules/<name>/src compiled into the server)"
+    FEATURE_EXTENSIONS
+    "Enable extensions (extensions/<name>/src compiled into the server)"
     OFF
 )
 
@@ -213,10 +213,10 @@ else()
     log_option_disabled("metrics")
 endif()
 
-if(FEATURE_MODULES)
-    log_option_enabled("native modules")
+if(FEATURE_EXTENSIONS)
+    log_option_enabled("extensions")
 else()
-    log_option_disabled("native modules")
+    log_option_disabled("extensions")
 endif()
 
 # === CCACHE ===

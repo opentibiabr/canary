@@ -232,7 +232,7 @@
     <ClInclude Include="..\src\map\town.hpp" />
     <ClInclude Include="..\src\map\utils\astarnodes.hpp" />
     <ClInclude Include="..\src\map\utils\mapsector.hpp" />
-    <ClInclude Include="..\src\modules_native\native_modules.hpp" />
+    <ClInclude Include="..\src\extensions\extensions.hpp" />
     <ClInclude Include="..\src\security\rsa_backend.hpp" />
     <ClInclude Include="..\src\security\rsa.hpp" />
     <ClInclude Include="..\src\server\network\connection\connection.hpp" />
@@ -448,7 +448,7 @@
     <ClCompile Include="..\src\map\navigation_snapshot.cpp" />
     <ClCompile Include="..\src\map\map_download.cpp" />
     <ClCompile Include="..\src\map\mapcache.cpp" />
-    <ClCompile Include="..\src\modules_native\native_modules.cpp" />
+    <ClCompile Include="..\src\extensions\extensions.cpp" />
     <ClCompile Include="..\src\main.cpp" />
     <ClCompile Include="..\src\canary_server.cpp" />
     <ClCompile Include="..\src\security\argon.cpp" />

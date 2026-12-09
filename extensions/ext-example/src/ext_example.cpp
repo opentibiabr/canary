@@ -7,11 +7,11 @@
  * Website: https://docs.opentibiabr.com/
  */
 
-// A minimal native module. It shows each piece once: the entry point, the
+// A minimal extension. It shows each piece once: the entry point, the
 // lifecycle callbacks, a notify event, an event with reference arguments, a Lua
-// binding registered from C++, a module script (data/scripts) and a config read.
+// binding registered from C++, an extension script (data/scripts) and a config read.
 
-#include "modules_native/native_modules.hpp"
+#include "extensions/extensions.hpp"
 
 #include "config/configmanager.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
@@ -23,9 +23,9 @@
 #endif
 
 namespace {
-	constexpr auto kDefaultGreeting = "Hello from mod-example";
+	constexpr auto kDefaultGreeting = "Hello from ext-example";
 
-	// Module-owned state. Every callback below runs on the dispatcher thread.
+	// Extension-owned state. Every callback below runs on the dispatcher thread.
 	struct Stats {
 		uint64_t logins = 0;
 		uint64_t experience = 0;
@@ -33,8 +33,8 @@ namespace {
 	};
 	Stats stats;
 
-	// Reads the optional key modExampleGreeting from config.lua in a private Lua
-	// state, so the module needs no entry in ConfigManager.
+	// Reads the optional key extExampleGreeting from config.lua in a private Lua
+	// state, so the extension needs no entry in ConfigManager.
 	std::string readGreeting() {
 		std::string greeting = kDefaultGreeting;
 		lua_State* L = luaL_newstate();
@@ -44,7 +44,7 @@ namespace {
 		// The same libraries ConfigManager opens, so config.lua may use string, math, os, ...
 		luaL_openlibs(L);
 		if (luaL_dofile(L, g_configManager().getConfigFileLua().c_str()) == 0) {
-			lua_getglobal(L, "modExampleGreeting");
+			lua_getglobal(L, "extExampleGreeting");
 			if (lua_type(L, -1) == LUA_TSTRING) {
 				greeting = lua_tostring(L, -1);
 			}
@@ -54,8 +54,8 @@ namespace {
 		return greeting;
 	}
 
-	// ModExample.getStats() -> { logins = n, experience = n, greeting = "..." }
-	int luaModExampleGetStats(lua_State* L) {
+	// ExtExample.getStats() -> { logins = n, experience = n, greeting = "..." }
+	int luaExtExampleGetStats(lua_State* L) {
 		lua_createtable(L, 0, 3);
 		Lua::setField(L, "logins", static_cast<lua_Number>(stats.logins));
 		Lua::setField(L, "experience", static_cast<lua_Number>(stats.experience));
@@ -64,15 +64,15 @@ namespace {
 	}
 }
 
-void AddModule_mod_example(ModuleContext &context) {
+void AddExtension_ext_example(ExtensionContext &context) {
 	context.onStartup([] {
 		stats.greeting = readGreeting();
-		g_logger().info("[mod-example] started, greeting: \"{}\"", stats.greeting);
+		g_logger().info("[ext-example] started, greeting: \"{}\"", stats.greeting);
 	});
 
 	context.onLuaInit([](lua_State* L) {
-		Lua::registerTable(L, "ModExample");
-		Lua::registerMethod(L, "ModExample", "getStats", luaModExampleGetStats);
+		Lua::registerTable(L, "ExtExample");
+		Lua::registerMethod(L, "ExtExample", "getStats", luaExtExampleGetStats);
 	});
 
 	context.subscribe<EventCallback_t::playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
@@ -87,6 +87,6 @@ void AddModule_mod_example(ModuleContext &context) {
 	});
 
 	context.onShutdown([] {
-		g_logger().info("[mod-example] stopped: logins={}, experience={}", stats.logins, stats.experience);
+		g_logger().info("[ext-example] stopped: logins={}, experience={}", stats.logins, stats.experience);
 	});
 }

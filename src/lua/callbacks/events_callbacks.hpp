@@ -117,7 +117,7 @@ public:
 	}
 
 	// Typed forms of the three templates above, for events declared in event_signatures.hpp: Lua callbacks
-	// first, through the templates above, then the C++ subscribers (FEATURE_MODULES only).
+	// first, through the templates above, then the C++ subscribers (FEATURE_EXTENSIONS only).
 	template <EventCallback_t E, typename... Args>
 	void executeCallback(Args &&... args) {
 		static_assert(EventArgumentsMatch<E, Args...>, "call-site arguments do not match EventSignature<E> (event_signatures.hpp)");

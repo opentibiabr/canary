@@ -29,7 +29,7 @@ class Player;
  *
  * Cold: rare (login, logout, startup). Warm: per gameplay action (experience,
  * an item moved). Hot: per tick, per step or per attack; a subscription needs
- * ModuleContext::subscribeHot() with a reason and is logged at startup.
+ * ExtensionContext::subscribeHot() with a reason and is logged at startup.
  */
 enum class EventCost : uint8_t {
 	Cold,
@@ -60,11 +60,11 @@ CANARY_EVENT(playerOnGainExperience, Warm, const std::shared_ptr<Player> &, cons
 
 #undef CANARY_EVENT
 
-/// Logs an exception thrown by a C++ subscriber of an event (native_modules.cpp, FEATURE_MODULES).
+/// Logs an exception thrown by a C++ subscriber of an event (extensions.cpp, FEATURE_EXTENSIONS).
 void logNativeSubscriberError(EventCallback_t event, const char* what);
 
 /**
- * @brief The C++ subscribers of one event, filled by ModuleContext::subscribe() (FEATURE_MODULES).
+ * @brief The C++ subscribers of one event, filled by ExtensionContext::subscribe() (FEATURE_EXTENSIONS).
  *
  * @details A subscriber returns true to continue. For events dispatched through
  * checkCallback<E>() or dispatchReturnValue<E>(), false cancels the action.
@@ -93,10 +93,10 @@ struct NativeSubscribers {
 		releasePending = false;
 	}
 
-	/// Calls every subscriber; used by EventsCallbacks::executeCallback<E>(). Does nothing without FEATURE_MODULES.
+	/// Calls every subscriber; used by EventsCallbacks::executeCallback<E>(). Does nothing without FEATURE_EXTENSIONS.
 	template <typename... Args>
 	static void notify([[maybe_unused]] Args &... args) {
-#ifdef FEATURE_MODULES
+#ifdef FEATURE_EXTENSIONS
 		if (list.empty()) {
 			return;
 		}
@@ -107,7 +107,7 @@ struct NativeSubscribers {
 	/// False as soon as one subscriber refuses; used by checkCallback<E>() and dispatchReturnValue<E>().
 	template <typename... Args>
 	static bool allow([[maybe_unused]] Args &... args) {
-#ifdef FEATURE_MODULES
+#ifdef FEATURE_EXTENSIONS
 		if (list.empty()) {
 			return true;
 		}

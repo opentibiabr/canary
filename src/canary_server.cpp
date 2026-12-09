@@ -41,8 +41,8 @@
 #include "creatures/players/vocations/vocation.hpp"
 #include "utils/benchmark.hpp"
 
-#ifdef FEATURE_MODULES
-	#include "modules_native/native_modules.hpp"
+#ifdef FEATURE_EXTENSIONS
+	#include "extensions/extensions.hpp"
 #endif
 
 #ifndef USE_PRECOMPILED_HEADERS
@@ -209,21 +209,21 @@ int CanaryServer::run() {
 #endif
 				rsa.start();
 				initializeDatabase();
-#ifdef FEATURE_MODULES
+#ifdef FEATURE_EXTENSIONS
 				try {
-					loadNativeModules(g_nativeModules());
+					loadExtensions(g_extensions());
 				} catch (const std::exception &err) {
-					throw FailedToInitializeCanary(fmt::format("[modules] a module entry point threw: {}", err.what()));
+					throw FailedToInitializeCanary(fmt::format("[extensions] an extension entry point threw: {}", err.what()));
 				}
 #endif
 				loadModules();
 				setWorldType();
 				loadMaps();
-#ifdef FEATURE_MODULES
+#ifdef FEATURE_EXTENSIONS
 				try {
-					g_nativeModules().runStartup();
+					g_extensions().runStartup();
 				} catch (const std::exception &err) {
-					throw FailedToInitializeCanary(fmt::format("[modules] startup failed: {}", err.what()));
+					throw FailedToInitializeCanary(fmt::format("[extensions] startup failed: {}", err.what()));
 				}
 #endif
 
@@ -530,11 +530,11 @@ void CanaryServer::loadModules() {
 	if (!g_luaEnvironment().getLuaState()) {
 		g_luaEnvironment().initState();
 	}
-#ifdef FEATURE_MODULES
+#ifdef FEATURE_EXTENSIONS
 	try {
-		g_nativeModules().runLuaInit(g_luaEnvironment().getLuaState());
+		g_extensions().runLuaInit(g_luaEnvironment().getLuaState());
 	} catch (const std::exception &err) {
-		throw FailedToInitializeCanary(fmt::format("[modules] onLuaInit threw: {}", err.what()));
+		throw FailedToInitializeCanary(fmt::format("[extensions] onLuaInit threw: {}", err.what()));
 	}
 #endif
 
@@ -626,9 +626,9 @@ void CanaryServer::loadModules() {
 	timedLoad("npc", [] {
 		return g_npcs().load(false, true);
 	});
-#ifdef FEATURE_MODULES
-	timedLoad("native modules scripts", [] {
-		return g_nativeModules().loadScripts(false);
+#ifdef FEATURE_EXTENSIONS
+	timedLoad("extensions scripts", [] {
+		return g_extensions().loadScripts(false);
 	});
 #endif
 

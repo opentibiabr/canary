@@ -214,30 +214,30 @@
       }
     },
     {
-      "name": "windows-release-modules",
+      "name": "windows-release-extensions",
       "inherits": "windows-release",
-      "displayName": "Windows - Release + Native Modules",
-      "description": "Windows Release Build with the native modules under modules/",
+      "displayName": "Windows - Release + Extensions",
+      "description": "Windows Release Build with the extensions under extensions/",
       "cacheVariables": {
-        "FEATURE_MODULES": "ON"
+        "FEATURE_EXTENSIONS": "ON"
       }
     },
     {
-      "name": "linux-release-modules",
+      "name": "linux-release-extensions",
       "inherits": "linux-release",
-      "displayName": "Linux - Release + Native Modules",
-      "description": "Linux Release Build with the native modules under modules/",
+      "displayName": "Linux - Release + Extensions",
+      "description": "Linux Release Build with the extensions under extensions/",
       "cacheVariables": {
-        "FEATURE_MODULES": "ON"
+        "FEATURE_EXTENSIONS": "ON"
       }
     },
     {
-      "name": "linux-debug-modules",
+      "name": "linux-debug-extensions",
       "inherits": "linux-debug",
-      "displayName": "Linux - Debug + Native Modules",
-      "description": "Linux Debug Build with tests and the native modules under modules/",
+      "displayName": "Linux - Debug + Extensions",
+      "description": "Linux Debug Build with tests and the extensions under extensions/",
       "cacheVariables": {
-        "FEATURE_MODULES": "ON"
+        "FEATURE_EXTENSIONS": "ON"
       }
     },
     {
@@ -302,16 +302,16 @@
       "configurePreset": "macos-release-metrics"
     },
     {
-      "name": "windows-release-modules",
-      "configurePreset": "windows-release-modules"
+      "name": "windows-release-extensions",
+      "configurePreset": "windows-release-extensions"
     },
     {
-      "name": "linux-release-modules",
-      "configurePreset": "linux-release-modules"
+      "name": "linux-release-extensions",
+      "configurePreset": "linux-release-extensions"
     },
     {
-      "name": "linux-debug-modules",
-      "configurePreset": "linux-debug-modules"
+      "name": "linux-debug-extensions",
+      "configurePreset": "linux-debug-extensions"
     },
     {
       "name": "windows-release-link-audit",

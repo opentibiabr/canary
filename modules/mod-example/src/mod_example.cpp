@@ -41,6 +41,8 @@ namespace {
 		if (!L) {
 			return greeting;
 		}
+		// The same libraries ConfigManager opens, so config.lua may use string, math, os, ...
+		luaL_openlibs(L);
 		if (luaL_dofile(L, g_configManager().getConfigFileLua().c_str()) == 0) {
 			lua_getglobal(L, "modExampleGreeting");
 			if (lua_type(L, -1) == LUA_TSTRING) {

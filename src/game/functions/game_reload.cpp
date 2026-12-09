@@ -196,14 +196,15 @@ bool GameReload::reloadScripts() {
 	g_scripts().loadScripts(coreFolder + "/scripts/lib", true, false);
 	g_scripts().loadScripts(datapackFolder + "/scripts", false, true);
 	g_scripts().loadScripts(coreFolder + "/scripts", false, true);
-#ifdef FEATURE_MODULES
-	g_nativeModules().loadScripts(true);
-#endif
 
 	// It should come last, after everything else has been cleaned up.
 	reloadMonsters();
 	reloadNpcs();
 	reloadItems();
+#ifdef FEATURE_MODULES
+	// After the registries above are rebuilt, as at startup, so what a module script registers is kept.
+	g_nativeModules().loadScripts(true);
+#endif
 	logReloadStatus("Scripts", true);
 	return true;
 }

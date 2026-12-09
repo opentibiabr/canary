@@ -123,6 +123,12 @@ bool NativeModules::loadScripts(bool reload) {
 		if (!std::filesystem::is_directory(std::filesystem::current_path() / folder)) {
 			continue;
 		}
+		// Like the core: data/scripts/lib first as libraries, then the rest (which skips lib/ and events/).
+		const auto libFolder = folder + "/lib";
+		if (std::filesystem::is_directory(std::filesystem::current_path() / libFolder) && !g_scripts().loadScripts(libFolder, true, false)) {
+			g_logger().error("[modules] {}: failed to load scripts from {}", module.name, libFolder);
+			result = false;
+		}
 		if (!g_scripts().loadScripts(folder, false, reload)) {
 			g_logger().error("[modules] {}: failed to load scripts from {}", module.name, folder);
 			result = false;

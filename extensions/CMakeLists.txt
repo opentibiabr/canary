@@ -1,7 +1,8 @@
 # Extensions: every folder under extensions/ that has a src/ directory is
 # compiled into the core target, and a generated loader calls its entry point
-# AddExtension_<name>(ExtensionContext &) at startup ('-' in the folder name becomes
-# '_'). Only processed when FEATURE_EXTENSIONS is ON (see src/CMakeLists.txt).
+# AddExtension_<name>(ExtensionContext &) at startup ('-' in the folder name
+# becomes '_'). Only processed when FEATURE_EXTENSIONS is ON (see
+# src/CMakeLists.txt).
 
 set(EXTENSIONS_DECLARATIONS
     ""
@@ -56,8 +57,8 @@ foreach(
                 EXTENSION_SYMBOL
                 ${EXTENSION_FOLDER}
     )
-    # 'mod-a' and 'mod_a' would both define AddExtension_mod_a: refuse here instead
-    # of failing at link time without naming the folders.
+    # 'mod-a' and 'mod_a' would both define AddExtension_mod_a: refuse here
+    # instead of failing at link time without naming the folders.
     list(
         FIND
         EXTENSIONS_SYMBOLS
@@ -96,8 +97,8 @@ foreach(
         ${CORE_TARGET_NAME}
         PRIVATE ${EXTENSION_SOURCES}
     )
-    # Extension sources are not merged into the core unity batches, so an extension's
-    # file-local names can never collide with the core's.
+    # Extension sources are not merged into the core unity batches, so an
+    # extension's file-local names can never collide with the core's.
     set_source_files_properties(
         ${EXTENSION_SOURCES}
         TARGET_DIRECTORY

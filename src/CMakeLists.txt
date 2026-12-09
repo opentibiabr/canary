@@ -103,7 +103,9 @@ include(CanaryLib)
 
 # Extensions (extensions/<name>/src) are compiled into the core target
 if(FEATURE_EXTENSIONS)
-    add_subdirectory(${CMAKE_SOURCE_DIR}/extensions ${CMAKE_BINARY_DIR}/extensions)
+    add_subdirectory(${CMAKE_SOURCE_DIR}/extensions
+                     ${CMAKE_BINARY_DIR}/extensions
+    )
 endif()
 
 # Compiler warnings and options

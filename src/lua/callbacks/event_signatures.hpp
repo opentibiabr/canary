@@ -129,14 +129,19 @@ private:
 			try {
 				if (!list[i](args...)) {
 					allowed = false;
-					if constexpr (StopOnRefusal) {
-						break;
-					}
 				}
 			} catch (const std::exception &e) {
 				logNativeSubscriberError(E, e.what());
+				allowed = false;
 			} catch (...) {
 				logNativeSubscriberError(E, "unknown exception");
+				allowed = false;
+			}
+			// A throwing subscriber refuses, like a Lua callback with a script error.
+			if constexpr (StopOnRefusal) {
+				if (!allowed) {
+					break;
+				}
 			}
 		}
 		if (--depth == 0 && releasePending) {

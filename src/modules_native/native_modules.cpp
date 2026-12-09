@@ -17,6 +17,7 @@
 	#include <exception>
 	#include <filesystem>
 	#include <ranges>
+	#include <stdexcept>
 
 	#include <magic_enum/magic_enum.hpp>
 #endif
@@ -70,9 +71,18 @@ void NativeModules::runStartup() {
 		return;
 	}
 	started = true;
-	for (const auto &module : modules) {
+	// A throwing callback stops the startup: the modules after it are not started (and get no onShutdown), and
+	// the exception, renamed with the module, goes to the caller, which fails the server start.
+	for (auto &module : modules) {
+		module.started = true;
 		for (const auto &callback : module.startup) {
-			callback();
+			try {
+				callback();
+			} catch (const std::exception &e) {
+				throw std::runtime_error(fmt::format("{}: onStartup threw: {}", module.name, e.what()));
+			} catch (...) {
+				throw std::runtime_error(fmt::format("{}: onStartup threw an unknown exception", module.name));
+			}
 		}
 	}
 }
@@ -86,6 +96,9 @@ void NativeModules::runShutdown() {
 		// A throwing callback is logged and skipped: the other callbacks, the releases below and the
 		// shutdown saves in Game::setGameState() must still run.
 		for (const auto &module : std::views::reverse(modules)) {
+			if (!module.started) {
+				continue;
+			}
 			for (const auto &callback : module.shutdown) {
 				try {
 					callback();

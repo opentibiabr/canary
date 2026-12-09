@@ -75,8 +75,8 @@ list module sources.
 |---|---|---|
 | entry point `AddModule_<name>` | startup, before the datapack is loaded; register callbacks only | dispatcher |
 | `onLuaInit(lua_State *)` | once, with the global Lua state, before the first core or datapack script is loaded | dispatcher |
-| `onStartup()` | after the map is loaded, once | dispatcher |
-| `onShutdown()` | first step of `GAME_STATE_SHUTDOWN`, before players are kicked and saved, in reverse module order, once, and only if `onStartup` ran; an exception is logged and the next callback runs, so the saves always happen | dispatcher |
+| `onStartup()` | after the map is loaded, once; an exception stops the startup (the later modules are not started) and fails the server start with the module's name | dispatcher |
+| `onShutdown()` | first step of `GAME_STATE_SHUTDOWN`, before players are kicked and saved, in reverse module order, once, and only for modules whose `onStartup` was called (also if it threw); an exception is logged and the next callback runs, so the saves always happen | dispatcher |
 
 `Game::dieSafely()` calls `shutdown()` directly and skips `onShutdown`. That is
 a crash path; a module must not depend on `onShutdown` for data integrity.
@@ -91,9 +91,11 @@ or `dispatchReturnValue<E>()`, returning `false` cancels the action; for
 `executeCallback<E>()` the result is ignored.
 
 A subscriber should not throw. If it does, the exception is caught and logged
-by the dispatch (`[modules] a subscriber of <event> threw: ...`), the
-subscriber counts as having returned `true`, and the next subscriber runs; the
-exception never reaches the engine call site.
+by the dispatch (`[modules] a subscriber of <event> threw: ...`) and the
+subscriber counts as having returned `false`, as a Lua callback with a script
+error does: `checkCallback<E>()` / `dispatchReturnValue<E>()` refuse the action
+and stop there, `executeCallback<E>()` runs the next subscriber. The exception
+never reaches the engine call site.
 
 If a subscriber starts the shutdown (and so `runShutdown()` releases the
 subscribers) while the event is being dispatched, the running dispatch calls no

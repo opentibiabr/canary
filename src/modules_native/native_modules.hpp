@@ -109,8 +109,10 @@ public:
 	/// Records a module and calls its entry point.
 	void add(std::string_view name, EntryPoint entryPoint);
 
+	/// Runs once. If a callback throws, the later modules are not started and a std::runtime_error naming the module is thrown.
 	void runStartup();
-	/// Idempotent. Runs the onShutdown callbacks (only if onStartup ran), then releases every callback and event subscriber.
+	/// Idempotent. Runs the onShutdown callbacks of every module whose onStartup was called (also if it threw), then
+	/// releases every callback and event subscriber.
 	void runShutdown();
 	void runLuaInit(lua_State* L);
 	/// Loads modules/<name>/data/scripts of every module that has that folder.
@@ -127,6 +129,7 @@ private:
 		std::vector<ModuleContext::Callback> startup;
 		std::vector<ModuleContext::Callback> shutdown;
 		std::vector<ModuleContext::LuaCallback> luaInit;
+		bool started = false;
 	};
 
 	std::vector<Module> modules;

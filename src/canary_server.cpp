@@ -216,7 +216,11 @@ int CanaryServer::run() {
 				setWorldType();
 				loadMaps();
 #ifdef FEATURE_MODULES
-				g_nativeModules().runStartup();
+				try {
+					g_nativeModules().runStartup();
+				} catch (const std::exception &err) {
+					throw FailedToInitializeCanary(fmt::format("[modules] startup failed: {}", err.what()));
+				}
 #endif
 
 				MonsterComputeConfig monsterComputeConfig;

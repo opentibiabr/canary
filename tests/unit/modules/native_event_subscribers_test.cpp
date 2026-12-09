@@ -172,7 +172,7 @@ TEST_F(NativeEventSubscribersTest, OldStyleCallSiteRunsOnlyLua) {
 	g_callbacks().clear();
 }
 
-TEST_F(NativeEventSubscribersTest, ThrowingSubscriberIsCaughtAndNextOneRuns) {
+TEST_F(NativeEventSubscribersTest, ThrowingSubscriberIsCaughtAndRefusesChecks) {
 	modules.add("test", [](ModuleContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) -> bool {
 			trace.emplace_back("throw");
@@ -189,9 +189,10 @@ TEST_F(NativeEventSubscribersTest, ThrowingSubscriberIsCaughtAndNextOneRuns) {
 	});
 
 	EXPECT_NO_THROW(g_callbacks().executeCallback<playerOnLoginComplete>(player));
-	EXPECT_TRUE(g_callbacks().checkCallback<playerOnLoginComplete>(player));
-	EXPECT_EQ(g_callbacks().dispatchReturnValue<playerOnLoginComplete>(player), RETURNVALUE_NOERROR);
-	EXPECT_EQ(trace, (std::vector<std::string> { "throw", "throw-int", "next", "throw", "throw-int", "next", "throw", "throw-int", "next" }));
+	// executeCallback ignores results, so every subscriber runs; a check stops at the first (throwing) refusal.
+	EXPECT_FALSE(g_callbacks().checkCallback<playerOnLoginComplete>(player));
+	EXPECT_EQ(g_callbacks().dispatchReturnValue<playerOnLoginComplete>(player), RETURNVALUE_NOTPOSSIBLE);
+	EXPECT_EQ(trace, (std::vector<std::string> { "throw", "throw-int", "next", "throw", "throw" }));
 }
 
 TEST_F(NativeEventSubscribersTest, ShutdownDuringDispatchStopsAndReleasesAfterwards) {

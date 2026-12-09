@@ -26,6 +26,14 @@ namespace {
 		context.onShutdown([] { trace.emplace_back("stop:b"); });
 	}
 
+	void addModuleThrowingStartup(ModuleContext &context) {
+		context.onStartup([] {
+			trace.emplace_back("start:t");
+			throw std::runtime_error("startup failure");
+		});
+		context.onShutdown([] { trace.emplace_back("stop:t"); });
+	}
+
 	void addModuleWithoutCallbacks(ModuleContext &) { }
 
 	void addModuleWithLuaTable(ModuleContext &context) {
@@ -76,6 +84,18 @@ TEST_F(NativeModulesTest, StartupAndShutdownRunOnce) {
 	modules.runShutdown();
 
 	EXPECT_EQ(trace, (std::vector<std::string> { "start:a", "stop:a" }));
+}
+
+TEST_F(NativeModulesTest, ThrowingStartupStopsLaterModulesAndSkipsTheirShutdown) {
+	NativeModules modules;
+	modules.add("a", &addModuleA);
+	modules.add("t", &addModuleThrowingStartup);
+	modules.add("b", &addModuleB);
+
+	EXPECT_THROW(modules.runStartup(), std::runtime_error);
+	modules.runShutdown();
+
+	EXPECT_EQ(trace, (std::vector<std::string> { "start:a", "start:t", "stop:t", "stop:a" }));
 }
 
 TEST_F(NativeModulesTest, ShutdownWithoutStartupOnlyReleasesCallbacks) {

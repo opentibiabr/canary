@@ -42,8 +42,7 @@ foreach(
             file(
                 GLOB EXTENSION_ENTRIES
                 LIST_DIRECTORIES true
-                CONFIGURE_DEPENDS
-                ${EXTENSION_PATH}/*
+                CONFIGURE_DEPENDS ${EXTENSION_PATH}/*
             )
         endif()
         continue()

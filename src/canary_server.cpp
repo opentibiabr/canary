@@ -276,7 +276,7 @@ int CanaryServer::run() {
 			} catch (FailedToInitializeCanary &err) {
 #ifdef FEATURE_EXTENSIONS
 				// Still on the dispatcher thread: run the onShutdown callbacks here, before the main thread
-				// starts tearing the server down (runShutdown() is idempotent).
+			    // starts tearing the server down (runShutdown() is idempotent).
 				g_extensions().runShutdown();
 #endif
 				{

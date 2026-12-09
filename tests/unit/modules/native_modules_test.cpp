@@ -9,6 +9,8 @@
 
 #include "modules_native/native_modules.hpp"
 
+#include <stdexcept>
+
 #include "lua/functions/lua_functions_loader.hpp"
 
 namespace {
@@ -113,4 +115,29 @@ TEST_F(NativeModulesTest, LuaInitRegistersTableOnTheGivenState) {
 	lua_getfield(L, -1, "answer");
 	EXPECT_EQ(lua_tointeger(L, -1), 42);
 	lua_pop(L, 2);
+}
+
+TEST_F(NativeModulesTest, ThrowingShutdownCallbackDoesNotStopTheOthers) {
+	NativeModules modules;
+	modules.add("a", &addModuleA);
+	modules.add("throws", [](ModuleContext &context) {
+		context.onShutdown([] {
+			trace.emplace_back("stop:throws");
+			throw std::runtime_error("shutdown failure");
+		});
+		context.onShutdown([] {
+			trace.emplace_back("stop:throws-int");
+			throw 7;
+		});
+		context.subscribe<EventCallback_t::playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
+			return true;
+		});
+	});
+	modules.add("b", &addModuleB);
+
+	modules.runStartup();
+	EXPECT_NO_THROW(modules.runShutdown());
+
+	EXPECT_EQ(trace, (std::vector<std::string> { "start:a", "start:b", "stop:b", "stop:throws", "stop:throws-int", "stop:a" }));
+	EXPECT_TRUE(NativeSubscribers<EventCallback_t::playerOnLoginComplete>::list.empty());
 }

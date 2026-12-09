@@ -14,6 +14,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
+	#include <exception>
 	#include <filesystem>
 	#include <ranges>
 
@@ -49,6 +50,10 @@ void ModuleContext::logHotSubscription(EventCallback_t event, std::string_view r
 	g_logger().warn("[modules] {} subscribes to the hot event {}: {}", name(), magic_enum::enum_name(event), reason);
 }
 
+void logNativeSubscriberError(EventCallback_t event, const char* what) {
+	g_logger().error("[modules] a subscriber of {} threw: {}", magic_enum::enum_name(event), what);
+}
+
 NativeModules &NativeModules::getInstance() {
 	return inject<NativeModules>();
 }
@@ -78,9 +83,17 @@ void NativeModules::runShutdown() {
 	}
 	stopped = true;
 	if (started) {
+		// A throwing callback is logged and skipped: the other callbacks, the releases below and the
+		// shutdown saves in Game::setGameState() must still run.
 		for (const auto &module : std::views::reverse(modules)) {
 			for (const auto &callback : module.shutdown) {
-				callback();
+				try {
+					callback();
+				} catch (const std::exception &e) {
+					g_logger().error("[modules] {}: onShutdown threw: {}", module.name, e.what());
+				} catch (...) {
+					g_logger().error("[modules] {}: onShutdown threw an unknown exception", module.name);
+				}
 			}
 		}
 	}

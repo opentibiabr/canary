@@ -10,7 +10,9 @@
 #pragma once
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <cstddef>
 	#include <cstdint>
+	#include <exception>
 	#include <functional>
 	#include <memory>
 	#include <type_traits>
@@ -58,11 +60,21 @@ CANARY_EVENT(playerOnGainExperience, Warm, const std::shared_ptr<Player> &, cons
 
 #undef CANARY_EVENT
 
+/// Logs an exception thrown by a C++ subscriber of an event (native_modules.cpp, FEATURE_MODULES).
+void logNativeSubscriberError(EventCallback_t event, const char* what);
+
 /**
  * @brief The C++ subscribers of one event, filled by ModuleContext::subscribe() (FEATURE_MODULES).
  *
  * @details A subscriber returns true to continue. For events dispatched through
  * checkCallback<E>() or dispatchReturnValue<E>(), false cancels the action.
+ *
+ * An exception thrown by a subscriber is caught and logged here and counts as
+ * true, so it never unwinds into the engine call site.
+ *
+ * clear() during a dispatch (a subscriber that starts the shutdown) does not
+ * destroy the running subscriber: the dispatch stops calling subscribers and
+ * the list is released when the outermost dispatch returns.
  */
 template <EventCallback_t E>
 struct NativeSubscribers {
@@ -71,17 +83,23 @@ struct NativeSubscribers {
 	static inline std::vector<Function> list;
 
 	static void clear() {
+		if (depth > 0) {
+			releasePending = true;
+			return;
+		}
 		list.clear();
 		list.shrink_to_fit();
+		releasePending = false;
 	}
 
 	/// Calls every subscriber; used by EventsCallbacks::executeCallback<E>(). Does nothing without FEATURE_MODULES.
 	template <typename... Args>
 	static void notify([[maybe_unused]] Args &... args) {
 #ifdef FEATURE_MODULES
-		for (const auto &subscriber : list) {
-			(void)subscriber(args...);
+		if (list.empty()) {
+			return;
 		}
+		(void)dispatch<false>(args...);
 #endif
 	}
 
@@ -89,13 +107,42 @@ struct NativeSubscribers {
 	template <typename... Args>
 	static bool allow([[maybe_unused]] Args &... args) {
 #ifdef FEATURE_MODULES
-		for (const auto &subscriber : list) {
-			if (!subscriber(args...)) {
-				return false;
+		if (list.empty()) {
+			return true;
+		}
+		return dispatch<true>(args...);
+#else
+		return true;
+#endif
+	}
+
+private:
+	static inline uint32_t depth = 0;
+	static inline bool releasePending = false;
+
+	// Calls the subscribers in order; stops when clear() was requested and, if StopOnRefusal, at the first false.
+	template <bool StopOnRefusal, typename... Args>
+	static bool dispatch(Args &... args) {
+		bool allowed = true;
+		++depth;
+		for (std::size_t i = 0; i < list.size() && !releasePending; ++i) {
+			try {
+				if (!list[i](args...)) {
+					allowed = false;
+					if constexpr (StopOnRefusal) {
+						break;
+					}
+				}
+			} catch (const std::exception &e) {
+				logNativeSubscriberError(E, e.what());
+			} catch (...) {
+				logNativeSubscriberError(E, "unknown exception");
 			}
 		}
-#endif
-		return true;
+		if (--depth == 0 && releasePending) {
+			clear();
+		}
+		return allowed;
 	}
 };
 

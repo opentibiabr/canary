@@ -13,10 +13,13 @@
 #include "lua/scripts/luascript.hpp"
 #include "modules_native/native_modules.hpp"
 
+#include <stdexcept>
+
 namespace {
 	using enum EventCallback_t;
 
 	std::vector<std::string> trace;
+	NativeModules* activeModules = nullptr;
 
 	// Stands in for a Lua callback: records the call instead of running a function.
 	struct RecordingScriptInterface final : LuaScriptInterface {
@@ -44,8 +47,10 @@ namespace {
 		void SetUp() override {
 			trace.clear();
 			g_callbacks().clear();
+			activeModules = &modules;
 		}
 		void TearDown() override {
+			activeModules = nullptr;
 			modules.runShutdown();
 			g_callbacks().clear();
 		}
@@ -165,4 +170,68 @@ TEST_F(NativeEventSubscribersTest, OldStyleCallSiteRunsOnlyLua) {
 
 	EXPECT_EQ(trace, (std::vector<std::string> { "lua" }));
 	g_callbacks().clear();
+}
+
+TEST_F(NativeEventSubscribersTest, ThrowingSubscriberIsCaughtAndNextOneRuns) {
+	modules.add("test", [](ModuleContext &context) {
+		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) -> bool {
+			trace.emplace_back("throw");
+			throw std::runtime_error("subscriber failure");
+		});
+		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) -> bool {
+			trace.emplace_back("throw-int");
+			throw 7;
+		});
+		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
+			trace.emplace_back("next");
+			return true;
+		});
+	});
+
+	EXPECT_NO_THROW(g_callbacks().executeCallback<playerOnLoginComplete>(player));
+	EXPECT_TRUE(g_callbacks().checkCallback<playerOnLoginComplete>(player));
+	EXPECT_EQ(g_callbacks().dispatchReturnValue<playerOnLoginComplete>(player), RETURNVALUE_NOERROR);
+	EXPECT_EQ(trace, (std::vector<std::string> { "throw", "throw-int", "next", "throw", "throw-int", "next", "throw", "throw-int", "next" }));
+}
+
+TEST_F(NativeEventSubscribersTest, ShutdownDuringDispatchStopsAndReleasesAfterwards) {
+	modules.add("test", [](ModuleContext &context) {
+		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
+			trace.emplace_back("first");
+			activeModules->runShutdown();
+			// The running subscriber is still alive while it returns.
+			trace.emplace_back(NativeSubscribers<playerOnLoginComplete>::list.empty() ? "released" : "kept");
+			return true;
+		});
+		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
+			trace.emplace_back("second");
+			return true;
+		});
+	});
+	modules.runStartup();
+
+	EXPECT_TRUE(g_callbacks().checkCallback<playerOnLoginComplete>(player));
+	EXPECT_EQ(trace, (std::vector<std::string> { "first", "kept" }));
+	EXPECT_TRUE(NativeSubscribers<playerOnLoginComplete>::list.empty());
+
+	g_callbacks().executeCallback<playerOnLoginComplete>(player);
+	EXPECT_EQ(trace.size(), std::size_t { 2 });
+}
+
+TEST_F(NativeEventSubscribersTest, ShutdownDuringNotifyStopsAndReleasesAfterwards) {
+	modules.add("test", [](ModuleContext &context) {
+		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
+			trace.emplace_back("first");
+			activeModules->runShutdown();
+			return false;
+		});
+		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
+			trace.emplace_back("second");
+			return true;
+		});
+	});
+
+	g_callbacks().executeCallback<playerOnLoginComplete>(player);
+	EXPECT_EQ(trace, (std::vector<std::string> { "first" }));
+	EXPECT_TRUE(NativeSubscribers<playerOnLoginComplete>::list.empty());
 }

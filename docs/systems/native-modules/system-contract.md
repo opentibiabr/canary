@@ -41,8 +41,17 @@ With `-DFEATURE_MODULES=ON` (presets `linux-release-modules`,
 `windows-release-modules`, `linux-debug-modules`), every folder under
 `modules/` that has a `src/` directory is a module. CMake generates
 `ModulesLoader.cpp`, which calls `AddModule_<name>(ModuleContext &)` for every
-module in alphabetical order (`-` in the folder name becomes `_`). There are no
-static initialisers. Module sources are not merged into the core unity batches.
+module in alphabetical order (`-` in the folder name becomes `_`; two folders
+that map to the same entry point, such as `mod-a` and `mod_a`, stop the
+configure step with an error naming both). There are no static initialisers.
+Module sources are not merged into the core unity batches. The folder list is
+globbed with `CONFIGURE_DEPENDS`, so a new module folder is picked up by the
+next build without re-running CMake by hand.
+
+Native modules build through the CMake presets only. The Visual Studio
+solution in `vcproj/` lists the core registry files (so the tree still builds
+there with the option OFF) but does not define `FEATURE_MODULES` and does not
+list module sources.
 
 ### What a module may rely on
 
@@ -67,7 +76,7 @@ static initialisers. Module sources are not merged into the core unity batches.
 | entry point `AddModule_<name>` | startup, before the datapack is loaded; register callbacks only | dispatcher |
 | `onLuaInit(lua_State *)` | once, with the global Lua state, before the first core or datapack script is loaded | dispatcher |
 | `onStartup()` | after the map is loaded, once | dispatcher |
-| `onShutdown()` | first step of `GAME_STATE_SHUTDOWN`, before players are kicked and saved, in reverse module order, once, and only if `onStartup` ran | dispatcher |
+| `onShutdown()` | first step of `GAME_STATE_SHUTDOWN`, before players are kicked and saved, in reverse module order, once, and only if `onStartup` ran; an exception is logged and the next callback runs, so the saves always happen | dispatcher |
 
 `Game::dieSafely()` calls `shutdown()` directly and skips `onShutdown`. That is
 a crash path; a module must not depend on `onShutdown` for data integrity.
@@ -81,6 +90,16 @@ thread that dispatches it. For events dispatched through `checkCallback<E>()`
 or `dispatchReturnValue<E>()`, returning `false` cancels the action; for
 `executeCallback<E>()` the result is ignored.
 
+A subscriber should not throw. If it does, the exception is caught and logged
+by the dispatch (`[modules] a subscriber of <event> threw: ...`), the
+subscriber counts as having returned `true`, and the next subscriber runs; the
+exception never reaches the engine call site.
+
+If a subscriber starts the shutdown (and so `runShutdown()` releases the
+subscribers) while the event is being dispatched, the running dispatch calls no
+further subscriber and the list is released when the outermost dispatch of
+that event returns; the running subscriber is never destroyed under itself.
+
 Only call sites that use the typed form (`executeCallback<E>(args...)`) reach
 C++ subscribers. Old-style call sites (`executeCallback(E, args...)`) run the
 Lua callbacks only.
@@ -88,8 +107,16 @@ Lua callbacks only.
 ### Script folder
 
 `modules/<name>/data/scripts` is loaded with `Scripts::loadScripts` after the
-datapack scripts, and again by `GameReload::reloadScripts()`, which `/reload
-scripts`, `/reload all` and the vocation reload go through. The path is
+datapack scripts, monsters and NPCs, and again by
+`GameReload::reloadScripts()` (which `/reload scripts`, `/reload all` and the
+vocation reload go through) after it has rebuilt the monster, NPC and item
+registries, so what a module script registers there is kept. As in the core,
+`data/scripts/lib` is loaded first as libraries, and a file whose folder is
+named `events` is not loaded as a revscript. `/reload monsters` (also run as a
+step of `/reload all`, after the script step) reloads only the datapack
+monster folder: a monster type registered by a module script is lost until
+the next `/reload scripts`, exactly like one registered by a datapack
+revscript. The path is
 relative to the server's working directory: a deployment must ship `modules/`
 next to `config.lua`.
 
@@ -138,6 +165,8 @@ or per-node event.
 - A converted call site, option OFF: an inline forward to the old template.
 - A converted call site, option ON, no subscriber: the old path plus one empty
   vector check.
+- With subscribers: a depth counter and a flag check per subscriber; the
+  `try` blocks cost nothing unless a subscriber throws.
 
 ### Callback lifetime
 
@@ -174,7 +203,8 @@ or per-node event.
 - Do not convert a call site without a `CANARY_EVENT` line, and do not declare
   a per-tick event as `Cold` or `Warm`.
 - Keep every core call into `NativeModules` behind `#ifdef FEATURE_MODULES`.
-- New core files are listed in the CMake lists and in `vcproj/canary.vcxproj`.
+- New core files are listed in the CMake lists and in `vcproj/canary.vcxproj`
+  (module sources are not: modules are CMake-only).
 
 ## Validation Checklist
 

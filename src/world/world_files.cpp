@@ -600,6 +600,10 @@ namespace world_files {
 			if (!syncDirectory(directory, error)) {
 				return false;
 			}
+			// The journal directory entry must be durable before the marker that points to it.
+			if (!syncDirectory(transactions, error)) {
+				return false;
+			}
 			if (!durable(sidecar(catalog, ".pending"), Json { { "version", 1 }, { "directory", id } }.dump(), error)) {
 				return false;
 			}

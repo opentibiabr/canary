@@ -43,7 +43,7 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 ## Declaration Parameter Order
 
 - A definition names its parameters as its declaration does, in the same order. Same-typed parameters reordered in either one still compile, and a call written against one passes values the body reads under the other's names; before reordering a call's arguments to match a declaration, read the definition.
-- Validate changed sources with `cppcheck --enable=warning -I src <files>`; it reports a reorder as `funcArgOrderDifferent`, which it misses without `-I src`.
+- Validate with `cppcheck --enable=warning -I src` on each changed `.cpp`, and for a changed header on the `.cpp` that defines its functions; it reports a reorder as `funcArgOrderDifferent`, which it misses without `-I src` or when given the header alone.
 
 ## Lua Shared Userdata Gate
 

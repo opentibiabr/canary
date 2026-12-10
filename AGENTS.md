@@ -40,6 +40,11 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 - `src/pch.hpp` owns broad shared standard includes; do not duplicate an unguarded PCH include.
 - Headers must declare their public dependencies. When a source needs a PCH-provided include without PCH, guard it with `#ifndef USE_PRECOMPILED_HEADERS`; add broad includes to the PCH with the same local fallback.
 
+## Declaration Parameter Order
+
+- A definition names its parameters as its declaration does, in the same order. Same-typed parameters reordered in either one still compile, and a call written against one passes values the body reads under the other's names; before reordering a call's arguments to match a declaration, read the definition.
+- Validate changed sources with `cppcheck --enable=warning -I src <files>`; it reports a reorder as `funcArgOrderDifferent`, which it misses without `-I src`.
+
 ## Lua Shared Userdata Gate
 
 - Before changing `std::shared_ptr` Lua userdata, read `docs/systems/lua-shared-userdata.md` and use its typed trait, registration, and push helpers.

@@ -799,11 +799,11 @@ private:
 	 * @brief Finds the next available sub-container within a container.
 	 *
 	 * @param containerIterator Iterator for the current container.
-	 * @param lastSubContainer Reference to the last sub-container found.
 	 * @param lootContainer Reference to the loot container being used.
+	 * @param lastSubContainer Reference to the last sub-container found.
 	 * @return Pointer to the next available container or nullptr if not found.
 	 */
-	std::shared_ptr<Container> findNextAvailableContainer(ContainerIterator &containerIterator, std::shared_ptr<Container> &lastSubContainer, std::shared_ptr<Container> &lootContainer);
+	std::shared_ptr<Container> findNextAvailableContainer(ContainerIterator &containerIterator, std::shared_ptr<Container> &lootContainer, std::shared_ptr<Container> &lastSubContainer);
 
 	/**
 	 * @brief Handles the fallback logic for loot containers.

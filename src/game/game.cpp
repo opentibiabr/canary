@@ -19,6 +19,7 @@
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npc.hpp"
+#include "creatures/npcs/npcs.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/grouping/team_finder.hpp"
 #include "creatures/players/highscore_category.hpp"
@@ -765,6 +766,16 @@ Game::~Game() = default;
 
 Game &Game::getInstance() {
 	return inject<Game>();
+}
+
+void Game::registerNpcGlobalPrices() const {
+	// The loaded types first: a type whose last NPC left the world keeps its
+	// prices. Then the NPCs in the world, whose type may be an older copy that a
+	// /reload npcs replaced in the registry.
+	g_npcs().registerGlobalPrices();
+	for (const auto &npc : npcs) {
+		npc->registerGlobalPrices();
+	}
 }
 
 void Game::resetMonsters() const {

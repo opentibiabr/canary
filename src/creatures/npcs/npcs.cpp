@@ -74,16 +74,45 @@ bool NpcType::loadCallback(LuaScriptInterface* scriptInterface) {
 	return true;
 }
 
-void NpcType::loadShop(const std::shared_ptr<NpcType> &npcType, ShopBlock shopBlock) {
-	ItemType &iType = Item::items.getItemType(shopBlock.itemId);
+void NpcType::onPlacedInWorld() {
+	if (placedInWorld) {
+		return;
+	}
+	placedInWorld = true;
+	registerGlobalPrices();
+}
 
-	// Registering item prices globaly.
-	if (shopBlock.itemSellPrice > iType.sellPrice) {
-		iType.sellPrice = shopBlock.itemSellPrice;
+void NpcType::setCurrency(uint16_t currencyId) {
+	info.currencyId = currencyId;
+	registerGlobalPrices();
+}
+
+void NpcType::registerGlobalPrices() const {
+	// Gold shops only: a shop that takes another currency (tokens) would set
+	// gold prices from token amounts.
+	if (!placedInWorld || info.currencyId != ITEM_GOLD_COIN) {
+		return;
 	}
-	if (shopBlock.itemBuyPrice > iType.buyPrice) {
-		iType.buyPrice = shopBlock.itemBuyPrice;
+
+	for (const ShopBlock &shopBlock : info.shopItemVector) {
+		ItemType &iType = Item::items.getItemType(shopBlock.itemId);
+		if (shopBlock.itemSellPrice > iType.sellPrice) {
+			iType.sellPrice = shopBlock.itemSellPrice;
+		}
+		if (shopBlock.itemBuyPrice > iType.buyPrice) {
+			iType.buyPrice = shopBlock.itemBuyPrice;
+		}
+		if (shopBlock.itemBuyPrice > 0 && (iType.lowestBuyPrice == 0 || shopBlock.itemBuyPrice < iType.lowestBuyPrice)) {
+			iType.lowestBuyPrice = shopBlock.itemBuyPrice;
+		}
 	}
+}
+
+void NpcType::loadShop(const std::shared_ptr<NpcType> &npcType, ShopBlock shopBlock) {
+	const ItemType &iType = Item::items.getItemType(shopBlock.itemId);
+
+	// Global prices are registered once an NPC of this type is in the world
+	// (registerGlobalPrices, at the end), not for a type that is only loaded.
 
 	// Check if the item already exists in the shop vector and ignore it
 	if (std::ranges::any_of(npcType->info.shopItemVector, [&shopBlock](const auto &shopIterator) {
@@ -101,6 +130,8 @@ void NpcType::loadShop(const std::shared_ptr<NpcType> &npcType, ShopBlock shopBl
 		}
 	}
 	npcType->info.shopItemVector.emplace_back(shopBlock);
+	// A block added to a type already in the world (script reload) is priced now.
+	npcType->registerGlobalPrices();
 }
 
 bool Npcs::load(bool loadLibs /* = true*/, bool loadNpcs /* = true*/, bool reloading /* = false*/) const {
@@ -133,6 +164,12 @@ bool Npcs::reload() {
 
 Npcs &Npcs::getInstance() {
 	return inject<Npcs>();
+}
+
+void Npcs::registerGlobalPrices() const {
+	for (const auto &[name, npcType] : npcs) {
+		npcType->registerGlobalPrices();
+	}
 }
 
 std::shared_ptr<NpcType> Npcs::getNpcType(const std::string &name, bool create /* = false*/) {

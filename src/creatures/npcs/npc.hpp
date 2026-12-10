@@ -76,6 +76,9 @@ public:
 
 	uint16_t getCurrency() const;
 	void setCurrency(uint16_t currency);
+	// Registers this NPC's shop prices as global item prices again (see
+	// NpcType::registerGlobalPrices), e.g. after items are reloaded.
+	void registerGlobalPrices() const;
 
 	const std::vector<ShopBlock> &getShopItemVector(uint32_t playerGUID) const;
 

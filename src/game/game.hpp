@@ -583,6 +583,9 @@ public:
 	const auto &getNpcs() const {
 		return npcs;
 	}
+	// Registers again the global item prices from the loaded NPC types and the
+	// NPCs in the world (used after a reload of items).
+	void registerNpcGlobalPrices() const;
 
 	void addDeadPlayer(const std::shared_ptr<Player> &player);
 	void removeDeadPlayer(const std::string &playerName);

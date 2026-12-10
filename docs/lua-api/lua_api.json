@@ -2658,6 +2658,12 @@
         "source": "src/lua/functions/items/item_type_functions.cpp"
       },
       {
+        "name": "getBuyPrice",
+        "params": [],
+        "return": "number|nil",
+        "source": "src/lua/functions/items/item_type_functions.cpp"
+      },
+      {
         "name": "getCapacity",
         "params": [],
         "return": "number|nil",
@@ -2745,6 +2751,12 @@
       },
       {
         "name": "getImbuementSlot",
+        "params": [],
+        "return": "number|nil",
+        "source": "src/lua/functions/items/item_type_functions.cpp"
+      },
+      {
+        "name": "getLowestBuyPrice",
         "params": [],
         "return": "number|nil",
         "source": "src/lua/functions/items/item_type_functions.cpp"

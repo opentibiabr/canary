@@ -203,6 +203,9 @@ bool GameReload::reloadScripts() {
 
 bool GameReload::reloadItems() {
 	const bool result = Item::items.reload();
+	// Items::reload keeps the registered prices; registering again adds what the
+	// shops sell now, such as an item that did not exist when the NPC was placed.
+	g_game().registerNpcGlobalPrices();
 	g_game().map.invalidateNavigationEpoch();
 	logReloadStatus("Items", result);
 	return result;

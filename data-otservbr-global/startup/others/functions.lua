@@ -70,13 +70,28 @@ local function loadScriptedTeleport(tile, actionId)
 		end
 	end
 	if not teleport then
-		logger.error("[loadLuaMapAction] - Missing scripted teleport for action id {}, position {}", actionId, tile:getPosition():toString())
+		logger.error("[loadScriptedTeleports] - Missing scripted teleport for action id {}, position {}", actionId, tile:getPosition():toString())
 		return
 	end
 
 	-- The movement script must authorize entry before any native teleport runs.
 	teleport:setDestination(Position(0, 0, 0))
 	teleport:setAttribute(ITEM_ATTRIBUTE_ACTIONID, actionId)
+end
+
+-- Scripted teleports are applied in every world configuration mode: they are not
+-- legacy map declarations and the world catalog does not own them.
+function loadScriptedTeleports(tablename)
+	for actionId, positions in pairs(tablename or {}) do
+		for _, position in ipairs(positions) do
+			local tile = Tile(position)
+			if tile then
+				loadScriptedTeleport(tile, actionId)
+			else
+				logger.error("[loadScriptedTeleports] - Missing tile for scripted teleport action id {}, position {}", actionId, Position(position):toString())
+			end
+		end
+	end
 end
 
 function loadLuaMapAction(tablename)
@@ -88,11 +103,6 @@ function loadLuaMapAction(tablename)
 			local item
 			-- Checks if the position is valid
 			if tile then
-				if value.scriptedTeleport then
-					loadScriptedTeleport(tile, index)
-					goto continue
-				end
-
 				-- Checks that you have no items created
 				if not value.itemId == false and tile:getItemCountById(value.itemId) == 0 then
 					logger.error("[loadLuaMapAction] - Wrong item id {} found", value.itemId)

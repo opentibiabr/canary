@@ -87,6 +87,8 @@ function loadScriptedTeleports(tablename)
 			local tile = Tile(position)
 			if tile then
 				loadScriptedTeleport(tile, actionId)
+			else
+				logger.error("[loadScriptedTeleports] - Missing tile for scripted teleport action id {}, position {}", actionId, Position(position):toString())
 			end
 		end
 	end

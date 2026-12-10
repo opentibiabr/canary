@@ -275,7 +275,7 @@ test("cold startup removes stale quest actions when the portal is missing", func
 	local tile = makeTile(scar, 14900)
 	table.insert(tile.items, makeItem(scar, 14901, 9001))
 	assert(tile:getItemByType(ITEM_TYPE_TELEPORT) == nil)
-	loadScriptedTeleports(ScriptedTeleports)
+	loadScriptedTeleports({ [actionId] = { scar } })
 	assert(#errors == 1)
 
 	local player = makePlayer()
@@ -286,6 +286,12 @@ test("cold startup removes stale quest actions when the portal is missing", func
 	assert(#effects == 0 and #player.messages == 0)
 	assert(tile.ground:getActionId() == 0 and tile.items[1]:getActionId() == 0)
 	assert(tile.items[2]:getActionId() == 9001)
+end)
+
+test("a declared position without a tile is reported", function()
+	initialize()
+	loadScriptedTeleports({ [actionId] = { Position(1, 1, 7) } })
+	assert(#errors == 1)
 end)
 
 test("ordinary native portals keep their destination and explicit item binding", function()

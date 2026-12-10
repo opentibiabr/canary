@@ -321,7 +321,7 @@
     },
     "startup/others/functions.lua": {
       "kind": "compatibility",
-      "afterSha256": "e0da80d04350755ae4ac82d74faac8ede7270e77b7cd8bbda376915c26ba4a69"
+      "afterSha256": "10c6480fb35c7e77fa8b020001da6cbcc49fae385b2ba18a67aa52baa3c56b23"
     },
     "scripts/globalevents/others/map_attributes_loader.lua": {
       "kind": "compatibility",

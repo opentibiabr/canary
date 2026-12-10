@@ -70,6 +70,10 @@
 
 #include <appearances.pb.h>
 
+#ifdef FEATURE_EXTENSIONS
+	#include "extensions/extensions.hpp"
+#endif
+
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <deque>
 	#include <mutex>
@@ -993,6 +997,9 @@ void Game::setGameState(GameState_t newState) {
 		}
 
 		case GAME_STATE_SHUTDOWN: {
+#ifdef FEATURE_EXTENSIONS
+			g_extensions().runShutdown();
+#endif
 			g_globalEvents().save();
 			g_globalEvents().shutdown();
 

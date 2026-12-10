@@ -143,6 +143,7 @@
     <ClInclude Include="..\src\lib\messaging\message.hpp" />
     <ClInclude Include="..\src\lua\callbacks\creaturecallback.hpp" />
     <ClInclude Include="..\src\lua\callbacks\event_callback.hpp" />
+    <ClInclude Include="..\src\lua\callbacks\event_signatures.hpp" />
     <ClInclude Include="..\src\lua\callbacks\events_callbacks.hpp" />
     <ClInclude Include="..\src\lua\creature\actions.hpp" />
     <ClInclude Include="..\src\lua\creature\creatureevent.hpp" />
@@ -231,6 +232,7 @@
     <ClInclude Include="..\src\map\town.hpp" />
     <ClInclude Include="..\src\map\utils\astarnodes.hpp" />
     <ClInclude Include="..\src\map\utils\mapsector.hpp" />
+    <ClInclude Include="..\src\extensions\extensions.hpp" />
     <ClInclude Include="..\src\security\rsa_backend.hpp" />
     <ClInclude Include="..\src\security\rsa.hpp" />
     <ClInclude Include="..\src\server\network\connection\connection.hpp" />
@@ -446,6 +448,7 @@
     <ClCompile Include="..\src\map\navigation_snapshot.cpp" />
     <ClCompile Include="..\src\map\map_download.cpp" />
     <ClCompile Include="..\src\map\mapcache.cpp" />
+    <ClCompile Include="..\src\extensions\extensions.cpp" />
     <ClCompile Include="..\src\main.cpp" />
     <ClCompile Include="..\src\canary_server.cpp" />
     <ClCompile Include="..\src\security\argon.cpp" />

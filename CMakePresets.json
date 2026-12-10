@@ -214,6 +214,33 @@
       }
     },
     {
+      "name": "windows-release-extensions",
+      "inherits": "windows-release",
+      "displayName": "Windows - Release + Extensions",
+      "description": "Windows Release Build with the extensions under extensions/",
+      "cacheVariables": {
+        "FEATURE_EXTENSIONS": "ON"
+      }
+    },
+    {
+      "name": "linux-release-extensions",
+      "inherits": "linux-release",
+      "displayName": "Linux - Release + Extensions",
+      "description": "Linux Release Build with the extensions under extensions/",
+      "cacheVariables": {
+        "FEATURE_EXTENSIONS": "ON"
+      }
+    },
+    {
+      "name": "linux-debug-extensions",
+      "inherits": "linux-debug",
+      "displayName": "Linux - Debug + Extensions",
+      "description": "Linux Debug Build with tests and the extensions under extensions/",
+      "cacheVariables": {
+        "FEATURE_EXTENSIONS": "ON"
+      }
+    },
+    {
       "name": "windows-release-link-audit",
       "inherits": "windows-release",
       "displayName": "Windows - Release Link Audit",
@@ -273,6 +300,18 @@
     {
       "name": "macos-release-metrics",
       "configurePreset": "macos-release-metrics"
+    },
+    {
+      "name": "windows-release-extensions",
+      "configurePreset": "windows-release-extensions"
+    },
+    {
+      "name": "linux-release-extensions",
+      "configurePreset": "linux-release-extensions"
+    },
+    {
+      "name": "linux-debug-extensions",
+      "configurePreset": "linux-debug-extensions"
     },
     {
       "name": "windows-release-link-audit",

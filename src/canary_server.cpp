@@ -41,6 +41,10 @@
 #include "creatures/players/vocations/vocation.hpp"
 #include "utils/benchmark.hpp"
 
+#ifdef FEATURE_EXTENSIONS
+	#include "extensions/extensions.hpp"
+#endif
+
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <string_view>
 #endif
@@ -205,9 +209,23 @@ int CanaryServer::run() {
 #endif
 				rsa.start();
 				initializeDatabase();
+#ifdef FEATURE_EXTENSIONS
+				try {
+					loadExtensions(g_extensions());
+				} catch (const std::exception &err) {
+					throw FailedToInitializeCanary(fmt::format("[extensions] an extension entry point threw: {}", err.what()));
+				}
+#endif
 				loadModules();
 				setWorldType();
 				loadMaps();
+#ifdef FEATURE_EXTENSIONS
+				try {
+					g_extensions().runStartup();
+				} catch (const std::exception &err) {
+					throw FailedToInitializeCanary(fmt::format("[extensions] startup failed: {}", err.what()));
+				}
+#endif
 
 				MonsterComputeConfig monsterComputeConfig;
 				monsterComputeConfig.configuredThreads = static_cast<uint32_t>(std::max<int32_t>(0, g_configManager().getNumber(MONSTER_COMPUTE_THREADS)));
@@ -256,6 +274,11 @@ int CanaryServer::run() {
 					loaderCV.notify_all();
 				}
 			} catch (FailedToInitializeCanary &err) {
+#ifdef FEATURE_EXTENSIONS
+				// Still on the dispatcher thread: run the onShutdown callbacks here, before the main thread
+			    // starts tearing the server down (runShutdown() is idempotent).
+				g_extensions().runShutdown();
+#endif
 				{
 					std::scoped_lock lock(loaderMutex);
 					loaderStatus = LoaderStatus::FAILED;
@@ -512,6 +535,13 @@ void CanaryServer::loadModules() {
 	if (!g_luaEnvironment().getLuaState()) {
 		g_luaEnvironment().initState();
 	}
+#ifdef FEATURE_EXTENSIONS
+	try {
+		g_extensions().runLuaInit(g_luaEnvironment().getLuaState());
+	} catch (const std::exception &err) {
+		throw FailedToInitializeCanary(fmt::format("[extensions] onLuaInit threw: {}", err.what()));
+	}
+#endif
 
 	logger.info("Loading modules and scripts...");
 	const auto startupLoadTelemetry = g_configManager().getBoolean(LUA_STARTUP_LOAD_TELEMETRY);
@@ -601,6 +631,11 @@ void CanaryServer::loadModules() {
 	timedLoad("npc", [] {
 		return g_npcs().load(false, true);
 	});
+#ifdef FEATURE_EXTENSIONS
+	timedLoad("extensions scripts", [] {
+		return g_extensions().loadScripts(false);
+	});
+#endif
 
 	// It needs to be loaded after the revscript is read in order to use the scripting interface.
 	timedLoad("json/eventscheduler/events.json", [] {

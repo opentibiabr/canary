@@ -8807,7 +8807,7 @@ void ProtocolGame::sendAddCreature(const std::shared_ptr<Creature> &creature, co
 		if (!oldProtocol) {
 			player->sendSpellCooldowns();
 		}
-		g_callbacks().executeCallback(EventCallback_t::playerOnLoginComplete, player);
+		g_callbacks().executeCallback<EventCallback_t::playerOnLoginComplete>(player);
 	}
 }
 

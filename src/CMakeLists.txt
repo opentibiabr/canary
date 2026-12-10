@@ -101,6 +101,13 @@ endif()
 # Include CanaryLib which populates sources/settings on CORE_TARGET_NAME
 include(CanaryLib)
 
+# Extensions (extensions/<name>/src) are compiled into the core target
+if(FEATURE_EXTENSIONS)
+    add_subdirectory(${CMAKE_SOURCE_DIR}/extensions
+                     ${CMAKE_BINARY_DIR}/extensions
+    )
+endif()
+
 # Compiler warnings and options
 if(UNIX)
     if(CMAKE_BUILD_TYPE

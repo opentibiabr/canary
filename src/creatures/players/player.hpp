@@ -695,9 +695,14 @@ public:
 	}
 	void markDepotStorageLoaded() {
 		depotStorageLoaded = true;
+		// Loading builds the chests through getDepotChest; only later access makes the depot worth rewriting.
+		depotStorageAccessed = false;
 	}
 	bool hasLoadedDepotStorage() const {
 		return depotStorageLoaded;
+	}
+	bool shouldSaveDepotStorage() const {
+		return depotStorageLoaded && depotStorageAccessed;
 	}
 	void onReceiveMail();
 	bool isNearDepotBox() const;
@@ -1829,6 +1834,7 @@ private:
 	StashItemList stashItems; // [ItemID] = amount
 	uint32_t movedItems = 0;
 	bool depotStorageLoaded = false;
+	bool depotStorageAccessed = false;
 
 	// Depot search system
 	bool depotSearch = false;

@@ -1996,6 +1996,8 @@ bool Player::isNearDepotBox() const {
 }
 
 std::shared_ptr<DepotChest> Player::getDepotChest(uint32_t depotId, bool autoCreate) {
+	// Every caller that can reach a depot chest may change it, so the next save must persist the depot.
+	depotStorageAccessed = true;
 	const auto it = depotChests.find(depotId);
 	if (it != depotChests.end()) {
 		return it->second;

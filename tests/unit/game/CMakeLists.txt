@@ -4,6 +4,7 @@ target_sources(
             dispatcher_budget_test.cpp
             dispatcher_policy_test.cpp
             dispatcher_wdrr_test.cpp
+            game_shutdown_spawns_test.cpp
             events_scheduler_test.cpp
             highscores_test.cpp
             monster_combat_intention_test.cpp

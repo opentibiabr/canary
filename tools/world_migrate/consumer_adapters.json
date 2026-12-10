@@ -321,11 +321,11 @@
     },
     "startup/others/functions.lua": {
       "kind": "compatibility",
-      "afterSha256": "c546c11ffc628f5ce7ef02b6f2cae82923a3a8f01cd14d6b7402dfd33ce82b85"
+      "afterSha256": "10c6480fb35c7e77fa8b020001da6cbcc49fae385b2ba18a67aa52baa3c56b23"
     },
     "scripts/globalevents/others/map_attributes_loader.lua": {
       "kind": "compatibility",
-      "afterSha256": "0a14010ba0a853e7ca9a4dafafa72e42375dbd199e9905384a1aa4462a5f638d"
+      "afterSha256": "463d5b993c89f726ba84f09f77c6a166e7ffee25d4b17b002e0068e273af5f57"
     }
   }
 }

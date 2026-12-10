@@ -3,7 +3,7 @@
   "datapack": "data-otservbr-global",
   "migration": "migration-230b58e139dae15c4335",
   "mapSha256": "0069eb0378c901455304eb8066588d94cb8054ecaecc5690c9427a44276fccb7",
-  "objects": 3940,
+  "objects": 3930,
   "declarations": [
     {
       "file": "startup/tables/chest.lua",
@@ -6950,15 +6950,6 @@
       "key": "23102",
       "occurrence": 1,
       "fingerprint": "7347ff0591a63a1055e9b439cf8170bffdfc9bb35011b65615f54e0702f0a558",
-      "status": "converted",
-      "implicitConsumers": 0
-    },
-    {
-      "file": "startup/tables/item.lua",
-      "table": "ItemAction",
-      "key": "23103",
-      "occurrence": 1,
-      "fingerprint": "c010ec69854fca5c215f24a8e49fb0fffd938eee130863970135c8ec2eb4f4b7",
       "status": "converted",
       "implicitConsumers": 0
     },

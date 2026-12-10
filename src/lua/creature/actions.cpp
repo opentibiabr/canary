@@ -273,7 +273,9 @@ ReturnValue Actions::internalUseItem(const std::shared_ptr<Player> &player, cons
 	auto transformTo = itemType.m_transformOnUse;
 	const auto &action = getAction(item);
 	if (g_game().worldLayers().behaviors().owns(item, "onUse")) {
-		return action && action->executeUse(player, item, pos, nullptr, pos, isHotkey) ? RETURNVALUE_NOERROR : RETURNVALUE_CANNOTUSETHISOBJECT;
+		// A world-owned use never falls back to legacy AID/UID actions, even when the world binding is missing.
+		const auto &worldAction = g_game().worldLayers().behaviors().action(item);
+		return worldAction && worldAction->executeUse(player, item, pos, nullptr, pos, isHotkey) ? RETURNVALUE_NOERROR : RETURNVALUE_CANNOTUSETHISOBJECT;
 	}
 	if (!action && transformTo > 0 && itemId != transformTo) {
 		if (g_game().transformItem(item, transformTo) == nullptr) {

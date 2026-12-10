@@ -335,6 +335,10 @@ uint32_t MoveEvents::onPlayerEquip(const std::shared_ptr<Player> &player, const 
 		g_callbacks().executeCallback(EventCallback_t::playerOnInventoryUpdate, player, item, slot, true);
 		return *worldResult;
 	}
+	if (g_game().worldLayers().behaviors().owns(item, "onEquip")) {
+		// World-owned equipment never falls back to legacy MoveEvents; an unconfigured slot is a no-op.
+		return 1;
+	}
 	const auto &moveEvent = getEvent(item, MOVE_EVENT_EQUIP, slot);
 	if (!moveEvent) {
 		return 1;
@@ -349,6 +353,9 @@ uint32_t MoveEvents::onPlayerDeEquip(const std::shared_ptr<Player> &player, cons
 		g_events().eventPlayerOnInventoryUpdate(player, item, slot, false);
 		g_callbacks().executeCallback(EventCallback_t::playerOnInventoryUpdate, player, item, slot, false);
 		return *worldResult;
+	}
+	if (g_game().worldLayers().behaviors().owns(item, "onDeEquip")) {
+		return 1;
 	}
 	const auto &moveEvent = getEvent(item, MOVE_EVENT_DEEQUIP, slot);
 	if (!moveEvent) {

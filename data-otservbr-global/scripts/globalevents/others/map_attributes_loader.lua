@@ -49,6 +49,7 @@ function mapAttributesLoader.onStartup()
 	if configManager.getString(configKeys.WORLD_CONFIGURATION) ~= "world" then
 		loadMapAttributes()
 	end
+	loadScriptedTeleports(ScriptedTeleports)
 	updateKeysStorage(QuestKeysUpdate)
 	resetGlobalStorages()
 	resetFerumbrasAscendantQuestHabitats()

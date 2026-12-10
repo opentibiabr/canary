@@ -18,23 +18,32 @@ teleport. Ignoring this ordering lets denied creatures remain inside.
 
 ## Startup ownership
 
-Use an explicit entry in
-[TeleportAction](../../data-otservbr-global/startup/tables/teleport.lua):
+Declare the portal positions in
+[ScriptedTeleports](../../data-otservbr-global/startup/others/scripted_teleports.lua),
+keyed by the Action ID the movement script registers:
 
 ~~~lua
-[23103] = {
-    scriptedTeleport = true,
-    itemPos = {
+ScriptedTeleports = {
+    [23103] = {
         { x = 32208, y = 32033, z = 13 },
     },
-},
+}
 ~~~
+
+These entries are not legacy map declarations. Do not add them to the
+`startup/tables` files: the world configuration (`worldConfiguration`) does not
+own them, so they are applied the same way in `legacy`, `mixed` and `world`
+mode, and the world migration has no claim or world object for their Action ID.
+A world object that assigned this Action ID to the portal or its ground would
+reintroduce the native-before-StepIn bypass, because world teleports always
+keep a native destination.
 
 This mode selects the actual teleport item by type, including portals with
 different appearance IDs. It does not use the legacy `itemId = false` policy,
 which assigns an action to the ground and other items on the tile.
 
-The [startup loader](../../data-otservbr-global/startup/others/functions.lua):
+The [startup loader](../../data-otservbr-global/startup/others/functions.lua)
+(`loadScriptedTeleports`, called by the map attributes loader in every mode):
 
 - Clears the automatic destination to `(0,0,0)`, which the engine treats as
   having no native destination.
@@ -76,8 +85,8 @@ From the repository root:
 luajit tests/lua/test_dream_courts_teleport_access.lua
 ~~~
 
-The suite loads the actual storage definitions, startup tables, loader and quest
-script. Its engine doubles preserve native-before-StepIn ordering and injected
+The suite loads the actual storage definitions, startup tables, scripted
+teleport declarations, loader and quest script. Its engine doubles preserve native-before-StepIn ordering and injected
 teleport failures. It covers:
 
 - A negative control reproducing the sixth-entry bypass with an automatic

@@ -78,6 +78,7 @@ dofile("data-otservbr-global/lib/core/storages.lua")
 dofile("data-otservbr-global/startup/tables/item.lua")
 dofile("data-otservbr-global/startup/tables/teleport.lua")
 dofile("data-otservbr-global/startup/others/functions.lua")
+dofile("data-otservbr-global/startup/others/scripted_teleports.lua")
 dofile("data-otservbr-global/scripts/quests/the_dream_courts_quest/movements_acessTeleports.lua")
 
 local quest = Storage.Quest.U12_00.TheDreamCourts
@@ -168,7 +169,7 @@ local function initialize()
 	makeTile(Position(32720, 32270, 8), 22761, zero)
 	makeTile(Position(33618, 32546, 13), 22761, zero)
 	loadLuaMapAction(ItemAction)
-	loadLuaMapAction(TeleportAction)
+	loadScriptedTeleports(ScriptedTeleports)
 end
 
 local playerMethods = {}
@@ -232,12 +233,11 @@ local function enter(player, position)
 end
 
 test("startup data gives the five quest portals one explicit owner", function()
-	assert(ItemAction[actionId] == nil)
-	assert(TeleportAction[actionId].scriptedTeleport == true)
-	assert(#TeleportAction[actionId].itemPos == 5)
+	assert(ItemAction[actionId] == nil and TeleportAction[actionId] == nil)
+	assert(#ScriptedTeleports[actionId] == 5)
 	initialize()
 	assert(#errors == 0)
-	for _, position in ipairs(TeleportAction[actionId].itemPos) do
+	for _, position in ipairs(ScriptedTeleports[actionId]) do
 		local tile = assert(Tile(position))
 		assert(tile.ground:getActionId() == 0)
 		assert(tile.items[1]:getActionId() == actionId)
@@ -250,8 +250,8 @@ test("startup removes duplicate quest hooks but preserves unrelated actions", fu
 	local tile = Tile(scar)
 	table.insert(tile.items, makeItem(scar, 14900, actionId))
 	table.insert(tile.items, makeItem(scar, 14901, 9001))
-	loadLuaMapAction(TeleportAction)
-	loadLuaMapAction(TeleportAction)
+	loadScriptedTeleports(ScriptedTeleports)
+	loadScriptedTeleports(ScriptedTeleports)
 	assert(tile.items[2]:getActionId() == 0)
 	assert(tile.items[3]:getActionId() == 9001)
 	assert(tile.items[1].destination == zero)
@@ -265,7 +265,7 @@ test("missing scripted portal is diagnosed without assigning its ground", functi
 	initialize()
 	local tile = Tile(scar)
 	tile.items = {}
-	loadLuaMapAction(TeleportAction)
+	loadScriptedTeleports(ScriptedTeleports)
 	assert(#errors == 1 and tile.ground:getActionId() == 0)
 end)
 
@@ -275,7 +275,7 @@ test("cold startup removes stale quest actions when the portal is missing", func
 	local tile = makeTile(scar, 14900)
 	table.insert(tile.items, makeItem(scar, 14901, 9001))
 	assert(tile:getItemByType(ITEM_TYPE_TELEPORT) == nil)
-	loadLuaMapAction(TeleportAction)
+	loadScriptedTeleports(ScriptedTeleports)
 	assert(#errors == 1)
 
 	local player = makePlayer()

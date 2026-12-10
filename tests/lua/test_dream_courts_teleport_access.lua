@@ -66,6 +66,14 @@ os.date = function(format)
 	return day
 end
 
+-- The startup loader resolves legacy table paths from DATA_DIRECTORY and asks the
+-- world runtime whether each legacy entry still applies; legacy mode applies all.
+DATA_DIRECTORY = "data-otservbr-global"
+Game = Game or {}
+Game.canApplyLegacyWorld = Game.canApplyLegacyWorld or function()
+	return true
+end
+
 dofile("data-otservbr-global/lib/core/storages.lua")
 dofile("data-otservbr-global/startup/tables/item.lua")
 dofile("data-otservbr-global/startup/tables/teleport.lua")
@@ -97,6 +105,9 @@ function itemMethods:setDestination(position)
 	assert(self.teleport)
 	self.destination = Position(position)
 	return true
+end
+function itemMethods:getId()
+	return self.id
 end
 function itemMethods:getPosition()
 	return self.position

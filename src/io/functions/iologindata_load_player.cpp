@@ -701,6 +701,10 @@ bool IOLoginDataLoad::loadPlayerDepotItems(const std::shared_ptr<Player> &player
 				return false;
 			}
 			const auto pid = current->second.second;
+			if (pid < 0) {
+				g_logger().warn("[{}] - Negative depot parent {} for item row {} of player {}", __FUNCTION__, pid, current->first, player->getName());
+				return false;
+			}
 			if (pid < 100) {
 				break;
 			}

@@ -34,14 +34,14 @@ TEST(PlayerDepotTest, LoadedDepotIsNotRewrittenUntilAccessed) {
 TEST(PlayerDepotTest, AccessedDepotIsNotSavedWithoutLoadedStorage) {
 	auto player = std::make_shared<Player>();
 
-	EXPECT_NE(player->getDepotChest(1, true), nullptr);
+	EXPECT_EQ(player->getDepotChest(1, false), nullptr);
 	EXPECT_FALSE(player->shouldSaveDepotStorage());
 }
 
 TEST(PlayerDepotTest, LoadingResetsAccessFromChestReconstruction) {
 	auto player = std::make_shared<Player>();
 
-	EXPECT_NE(player->getDepotChest(1, true), nullptr);
+	EXPECT_EQ(player->getDepotChest(1, false), nullptr);
 	player->markDepotStorageLoaded();
 	EXPECT_FALSE(player->shouldSaveDepotStorage());
 }

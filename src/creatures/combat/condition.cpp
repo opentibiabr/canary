@@ -2386,6 +2386,7 @@ bool ConditionFeared::executeCondition(const std::shared_ptr<Creature> &creature
 
 void ConditionFeared::endCondition(std::shared_ptr<Creature> creature) {
 	creature->stopEventWalk();
+	creature->resetMovementState();
 	/*
 	 * After a player is feared there's a 10 seconds before they can can feared again.
 	 */

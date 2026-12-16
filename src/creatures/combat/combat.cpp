@@ -1881,6 +1881,7 @@ std::vector<std::pair<Position, std::vector<uint32_t>>> Combat::pickChainTargets
 	std::vector<std::pair<Position, std::vector<uint32_t>>> resultMap;
 	std::vector<std::shared_ptr<Creature>> targets;
 	phmap::flat_hash_set<uint32_t> visited;
+	visited.insert(caster->getID());
 
 	if (initialTarget && initialTarget != caster) {
 		targets.emplace_back(initialTarget);

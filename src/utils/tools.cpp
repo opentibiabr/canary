@@ -855,6 +855,11 @@ ShootTypeNames shootTypeNames = {
 	{ "whirlwindaxe", CONST_ANI_WHIRLWINDAXE },
 	{ "whirlwindclub", CONST_ANI_WHIRLWINDCLUB },
 	{ "diamondarrow", CONST_ANI_DIAMONDARROW },
+	{ "shatterstormarrow", CONST_ANI_SHATTERSTORMARROW },
+	{ "firestormarrow", CONST_ANI_FIRESTORMARROW },
+	{ "terrastormarrow", CONST_ANI_TERRASTORMARROW },
+	{ "froststormarrow", CONST_ANI_FROSTSTORMARROW },
+	{ "thunderstormarrow", CONST_ANI_THUNDERSTORMARROW },
 	{ "spectralbolt", CONST_ANI_SPECTRALBOLT },
 	{ "royalstar", CONST_ANI_ROYALSTAR },
 };

@@ -157,7 +157,7 @@ function warWolfDenBoostTiles.onStepIn(creature, item, position, fromPosition)
 		player:getPosition():sendMagicEffect(CONST_ME_POFF)
 		local conditionHaste = Condition(CONDITION_HASTE)
 		conditionHaste:setParameter(CONDITION_PARAM_TICKS, 25000)
-		conditionHaste:setFormula(0.3, -24, 0.3, -24)
+		conditionHaste:setFormula(1.3, 40, 1.3, 40)
 		player:addCondition(conditionHaste)
 		addEvent(teleportBack, 25000, player:getId())
 	end
@@ -177,7 +177,8 @@ function poacherCorpse.onUse(player, item, frompos, itemEx, topos)
 	if missionState == -1 then
 		return true
 	end
-	if missionState == 2 then
+	-- The tile below the den's hole has moved the mission to 3 before the body is in reach.
+	if missionState == 2 or missionState == 3 then
 		local corpseState = player:getStorageValue(Storage.Quest.U9_1.TheRookieGuard.PoacherCorpse)
 		if corpseState == -1 then
 			local reward = Game.createItem(12672, 1)

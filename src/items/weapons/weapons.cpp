@@ -84,6 +84,18 @@ bool Weapons::registerLuaEvent(const WeaponShared_ptr &event, bool fromXML /*= f
 	return true;
 }
 
+void Weapons::restoreLuaWeapons(Items &items) const {
+	for (const auto &[id, weapon] : weapons) {
+		if (weapon->isFromXML() || id >= items.getItems().size()) {
+			continue;
+		}
+		auto &type = items.getItemType(id);
+		if (type.id == id) {
+			weapon->applyRequirements(type);
+		}
+	}
+}
+
 // Monsters
 int32_t Weapons::getMaxMeleeDamage(int32_t attackSkill, int32_t attackValue) {
 	// Returns maximum melee attack damage, rounding up
@@ -126,6 +138,16 @@ void Weapon::setScriptId(int32_t newScriptId) {
 
 bool Weapon::isLoadedScriptId() const {
 	return m_scriptId != 0;
+}
+
+void Weapon::applyRequirements(ItemType &it) const {
+	it.weaponType = weaponType;
+	if (getWieldInfo() != 0) {
+		it.wieldInfo = getWieldInfo();
+		it.vocationString = getVocationString();
+		it.minReqLevel = getReqLevel();
+		it.minReqMagicLevel = getReqMagLv();
+	}
 }
 
 void Weapon::configureWeapon(const ItemType &it) {

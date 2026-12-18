@@ -304,7 +304,7 @@ function BossLever:register()
 
 	local action = Action()
 	action.onUse = function(player)
-		self:onUse(player)
+		return self:onUse(player)
 	end
 	if self._position then
 		action:position(self._position)

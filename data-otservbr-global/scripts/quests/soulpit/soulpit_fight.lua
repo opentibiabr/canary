@@ -155,7 +155,7 @@ function soulPitAction.onUse(player, item, fromPosition, target, toPosition, isH
 	return true
 end
 
-for _, itemType in pairs(SoulPit.soulCores) do
+for _, itemType in pairs(SoulPit.getSoulCores()) do
 	if itemType:getId() ~= 49164 then -- Exclude soul prism
 		soulPitAction:id(itemType:getId())
 	end

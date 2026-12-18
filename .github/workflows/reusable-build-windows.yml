@@ -106,11 +106,24 @@ jobs:
         shell: pwsh
         run: |
           if (Get-Command unzip -ErrorAction SilentlyContinue) { exit 0 }
-          $unzip = Join-Path $env:ProgramFiles 'Git\usr\bin\unzip.exe'
-          if (-not (Test-Path $unzip)) { throw "unzip not found at $unzip" }
           $shimDir = Join-Path $env:RUNNER_TEMP 'unzip-shim'
           New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
-          Set-Content -Path (Join-Path $shimDir 'unzip.cmd') -Value "@`"$unzip`" %*" -Encoding ascii
+          $shim = Join-Path $shimDir 'unzip.cmd'
+          $unzip = Join-Path $env:ProgramFiles 'Git\usr\bin\unzip.exe'
+          if (Test-Path $unzip) {
+            Set-Content -Path $shim -Value "@`"$unzip`" %*" -Encoding ascii
+          } else {
+            # Not every image ships Git's unzip. mise-action only runs "unzip <archive> -d <dir>",
+            # which the bsdtar bundled with Windows can extract.
+            $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+            if (-not (Test-Path $tar)) { throw "Neither $unzip nor $tar is available" }
+            Set-Content -Path $shim -Encoding ascii -Value @(
+              '@echo off',
+              'if not "%~2"=="-d" (echo unzip shim only supports: unzip ARCHIVE -d DIR 1>&2 & exit /b 2)',
+              'if not exist "%~3" mkdir "%~3"',
+              "`"$tar`" -xf `"%~1`" -C `"%~3`""
+            )
+          }
           $shimDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Set up pinned build tools

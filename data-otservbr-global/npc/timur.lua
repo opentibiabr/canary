@@ -88,7 +88,7 @@ npcConfig.shop = {
 	{ itemName = "bottle", clientId = 2875, buy = 3 },
 	{ itemName = "bow", clientId = 3350, sell = 130 },
 	{ itemName = "bucket", clientId = 2873, buy = 4 },
-	{ itemName = "candelaburm", clientId = 2911, buy = 8 },
+	{ itemName = "candelabrum", clientId = 2911, buy = 8 },
 	{ itemName = "candlestick", clientId = 2917, buy = 2 },
 	{ itemName = "closed trap", clientId = 3481, buy = 280, sell = 75 },
 	{ itemName = "crossbow", clientId = 3349, sell = 160 },

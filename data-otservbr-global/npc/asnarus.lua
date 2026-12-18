@@ -65,7 +65,7 @@ npcConfig.shop = {
 	{ itemName = "crossbow", clientId = 3349, buy = 500, sell = 120 },
 	{ itemName = "crystalline arrow", clientId = 15793, buy = 20 },
 	{ itemName = "dead weight", clientId = 20202, sell = 450 },
-	{ itemName = "desintegrate rune", clientId = 3197, buy = 26 },
+	{ itemName = "disintegrate rune", clientId = 3197, buy = 26 },
 	{ itemName = "diamond arrow", clientId = 35901, buy = 130 },
 	{ itemName = "drill bolt", clientId = 16142, buy = 12 },
 	{ itemName = "earth arrow", clientId = 774, buy = 5 },

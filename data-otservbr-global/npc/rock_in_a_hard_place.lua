@@ -56,7 +56,7 @@ local itemsTable = {
 		{ itemName = "convince creature rune", clientId = 3177, buy = 80 },
 		{ itemName = "cure poison rune", clientId = 3153, buy = 65 },
 		{ itemName = "destroy field rune", clientId = 3148, buy = 15 },
-		{ itemName = "desintegrate rune", clientId = 3197, buy = 26 },
+		{ itemName = "disintegrate rune", clientId = 3197, buy = 26 },
 		{ itemName = "empty potion flask", clientId = 283, sell = 5 },
 		{ itemName = "empty potion flask", clientId = 284, sell = 5 },
 		{ itemName = "empty potion flask", clientId = 285, sell = 5 },

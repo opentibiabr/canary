@@ -66,7 +66,7 @@ SupplyShopConfigTable = {
 		{ itemName = "chameleon rune", clientId = 3178, buy = 210 },
 		{ itemName = "convince creature rune", clientId = 3177, buy = 80 },
 		{ itemName = "cure poison rune", clientId = 3153, buy = 65 },
-		{ itemName = "desintegrate rune", clientId = 3197, buy = 26 },
+		{ itemName = "disintegrate rune", clientId = 3197, buy = 26 },
 		{ itemName = "destroy field rune", clientId = 3148, buy = 15 },
 		{ itemName = "divine rain rune", clientId = 3186, buy = 57 },
 		{ itemName = "energy bomb rune", clientId = 3149, buy = 203 },

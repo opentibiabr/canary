@@ -96,8 +96,8 @@ local itemsTable = {
 	},
 	["creature products"] = {
 		{ itemName = "bashmu fang", clientId = 36820, sell = 600 },
-		{ itemName = "bashmu feather", clientId = 36820, sell = 350 },
-		{ itemName = "bashmu tongue", clientId = 36820, sell = 400 },
+		{ itemName = "bashmu feather", clientId = 36823, sell = 350 },
+		{ itemName = "bashmu tongue", clientId = 36821, sell = 400 },
 		{ itemName = "blue goanna scale", clientId = 31559, sell = 230 },
 		{ itemName = "crystal ball", clientId = 3076, buy = 650 },
 		{ itemName = "fafnar symbol", clientId = 31443, sell = 950 },

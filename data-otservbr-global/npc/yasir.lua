@@ -210,7 +210,7 @@ npcConfig.shop = {
 	{ itemName = "cry-stal", clientId = 39394, sell = 3200 },
 	{ itemName = "crystal bone", clientId = 23521, sell = 250 },
 	{ itemName = "crystal of the mitmah", clientId = 44439, sell = 280 },
-	{ itemName = "crystallised dragon blood", clientId = 44752, sell = 270000 },
+	{ itemName = "crystallised blood", clientId = 44752, sell = 270000 },
 	{ itemName = "crystallized anger", clientId = 23507, sell = 400 },
 	{ itemName = "cultish mask", clientId = 9638, sell = 280 },
 	{ itemName = "cultish robe", clientId = 9639, sell = 150 },

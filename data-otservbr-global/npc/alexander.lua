@@ -57,7 +57,7 @@ local itemsTable = {
 	["runes"] = {
 		{ itemName = "animate dead rune", clientId = 3203, buy = 375 },
 		{ itemName = "blank rune", clientId = 3147, buy = 10 },
-		{ itemName = "desintegrate rune", clientId = 3197, buy = 26 },
+		{ itemName = "disintegrate rune", clientId = 3197, buy = 26 },
 		{ itemName = "energy bomb rune", clientId = 3149, buy = 203 },
 		{ itemName = "fireball rune", clientId = 3189, buy = 30 },
 		{ itemName = "holy missile rune", clientId = 3182, buy = 16 },

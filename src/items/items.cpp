@@ -136,6 +136,8 @@ bool Items::reload() {
 		return false;
 	}
 
+	// The Lua registrations survive clear(), but their ItemTypes are rebuilt from scratch.
+	g_weapons().restoreLuaWeapons(*this);
 	return true;
 }
 

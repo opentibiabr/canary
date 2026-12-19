@@ -6880,7 +6880,8 @@
       {
         "name": "hasMount",
         "params": [
-          "mountIdOrMountName: number|string"
+          "mountIdOrMountName: number|string",
+          "ownedOnly?: boolean"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -6889,7 +6890,8 @@
         "name": "hasOutfit",
         "params": [
           "lookType: number",
-          "addon?: number"
+          "addon?: number",
+          "ownedOnly?: boolean"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"

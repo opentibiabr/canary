@@ -22,6 +22,7 @@ struct spawnBlock_t {
 	int64_t lastSpawn {};
 	uint32_t interval {};
 	Direction direction;
+	bool countingDown = false;
 
 	std::shared_ptr<MonsterType> getMonsterType() const;
 	bool hasBoss() const;

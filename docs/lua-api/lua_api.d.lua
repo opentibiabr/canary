@@ -1462,6 +1462,9 @@ function ItemType:getAttack() end
 function ItemType:getBaseSpeed() end
 
 ---@return number|nil
+function ItemType:getBuyPrice() end
+
+---@return number|nil
 function ItemType:getCapacity() end
 
 ---@return number|nil
@@ -1506,6 +1509,9 @@ function ItemType:getId() end
 
 ---@return number|nil
 function ItemType:getImbuementSlot() end
+
+---@return number|nil
+function ItemType:getLowestBuyPrice() end
 
 ---@return string|nil
 function ItemType:getName() end

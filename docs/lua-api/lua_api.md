@@ -1812,6 +1812,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `number|nil`
 - Source: `src/lua/functions/items/item_type_functions.cpp`
 
+#### `ItemType:getBuyPrice()`
+
+- Returns: `number|nil`
+- Source: `src/lua/functions/items/item_type_functions.cpp`
+
 #### `ItemType:getCapacity()`
 
 - Returns: `number|nil`
@@ -1883,6 +1888,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/items/item_type_functions.cpp`
 
 #### `ItemType:getImbuementSlot()`
+
+- Returns: `number|nil`
+- Source: `src/lua/functions/items/item_type_functions.cpp`
+
+#### `ItemType:getLowestBuyPrice()`
 
 - Returns: `number|nil`
 - Source: `src/lua/functions/items/item_type_functions.cpp`

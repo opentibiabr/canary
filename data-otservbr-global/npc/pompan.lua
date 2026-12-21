@@ -53,6 +53,11 @@ npcConfig.shop = {
 	{ name = "sickle", clientId = 3293, sell = 3 },
 	-- 1 tome
 	{ name = "arrow", clientId = 3447, buy = 3, storageKey = tomes, storageValue = 1 },
+	{ name = "shatterstorm arrow", clientId = 53168, buy = 45, storageKey = tomes, storageValue = 1 },
+	{ name = "firestorm arrow", clientId = 53169, buy = 75, storageKey = tomes, storageValue = 1 },
+	{ name = "terrastorm arrow", clientId = 53170, buy = 75, storageKey = tomes, storageValue = 1 },
+	{ name = "froststorm arrow", clientId = 53171, buy = 75, storageKey = tomes, storageValue = 1 },
+	{ name = "thunderstorm arrow", clientId = 53172, buy = 75, storageKey = tomes, storageValue = 1 },
 	{ name = "bolt", clientId = 3446, buy = 4, storageKey = tomes, storageValue = 1 },
 	{ name = "bow", clientId = 3350, buy = 400, sell = 100, storageKey = tomes, storageValue = 1 },
 	{ name = "crossbow", clientId = 3349, buy = 500, sell = 120, storageKey = tomes, storageValue = 1 },

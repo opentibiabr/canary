@@ -19,6 +19,14 @@ struct Position;
 
 class NetworkMessage {
 public:
+	void addLoginError(const std::string &message, int32_t clientVersion, bool oldProtocol) {
+		addByte(0x14);
+		addString(message);
+		if (!oldProtocol && clientVersion >= 1523) {
+			addByte(0x00);
+		}
+	}
+
 	virtual ~NetworkMessage() = default;
 
 	using MsgSize_t = uint16_t;

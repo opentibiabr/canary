@@ -19,6 +19,7 @@ target_sources(
             network/protocol/object_info_payload_test.cpp
             network/protocol/offence_stats_payload_test.cpp
             network/protocol/player_skills_test.cpp
+            network/protocol/prey_reroll_payload_test.cpp
             network/protocol/session_end_payload_test.cpp
             network/protocol/sound_trigger_test.cpp
             network/protocol/spell_data_modification_payload_test.cpp

@@ -267,6 +267,7 @@
     <ClInclude Include="..\src\server\network\protocol\object_info_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\offence_stats_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\player_skills.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\prey_reroll_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocol_profile.hpp" />
     <ClInclude Include="..\src\server\network\protocol\resource_balance_payload.hpp" />

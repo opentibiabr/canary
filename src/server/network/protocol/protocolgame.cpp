@@ -66,6 +66,7 @@
 #include "server/network/protocol/object_info_payload.hpp"
 #include "server/network/protocol/offence_stats_payload.hpp"
 #include "server/network/protocol/player_skills.hpp"
+#include "server/network/protocol/prey_reroll_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/resource_balance_payload.hpp"
 #include "server/network/protocol/session_end_payload.hpp"
@@ -10087,12 +10088,9 @@ void ProtocolGame::sendPreyData(const std::unique_ptr<PreySlot> &slot) {
 	}
 
 	if (oldProtocol) {
-		auto currentTime = OTSYS_TIME();
-		auto timeDiffMs = (slot->freeRerollTimeStamp > currentTime) ? (slot->freeRerollTimeStamp - currentTime) : 0;
-		auto timeDiffMinutes = timeDiffMs / 60000;
-		msg.add<uint16_t>(timeDiffMinutes ? timeDiffMinutes : 0);
+		msg.add<uint16_t>(PreyRerollPayload::legacyRemainingMinutes(slot->freeRerollTimeStamp, OTSYS_TIME()));
 	} else {
-		msg.add<uint32_t>(std::max<uint32_t>(static_cast<uint32_t>(((slot->freeRerollTimeStamp - OTSYS_TIME()) / 1000)), 0));
+		msg.add<uint32_t>(PreyRerollPayload::remainingSeconds(slot->freeRerollTimeStamp, OTSYS_TIME()));
 		msg.addByte(static_cast<uint8_t>(slot->option));
 	}
 
@@ -11083,7 +11081,7 @@ void ProtocolGame::sendTaskHuntingData(const std::unique_ptr<TaskHuntingSlot> &s
 		return;
 	}
 
-	msg.add<uint32_t>(std::max<uint32_t>(static_cast<uint32_t>(((slot->freeRerollTimeStamp - OTSYS_TIME()) / 1000)), 0));
+	msg.add<uint32_t>(PreyRerollPayload::remainingSeconds(slot->freeRerollTimeStamp, OTSYS_TIME()));
 	writeToOutputBuffer(msg);
 }
 

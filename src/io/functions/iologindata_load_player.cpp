@@ -389,14 +389,14 @@ void IOLoginDataLoad::loadPlayerKills(const std::shared_ptr<Player> &player, DBR
 
 	Database &db = Database::getInstance();
 	std::ostringstream query;
-	query << "SELECT `player_id`, `time`, `target`, `unavenged` FROM `player_kills` WHERE `player_id` = " << player->getGUID();
+	query << "SELECT `player_id`, `time`, `target`, `unavenged`, `weight` FROM `player_kills` WHERE `player_id` = " << player->getGUID();
 	if ((result = db.storeQuery(query.str()))) {
 		int64_t lastKillTime = 0;
 		const int64_t fragTime = g_configManager().getNumber(FRAG_TIME);
 		do {
 			auto killTime = result->getNumber<time_t>("time");
 			if ((time(nullptr) - killTime) <= fragTime) {
-				(void)player->unjustifiedKills.emplace_back(result->getNumber<uint32_t>("target"), killTime, result->getNumber<bool>("unavenged"));
+				(void)player->unjustifiedKills.emplace_back(result->getNumber<uint32_t>("target"), killTime, result->getNumber<bool>("unavenged"), std::stod(result->getString("weight")));
 				lastKillTime = std::max<int64_t>(lastKillTime, killTime);
 			}
 		} while (result->next());

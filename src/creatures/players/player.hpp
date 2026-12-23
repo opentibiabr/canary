@@ -9,6 +9,9 @@
 
 #pragma once
 
+#include <unordered_map>
+#include <unordered_set>
+
 #include "creatures/creature.hpp"
 #include "enums/forge_conversion.hpp"
 #include "game/bank/bank.hpp"
@@ -939,7 +942,10 @@ public:
 	void addAttacked(const std::shared_ptr<Player> &attacked);
 	void removeAttacked(const std::shared_ptr<Player> &attacked);
 	void clearAttacked();
-	void addUnjustifiedDead(const std::shared_ptr<Player> &attacked);
+	void addUnjustifiedDead(const std::shared_ptr<Player> &attacked, double weight = 1.0);
+	void noteExpertAggressor(uint32_t attackerGuid);
+	void collectExpertAggressors(std::unordered_set<std::shared_ptr<Player>> &participants);
+	bool onKilledPlayerFrag(const std::shared_ptr<Player> &target, bool lastHit, bool participant, double weight);
 	void sendCreatureEmblem(const std::shared_ptr<Creature> &creature) const;
 	void sendCreatureSkull(const std::shared_ptr<Creature> &creature) const;
 	void checkSkullTicks(int64_t ticks);
@@ -1676,6 +1682,7 @@ private:
 
 	phmap::flat_hash_set<uint32_t> attackedSet {};
 	phmap::flat_hash_set<uint32_t> attackerSet {};
+	std::unordered_map<uint32_t, int64_t> expertAggressors;
 
 	std::map<uint8_t, OpenContainer> openContainers;
 	std::map<uint32_t, std::shared_ptr<DepotLocker>> depotLockerMap;

@@ -110,6 +110,9 @@ struct ExpertPvpRelationContext {
 	bool protectedAllyAttacker = false;
 	bool directTarget = false;
 	bool skulledTarget = false;
+	bool whiteSkull = false;
+	bool secureMode = true;
+	bool explicitTarget = false;
 };
 
 struct ExpertPvpRelationResult {

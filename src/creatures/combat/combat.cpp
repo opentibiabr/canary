@@ -66,7 +66,7 @@ namespace {
 		return target && target->getPlayer() ? RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER : RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE;
 	}
 
-	ReturnValue getExpertPvpCombatReturnValue(ExpertPvpActionKind actionKind, const std::shared_ptr<Creature> &actor, const std::shared_ptr<Creature> &target) {
+	ReturnValue getExpertPvpCombatReturnValue(ExpertPvpActionKind actionKind, const std::shared_ptr<Creature> &actor, const std::shared_ptr<Creature> &target, bool selecting = false) {
 		if (!target || !ExpertPvp::isEnabled() || !Combat::isPlayerCombat(target)) {
 			return RETURNVALUE_NOERROR;
 		}
@@ -76,7 +76,10 @@ namespace {
 			return RETURNVALUE_NOERROR;
 		}
 
-		const auto relation = ExpertPvp::classifyRelation(actorPlayer, target);
+		auto relation = ExpertPvp::classifyRelation(actorPlayer, target);
+		if (selecting && !actorPlayer->hasSecureMode()) {
+			relation.facts.explicitTarget = true;
+		}
 		const auto decision = ExpertPvp::evaluateCombatAction(actionKind, relation.facts);
 		return getExpertPvpTargetReturnValue(decision, target);
 	}
@@ -116,7 +119,10 @@ namespace {
 			return false;
 		}
 
-		if (!decision.applyDamage) {
+		const auto owner = g_game().getPlayerByGUID(fieldContext.ownerGuid);
+		const auto victim = getExpertPvpActorPlayer(creature);
+		if (!decision.applyDamage || !owner || !victim || owner == victim || Combat::isProtected(owner, victim)
+		    || Combat::canDoCombat(owner, creature, true) != RETURNVALUE_NOERROR) {
 			return true;
 		}
 
@@ -318,7 +324,7 @@ bool Combat::isPlayerCombat(const std::shared_ptr<Creature> &target) {
 	return false;
 }
 
-ReturnValue Combat::canTargetCreature(const std::shared_ptr<Player> &player, const std::shared_ptr<Creature> &target) {
+ReturnValue Combat::canTargetCreature(const std::shared_ptr<Player> &player, const std::shared_ptr<Creature> &target, bool selecting) {
 	if (player == target) {
 		return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER;
 	}
@@ -359,7 +365,7 @@ ReturnValue Combat::canTargetCreature(const std::shared_ptr<Player> &player, con
 		}
 	}
 
-	const auto expertPvpRet = getExpertPvpCombatReturnValue(ExpertPvpActionKind::DirectAttack, player, target);
+	const auto expertPvpRet = getExpertPvpCombatReturnValue(ExpertPvpActionKind::DirectAttack, player, target, selecting);
 	if (expertPvpRet != RETURNVALUE_NOERROR) {
 		return expertPvpRet;
 	}
@@ -1523,6 +1529,7 @@ void Combat::CombatFunc(const std::shared_ptr<Creature> &caster, const Position 
 
 	uint32_t maxX = 0;
 	uint32_t maxY = 0;
+	const bool expertArea = params.aggressive && casterPlayer && ExpertPvp::isEnabled();
 	std::vector<std::shared_ptr<Creature>> affectedTargets;
 
 	// Calculate the max viewable range and affected creatures
@@ -1555,6 +1562,9 @@ void Combat::CombatFunc(const std::shared_ptr<Creature> &caster, const Position 
 			const auto &topCreature = tile->getTopCreature();
 			CreatureVector creaturesCopy = *creatures;
 			for (const auto &creature : creaturesCopy) {
+				if (expertArea && params.itemId != 0 && isPlayerCombat(creature)) {
+					continue; // Field contact handles aggression, never the casting pass.
+				}
 				if (params.targetCasterOrTopMost) {
 					if (caster && caster->getTile() == tile) {
 						if (creature != caster) {
@@ -1614,6 +1624,9 @@ void Combat::CombatFunc(const std::shared_ptr<Creature> &caster, const Position 
 				}
 
 				if (!params.aggressive || (caster != creature && canDoCombatWithExpertPvp(caster, creature, params.aggressive, ExpertPvpActionKind::AreaSpell))) {
+					if (expertArea && isPlayerCombat(creature) && std::ranges::find(affectedTargets, creature) == affectedTargets.end()) {
+						continue;
+					}
 					if (params.aggressive) {
 						applyExpertPvpCombatSideEffects(ExpertPvpActionKind::AreaSpell, caster, creature);
 					}

@@ -338,6 +338,9 @@ namespace {
 			owner->addAttacked(subject);
 		}
 
+		subject->noteExpertAggressor(ownerGuid);
+		owner->addInFightTicks();
+		subject->addInFightTicks();
 		if (appliesPzLock) {
 			owner->addPzLockTicks();
 		}
@@ -347,6 +350,7 @@ namespace {
 		}
 
 		owner->sendOpenPvpSituations();
+		subject->sendOpenPvpSituations();
 		subject->sendCreatureSkull(owner);
 		if (!ownerAlreadyAttacked || skullAction != ExpertPvpSkullAction::None) {
 			ExpertPvp::refreshVisibleSituationMarks(owner, subject);
@@ -517,6 +521,9 @@ ExpertPvpRelationResult ExpertPvp::classifyRelation(const std::shared_ptr<Player
 		context.protectedAllyAttacker = hasAttackedProtectedAlly(actor, subjectOwnerPlayer);
 		context.directTarget = !actor->hasFlag(PlayerFlags_t::NotGainInFight) && actor->getAttackedPlayerGuids().contains(subjectOwnerPlayer->getGUID());
 		context.skulledTarget = isSkulledClientTarget(actor, subjectOwnerPlayer);
+		context.whiteSkull = subjectOwnerPlayer->getSkull() == SKULL_WHITE;
+		context.secureMode = actor->hasSecureMode();
+		context.explicitTarget = !context.secureMode && actor->getAttackedCreature() == subject;
 	}
 
 	return classifyRelation(context);
@@ -610,27 +617,41 @@ ExpertPvpDecision ExpertPvp::evaluateCombatAction(PvpMode_t actorMode, ExpertPvp
 		return decision;
 	}
 
+	// The closed fist only grants permission for the explicitly selected player.
+	const bool fist = relationContext.explicitTarget && !relationContext.secureMode && actionKind != ExpertPvpActionKind::FieldDamage;
+	if (!fist && mode.mode == PVP_MODE_DOVE && relationContext.secureMode && !(relationContext.whiteSkull && relationContext.directAttacker)) {
+		decision.reason = ExpertPvpDecisionReason::Neutral;
+		return decision;
+	}
+	if (!fist && mode.mode == PVP_MODE_WHITE_HAND && !(relationContext.whiteSkull && relationContext.protectedAllyAttacker)) {
+		decision.reason = ExpertPvpDecisionReason::Neutral;
+		return decision;
+	}
 	if (relation.relation == ExpertPvpRelation::DirectAttacker) {
 		decision.allowed = true;
 		decision.reason = ExpertPvpDecisionReason::DirectCombat;
 		describePvpPressure(decision, relationContext);
-		decision.appliesPzLock = false;
+		decision.appliesPzLock = mode.mode == PVP_MODE_YELLOW_HAND;
 		return decision;
 	}
 
 	if (relation.relation == ExpertPvpRelation::ProtectedAllyAttacker) {
 		decision.reason = ExpertPvpDecisionReason::DirectCombat;
-		if (mode.mode == PVP_MODE_WHITE_HAND || mode.mode == PVP_MODE_RED_FIST || (mode.mode == PVP_MODE_YELLOW_HAND && relationContext.skulledTarget)) {
+		if (fist || mode.mode == PVP_MODE_WHITE_HAND || mode.mode == PVP_MODE_RED_FIST || (mode.mode == PVP_MODE_YELLOW_HAND && relationContext.skulledTarget)) {
 			decision.allowed = true;
 			describePvpPressure(decision, relationContext);
-			decision.appliesPzLock = false;
+			decision.appliesPzLock = mode.mode == PVP_MODE_YELLOW_HAND || (fist && !relationContext.whiteSkull);
+			if (fist && !relationContext.skulledTarget) {
+				decision.skullAction = ExpertPvpSkullAction::White;
+				decision.countsUnjustified = true;
+			}
 		}
 		return decision;
 	}
 
 	if (relation.relation == ExpertPvpRelation::DirectTarget) {
 		decision.reason = ExpertPvpDecisionReason::DirectCombat;
-		if (mode.mode == PVP_MODE_YELLOW_HAND || mode.mode == PVP_MODE_RED_FIST) {
+		if (fist || mode.mode == PVP_MODE_YELLOW_HAND || mode.mode == PVP_MODE_RED_FIST) {
 			decision.allowed = true;
 			describePvpPressure(decision, relationContext);
 		}
@@ -639,7 +660,7 @@ ExpertPvpDecision ExpertPvp::evaluateCombatAction(PvpMode_t actorMode, ExpertPvp
 
 	if (relation.relation == ExpertPvpRelation::SkulledTarget) {
 		decision.reason = ExpertPvpDecisionReason::SkulledTarget;
-		if (mode.mode == PVP_MODE_YELLOW_HAND || mode.mode == PVP_MODE_RED_FIST) {
+		if (fist || mode.mode == PVP_MODE_YELLOW_HAND || mode.mode == PVP_MODE_RED_FIST) {
 			decision.allowed = true;
 			describePvpPressure(decision, relationContext);
 		}
@@ -647,7 +668,7 @@ ExpertPvpDecision ExpertPvp::evaluateCombatAction(PvpMode_t actorMode, ExpertPvp
 	}
 
 	decision.reason = ExpertPvpDecisionReason::Neutral;
-	if (mode.mode == PVP_MODE_RED_FIST) {
+	if (fist || mode.mode == PVP_MODE_RED_FIST) {
 		decision.allowed = true;
 		decision.skullAction = ExpertPvpSkullAction::White;
 		decision.countsUnjustified = true;
@@ -695,7 +716,7 @@ ExpertPvpWalkthroughDecision ExpertPvp::evaluateWalkthrough(const ExpertPvpRelat
 		return decision;
 	}
 
-	bool blocks = relationContext.warEnemy;
+	bool blocks = relationContext.warEnemy || relationContext.directTarget;
 	switch (mode.mode) {
 		case PVP_MODE_DOVE:
 			blocks = blocks || relationContext.directAttacker;
@@ -762,12 +783,7 @@ ExpertPvpFieldStepDecision ExpertPvp::evaluateFieldStep(const ExpertFieldContext
 		return decision;
 	}
 
-	if (relationContext.directTarget && !relationContext.directAttacker) {
-		decision.reason = ExpertPvpDecisionReason::DirectCombat;
-		return decision;
-	}
-
-	bool blocks = relationContext.warEnemy;
+	bool blocks = relationContext.warEnemy || relationContext.directTarget;
 	switch (mode.mode) {
 		case PVP_MODE_DOVE:
 			blocks = blocks || relationContext.directAttacker;
@@ -813,6 +829,15 @@ ExpertPvpFieldDamageDecision ExpertPvp::evaluateFieldDamage(const ExpertFieldCon
 		return decision;
 	}
 
+	// Fire bombs retain the hand used at cast, even if the owner switches modes.
+	if (fieldContext.ownerMode != PVP_MODE_RED_FIST &&
+	    (fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_FULL || fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_MEDIUM || fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_SMALL)) {
+		decision.handled = true;
+		decision.applyDamage = false;
+		decision.relation = classifyRelation(relationContext).relation;
+		decision.reason = ExpertPvpDecisionReason::Neutral;
+		return decision;
+	}
 	const auto combatDecision = evaluateCombatAction(fieldContext.ownerMode, ExpertPvpActionKind::FieldDamage, relationContext);
 	decision.handled = true;
 	decision.applyDamage = combatDecision.allowed;
@@ -848,11 +873,11 @@ ExpertPvpFieldVisualDecision ExpertPvp::getFieldClientId(const ExpertFieldContex
 }
 
 ExpertPvpSituationMark ExpertPvp::getSituationMark(const std::shared_ptr<Player> &subject, const std::shared_ptr<Player> &viewer) {
-	if (!isEnabled() || !subject || !viewer || subject == viewer) {
+	if (!isEnabled() || !subject || !viewer) {
 		return ExpertPvpSituationMark::None;
 	}
 
-	if (hasPvpSituationBetween(subject, viewer)) {
+	if (subject == viewer ? hasAnyPvpSituation(subject) : hasPvpSituationBetween(subject, viewer)) {
 		return ExpertPvpSituationMark::Yellow;
 	}
 

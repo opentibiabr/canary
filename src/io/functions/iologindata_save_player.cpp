@@ -457,13 +457,13 @@ bool IOLoginDataSave::savePlayerKills(const std::shared_ptr<Player> &player) {
 		return false;
 	}
 
-	DBInsert killsQuery("INSERT INTO `player_kills` (`player_id`, `target`, `time`, `unavenged`) VALUES");
+	DBInsert killsQuery("INSERT INTO `player_kills` (`player_id`, `target`, `time`, `unavenged`, `weight`) VALUES");
 	fmt::memory_buffer rowBuffer;
 	rowBuffer.reserve(80);
 	auto rowOutput = std::back_inserter(rowBuffer);
 	for (const auto &kill : player->unjustifiedKills) {
 		rowBuffer.clear();
-		rowOutput = fmt::format_to(rowOutput, "{},{},{},{}", playerGuid, kill.target, kill.time, kill.unavenged);
+		rowOutput = fmt::format_to(rowOutput, "{},{},{},{},{}", playerGuid, kill.target, kill.time, kill.unavenged, kill.weight);
 		if (!killsQuery.addRow(std::string_view(rowBuffer.data(), rowBuffer.size()))) {
 			return false;
 		}

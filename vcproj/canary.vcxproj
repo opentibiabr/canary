@@ -45,6 +45,7 @@
     <ClInclude Include="..\src\creatures\npcs\npc.hpp" />
     <ClInclude Include="..\src\creatures\npcs\npcs.hpp" />
     <ClInclude Include="..\src\creatures\npcs\spawns\spawn_npc.hpp" />
+    <ClInclude Include="..\src\creatures\players\flat_damage_healing.hpp" />
     <ClInclude Include="..\src\creatures\players\grouping\familiars.hpp" />
     <ClInclude Include="..\src\creatures\players\grouping\groups.hpp" />
     <ClInclude Include="..\src\creatures\players\grouping\guild.hpp" />
@@ -248,6 +249,8 @@
     <ClInclude Include="..\src\server\network\connection\connection.hpp" />
     <ClInclude Include="..\src\server\network\message\networkmessage.hpp" />
     <ClInclude Include="..\src\server\network\message\outputmessage.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\bestiary_protocol.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\inventory_ids_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\market_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\creature_icon_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\cyclopedia_combat_stats_payload.hpp" />
@@ -273,6 +276,7 @@
     <ClInclude Include="..\src\server\network\protocol\spell_data_modification_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocollogin.hpp" />
     <ClInclude Include="..\src\server\network\protocol\protocolstatus.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\spell_target_config_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\transport_codec.hpp" />
     <ClInclude Include="..\src\server\network\webhook\webhook.hpp" />
     <ClInclude Include="..\src\server\server.hpp" />

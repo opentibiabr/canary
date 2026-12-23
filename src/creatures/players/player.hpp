@@ -17,6 +17,7 @@
 #include "items/cylinder.hpp"
 #include "game/movement/position.hpp"
 #include "creatures/creatures_definitions.hpp"
+#include "creatures/players/flat_damage_healing.hpp"
 #include "creatures/players/stash_definitions.hpp"
 
 // Player components are decoupled to reduce complexity. Keeping includes here aids in clarity and maintainability, but avoid including player.hpp in headers to prevent circular dependencies.
@@ -879,6 +880,7 @@ public:
 	 * @return A uint16_t representing the computed base damage/heal value for the player's current level.
 	 */
 	uint16_t calculateFlatDamageHealing() const;
+	FlatDamageHealing::Stats getFlatDamageHealingStats() const;
 	uint16_t attackTotal(uint16_t flatBonus, uint16_t equipment, uint16_t skill) const;
 	uint16_t attackRawTotal(uint16_t flatBonus, uint16_t equipment, uint16_t skill) const;
 	uint16_t getDistanceAttackSkill(const int32_t attackSkill, const int32_t weaponAttack) const;

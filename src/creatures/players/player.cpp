@@ -638,29 +638,11 @@ uint8_t Player::getWeaponSkillId(const std::shared_ptr<Item> &item) const {
 }
 
 uint16_t Player::calculateFlatDamageHealing() const {
-	double previousLevelsAggregatedBaseline = 0.0;
-	uint32_t currentLevelBaseline = 0;
-	double currentLevelFactor = 1.0 / 5.0;
+	return FlatDamageHealing::calculateBase(level);
+}
 
-	// Starting threshold and increment steps
-	uint32_t threshold = 500;
-	uint32_t thresholdStep = 600;
-	uint32_t tierIndex = 1;
-
-	// Progressively reduce the scaling factor as the level increases
-	while (level >= threshold) {
-		currentLevelBaseline = threshold;
-		currentLevelFactor = 1.0 / (5.0 + tierIndex);
-		previousLevelsAggregatedBaseline += threshold * (1.0 / (5.0 + tierIndex - 1));
-
-		++tierIndex;
-		threshold += thresholdStep;
-		thresholdStep += 100;
-	}
-
-	// Final value includes all completed tiers plus partial progression into the next
-	uint32_t computed = std::ceil(previousLevelsAggregatedBaseline + (level - currentLevelBaseline) * currentLevelFactor);
-	return std::min<uint32_t>(computed, std::numeric_limits<uint16_t>::max());
+FlatDamageHealing::Stats Player::getFlatDamageHealingStats() const {
+	return FlatDamageHealing::calculate(level, m_wheelPlayer.getStat(WheelStat_t::DAMAGE));
 }
 
 uint16_t Player::attackTotal(uint16_t flatBonus, uint16_t equipment, uint16_t skill) const {

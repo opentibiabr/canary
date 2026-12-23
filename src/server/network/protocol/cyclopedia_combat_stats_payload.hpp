@@ -13,6 +13,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <cstdint>
+	#include <optional>
 #endif
 
 namespace CyclopediaCombatStatsProtocol {
@@ -42,6 +43,9 @@ namespace CyclopediaCombatStatsProtocol {
 		double imbuement = 0;
 		double wheel = 0;
 		double concoction = 0;
+		// The official client reads a seventh value, from event bonuses, on critical
+		// hit chance only. Leave it empty for critical damage and for OTClient.
+		std::optional<double> eventBonus;
 	};
 
 	struct Leech {
@@ -83,10 +87,11 @@ namespace CyclopediaCombatStatsProtocol {
 		double eventBonus = 0;
 	};
 
+	// The official 15.32 client reads the equipment value before the amplification one.
 	struct Transcendence {
 		double total = 0;
-		double amplification = 0;
 		double equipment = 0;
+		double amplification = 0;
 		double eventBonus = 0;
 	};
 
@@ -103,6 +108,9 @@ namespace CyclopediaCombatStatsProtocol {
 		msg.addDouble(stats.imbuement);
 		msg.addDouble(stats.wheel);
 		msg.addDouble(stats.concoction);
+		if (stats.eventBonus) {
+			msg.addDouble(*stats.eventBonus);
+		}
 	}
 
 	inline void write(NetworkMessage &msg, const Leech &stats) {
@@ -146,8 +154,8 @@ namespace CyclopediaCombatStatsProtocol {
 
 	inline void write(NetworkMessage &msg, const Transcendence &stats) {
 		msg.addDouble(stats.total);
-		msg.addDouble(stats.amplification);
 		msg.addDouble(stats.equipment);
+		msg.addDouble(stats.amplification);
 		msg.addDouble(stats.eventBonus);
 	}
 

@@ -134,6 +134,14 @@ namespace protocol_game_detail {
 		return oldProtocol || isOtc || otclientV8 > 0;
 	}
 
+	// OTClient reads six critical hit chance sources; the official client reads seven.
+	[[nodiscard]] inline bool usesCriticalChanceEventBonus(const ProtocolProfile* profile, bool isOtc, uint16_t otclientV8) {
+		return profile
+			&& profile->hasFeature(ProtocolFeature::CurrentPayload)
+			&& !isOtc
+			&& otclientV8 == 0;
+	}
+
 	[[nodiscard]] inline bool routesObjectInformation(const ProtocolProfile* profile) {
 		return profile && profile->hasFeature(ProtocolFeature::ObjectInformationPayload);
 	}

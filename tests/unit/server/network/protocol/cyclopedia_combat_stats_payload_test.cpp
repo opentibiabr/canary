@@ -14,11 +14,11 @@
 #include "server/network/protocol/cyclopedia_combat_stats_payload.hpp"
 
 namespace {
-	void writeEmptyOffencePage(NetworkMessage &msg) {
+	void writeEmptyOffencePage(NetworkMessage &msg, std::optional<double> chanceEventBonus = std::nullopt) {
 		msg.addByte(0xDA);
 		msg.addByte(CyclopediaCombatStatsProtocol::OFFENCE_PAGE);
 		msg.addByte(0);
-		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Critical {});
+		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Critical { .eventBonus = chanceEventBonus });
 		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Critical {});
 		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Leech {});
 		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Leech {});
@@ -62,11 +62,11 @@ namespace {
 		msg.addByte(0); // Elemental pierce count.
 	}
 
-	void consumeEmptyOffencePage(NetworkMessage &msg) {
+	void consumeEmptyOffencePage(NetworkMessage &msg, uint8_t sourceValues = 26) {
 		EXPECT_EQ(msg.getByte(), 0xDA);
 		EXPECT_EQ(msg.getByte(), CyclopediaCombatStatsProtocol::OFFENCE_PAGE);
 		EXPECT_EQ(msg.getByte(), 0);
-		for (uint8_t field = 0; field < 26; ++field) {
+		for (uint8_t field = 0; field < sourceValues; ++field) {
 			EXPECT_DOUBLE_EQ(msg.getDouble(), 0);
 		}
 		EXPECT_DOUBLE_EQ(msg.getDouble(), 0);
@@ -197,7 +197,7 @@ TEST(CyclopediaCombatStatsProtocolTest, WritesEveryGroupInTheExact1530SourceOrde
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Dodge { 16, 17, 18, 19, 20 });
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Mitigation { 21, 22, 23, 24, 25 });
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Momentum { 26, 27, 28, 29, 30 });
-	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Transcendence { 31, 32, 33, 34 });
+	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Transcendence { .total = 31, .equipment = 32, .amplification = 33, .eventBonus = 34 });
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Amplification { 35, 36, 37 });
 	msg.addByte(0xEE);
 
@@ -245,6 +245,30 @@ TEST(CyclopediaCombatStatsProtocolTest, WritesEveryGroupInTheExact1530SourceOrde
 	for (const double value : expected) {
 		EXPECT_DOUBLE_EQ(msg.getDouble(), value);
 	}
+	EXPECT_EQ(msg.getByte(), 0xEE);
+	EXPECT_FALSE(msg.canRead(1));
+}
+
+TEST(CyclopediaCombatStatsProtocolTest, WritesTheCriticalChanceEventBonusAfterTheConcoctionValue) {
+	NetworkMessage msg;
+	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Critical { 1, 2, 3, 4, 5, 6, 7.0 });
+	msg.addByte(0xEE);
+
+	msg.setBufferPosition(NetworkMessage::INITIAL_BUFFER_POSITION);
+	for (int value = 1; value <= 7; ++value) {
+		EXPECT_DOUBLE_EQ(msg.getDouble(), value);
+	}
+	EXPECT_EQ(msg.getByte(), 0xEE);
+	EXPECT_FALSE(msg.canRead(1));
+}
+
+TEST(CyclopediaCombatStatsProtocolTest, KeepsTheOfficialOffencePageAtTheNextPacketBoundary) {
+	NetworkMessage msg;
+	writeEmptyOffencePage(msg, 0.0);
+	msg.addByte(0xEE);
+	msg.setBufferPosition(NetworkMessage::INITIAL_BUFFER_POSITION);
+
+	consumeEmptyOffencePage(msg, 27);
 	EXPECT_EQ(msg.getByte(), 0xEE);
 	EXPECT_FALSE(msg.canRead(1));
 }

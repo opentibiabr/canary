@@ -595,7 +595,7 @@ namespace {
 		});
 	}
 
-	void addCyclopediaCriticalSkill(std::shared_ptr<Player> &player, NetworkMessage &msg, skills_t skill, const SkillsEquipment &skillEquipment) {
+	void addCyclopediaCriticalSkill(std::shared_ptr<Player> &player, NetworkMessage &msg, skills_t skill, const SkillsEquipment &skillEquipment, std::optional<double> eventBonus = std::nullopt) {
 		const auto &playerBaseCritical = player->getBaseCritical();
 
 		const double concoctionCritical = OffenceStatsPayload::getStrikeEnhancementCritical(
@@ -617,6 +617,7 @@ namespace {
 			.imbuement = skillEquipment.imbuement,
 			.wheel = wheelCritical,
 			.concoction = concoctionCritical,
+			.eventBonus = eventBonus,
 		});
 	}
 
@@ -5988,7 +5989,11 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 
 	const auto &skilsEquipment = player->getSkillsEquipment();
 
-	addCyclopediaCriticalSkill(player, msg, SKILL_CRITICAL_HIT_CHANCE, skilsEquipment[SKILL_CRITICAL_HIT_CHANCE]);
+	// No event raises the critical hit chance, but the official client still reads the value.
+	const auto chanceEventBonus = protocol_game_detail::usesCriticalChanceEventBonus(protocolProfile, isOTC, otclientV8)
+		? std::optional<double>(0.0)
+		: std::nullopt;
+	addCyclopediaCriticalSkill(player, msg, SKILL_CRITICAL_HIT_CHANCE, skilsEquipment[SKILL_CRITICAL_HIT_CHANCE], chanceEventBonus);
 	addCyclopediaCriticalSkill(player, msg, SKILL_CRITICAL_HIT_DAMAGE, skilsEquipment[SKILL_CRITICAL_HIT_DAMAGE]);
 
 	addCyclopediaSkills(player, msg, SKILL_LIFE_LEECH_AMOUNT, skilsEquipment[SKILL_LIFE_LEECH_AMOUNT]);
@@ -6309,9 +6314,9 @@ void ProtocolGame::sendCyclopediaCharacterMiscStats() {
 
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Transcendence {
 		.total = getForgeSkillStat(CONST_SLOT_LEGS),
-		.amplification = getForgeSkillStat(CONST_SLOT_LEGS) - getForgeSkillStat(CONST_SLOT_LEGS, false),
 		.equipment = getForgeSkillStat(CONST_SLOT_LEGS, false),
-		.eventBonus = 0.09,
+		.amplification = getForgeSkillStat(CONST_SLOT_LEGS) - getForgeSkillStat(CONST_SLOT_LEGS, false),
+		.eventBonus = 0,
 	});
 
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Amplification {

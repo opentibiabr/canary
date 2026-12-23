@@ -397,6 +397,14 @@ TEST(ProtocolProfileRegistryTest, ObjectInformationPayloadIsCurrentProfileOnly) 
 	}
 }
 
+TEST(ProtocolProfileRegistryTest, CriticalChanceEventBonusIsCurrentOfficialOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	EXPECT_TRUE(protocol_game_detail::usesCriticalChanceEventBonus(&current, false, 0));
+	EXPECT_FALSE(protocol_game_detail::usesCriticalChanceEventBonus(&current, true, 0));
+	EXPECT_FALSE(protocol_game_detail::usesCriticalChanceEventBonus(&current, false, 1));
+	EXPECT_FALSE(protocol_game_detail::usesCriticalChanceEventBonus(nullptr, false, 0));
+}
+
 TEST(ProtocolGameRecvbyteRoutingTest, KeepsLegacyContainerRefreshSeparateFromModernExiva) {
 	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(true, false, 0));
 	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(false, true, 0));

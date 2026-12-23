@@ -11286,6 +11286,11 @@ void ProtocolGame::sendInventoryImbuements(const std::map<Slots_t, std::shared_p
 		}
 	}
 
+	// The tracker lists the backpack last; every other slot keeps its inventory order.
+	std::ranges::stable_partition(serializableItems, [](const auto &entry) {
+		return entry.first != CONST_SLOT_BACKPACK;
+	});
+
 	NetworkMessage msg;
 	msg.addByte(0x5D);
 

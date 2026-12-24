@@ -96,7 +96,9 @@ public:
 			}
 			snapshot.insert(snapshot.end(), pendingEvictions_.begin(), pendingEvictions_.end());
 			store_.clear();
+			lruQueue_.clear();
 			missing_.clear();
+			++missingGeneration_;
 			pendingEvictions_.clear();
 		}
 		for (const auto &[k, v] : snapshot) {
@@ -129,6 +131,7 @@ protected:
 	void forgetMissing() {
 		std::scoped_lock lock(mutex_);
 		missing_.clear();
+		++missingGeneration_;
 	}
 
 private:
@@ -140,8 +143,9 @@ private:
 	phmap::parallel_flat_hash_map<std::string, std::pair<ValueWrapper, std::list<std::string>::iterator>> store_;
 	// Keys the storage does not have, so that reading one again needs no query.
 	phmap::flat_hash_set<std::string> missing_;
-	// Counts values saved after they left memory. A lookup that overlaps one may have missed its key.
-	uint64_t removedSaves_ = 0;
+	// Counts the times keys left missing_ because the storage may have them now. A lookup that overlaps one may
+	// have asked too early, so its answer is not remembered.
+	uint64_t missingGeneration_ = 0;
 	std::list<std::string> lruQueue_;
 	std::mutex mutex_;
 	// Evicted entries pending persistence; accessed under mutex_

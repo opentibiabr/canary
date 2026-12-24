@@ -183,8 +183,14 @@ namespace {
 		std::function<void()> duringSave;
 
 	protected:
-		std::vector<std::string> loadPrefix(const std::string &) override {
-			return {};
+		std::vector<std::string> loadPrefix(const std::string &prefix) override {
+			std::vector<std::string> suffixes;
+			for (const auto &[key, value] : rows) {
+				if (key.starts_with(prefix)) {
+					suffixes.push_back(key.substr(prefix.size()));
+				}
+			}
+			return suffixes;
 		}
 		std::optional<ValueWrapper> load(const std::string &key, bool &missing) override {
 			++queries;
@@ -259,4 +265,36 @@ TEST(KVStorageTest, FindsAKeyLookedUpWhileItWasWritten) {
 	kv.flush();
 
 	EXPECT_TRUE(kv.get("key").has_value());
+}
+
+TEST(KVStorageTest, FindsAKeyAddedFromOutsideWhileItWasLookedUp) {
+	StorageKV kv(g_logger());
+	kv.duringLoad = [&kv] {
+		kv.rows.emplace("key", 42);
+		kv.forgetMissing();
+	};
+	EXPECT_FALSE(kv.get("key").has_value());
+
+	EXPECT_TRUE(kv.get("key").has_value());
+}
+
+TEST(KVStorageTest, FindsEveryListedKey) {
+	StorageKV kv(g_logger());
+	EXPECT_FALSE(kv.get("scope.key").has_value());
+	kv.rows.emplace("scope.key", 42);
+
+	EXPECT_TRUE(kv.keys("scope.").contains("key"));
+	EXPECT_TRUE(kv.get("scope.key").has_value());
+}
+
+TEST(KVStorageTest, KeepsAFlushedValueWhenTheStoreFillsUp) {
+	StorageKV kv(g_logger());
+	kv.set("flushed", 42);
+	kv.flush();
+	for (size_t key = 0; key <= KVStore::MAX_SIZE; ++key) {
+		kv.set(std::to_string(key), 1);
+	}
+
+	ASSERT_TRUE(kv.get("flushed").has_value());
+	EXPECT_EQ(42, kv.get("flushed")->get<int>());
 }

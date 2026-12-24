@@ -19,7 +19,10 @@ local function loadScript(path)
 	end
 	function combat:setArea() end
 	function combat:setOrigin() end
-	function combat:addCondition() end
+	function combat:addCondition(condition)
+		self.conditions = self.conditions or {}
+		self.conditions[#self.conditions + 1] = condition
+	end
 	function combat:execute()
 		return true
 	end
@@ -48,8 +51,12 @@ local function loadScript(path)
 	env.createCombatArea = function()
 		return {}
 	end
-	env.Condition = function()
-		return { setParameter = function() end }
+	env.Condition = function(conditionType)
+		local condition = { type = conditionType, parameters = {} }
+		function condition:setParameter(key, value)
+			self.parameters[key] = value
+		end
+		return condition
 	end
 	env.doChallengeCreature = function(_, _, duration)
 		env.challenged[#env.challenged + 1] = duration
@@ -171,18 +178,26 @@ do
 end
 
 -- Shield Bash and Shield Slam: base power, shielding and the defense of the shield. The formula is registered as a
--- level and magic level callback, so the equipped weapon and its element take no part in the damage.
+-- level and magic level callback, so the element attack of the equipped weapon does not split the damage. Mana,
+-- cooldown, level and the ten seconds of the debuff are the values of the June 2026 vocation adjustments.
 for _, case in ipairs({
-	{ "shield_bash", 55 },
-	{ "shield_slam", 52 },
+	{ "shield_bash", 55, mana = 30, cooldown = 4000, level = 18 },
+	{ "shield_slam", 52, mana = 110, cooldown = 6000, level = 30 },
 }) do
-	local env, combat = loadScript("data/scripts/spells/attack/" .. case[1] .. ".lua")
+	local env, combat, spell = loadScript("data/scripts/spells/attack/" .. case[1] .. ".lua")
 	assert(combat.callbacks.CALLBACK_PARAM_LEVELMAGICVALUE == "onGetFormulaValues", case[1] .. " callback")
 	assert(combat.callbacks.CALLBACK_PARAM_SKILLVALUE == nil, case[1] .. " must not use the weapon skill callback")
+	assert(combat.parameters.COMBAT_PARAM_TYPE == "COMBAT_PHYSICALDAMAGE" and combat.parameters.COMBAT_PARAM_BLOCKARMOR == 1, case[1] .. " is physical and reduced by armor")
+	local debuff = combat.conditions and combat.conditions[1]
+	assert(debuff and #combat.conditions == 1 and debuff.type == "CONDITION_ATTRIBUTES", case[1] .. " debuff")
+	assert(debuff.parameters.CONDITION_PARAM_SUBID == "AttrSubId_ShieldAttackDebuff" and debuff.parameters.CONDITION_PARAM_TICKS == 10000, case[1] .. " debuff id and duration")
+	assert(spell.properties.mana[1] == case.mana and spell.properties.cooldown[1] == case.cooldown and spell.properties.level[1] == case.level, case[1] .. " mana, cooldown and level")
+
+	local isShield = true
 	env.ItemType = function()
 		return {
 			isShield = function()
-				return true
+				return isShield
 			end,
 			getDefense = function()
 				return 40
@@ -191,23 +206,37 @@ for _, case in ipairs({
 	end
 	local askedSkill
 	local knight = setmetatable({
-		getSlotItem = function(_, slot)
-			return slot == "CONST_SLOT_RIGHT" and { getId = function() end } or nil
-		end,
 		getEffectiveSkillLevel = function(_, skill)
 			askedSkill = skill
 			return 110
 		end,
 	}, { __index = player })
-	local min, max = env.onGetFormulaValues(knight, 300, 12)
 	local average = case[2] * 1.1 * 4 + FLAT
-	assert(askedSkill == "SKILL_SHIELD", case[1] .. " must scale with shielding")
-	near(min, -average * 0.9, case[1] .. " min")
-	near(max, -average * 1.1, case[1] .. " max")
+	-- The shield counts in either hand, and only the two hand slots may be asked for.
+	for _, hand in ipairs({ "CONST_SLOT_LEFT", "CONST_SLOT_RIGHT" }) do
+		knight.getSlotItem = function(_, slot)
+			assert(slot == "CONST_SLOT_LEFT" or slot == "CONST_SLOT_RIGHT", case[1] .. " asked for an unknown slot: " .. tostring(slot))
+			return slot == hand and { getId = function() end } or nil
+		end
+		local min, max = env.onGetFormulaValues(knight, 300, 12)
+		assert(askedSkill == "SKILL_SHIELD", case[1] .. " must scale with shielding")
+		near(min, -average * 0.9, case[1] .. " min, shield in " .. hand)
+		near(max, -average * 1.1, case[1] .. " max, shield in " .. hand)
+	end
+
+	-- An item in the hand that is not a shield does not count.
+	isShield = false
+	local min, max = env.onGetFormulaValues(knight, 300, 12)
+	assert(min == 0 and max == 0, case[1] .. " with a weapon in both hands")
 
 	knight.getSlotItem = function() end
+	knight.sendCancelMessage = function() end
+	knight.getPosition = function()
+		return { sendMagicEffect = function() end }
+	end
 	min, max = env.onGetFormulaValues(knight, 300, 12)
 	assert(min == 0 and max == 0, case[1] .. " without a shield")
+	assert(spell.onCastSpell(knight, {}) == false, case[1] .. " cannot be cast without a shield")
 end
 
 -- Mass Spirit Mend and Mass Healing hand their name to the heal in the ninth argument, the position the binding reads
@@ -233,6 +262,16 @@ for _, case in ipairs({
 	env.onTargetCreature(caster, caster)
 	assert(captured and captured.n == 9, case[1] .. " heal arguments")
 	assert(captured[8] == nil and captured[9] == case[2], case[1] .. " spell name position")
+	assert(captured[3] == "COMBAT_HEALING" and captured[7] == "ORIGIN_SPELL", case[1] .. " heal type and origin")
+end
+
+-- The two cases above only hold while the binding keeps reading the name from the ninth argument.
+do
+	local file = assert(io.open("src/lua/functions/core/game/global_functions.cpp", "r"))
+	local source = file:read("*a")
+	file:close()
+	local body = assert(source:match("int GlobalFunctions::luaDoTargetCombatHealth%(lua_State%* L%) {(.-)\r?\n}"), "doTargetCombatHealth binding")
+	assert(body:find("damage.instantSpellName = Lua::getString(L, 9);", 1, true), "the binding reads the spell name from the ninth argument")
 end
 
 -- Death Echo costs 155 mana (release state of June 2026). The July patch lowered its base power to 75 and left the
@@ -240,10 +279,14 @@ end
 do
 	local env, _, spell = loadScript("data/scripts/spells/attack/death_echo.lua")
 	assert(spell.properties.mana[1] == 155, "death echo mana")
+	assert(spell.properties.cooldown[1] == 6000 and spell.properties.level[1] == 120, "death echo cooldown and level")
+	local echoMin, echoMax = env.onGetEchoFormulaValues(player, 5000, 20)
 	local min, max = env.onGetFormulaValues(player, 5000, 20)
 	local average = FLAT + 75 / 25 * 20 + 75 / 4
 	near(min, -average * 0.9, "death echo min")
 	near(max, -average * 1.1, "death echo max")
+	near(echoMin, -average * 0.9 * 0.5, "death echo second hit min")
+	near(echoMax, -average * 1.1 * 0.5, "death echo second hit max")
 end
 
 -- Wand and rod attacks no longer spend mana. The mana they generate instead is not implemented yet, and until it is
@@ -253,8 +296,20 @@ end
 -- (former defense 14, 18, 19, 17 and 20, rounded up like the other spellbooks).
 do
 	local file = assert(io.open("data/items/items.xml", "r"))
-	local items = file:read("*a"):lower()
+	local items = file:read("*a"):lower():gsub("<!%-%-.-%-%->", "")
 	file:close()
+	-- Every value an item gives to a key, whatever the order, quoting or spacing of the attribute.
+	local function valuesByKey(body)
+		local values = {}
+		for tag in body:gmatch("<attribute%s[^>]*>") do
+			local key = tag:match("%skey%s*=%s*[\"']([^\"']*)[\"']")
+			if key then
+				values[key] = values[key] or {}
+				values[key][tag:match("%svalue%s*=%s*[\"']([^\"']*)[\"']") or ""] = true
+			end
+		end
+		return values
+	end
 	local spellbookDefense = { ["11691"] = 23, ["22755"] = 29, ["29426"] = 31, ["29431"] = 28, ["40594"] = 32 }
 	local spellbooks = 0
 	local position, wands = 1, 0
@@ -267,20 +322,70 @@ do
 		if attributes:sub(-1) ~= "/" then
 			local id = attributes:match('id="(%d+)"') or "?"
 			local closing = assert(items:find("</item>", position, true), "item " .. id .. " is not closed")
-			local body = items:sub(position, closing)
-			if body:find('key="weapontype"%s+value="wand"') then
+			local values = valuesByKey(items:sub(position, closing))
+			if values.weapontype and values.weapontype.wand then
 				wands = wands + 1
-				assert(not body:find('key="mana"%s+value='), "wand or rod " .. id .. " still has a mana value")
+				assert(not values.mana, "wand or rod " .. id .. " still has a mana value")
 			end
 			if spellbookDefense[id] then
 				spellbooks = spellbooks + 1
-				assert(body:find('key="defense"%s+value="' .. spellbookDefense[id] .. '"'), "spellbook " .. id .. " defense")
+				assert(values.defense and values.defense[tostring(spellbookDefense[id])], "spellbook " .. id .. " defense")
 			end
 			position = closing
 		end
 	end
 	assert(wands >= 70, "wands and rods found: " .. wands)
 	assert(spellbooks == 5, "spellbooks found: " .. spellbooks)
+end
+
+-- The probes named after 15.30 run on the client versions 15.30 to 15.32 and on no other.
+do
+	local talkAction = setmetatable({}, {
+		__index = function()
+			return function() end
+		end,
+	})
+	local sent
+	local env = setmetatable({
+		TalkAction = function()
+			return talkAction
+		end,
+		NetworkMessage = function()
+			return setmetatable({
+				sendToPlayer = function()
+					sent = true
+				end,
+			}, {
+				__index = function()
+					return function() end
+				end,
+			})
+		end,
+		logCommand = function() end,
+		logger = { info = function() end },
+	}, {
+		__index = function(_, key)
+			return _G[key] or key
+		end,
+	})
+	assert(loadfile("data/scripts/talkactions/god/protocol_probe.lua", "t", env))()
+	for version, accepted in pairs({ [1100] = false, [1529] = false, [1530] = true, [1532] = true, [1533] = false }) do
+		local refused
+		sent = false
+		talkAction.onSay({
+			getClient = function()
+				return { version = version }
+			end,
+			getName = function()
+				return "tester"
+			end,
+			sendCancelMessage = function(_, text)
+				refused = text
+			end,
+			sendTextMessage = function() end,
+		}, "/protocol1530", "stance-clear")
+		assert(sent == accepted and (refused ~= nil) == not accepted, "15.30 probe on protocol " .. version)
+	end
 end
 
 print("vocation adjustment spells: ok")

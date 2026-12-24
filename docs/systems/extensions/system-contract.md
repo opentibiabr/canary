@@ -132,10 +132,9 @@ next to `config.lua`.
 The core will not add `ConfigManager` keys for extensions. Each extension
 keeps its settings in its own file, `extensions/<name>/config.lua`, optionally
 shipped as `config.lua.dist`. Extensions do not share a key namespace, and
-adding or updating one never touches the operator's `config.lua`. A small
-loader helper for that file is a planned follow-up. Until it exists,
-`ext-example` reads its single optional key from `config.lua` in a private Lua
-state; new extensions should not copy that.
+adding or updating one never touches the operator's `config.lua`. `ext-example`
+reads its file in a private Lua state. A small loader helper for that file is a
+planned follow-up.
 
 ### SQL
 

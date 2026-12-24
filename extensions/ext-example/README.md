@@ -10,17 +10,14 @@ exposes the counters to Lua as `ExtExample.getStats()` and ships the talkaction
 | Piece | Where |
 |---|---|
 | Entry point `AddExtension_ext_example` | `src/ext_example.cpp` |
-| `onStartup`: reads the optional `extExampleGreeting` key from `config.lua` | `src/ext_example.cpp` |
+| `onStartup`: reads `greeting` from `extensions/ext-example/config.lua` | `src/ext_example.cpp` |
 | Two event subscriptions | `src/ext_example.cpp` |
 | `onLuaInit`: registers the `ExtExample` table | `src/ext_example.cpp` |
 | `onShutdown`: logs the totals | `src/ext_example.cpp` |
 | Talkaction `!extexample` | `data/scripts/talkactions/ext_example.lua` |
 
-Optional configuration in `config.lua`:
-
-```lua
-extExampleGreeting = "Hello from ext-example"
-```
+Configuration: copy `config.lua.dist` to `config.lua` in this folder (ignored by
+git, like the server's own `config.lua`). Without it the default greeting is used.
 
 Expected log lines:
 

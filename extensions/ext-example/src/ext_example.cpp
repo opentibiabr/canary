@@ -9,11 +9,11 @@
 
 // A minimal extension. It shows each piece once: the entry point, the
 // lifecycle callbacks, a notify event, an event with reference arguments, a Lua
-// binding registered from C++, an extension script (data/scripts) and a config read.
+// binding registered from C++, an extension script (data/scripts) and the
+// extension's own config file.
 
 #include "extensions/extensions.hpp"
 
-#include "config/configmanager.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
@@ -23,6 +23,7 @@
 #endif
 
 namespace {
+	constexpr auto kConfigFile = "extensions/ext-example/config.lua";
 	constexpr auto kDefaultGreeting = "Hello from ext-example";
 
 	// Extension-owned state. Every callback below runs on the dispatcher thread.
@@ -33,18 +34,18 @@ namespace {
 	};
 	Stats stats;
 
-	// Reads the optional key extExampleGreeting from config.lua in a private Lua
-	// state, so the extension needs no entry in ConfigManager.
+	// Reads `greeting` from the extension's own config.lua (relative to the
+	// server's working directory) in a private Lua state. Without the file the
+	// default is kept.
 	std::string readGreeting() {
 		std::string greeting = kDefaultGreeting;
 		lua_State* L = luaL_newstate();
 		if (!L) {
 			return greeting;
 		}
-		// The same libraries ConfigManager opens, so config.lua may use string, math, os, ...
 		luaL_openlibs(L);
-		if (luaL_dofile(L, g_configManager().getConfigFileLua().c_str()) == 0) {
-			lua_getglobal(L, "extExampleGreeting");
+		if (luaL_dofile(L, kConfigFile) == 0) {
+			lua_getglobal(L, "greeting");
 			if (lua_type(L, -1) == LUA_TSTRING) {
 				greeting = lua_tostring(L, -1);
 			}

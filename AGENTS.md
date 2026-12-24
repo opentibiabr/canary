@@ -7,6 +7,7 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 - For a reusable defect, inspect analogous paths by behavior and ownership, fix confirmed siblings atomically, and keep the audit proportional; do not turn a one-off into a speculative refactor.
 - Decide whether tooling makes recurrence impossible. If not, add a narrow rule to the nearest `AGENTS.md` that states the unsafe pattern, required alternative, and validation rather than incident history.
 - Prefer enforceable safeguards—types, helpers, static checks, architecture docs, or focused tests—especially for lifetime, arithmetic, identity, ownership, bounds, and cancellation escapes.
+- Send gameplay skill advances through `sendSkillAdvance`. Verify the event-specific IDs against the client decoder and cover the emitted packet bytes when changing the mapping.
 
 ## Combat, Currency, and Catalog Validation
 
@@ -39,6 +40,11 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 
 - `src/pch.hpp` owns broad shared standard includes; do not duplicate an unguarded PCH include.
 - Headers must declare their public dependencies. When a source needs a PCH-provided include without PCH, guard it with `#ifndef USE_PRECOMPILED_HEADERS`; add broad includes to the PCH with the same local fallback.
+
+## Declaration Parameter Order
+
+- A definition names its parameters as its declaration does, in the same order. Same-typed parameters reordered in either one still compile, and a call written against one passes values the body reads under the other's names; before reordering a call's arguments to match a declaration, read the definition.
+- Validate with `cppcheck --enable=warning -I src` on the files that define the changed functions: each changed `.cpp`, and for a changed header the `.cpp` that defines its functions, or the header itself where it defines them. It reports a reorder as `funcArgOrderDifferent`, which it misses without `-I src`.
 
 ## Lua Shared Userdata Gate
 

@@ -8,6 +8,7 @@
  */
 
 #include "game/game.hpp"
+#include "world/world_runtime.hpp"
 
 #include "config/configmanager.hpp"
 #include "creatures/appearance/mounts/mounts.hpp"
@@ -82,6 +83,22 @@
 std::vector<std::weak_ptr<Creature>> checkCreatureLists[EVENT_CREATURECOUNT];
 
 namespace {
+	class WorldMovementScope {
+	public:
+		WorldMovementScope(WorldLayerRuntime &runtime, const std::shared_ptr<Item> &item) :
+			runtime(runtime) {
+			runtime.beginMovement(item);
+		}
+		~WorldMovementScope() {
+			runtime.endMovement();
+		}
+		WorldMovementScope(const WorldMovementScope &) = delete;
+		WorldMovementScope &operator=(const WorldMovementScope &) = delete;
+
+	private:
+		WorldLayerRuntime &runtime;
+	};
+
 	constexpr size_t VISIBLE_MONSTER_POST_THINK_BATCH_SIZE = 8;
 	constexpr size_t BACKGROUND_MONSTER_POST_THINK_BATCH_SIZE = 64;
 	constexpr size_t MONSTER_POST_THINK_QUEUE_CAPACITY = DISPATCHER_LANE_QUEUE_CAPACITY;
@@ -547,6 +564,7 @@ namespace InternalGame {
 } // Namespace InternalGame
 
 Game::Game() {
+	worldLayerRuntime = std::make_unique<WorldLayerRuntime>();
 	[[maybe_unused]] auto &[choices1_text, choices1_value] = offlineTrainingWindow.choices.emplace_back("Fist Fighting and Shielding", SKILL_FIST);
 	[[maybe_unused]] auto &[choices2_text, choices2_value] = offlineTrainingWindow.choices.emplace_back("Sword Fighting and Shielding", SKILL_SWORD);
 	[[maybe_unused]] auto &[choices3_text, choices3_value] = offlineTrainingWindow.choices.emplace_back("Axe Fighting and Shielding", SKILL_AXE);
@@ -766,6 +784,10 @@ Game::Game() {
 }
 
 Game::~Game() = default;
+
+WorldLayerRuntime &Game::worldLayers() {
+	return *worldLayerRuntime;
+}
 
 Game &Game::getInstance() {
 	return inject<Game>();
@@ -1060,6 +1082,10 @@ void Game::loadItemsPrice() {
 	for (const auto &offer : offers) {
 		itemsPriceMap[offer.itemId][offer.tier] = std::max(itemsPriceMap[offer.itemId][offer.tier], offer.price);
 	}
+}
+
+void Game::ensureMainMapAvailable(const std::string &filename) {
+	map.ensureMainMapAvailable(g_configManager().getString(DATA_DIRECTORY) + "/world/" + filename + ".otbm");
 }
 
 void Game::loadMainMap(const std::string &filename) {
@@ -2450,6 +2476,11 @@ ReturnValue Game::internalMoveItem(std::shared_ptr<Cylinder> fromCylinder, std::
 		g_logger().error("[{}] toCylinder is nullptr", __FUNCTION__);
 		return RETURNVALUE_NOTPOSSIBLE;
 	}
+	WorldMovementScope worldMovement(worldLayers(), item);
+	const bool worldItem = !worldLayers().identity(item).empty();
+	if (worldItem) {
+		flags |= FLAG_IGNOREAUTOSTACK;
+	}
 
 	if (checkTile) {
 		if (const std::shared_ptr<Tile> &fromTile = fromCylinder->getTile()) {
@@ -2470,7 +2501,7 @@ ReturnValue Game::internalMoveItem(std::shared_ptr<Cylinder> fromCylinder, std::
 		}
 
 		toCylinder = subCylinder;
-		flags = 0;
+		flags = worldItem ? FLAG_IGNOREAUTOSTACK : 0;
 
 		// to prevent infinite loop
 		if (++floorN >= MAP_MAX_LAYERS) {
@@ -2488,6 +2519,10 @@ ReturnValue Game::internalMoveItem(std::shared_ptr<Cylinder> fromCylinder, std::
 	if (item->isStackable() && count == 255 && fromCylinder->getParent() == toCylinder) {
 		count = item->getItemCount();
 	}
+	if (!worldLayers().canMove(item, toCylinder, count)
+	    || (toItem && item->equals(toItem) && (worldItem || !worldLayers().identity(toItem).empty()))) {
+		return RETURNVALUE_NOTPOSSIBLE;
+	}
 
 	// check if we can remove this item (using count of 1 since we don't know how
 	// much we can move yet)
@@ -2499,6 +2534,10 @@ ReturnValue Game::internalMoveItem(std::shared_ptr<Cylinder> fromCylinder, std::
 	// check if we can add this item
 	ret = toCylinder->queryAdd(index, item, count, flags, actor);
 	if (ret == RETURNVALUE_NEEDEXCHANGE) {
+		if (!worldLayers().canMove(toItem, fromCylinder, toItem->getItemCount())) {
+			return RETURNVALUE_NOTPOSSIBLE;
+		}
+		WorldMovementScope exchangeMovement(worldLayers(), toItem);
 		// check if we can add it to source cylinder
 		ret = fromCylinder->queryAdd(fromCylinder->getThingIndex(item), toItem, toItem->getItemCount(), 0);
 		if (ret == RETURNVALUE_NOERROR) {
@@ -2549,6 +2588,9 @@ ReturnValue Game::internalMoveItem(std::shared_ptr<Cylinder> fromCylinder, std::
 	}
 
 	std::shared_ptr<Item> moveItem = item;
+	if (!worldLayers().canMove(item, toCylinder, m)) {
+		return RETURNVALUE_NOTPOSSIBLE;
+	}
 	// check if we can remove this item
 	ret = fromCylinder->queryRemove(item, m, flags, actor);
 	if (ret != RETURNVALUE_NOERROR) {
@@ -2603,6 +2645,9 @@ ReturnValue Game::internalMoveItem(std::shared_ptr<Cylinder> fromCylinder, std::
 	// add item
 	if (moveItem /*m - n > 0*/) {
 		toCylinder->addThing(index, moveItem);
+		if (moveItem != item && item->isRemoved()) {
+			worldLayers().transformed(item, moveItem);
+		}
 	}
 
 	if (itemIndex != -1) {
@@ -2718,6 +2763,9 @@ ReturnValue Game::internalAddItem(std::shared_ptr<Cylinder> toCylinder, const st
 	std::shared_ptr<Cylinder> destCylinder = toCylinder;
 	std::shared_ptr<Item> toItem = nullptr;
 	toCylinder = toCylinder->queryDestination(index, item, toItem, flags);
+	if (toItem && item->equals(toItem) && (!worldLayers().identity(item).empty() || !worldLayers().identity(toItem).empty())) {
+		return RETURNVALUE_NOTPOSSIBLE;
+	}
 
 	// check if we can add this item
 	ReturnValue ret = toCylinder->queryAdd(index, item, item->getItemCount(), flags);
@@ -2829,6 +2877,7 @@ ReturnValue Game::internalRemoveItem(const std::shared_ptr<Item> &items, int32_t
 	}
 
 	if (!test) {
+		WorldMovementScope worldRemoval(worldLayers(), item);
 		item->playerUpdateSupplyTracker();
 		int32_t index = cylinder->getThingIndex(item);
 		// remove the item
@@ -4743,6 +4792,17 @@ void Game::playerUseItemEx(uint32_t playerId, const Position &fromPos, uint8_t f
 	}
 }
 
+namespace {
+	void retryPlayerUseItemForSession(const std::weak_ptr<ProtocolGame> &originatingClient, uint32_t playerId, const Position &pos, uint8_t stackPos, uint8_t index, uint16_t itemId) {
+		const auto client = originatingClient.lock();
+		const auto &currentPlayer = g_game().getPlayerByID(playerId);
+		if (!client || !currentPlayer || currentPlayer->getClient() != client) {
+			return;
+		}
+		g_game().playerUseItem(playerId, pos, stackPos, index, itemId);
+	}
+} // namespace
+
 void Game::playerUseItem(uint32_t playerId, const Position &pos, uint8_t stackPos, uint8_t index, uint16_t itemId) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
 	const auto &player = getPlayerByID(playerId);
@@ -4795,8 +4855,8 @@ void Game::playerUseItem(uint32_t playerId, const Position &pos, uint8_t stackPo
 				}
 				const auto &task = createPlayerTask(
 					400,
-					[this, playerId, pos, stackPos, index, itemId] {
-						playerUseItem(playerId, pos, stackPos, index, itemId);
+					[playerId, pos, stackPos, index, itemId, originatingClient = std::weak_ptr<ProtocolGame>(player->getClient())] {
+						retryPlayerUseItemForSession(originatingClient, playerId, pos, stackPos, index, itemId);
 					},
 					__FUNCTION__
 				);
@@ -4827,8 +4887,8 @@ void Game::playerUseItem(uint32_t playerId, const Position &pos, uint8_t stackPo
 		}
 		const auto &task = createPlayerTask(
 			delay,
-			[this, playerId, pos, stackPos, index, itemId] {
-				playerUseItem(playerId, pos, stackPos, index, itemId);
+			[playerId, pos, stackPos, index, itemId, originatingClient = std::weak_ptr<ProtocolGame>(player->getClient())] {
+				retryPlayerUseItemForSession(originatingClient, playerId, pos, stackPos, index, itemId);
 			},
 			__FUNCTION__
 		);
@@ -8350,6 +8410,10 @@ int32_t Game::applyHealthChange(const CombatDamage &damage, const std::shared_pt
 
 bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target, CombatDamage &damage, bool isEvent /*= false*/) {
 	using namespace std;
+	if (damage.originalOrigin == ORIGIN_NONE) {
+		damage.originalOrigin = damage.origin;
+	}
+
 	const Position &targetPos = target->getPosition();
 	if (damage.primary.value > 0) {
 		if (target->getHealth() <= 0) {
@@ -8766,7 +8830,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 
 		if (attackerPlayer) {
 			if (!damage.extension && damage.origin != ORIGIN_CONDITION) {
-				applyCharmRune(targetMonster, attackerPlayer, target, realDamage);
+				applyCharmRune(targetMonster, attackerPlayer, target, damage, realDamage);
 				applyLifeLeech(attackerPlayer, targetMonster, target, damage, realDamage);
 				applyManaLeech(attackerPlayer, targetMonster, target, damage, realDamage);
 			}
@@ -8978,9 +9042,16 @@ void Game::sendEffects(
 }
 
 void Game::applyCharmRune(
-	const std::shared_ptr<Monster> &targetMonster, const std::shared_ptr<Player> &attackerPlayer, const std::shared_ptr<Creature> &target, const int32_t &realDamage
+	const std::shared_ptr<Monster> &targetMonster, const std::shared_ptr<Player> &attackerPlayer,
+	const std::shared_ptr<Creature> &target, const CombatDamage &damage, const int32_t &realDamage
 ) const {
 	if (!targetMonster || !attackerPlayer) {
+		return;
+	}
+
+	// Auto-attacks (e.g. AoE ammunition) only trigger offensive charms on the main target
+	if ((damage.originalOrigin == ORIGIN_RANGED || damage.originalOrigin == ORIGIN_MELEE || damage.originalOrigin == ORIGIN_FIST)
+	    && target != attackerPlayer->getAttackedCreature()) {
 		return;
 	}
 
@@ -9506,8 +9577,17 @@ void Game::shutdown() {
 	g_webhook().sendMessage(":red_circle: Server is shutting down...");
 
 	g_logger().info("Shutting down...");
+	// Spawn destructors cancel their pending check through g_dispatcher(), so every
+	// spawn list must be released here, while the dispatcher is alive. A list left
+	// to ~Map is destroyed during static teardown, after the Dispatcher singleton.
 	map.spawnsMonster.clear();
 	map.spawnsNpc.clear();
+	for (auto &spawnsMonster : map.spawnsMonsterCustomMaps) {
+		spawnsMonster.clear();
+	}
+	for (auto &spawnsNpc : map.spawnsNpcCustomMaps) {
+		spawnsNpc.clear();
+	}
 	raids.clear();
 
 	if (serviceManager) {
@@ -10760,12 +10840,6 @@ void Game::playerCreateMarketOffer(uint32_t playerId, uint8_t type, uint16_t ite
 			return;
 		}
 
-		const std::shared_ptr<DepotLocker> &depotLocker = player->getDepotLocker(player->getLastDepotId());
-		if (depotLocker == nullptr) {
-			offerStatus << "Depot locker is nullptr for player " << player->getName();
-			return;
-		}
-
 		if (it.id == ITEM_STORE_COIN) {
 			auto [transferableCoins, result] = player->getAccount()->getCoins(CoinType::Transferable);
 
@@ -10777,6 +10851,12 @@ void Game::playerCreateMarketOffer(uint32_t playerId, uint8_t type, uint16_t ite
 			// Do not register a transaction for coins creating an offer
 			player->getAccount()->removeCoins(CoinType::Transferable, static_cast<uint32_t>(amount), "");
 		} else {
+			const std::shared_ptr<DepotLocker> &depotLocker = player->getActiveDepotLocker();
+			if (!depotLocker) {
+				offerStatus << "Depot locker is nullptr for player " << player->getName();
+				return;
+			}
+
 			if (!removeOfferItems(player, depotLocker, it, amount, tier, offerStatus)) {
 				g_logger().error("[{}] failed to remove item with id {}, from player {}, errorcode: {}", __FUNCTION__, it.id, player->getName(), offerStatus.str());
 				return;
@@ -10798,7 +10878,7 @@ void Game::playerCreateMarketOffer(uint32_t playerId, uint8_t type, uint16_t ite
 	}
 
 	// Send market window again for update item stats and avoid item clone
-	player->sendMarketEnter(player->getLastDepotId());
+	player->sendMarketEnter();
 
 	// If there is any error, then we will send the log and block the creation of the offer to avoid clone of items
 	// The player may lose the item as it will have already been removed, but will not clone
@@ -10847,7 +10927,7 @@ void Game::playerCancelMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 		player->setBankBalance(player->getBankBalance() + offer.price * offer.amount);
 		g_metrics().addCounter("balance_decrease", offer.price * offer.amount, { { "player", player->getName() }, { "context", "market_purchase" } });
 		// Send market window again for update stats
-		player->sendMarketEnter(player->getLastDepotId());
+		player->sendMarketEnter();
 	} else {
 		const ItemType &it = Item::items[offer.itemId];
 		if (it.id == 0) {
@@ -10882,7 +10962,7 @@ void Game::playerCancelMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 	offer.timestamp += g_configManager().getNumber(MARKET_OFFER_DURATION);
 	player->sendMarketCancelOffer(offer);
 	// Send market window again for update stats
-	player->sendMarketEnter(player->getLastDepotId());
+	player->sendMarketEnter();
 	// Exhausted for cancel offer in the market
 	player->updateUIExhausted();
 	g_saveManager().savePlayer(player);
@@ -10932,10 +11012,13 @@ void Game::playerAcceptMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 	// The player has an offer to by something and someone is going to sell to item type
 	// so the market action is 'buy' as who created the offer is buying.
 	if (offer.type == MARKETACTION_BUY) {
-		const std::shared_ptr<DepotLocker> &depotLocker = player->getDepotLocker(player->getLastDepotId());
-		if (depotLocker == nullptr) {
-			offerStatus << "Depot locker is nullptr";
-			return;
+		std::shared_ptr<DepotLocker> depotLocker;
+		if (it.id != ITEM_STORE_COIN) {
+			depotLocker = player->getActiveDepotLocker();
+			if (!depotLocker) {
+				offerStatus << "Depot locker is nullptr";
+				return;
+			}
 		}
 
 		const std::shared_ptr<Player> &buyerPlayer = getPlayerByGUID(offer.playerId, true);
@@ -10971,7 +11054,7 @@ void Game::playerAcceptMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 		if (!offerStatus.str().empty()) {
 			player->sendTextMessage(MESSAGE_MARKET, "There was an error processing your offer, please contact the administrator.");
 			g_logger().error("{} - Player {} had an error accepting an offer on the market, error code: {}", __FUNCTION__, player->getName(), offerStatus.str());
-			player->sendMarketEnter(player->getLastDepotId());
+			player->sendMarketEnter();
 			return;
 		}
 
@@ -11014,7 +11097,7 @@ void Game::playerAcceptMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 				player->sendTextMessage(MESSAGE_MARKET, "There was an error processing your offer, please contact the administrator.");
 			}
 			g_logger().error("{} - Player {} had an error accepting an offer on the market, error code: {}", __FUNCTION__, player->getName(), offerStatus.str());
-			player->sendMarketEnter(player->getLastDepotId());
+			player->sendMarketEnter();
 			return;
 		}
 
@@ -11089,7 +11172,7 @@ void Game::playerAcceptMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 	}
 
 	// Send market window again for update item stats and avoid item clone
-	player->sendMarketEnter(player->getLastDepotId());
+	player->sendMarketEnter();
 
 	if (!offerStatus.str().empty()) {
 		player->sendTextMessage(MESSAGE_MARKET, "There was an error processing your offer, please contact the administrator.");
@@ -11806,6 +11889,10 @@ void Game::removeBedSleeper(uint32_t guid) {
 	}
 }
 
+std::vector<std::pair<uint16_t, std::shared_ptr<Item>>> Game::getUniqueItems() const {
+	return { uniqueItems.begin(), uniqueItems.end() };
+}
+
 std::shared_ptr<Item> Game::getUniqueItem(uint16_t uniqueId) {
 	auto it = uniqueItems.find(uniqueId);
 	if (it == uniqueItems.end()) {
@@ -11851,6 +11938,9 @@ bool Game::hasDistanceEffect(uint16_t effectId) {
 
 void Game::createLuaItemsOnMap() {
 	for (const auto [position, itemId] : mapLuaItemsStored) {
+		if (!worldLayers().allowLuaCreation({ position.x, position.y, position.z }, itemId)) {
+			continue;
+		}
 		const auto &item = Item::CreateItem(itemId, 1);
 		if (!item) {
 			g_logger().warn("[Game::createLuaItemsOnMap] - Cannot create item with id {}", itemId);

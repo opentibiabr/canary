@@ -29,7 +29,8 @@ local function targetFunction(creature, target)
 		end
 	end
 
-	doTargetCombatHealth(creature, target, COMBAT_HEALING, min, max, CONST_ME_NONE, ORIGIN_SPELL, "Mass Spirit Mend")
+	-- The spell name is read from the ninth argument; without it the heal loses the bonuses tied to the spell.
+	doTargetCombatHealth(creature, target, COMBAT_HEALING, min, max, CONST_ME_NONE, ORIGIN_SPELL, nil, "Mass Spirit Mend")
 end
 
 function onTargetCreature(creature, target)

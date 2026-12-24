@@ -354,7 +354,8 @@ void WheelModifierContext::addStrategies(WheelGemSupremeModifier_t modifier, uin
 			m_strategies.emplace_back(std::make_unique<GemModifierSpellBonusStrategy>(m_wheel, "Front Sweep", bonus));
 			break;
 		case WheelGemSupremeModifier_t::Knight_Groundshaker_DamageIncrease:
-			bonus.increase.damage = 6.5 * gradeMultiplier;
+			// The spell bonus is a whole percentage, so the value is rounded and not cut off.
+			bonus.increase.damage = static_cast<int>(std::lround(6.5 * gradeMultiplier));
 			m_strategies.emplace_back(std::make_unique<GemModifierSpellBonusStrategy>(m_wheel, "Groundshaker", bonus));
 			break;
 		case WheelGemSupremeModifier_t::Knight_Groundshaker_CriticalExtraDamage:

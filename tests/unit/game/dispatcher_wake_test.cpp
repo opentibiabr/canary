@@ -37,7 +37,9 @@ protected:
 // Each event is added right after the one before it ran, while the dispatcher is about to sleep.
 TEST_F(DispatcherWakeTest, RunsAnEventAddedWhileFallingAsleep) {
 	constexpr auto NEXT_SCHEDULED_EVENT = 60000;
-	dispatcher.scheduleEvent(NEXT_SCHEDULED_EVENT, [] { }, "DispatcherWakeTest::nextScheduled");
+	dispatcher.scheduleEvent(
+		NEXT_SCHEDULED_EVENT, [] {}, "DispatcherWakeTest::nextScheduled"
+	);
 
 	for (int event = 0; event < 50000; ++event) {
 		const auto ran = std::make_shared<std::promise<void>>();

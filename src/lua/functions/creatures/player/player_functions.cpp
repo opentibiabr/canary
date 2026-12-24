@@ -4952,6 +4952,12 @@ int PlayerFunctions::luaPlayerUpdateConcoction(lua_State* L) {
 	return 1;
 }
 
+/***
+ * @function Player:updateConcoctionCooldown
+ * @param itemId number
+ * @param expiresAt number
+ * @return boolean|nil
+ */
 int PlayerFunctions::luaPlayerUpdateConcoctionCooldown(lua_State* L) {
 	// player:updateConcoctionCooldown(itemId, expiresAt)
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
@@ -5276,6 +5282,11 @@ int PlayerFunctions::luaPlayerTakeScreenshot(lua_State* L) {
 	return 1;
 }
 
+/***
+ * @function Player:sendClientEventSpellUnlocked
+ * @param spellId number
+ * @return boolean|nil
+ */
 int PlayerFunctions::luaPlayerSendClientEventSpellUnlocked(lua_State* L) {
 	// player:sendClientEventSpellUnlocked(spellId)
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");

@@ -4738,7 +4738,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|KV`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
 
-#### `Player:learnSpell(spellName: string)`
+#### `Player:learnSpell(spellName: string, showBanner?: boolean)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
@@ -4954,6 +4954,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
 
 #### `Player:sendChannelMessage(author: string, text: string, type: any, channelId: number)`
+
+- Returns: `boolean|nil`
+- Source: `src/lua/functions/creatures/player/player_functions.cpp`
+
+#### `Player:sendClientEventSpellUnlocked(spellId: number)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
@@ -5294,6 +5299,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
 
 #### `Player:updateConcoction(itemId: number, timeLeft: number)`
+
+- Returns: `boolean|nil`
+- Source: `src/lua/functions/creatures/player/player_functions.cpp`
+
+#### `Player:updateConcoctionCooldown(itemId: number, expiresAt: number)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`

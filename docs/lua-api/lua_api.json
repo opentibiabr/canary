@@ -6991,7 +6991,8 @@
       {
         "name": "learnSpell",
         "params": [
-          "spellName: string"
+          "spellName: string",
+          "showBanner?: boolean"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -7333,6 +7334,14 @@
           "text: string",
           "type: any",
           "channelId: number"
+        ],
+        "return": "boolean|nil",
+        "source": "src/lua/functions/creatures/player/player_functions.cpp"
+      },
+      {
+        "name": "sendClientEventSpellUnlocked",
+        "params": [
+          "spellId: number"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -7906,6 +7915,15 @@
         "params": [
           "itemId: number",
           "timeLeft: number"
+        ],
+        "return": "boolean|nil",
+        "source": "src/lua/functions/creatures/player/player_functions.cpp"
+      },
+      {
+        "name": "updateConcoctionCooldown",
+        "params": [
+          "itemId: number",
+          "expiresAt: number"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"

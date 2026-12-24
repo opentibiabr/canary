@@ -3705,8 +3705,9 @@ function Player:isVip() end
 function Player:kv() end
 
 ---@param spellName string
+---@param showBanner? boolean
 ---@return boolean|nil
-function Player:learnSpell(spellName) end
+function Player:learnSpell(spellName, showBanner) end
 
 ---@param force? boolean
 ---@return boolean|nil
@@ -3885,6 +3886,10 @@ function Player:sendBosstiaryCooldownTimer() end
 ---@param channelId number
 ---@return boolean|nil
 function Player:sendChannelMessage(author, text, type, channelId) end
+
+---@param spellId number
+---@return boolean|nil
+function Player:sendClientEventSpellUnlocked(spellId) end
 
 ---@param container Container
 ---@return boolean|nil
@@ -4189,6 +4194,11 @@ function Player:unlockAllCharmRunes() end
 ---@param timeLeft number
 ---@return boolean|nil
 function Player:updateConcoction(itemId, timeLeft) end
+
+---@param itemId number
+---@param expiresAt number
+---@return boolean|nil
+function Player:updateConcoctionCooldown(itemId, expiresAt) end
 
 ---@param itemId number
 ---@param timeLeft number

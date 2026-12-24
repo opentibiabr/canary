@@ -309,6 +309,10 @@ int ItemTypeFunctions::luaItemTypeIsWeapon(lua_State* L) {
 	return 1;
 }
 
+/***
+ * @function ItemType:isShield
+ * @return boolean|nil
+ */
 int ItemTypeFunctions::luaItemTypeIsShield(lua_State* L) {
 	// itemType:isShield()
 	const auto* itemType = Lua::getUserdata<const ItemType>(L, 1);

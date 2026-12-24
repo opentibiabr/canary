@@ -106,7 +106,7 @@ namespace {
 }
 
 TEST(WeaponProficiencyLifecycleTest, DerivedDamageDoesNotApplyElementalPierce) {
-	auto attacker = std::make_shared<Player>(std::shared_ptr<ProtocolGame> {});
+	auto attacker = std::make_shared<Player>();
 	auto attackerGroup = std::make_shared<Group>();
 	attackerGroup->flags[Groups::getFlagNumber(PlayerFlags_t::NotGainInFight)] = true;
 	attacker->setGroup(attackerGroup);

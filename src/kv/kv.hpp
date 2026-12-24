@@ -100,7 +100,7 @@ public:
 			pendingEvictions_.clear();
 		}
 		for (const auto &[k, v] : snapshot) {
-			save(k, v);
+			saveRemoved(k, v);
 		}
 	}
 
@@ -134,10 +134,14 @@ protected:
 private:
 	void setLocked(const std::string &key, const ValueWrapper &value);
 	void processEvictions();
+	// Saves a value that is no longer in memory.
+	void saveRemoved(const std::string &key, const ValueWrapper &value);
 
 	phmap::parallel_flat_hash_map<std::string, std::pair<ValueWrapper, std::list<std::string>::iterator>> store_;
 	// Keys the storage does not have, so that reading one again needs no query.
 	phmap::flat_hash_set<std::string> missing_;
+	// Counts values saved after they left memory. A lookup that overlaps one may have missed its key.
+	uint64_t removedSaves_ = 0;
 	std::list<std::string> lruQueue_;
 	std::mutex mutex_;
 	// Evicted entries pending persistence; accessed under mutex_

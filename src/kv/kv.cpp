@@ -71,8 +71,10 @@ void KVStore::setLocked(const std::string &key, const ValueWrapper &value) {
 std::optional<ValueWrapper> KVStore::get(const std::string &key, bool forceLoad /*= false*/) {
 	logger.trace("KVStore::get({})", key);
 
+	uint64_t removedSavesBefore = 0;
 	{
 		std::scoped_lock lock(mutex_);
+		removedSavesBefore = removedSaves_;
 		if (!forceLoad) {
 			auto it = store_.find(key);
 			if (it != store_.end()) {
@@ -103,8 +105,8 @@ std::optional<ValueWrapper> KVStore::get(const std::string &key, bool forceLoad 
 		if (missing_.size() >= MAX_SIZE) {
 			missing_.clear();
 		}
-		// Another thread may have set the key since it was looked up.
-		if (!store_.contains(key)) {
+		// Another thread may have set the key since it was looked up, and it may even have left memory again.
+		if (!store_.contains(key) && removedSaves_ == removedSavesBefore) {
 			missing_.insert(key);
 		}
 	}
@@ -151,6 +153,14 @@ void KVStore::processEvictions() {
 	}
 
 	for (const auto &[key, value] : evictions) {
-		save(key, value);
+		saveRemoved(key, value);
 	}
+}
+
+void KVStore::saveRemoved(const std::string &key, const ValueWrapper &value) {
+	save(key, value);
+
+	std::scoped_lock lock(mutex_);
+	missing_.erase(key);
+	++removedSaves_;
 }

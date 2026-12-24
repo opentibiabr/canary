@@ -12,9 +12,11 @@
 #include "injection_fixture.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <functional>
 	#include <map>
 	#include <optional>
 	#include <string>
+	#include <utility>
 	#include <vector>
 #endif
 
@@ -175,6 +177,10 @@ namespace {
 		std::map<std::string, ValueWrapper> rows;
 		bool answers = true;
 		int queries = 0;
+		// What another thread does after the storage was asked but before the answer arrives.
+		std::function<void()> duringLoad;
+		// What another thread does before the storage has written a value.
+		std::function<void()> duringSave;
 
 	protected:
 		std::vector<std::string> loadPrefix(const std::string &) override {
@@ -184,9 +190,17 @@ namespace {
 			++queries;
 			const auto row = rows.find(key);
 			missing = answers && row == rows.end();
-			return answers && row != rows.end() ? std::optional(row->second) : std::nullopt;
+			const auto answer = answers && row != rows.end() ? std::optional(row->second) : std::nullopt;
+			if (duringLoad) {
+				std::exchange(duringLoad, nullptr)();
+			}
+			return answer;
 		}
-		bool save(const std::string &, const ValueWrapper &) override {
+		bool save(const std::string &key, const ValueWrapper &value) override {
+			if (duringSave) {
+				std::exchange(duringSave, nullptr)();
+			}
+			rows.insert_or_assign(key, value);
 			return true;
 		}
 	};
@@ -223,4 +237,26 @@ TEST(KVStorageTest, FindsAKeyAddedToTheStorageFromOutside) {
 	EXPECT_TRUE(kv.get("forced", true).has_value());
 	kv.forgetMissing();
 	EXPECT_TRUE(kv.get("saved").has_value());
+}
+
+TEST(KVStorageTest, FindsAKeyWrittenWhileItWasLookedUp) {
+	StorageKV kv(g_logger());
+	kv.duringLoad = [&kv] {
+		kv.set("key", 42);
+		kv.flush();
+	};
+	EXPECT_FALSE(kv.get("key").has_value());
+
+	EXPECT_TRUE(kv.get("key").has_value());
+}
+
+TEST(KVStorageTest, FindsAKeyLookedUpWhileItWasWritten) {
+	StorageKV kv(g_logger());
+	kv.set("key", 42);
+	kv.duringSave = [&kv] {
+		EXPECT_FALSE(kv.get("key").has_value());
+	};
+	kv.flush();
+
+	EXPECT_TRUE(kv.get("key").has_value());
 }

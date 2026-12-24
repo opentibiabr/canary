@@ -128,6 +128,12 @@ do
 	env = loadScript("data/scripts/spells/healing/magic_patch.lua")
 	min, max = env.onGetFormulaValues(player, 5000, 20)
 	near(max, 20 * 0.2468 + 15, "magic patch max")
+
+	-- Light Stone Shower stops growing at level 20 and magic level 20, so it keeps the capped level.
+	env = loadScript("data/scripts/runes/light_stone_shower.lua")
+	min, max = env.onGetFormulaValues(player, 5000, 90)
+	near(min, -(20 / 5 + 20 * 0.3 + 2), "light stone shower min")
+	near(max, -(20 / 5 + 20 * 0.45 + 3), "light stone shower max")
 end
 
 -- Sorcerer crippling stances: the incantation words were swapped by the July 2026 patch.

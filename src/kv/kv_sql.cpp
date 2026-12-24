@@ -54,9 +54,11 @@ std::vector<std::string> KVSQL::loadPrefix(const std::string &prefix /* = ""*/) 
 	}
 
 	do {
-		std::string key = result->getString("key_name");
-		replaceString(key, prefix, "");
-		keys.push_back(key);
+		const std::string key = result->getString("key_name");
+		// LIKE also matches keys that only resemble the prefix, as it ignores case and reads "_" as any character.
+		if (key.starts_with(prefix)) {
+			keys.push_back(key.substr(prefix.size()));
+		}
 	} while (result->next());
 
 	return keys;

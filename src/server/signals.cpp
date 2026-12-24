@@ -93,9 +93,7 @@ void Signals::breakSignalHandler(int signal) {
 	// Ctrl+Break would kill the process in the middle of the save.
 	::signal(SIGBREAK, breakSignalHandler);
 
-	if (g_game().getGameState() != GAME_STATE_SHUTDOWN) {
-		breakService->post([signal] { dispatchSignalHandler(signal); });
-	}
+	breakService->post([signal] { dispatchSignalHandler(signal); });
 
 	// Never return: the main thread tears the services down and ends the process.
 	while (true) {

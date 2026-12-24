@@ -31,23 +31,20 @@ protected:
 		threadPool.wait_for_tasks();
 	}
 
-private:
-	struct Instance {
-		ThreadPool threadPool { g_logger() };
-		Dispatcher dispatcher { threadPool };
-	};
-
-	// init() leaves callbacks to the dispatcher in services that outlive the test, so it stays until the process ends.
-	static Instance &createInstance() {
-		static std::vector<std::unique_ptr<Instance>> instances;
-		return *instances.emplace_back(std::make_unique<Instance>());
+	static ThreadPool &sharedThreadPool() {
+		static ThreadPool pool { g_logger() };
+		return pool;
 	}
 
-	Instance &instance = createInstance();
+	// init() leaves callbacks to the dispatcher in services that outlive the test, so it stays until the process ends.
+	static Dispatcher &createDispatcher() {
+		auto &pool = sharedThreadPool();
+		static std::vector<std::unique_ptr<Dispatcher>> dispatchers;
+		return *dispatchers.emplace_back(std::make_unique<Dispatcher>(pool));
+	}
 
-protected:
-	ThreadPool &threadPool = instance.threadPool;
-	Dispatcher &dispatcher = instance.dispatcher;
+	ThreadPool &threadPool = sharedThreadPool();
+	Dispatcher &dispatcher = createDispatcher();
 };
 
 // Each event is added right after the one before it ran, while the dispatcher is about to sleep.

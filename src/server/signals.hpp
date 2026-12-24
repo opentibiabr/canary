@@ -19,6 +19,11 @@ private:
 	void asyncWait();
 	static void dispatchSignalHandler(int signal);
 
+#ifdef _WIN32
+	inline static asio::io_service* breakService = nullptr;
+	static void breakSignalHandler(int signal);
+#endif
+
 	static void sigbreakHandler();
 	static void sigintHandler();
 	static void sighupHandler();

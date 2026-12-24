@@ -14,9 +14,7 @@
 #include "creatures/interactions/chat.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
-#include "game/scheduling/monster_compute_service.hpp"
 #include "game/scheduling/save_manager.hpp"
-#include "lib/thread/thread_pool.hpp"
 #include "lua/creature/events.hpp"
 #include "lua/global/globalevent.hpp"
 #include "lua/scripts/lua_environment.hpp"
@@ -30,10 +28,10 @@ Signals::Signals(asio::io_service &service) :
 	set.add(SIGUSR1);
 	set.add(SIGHUP);
 #else
-	// This must be a blocking call as Windows calls it in a new thread and terminates
-	// the process when the handler returns (or after 5 seconds, whichever is earlier).
-	// On Windows it is called in a new thread.
-	signal(SIGBREAK, dispatchSignalHandler);
+	// Not part of the signal set: closing the console window also raises SIGBREAK, and
+	// Windows terminates the process as soon as that handler returns.
+	breakService = &service;
+	signal(SIGBREAK, breakSignalHandler);
 #endif
 
 	asyncWait();
@@ -81,15 +79,30 @@ void Signals::dispatchSignalHandler(int signal) {
 #else
 		case SIGBREAK: // Shuts the server down
 			g_dispatcher().addEvent(sigbreakHandler, __FUNCTION__);
-			// hold the thread until other threads end
-			g_monsterComputeService().shutdown();
-			g_threadPool().shutdown();
 			break;
 #endif
 		default:
 			break;
 	}
 }
+
+#ifdef _WIN32
+void Signals::breakSignalHandler(int signal) {
+	// Thread created by Windows for the console event.
+	// The runtime resets the handler before each call; without this, a second
+	// Ctrl+Break would kill the process in the middle of the save.
+	::signal(SIGBREAK, breakSignalHandler);
+
+	if (g_game().getGameState() != GAME_STATE_SHUTDOWN) {
+		breakService->post([signal] { dispatchSignalHandler(signal); });
+	}
+
+	// Never return: the main thread tears the services down and ends the process.
+	while (true) {
+		std::this_thread::sleep_for(std::chrono::hours(1));
+	}
+}
+#endif
 
 void Signals::sigbreakHandler() {
 	// Dispatcher thread

@@ -1,15 +1,18 @@
 local SPELL_BASE_POWER = 80
 
+-- Wheel augment II: the three squares in front plus the two at the sides of the caster, who stands right below the 3.
 local AREA_FRONT_SWEEP_WHEEL = {
-	{ 1, 1, 3, 1, 1 },
+	{ 0, 0, 0, 0, 0 },
+	{ 0, 1, 3, 1, 0 },
+	{ 0, 1, 0, 1, 0 },
 }
 
 local AREADIAGONAL_FRONT_SWEEP_WHEEL = {
-	{ 0, 0, 0, 0, 1 },
+	{ 0, 0, 0, 0, 0 },
 	{ 0, 0, 0, 1, 0 },
-	{ 0, 0, 3, 0, 0 },
+	{ 0, 0, 3, 0, 1 },
 	{ 0, 1, 0, 0, 0 },
-	{ 1, 0, 0, 0, 0 },
+	{ 0, 0, 1, 0, 0 },
 }
 
 local function createFrontSweepCombat(area, diagonalArea)

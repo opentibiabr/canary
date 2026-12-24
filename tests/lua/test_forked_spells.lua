@@ -76,7 +76,7 @@ local penanceValues = packResults(penanceEnv[penanceCombat.callbacks.CALLBACK_PA
 assert(penanceValues.n == 6 and penanceValues[6] == 5, "preserve per-bounce damage reduction")
 
 bonus = 0
-for _, config in ipairs({ { "support/chivalrous_challenge", 6 }, { "support/divine_dazzle", 2 } }) do
+for _, config in ipairs({ { "support/chivalrous_challenge", 3 }, { "support/divine_dazzle", 2 } }) do
 	local env, combat = loadSpell(config[1])
 	local values = packResults(env[combat.callbacks.CALLBACK_PARAM_CHAINVALUE](caster))
 	assert(values.n == 3 and values[1] == config[2] and values[2] == 7 and values[3] == false)

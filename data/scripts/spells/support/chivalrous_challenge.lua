@@ -15,7 +15,8 @@ end
 combat:setCallback(CALLBACK_PARAM_CHAINPICKER, "canChain")
 
 function getChainValue(creature)
-	local targets = 6
+	-- The chain reaches one creature more than this value, so 3 stands for the official maximum of 4.
+	local targets = 3
 	local player = creature:getPlayer()
 	if creature and player then
 		targets = targets + player:getWheelSpellAdditionalTarget("Chivalrous Challenge")
@@ -32,7 +33,7 @@ function onChain(creature, target)
 		duration = duration + (player:getWheelSpellAdditionalDuration("Chivalrous Challenge") * 1000)
 	end
 	if target and target:isMonster() then
-		doChallengeCreature(player, target:getMonster(), 12000)
+		doChallengeCreature(player, target:getMonster(), 6000)
 		target:changeTargetDistance(1, duration)
 	end
 	return true

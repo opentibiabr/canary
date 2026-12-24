@@ -201,7 +201,7 @@ private:
 	void shutdown() {
 		shuttingDown.store(true, std::memory_order_release);
 		setQueueLatencyLoggingEnabled(false);
-		signalSchedule.notify_all();
+		wake();
 	}
 
 	void setQueueLatencyLoggingEnabled(bool enabled);
@@ -233,10 +233,19 @@ private:
 	void observeLaneRejection(DispatcherLane lane, size_t capacity = DISPATCHER_LANE_QUEUE_CAPACITY);
 
 	void notify() {
-		if (!hasPendingTasks) {
-			hasPendingTasks = true;
-			signalSchedule.notify_one();
+		if (!hasPendingTasks.exchange(true)) {
+			wake();
 		}
+	}
+
+	// Before it sleeps, the dispatcher checks for work once more while it holds the mutex, and only lets go of the
+	// mutex once it is asleep. Taking the mutex after publishing work means that check either still comes and sees
+	// the work, or the dispatcher is already asleep and hears the signal.
+	void wake() {
+		{
+			std::scoped_lock lock(dummyMutex);
+		}
+		signalSchedule.notify_one();
 	}
 
 	void notifyThreadTaskPublished() {
@@ -318,6 +327,7 @@ private:
 
 	friend class CanaryServer;
 	friend class ConnectionWriteDiagnosticsTest;
+	friend class DispatcherWakeTest;
 };
 
 constexpr auto g_dispatcher = Dispatcher::getInstance;

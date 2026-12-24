@@ -46,7 +46,14 @@ std::optional<ValueWrapper> KVSQL::load(const std::string &key, bool &missing) {
 
 std::vector<std::string> KVSQL::loadPrefix(const std::string &prefix /* = ""*/) {
 	std::vector<std::string> keys;
-	std::string keySearch = db.escapeString(prefix + "%");
+	std::string pattern;
+	for (const char character : prefix) {
+		if (character == '\\' || character == '%' || character == '_') {
+			pattern.push_back('\\');
+		}
+		pattern.push_back(character);
+	}
+	const std::string keySearch = db.escapeString(pattern + "%");
 	const auto query = fmt::format("SELECT `key_name` FROM `kv_store` WHERE `key_name` LIKE {}", keySearch);
 	const auto result = db.storeQuery(query);
 	if (result == nullptr) {
@@ -55,7 +62,7 @@ std::vector<std::string> KVSQL::loadPrefix(const std::string &prefix /* = ""*/) 
 
 	do {
 		const std::string key = result->getString("key_name");
-		// LIKE also matches keys that only resemble the prefix, as it ignores case and reads "_" as any character.
+		// LIKE ignores case, so it also matches keys that do not start with exactly this prefix.
 		if (key.starts_with(prefix)) {
 			keys.push_back(key.substr(prefix.size()));
 		}

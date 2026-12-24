@@ -180,10 +180,10 @@ bool BedItem::sleep(const std::shared_ptr<Player> &player) {
 	const bool walkAccepted = g_dispatcher().addWalkEvent([player, self, client] {
 		g_game().map.moveCreature(player, self->getTile());
 		const auto logoutEvent = g_dispatcher().scheduleEvent(
-			SCHEDULER_MINTICKS, [client] { client->logout(false, false); }, "ProtocolGame::logout", DispatcherLane::PlayerAction, player->getID()
+			SCHEDULER_MINTICKS, [client] { client->logout(false, false, SESSION_END_OFFLINE_TRAINING); }, "ProtocolGame::logout", DispatcherLane::PlayerAction, player->getID()
 		);
 		if (logoutEvent == 0) {
-			client->logout(false, false);
+			client->logout(false, false, SESSION_END_OFFLINE_TRAINING);
 		}
 	},
 	                                                      0, player->getID());

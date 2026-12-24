@@ -4,8 +4,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_ENERGYAREA)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_ENERGY)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 0.4) + 3
-	local max = (level / 5) + (maglevel * 0.7) + 5
+	local min = player:calculateFlatDamageHealing() + (maglevel * 0.4) + 3
+	local max = player:calculateFlatDamageHealing() + (maglevel * 0.7) + 5
 	return -min, -max
 end
 
@@ -20,6 +20,7 @@ end
 spell:group("attack")
 spell:id(177)
 spell:name("Buzz")
+spell:element(COMBAT_ENERGYDAMAGE)
 spell:words("exori infir vis")
 spell:castSound(SOUND_EFFECT_TYPE_SPELL_OR_RUNE)
 spell:impactSound(SOUND_EFFECT_TYPE_SPELL_BUZZ)

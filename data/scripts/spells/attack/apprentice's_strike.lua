@@ -4,8 +4,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_FIREATTACK)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_FIRE)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 0.4) + 3
-	local max = (level / 5) + (maglevel * 0.7) + 5
+	local min = player:calculateFlatDamageHealing() + (maglevel * 0.4) + 3
+	local max = player:calculateFlatDamageHealing() + (maglevel * 0.7) + 5
 	return -min, -max
 end
 
@@ -20,6 +20,7 @@ end
 spell:group("attack")
 spell:id(169)
 spell:name("Apprentice's Strike")
+spell:element(COMBAT_FIREDAMAGE)
 spell:words("exori min flam")
 spell:castSound(SOUND_EFFECT_TYPE_SPELL_OR_RUNE)
 spell:impactSound(SOUND_EFFECT_TYPE_SPELL_FLAME_STRIKE)

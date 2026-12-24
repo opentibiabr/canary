@@ -38,6 +38,7 @@ public:
 	virtual std::shared_ptr<Condition> clone() const = 0;
 
 	ConditionType_t getType() const;
+	void setType(ConditionType_t type);
 	int64_t getEndTime() const;
 	int32_t getTicks() const;
 	void setTicks(int32_t newTicks);
@@ -158,6 +159,9 @@ public:
 	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) final;
 
 	bool setParam(ConditionParam_t param, int32_t value) final;
+	uint8_t getShieldAttackDamageReductionBonus() const;
+	void setShieldAttackDamageReductionBonus(int32_t value);
+	uint64_t getShieldAttackRevision() const;
 
 	std::shared_ptr<Condition> clone() const override;
 
@@ -188,6 +192,8 @@ private:
 	int32_t currentBuff = 0;
 
 	int8_t charmChanceModifier = 0;
+	uint8_t shieldAttackDamageReductionBonus = 0;
+	uint64_t shieldAttackRevision = 0;
 
 	// 12.72 mechanics
 	std::array<int32_t, COMBAT_COUNT> absorbs = {};
@@ -314,6 +320,7 @@ public:
 	bool addDamage(int32_t rounds, int32_t time, int32_t value);
 	bool doForceUpdate() const;
 	int32_t getTotalDamage() const;
+	void setSourceSpellType(SpellType_t spellType);
 
 	// serialization
 	void serialize(PropWriteStream &propWriteStream) override;
@@ -330,6 +337,7 @@ private:
 	bool forceUpdate = false;
 	bool delayed = false;
 	bool field = false;
+	SpellType_t sourceSpellType = SPELL_UNDEFINED;
 
 	bool init();
 

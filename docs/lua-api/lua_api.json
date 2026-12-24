@@ -2961,6 +2961,12 @@
         "source": "src/lua/functions/items/item_type_functions.cpp"
       },
       {
+        "name": "isShield",
+        "params": [],
+        "return": "boolean|nil",
+        "source": "src/lua/functions/items/item_type_functions.cpp"
+      },
+      {
         "name": "isStackable",
         "params": [],
         "return": "boolean|nil",
@@ -5940,7 +5946,8 @@
         "name": "addWeaponExperience",
         "params": [
           "experience: number",
-          "itemId: number"
+          "itemId?: number",
+          "applyMultiplier?: boolean"
         ],
         "return": "boolean",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -6984,7 +6991,8 @@
       {
         "name": "learnSpell",
         "params": [
-          "spellName: string"
+          "spellName: string",
+          "showBanner?: boolean"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -7326,6 +7334,14 @@
           "text: string",
           "type: any",
           "channelId: number"
+        ],
+        "return": "boolean|nil",
+        "source": "src/lua/functions/creatures/player/player_functions.cpp"
+      },
+      {
+        "name": "sendClientEventSpellUnlocked",
+        "params": [
+          "spellId: number"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -7904,6 +7920,15 @@
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
       },
       {
+        "name": "updateConcoctionCooldown",
+        "params": [
+          "itemId: number",
+          "expiresAt: number"
+        ],
+        "return": "boolean|nil",
+        "source": "src/lua/functions/creatures/player/player_functions.cpp"
+      },
+      {
         "name": "updateFood",
         "params": [
           "itemId: number",
@@ -8263,6 +8288,14 @@
         "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
       },
       {
+        "name": "element",
+        "params": [
+          "combatType?: CombatType"
+        ],
+        "return": "boolean|CombatType",
+        "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
+      },
+      {
         "name": "group",
         "params": [
           "primaryGroup?: string",
@@ -8458,6 +8491,14 @@
         "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
       },
       {
+        "name": "optionalTarget",
+        "params": [
+          "value?: boolean"
+        ],
+        "return": "boolean",
+        "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
+      },
+      {
         "name": "range",
         "params": [
           "range?: number"
@@ -8493,6 +8534,14 @@
           "soul?: number"
         ],
         "return": "boolean|number|nil",
+        "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
+      },
+      {
+        "name": "stance",
+        "params": [
+          "slot: 'standard'|'elemental'|'crippling'"
+        ],
+        "return": "boolean",
         "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
       },
       {

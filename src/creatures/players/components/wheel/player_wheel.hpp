@@ -15,6 +15,10 @@
 #include "utils/hash.hpp"
 #include "items/items_definitions.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <optional>
+#endif
+
 class Creature;
 class IOWheel;
 class KV;
@@ -34,6 +38,7 @@ enum class WheelGemQuality_t : uint8_t;
 enum class WheelGemSupremeModifier_t : uint8_t;
 
 enum CombatType_t : uint8_t;
+enum Resource_t : uint8_t;
 enum skills_t : int8_t;
 enum Vocation_t : uint16_t;
 
@@ -127,6 +132,8 @@ public:
 	void addGradeModifiers(NetworkMessage &msg) const;
 	void improveGemGrade(WheelFragmentType_t fragmentType, uint8_t pos);
 	void sendOpenWheelWindow(NetworkMessage &msg, uint32_t ownerId);
+	std::optional<uint64_t> getResourceBalance(Resource_t resourceType) const;
+	void sendWheelResourceBalance() const;
 	void sendGiftOfLifeCooldown() const;
 
 	/*
@@ -141,8 +148,8 @@ public:
 	int getSpellAdditionalDuration(const std::string &spellName) const;
 	bool getSpellAdditionalArea(const std::string &spellName) const;
 
-	bool handleTwinBurstsCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, int rateCooldown) const;
-	bool handleBeamMasteryCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, int rateCooldown) const;
+	bool handleTwinBurstsCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, float rateCooldown) const;
+	bool handleBeamMasteryCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, float rateCooldown) const;
 
 	/*
 	 * Functions for manage slots
@@ -187,6 +194,13 @@ public:
 		const VocationArray &vocSpells,
 		std::unordered_map<std::pair<uint16_t, uint8_t>, double, PairHash, PairEqual> &map
 	) const {
+		std::string_view wheelSpellName = spellName;
+		if (spellName == "Forked Glacier" || spellName == "Forked Thorns") {
+			wheelSpellName = "Forked Spells";
+		} else if (spellName == "Lightning" || spellName == "Strong Energy Strike" || spellName == "Strong Flame Strike") {
+			wheelSpellName = "Special Spells";
+		}
+
 		// helper: add or accumulate value into map
 		auto addValue = [&](Augment_t augmentType, double value) {
 			if (value == 0.0) {
@@ -197,7 +211,7 @@ public:
 		};
 
 		for (const auto &spellBonus : vocSpells) {
-			if (spellBonus.name != spellName) {
+			if (spellBonus.name != wheelSpellName) {
 				continue;
 			}
 
@@ -210,8 +224,8 @@ public:
 			addValue(Augment_t::BaseHealing, bonus.increase.heal / 100.0);
 			addValue(Augment_t::DurationIncreased, bonus.increase.duration);
 			addValue(Augment_t::AdditionalTargets, bonus.increase.additionalTarget);
-			addValue(Augment_t::Cooldown, -(bonus.decrease.cooldown / 1000.0));
-			addValue(Augment_t::SecondaryGroupCooldown, -(bonus.decrease.secondaryGroupCooldown / 1000.0));
+			addValue(Augment_t::Cooldown, -bonus.decrease.cooldown);
+			addValue(Augment_t::SecondaryGroupCooldown, -bonus.decrease.secondaryGroupCooldown);
 			addValue(Augment_t::AffectedAreaEnlarged, bonus.increase.area);
 			addValue(Augment_t::IncreasedDamageReduction, bonus.increase.damageReduction / 100.0);
 			addValue(Augment_t::LifeLeech, bonus.leech.life / 100.0);
@@ -293,17 +307,18 @@ public:
 	bool checkBattleInstinct();
 	bool checkPositionalTactics();
 	bool checkBallisticMastery();
-	bool checkCombatMastery();
 	bool checkDivineEmpowerment();
-	int32_t checkDrainBodyLeech(const std::shared_ptr<Creature> &target, skills_t skill) const;
+	int32_t getCombatMasteryDamageBonus(const std::shared_ptr<Creature> &target) const;
+	int32_t getCombatMasteryDamageReduction() const;
 	int32_t checkBeamMasteryDamage() const;
-	int32_t checkBattleHealingAmount() const;
+	uint8_t getBeamMasterySideDamage(const std::string &spellName) const;
 	int32_t checkBlessingGroveHealingByTarget(const std::shared_ptr<Creature> &target) const;
 	int32_t checkTwinBurstByTarget(const std::shared_ptr<Creature> &target) const;
 	int32_t checkExecutionersThrow(const std::shared_ptr<Creature> &target) const;
 	int32_t checkDivineGrenade(const std::shared_ptr<Creature> &target) const;
 	int32_t checkAvatarSkill(WheelAvatarSkill_t skill) const;
 	int32_t checkFocusMasteryDamage();
+	int32_t getFocusMasterySecondaryGroupCooldownReduction(std::string_view spellName, SpellGroup_t secondaryGroup) const;
 	int32_t checkElementSensitiveReduction(CombatType_t type) const;
 	// Wheel of destiny - General functions:
 	void reduceAllSpellsCooldownTimer(int32_t value) const;
@@ -434,18 +449,7 @@ public:
 	void setWheelBonusData(const PlayerWheelMethodsBonusData &newBonusData);
 
 	// Combat functions
-	uint8_t getBeamAffectedTotal(const CombatDamage &tmpDamage) const;
-	void updateBeamMasteryDamage(CombatDamage &tmpDamage, uint8_t &beamAffectedTotal, uint8_t &beamAffectedCurrent) const;
-	/**
-	 * @brief Checks if the player has the "Battle Healing" instant active and, if so, heals the player.
-	 *
-	 * This function checks if a creature is a player and if the player is not removed from the game world.
-	 * If the player has the "Battle Healing" instant active, the player is healed by an amount defined by the
-	 * checkBattleHealingAmount() function.
-	 *
-	 * @param creature The creature to check and potentially heal.
-	 */
-	void healIfBattleHealingActive() const;
+	void applyBeamMasteryBonus(CombatDamage &damage, size_t affectedTargets) const;
 	/**
 	 * @brief Adjusts the incoming damage based on the player's resistance and avatar skill.
 	 *

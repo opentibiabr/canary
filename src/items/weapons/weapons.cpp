@@ -11,6 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
+#include "creatures/players/components/weapon_proficiency_augments.hpp"
 #include "game/game.hpp"
 #include "lua/creature/events.hpp"
 #include "creatures/players/vocations/vocation.hpp"
@@ -344,10 +345,14 @@ void Weapon::onUsedWeapon(const std::shared_ptr<Player> &player, const std::shar
 	const uint32_t manaCost = getManaCost(player);
 	if (manaCost != 0) {
 		player->addManaSpent(manaCost);
-		player->changeMana(-static_cast<int32_t>(manaCost));
-
-		if (g_configManager().getBoolean(REFUND_BEGINNING_WEAPON_MANA) && (item->getName() == "wand of vortex" || item->getName() == "snakebite rod")) {
+		if (weaponType == WEAPON_WAND) {
 			player->changeMana(static_cast<int32_t>(manaCost));
+		} else {
+			player->changeMana(-static_cast<int32_t>(manaCost));
+
+			if (g_configManager().getBoolean(REFUND_BEGINNING_WEAPON_MANA) && (item->getName() == "wand of vortex" || item->getName() == "snakebite rod")) {
+				player->changeMana(static_cast<int32_t>(manaCost));
+			}
 		}
 	}
 
@@ -838,7 +843,9 @@ bool WeaponDistance::useWeapon(const std::shared_ptr<Player> &player, const std:
 		const auto &bow = player->getWeapon(true);
 		if (bow && bow->getHitChance() != 0) {
 			chance += bow->getHitChance();
-			chance += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::RANGED_HIT_CHANCE);
+			chance += WeaponProficiencyAugments::scaleFractionToPercentagePoints(
+				player->weaponProficiency().getStat(WeaponProficiencyBonus_t::RANGED_HIT_CHANCE)
+			);
 		}
 	}
 

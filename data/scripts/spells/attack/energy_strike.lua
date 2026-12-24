@@ -4,8 +4,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_ENERGYAREA)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_ENERGY)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 1.403) + 8
-	local max = (level / 5) + (maglevel * 2.203) + 13
+	local min = player:calculateFlatDamageHealing() + (maglevel * 1.403) + 8
+	local max = player:calculateFlatDamageHealing() + (maglevel * 2.203) + 13
 	return -min, -max
 end
 
@@ -20,6 +20,7 @@ end
 spell:group("attack")
 spell:id(88)
 spell:name("Energy Strike")
+spell:element(COMBAT_ENERGYDAMAGE)
 spell:words("exori vis")
 spell:castSound(SOUND_EFFECT_TYPE_SPELL_OR_RUNE)
 spell:impactSound(SOUND_EFFECT_TYPE_SPELL_ENERGY_STRIKE)

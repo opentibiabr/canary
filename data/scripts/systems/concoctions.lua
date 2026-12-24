@@ -5,6 +5,7 @@ local configs = {
 	--- tickTypeOverride = ConcoctionTickType.Experience,
 
 	[Concoction.Ids.StaminaExtension] = {
+		instant = true,
 		amount = 60, -- minutes
 		callback = function(player, config)
 			player:setStamina(player:getStamina() + config.amount)
@@ -12,6 +13,7 @@ local configs = {
 		end,
 	},
 	[Concoction.Ids.KooldownAid] = {
+		instant = true,
 		callback = function(player)
 			player:clearSpellCooldowns()
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Your spells are no longer on cooldown.")

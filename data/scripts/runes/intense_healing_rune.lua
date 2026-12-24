@@ -6,8 +6,8 @@ combat:setParameter(COMBAT_PARAM_TARGETCASTERORTOPMOST, 1)
 combat:setParameter(COMBAT_PARAM_DISPEL, CONDITION_PARALYZE)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 3.2) + 20
-	local max = (level / 5) + (maglevel * 5.4) + 40
+	local min = player:calculateFlatDamageHealing() + (maglevel * 3.2) + 20
+	local max = player:calculateFlatDamageHealing() + (maglevel * 5.4) + 40
 	return min, max
 end
 
@@ -16,13 +16,13 @@ combat:setCallback(CALLBACK_PARAM_LEVELMAGICVALUE, "onGetFormulaValues")
 local rune = Spell("rune")
 
 function rune.onCastSpell(creature, var, isHotkey)
-	if Monster(var:getNumber(1073762188)) then
-		creature:sendCancelMessage("Sorry, not possible.")
+	if var:getNumber() ~= creature:getId() then
+		creature:sendCancelMessage("You can only use this rune on yourself.")
 		creature:getPosition():sendMagicEffect(CONST_ME_POFF)
 		return false
-	else
-		return combat:execute(creature, var)
 	end
+
+	return combat:execute(creature, var)
 end
 
 rune:id(4)

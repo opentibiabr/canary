@@ -85,6 +85,10 @@ function Concoction:tickType()
 	return self.config.tickTypeOverride or configManager.getString(configKeys.TIBIADROME_CONCOCTION_TICK_TYPE)
 end
 
+function Concoction:instant()
+	return self.config.instant == true
+end
+
 function Concoction:lastActivatedAt(player, value)
 	if value == nil then
 		return player:getStorageValue(self.lastActivatedAtStorage)
@@ -109,6 +113,16 @@ end
 
 function Concoction:update(player)
 	player:updateConcoction(self.id, self:timeLeft(player))
+end
+
+function Concoction:updateCooldown(player, currentTime)
+	local activatedAt = self:lastActivatedAt(player)
+	if activatedAt <= 0 then
+		player:updateConcoctionCooldown(self.id, 0)
+		return
+	end
+	local expiresAt = activatedAt + math.max(0, self:cooldown())
+	player:updateConcoctionCooldown(self.id, expiresAt > (currentTime or os.time()) and expiresAt or 0)
 end
 
 local function tick(concoctionId, playerId, timeDeduction)
@@ -142,6 +156,15 @@ function Concoction:tick(player, timeDeduction)
 end
 
 function Concoction:init(player, sendMessage)
+	self:updateCooldown(player)
+	if self:instant() then
+		-- Instant concoctions have a reuse cooldown but no active effect.
+		-- Clear stale duration saved by older implementations.
+		self:timeLeft(player, 0)
+		self:update(player)
+		return true
+	end
+
 	if self:timeLeft(player) <= 0 then
 		return true
 	end
@@ -178,13 +201,16 @@ end
 
 function Concoction:activate(player, item)
 	local cooldown = self:cooldown()
-	if self:lastActivatedAt(player) + cooldown > os.time() then
-		local cooldownLeft = self:lastActivatedAt(player) + cooldown - os.time()
+	local activatedAt = os.time()
+	local cooldownExpiresAt = self:lastActivatedAt(player) + cooldown
+	if cooldownExpiresAt > activatedAt then
+		local cooldownLeft = cooldownExpiresAt - activatedAt
 		player:sendTextMessage(MESSAGE_FAILURE, "You must wait " .. Game.getTimeInWords(cooldownLeft) .. " before using " .. item:getName() .. " again.")
 		return true
 	end
-	self:timeLeft(player, self:totalDuration())
-	self:lastActivatedAt(player, os.time())
+	self:timeLeft(player, self:instant() and 0 or self:totalDuration())
+	self:lastActivatedAt(player, activatedAt)
+	self:updateCooldown(player, activatedAt)
 	self:update(player)
 	local consumptionString = self:tickType() == ConcoctionTickType.Online and " while you are online" or " as you gain experience"
 	if self.config.callback then

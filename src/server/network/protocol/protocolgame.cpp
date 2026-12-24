@@ -49,9 +49,32 @@
 #include "lua/modules/modules.hpp"
 #include "server/network/connection/connection.hpp"
 #include "server/network/message/outputmessage.hpp"
+#include "server/network/protocol/bestiary_protocol.hpp"
+#include "server/network/protocol/creature_icon_payload.hpp"
+#include "server/network/protocol/cyclopedia_combat_stats_payload.hpp"
+#include "server/network/protocol/cyclopedia_consumables.hpp"
+#include "server/network/protocol/cyclopedia_store_summary_payload.hpp"
+#include "server/network/protocol/forge_history_payload.hpp"
+#include "server/network/protocol/forge_open_payload.hpp"
+#include "server/network/protocol/game_news.hpp"
+#include "server/network/protocol/graphical_effects.hpp"
+#include "server/network/protocol/highscores_payload.hpp"
+#include "server/network/protocol/imbuing_dialog_payload.hpp"
+#include "server/network/protocol/login_world_profile_payload.hpp"
 #include "server/network/protocol/market_payload.hpp"
+#include "server/network/protocol/message_dialog_payload.hpp"
+#include "server/network/protocol/object_info_payload.hpp"
+#include "server/network/protocol/offence_stats_payload.hpp"
+#include "server/network/protocol/player_skills.hpp"
+#include "server/network/protocol/prey_reroll_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
+#include "server/network/protocol/resource_balance_payload.hpp"
+#include "server/network/protocol/session_end_payload.hpp"
+#include "server/network/protocol/sound_trigger.hpp"
+#include "server/network/protocol/spell_data_modification_payload.hpp"
 #include "server/network/protocol/transport_codec.hpp"
+#include "server/network/protocol/inventory_ids_payload.hpp"
+#include "server/network/protocol/spell_target_config_payload.hpp"
 #include "utils/tools.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 
@@ -67,6 +90,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <chrono>
+	#include <optional>
 	#include <string_view>
 #endif
 
@@ -78,13 +102,161 @@
 // This "getIteration" function will allow us to get the total number of iterations that run within a specific map
 // Very useful to send the total amount in certain bytes in the ProtocolGame class
 namespace {
+	static_assert(static_cast<uint8_t>(CYCLOPEDIA_CHARACTERINFO_COMBATSTATS) == CyclopediaCombatStatsProtocol::LEGACY_COMBINED_PAGE);
+	static_assert(static_cast<uint8_t>(CYCLOPEDIA_CHARACTERINFO_OFFENCESTATS) == CyclopediaCombatStatsProtocol::OFFENCE_PAGE);
+	static_assert(static_cast<uint8_t>(CYCLOPEDIA_CHARACTERINFO_DEFENCESTATS) == CyclopediaCombatStatsProtocol::DEFENCE_PAGE);
+	static_assert(static_cast<uint8_t>(CYCLOPEDIA_CHARACTERINFO_MISCSTATS) == CyclopediaCombatStatsProtocol::MISC_PAGE);
+
 	constexpr uint64_t PARTY_ANALYZER_THROTTLE_MS = 1000;
 	constexpr size_t UPDATE_CONTAINER_PAYLOAD_SIZE = 1;
 	constexpr uint8_t CREATURE_MARK_TIMED_SQUARE_TYPE = 0x01;
 	constexpr uint8_t CREATURE_MARK_PERSISTENT_SQUARE_TYPE = 0x02;
 	constexpr uint8_t CLIENT_PACKET_TASKBOARD = 0x5F;
 	constexpr uint8_t CLIENT_PACKET_SOUL_SEALS_FIGHT_MONSTER = 0xBA;
-	constexpr uint8_t CLIENT_PACKET_OFFER_DESCRIPTION = 0xE8;
+
+	[[nodiscard]] constexpr uint32_t getSpellDataModificationKey(uint16_t spellId, SpellDataModificationType type) {
+		return (static_cast<uint32_t>(spellId) << 8U) | static_cast<uint8_t>(type);
+	}
+
+	[[nodiscard]] constexpr uint16_t getSpellIdFromModificationKey(uint32_t key) {
+		return static_cast<uint16_t>(key >> 8U);
+	}
+
+	[[nodiscard]] constexpr SpellDataModificationType getSpellDataModificationTypeFromKey(uint32_t key) {
+		return static_cast<SpellDataModificationType>(key & 0xFFU);
+	}
+
+	[[nodiscard]] bool canSerializeImbuement(const Imbuement* imbuement, bool includeBlankScroll) {
+		if (!imbuement) {
+			return false;
+		}
+
+		const uint16_t baseId = imbuement->getBaseID();
+		if (baseId == 0
+		    || baseId > static_cast<uint16_t>(std::numeric_limits<uint8_t>::max()) + 1
+		    || !g_imbuements().getBaseByID(baseId)) {
+			return false;
+		}
+
+		const auto &items = imbuement->getItems();
+		const size_t reservedItems = includeBlankScroll ? 1 : 0;
+		if (items.size() > std::numeric_limits<uint8_t>::max() - reservedItems) {
+			return false;
+		}
+
+		if (includeBlankScroll) {
+			const uint16_t scrollItemId = imbuement->getScrollItemID();
+			if (scrollItemId == 0
+			    || scrollItemId == ITEM_EMPTY_IMBUEMENT_SCROLL
+			    || !Item::items.hasItemType(scrollItemId)
+			    || Item::items[scrollItemId].id == 0) {
+				return false;
+			}
+		}
+
+		return std::ranges::none_of(items, [](const auto &requiredItem) {
+			const auto &[itemId, amount] = requiredItem;
+			return itemId == 0
+				|| itemId == ITEM_EMPTY_IMBUEMENT_SCROLL
+				|| amount == 0
+				|| !Item::items.hasItemType(itemId)
+				|| Item::items[itemId].id == 0;
+		});
+	}
+
+	[[nodiscard]] std::vector<Imbuement*> collectSerializableImbuements(const std::vector<Imbuement*> &imbuements, bool includeBlankScroll) {
+		std::vector<Imbuement*> result;
+		result.reserve(std::min<size_t>(imbuements.size(), std::numeric_limits<uint16_t>::max()));
+		for (Imbuement* imbuement : imbuements) {
+			if (result.size() >= std::numeric_limits<uint16_t>::max()) {
+				break;
+			}
+			if (canSerializeImbuement(imbuement, includeBlankScroll)) {
+				result.emplace_back(imbuement);
+			}
+		}
+		return result;
+	}
+
+	[[nodiscard]] uint8_t getForgeDustLimitUpgradeCount(const std::shared_ptr<Player> &player) {
+		const auto dustLimit = player->getForgeDustLevel();
+		if (dustLimit < ForgeDustLimit::BASE
+		    || dustLimit > ForgeDustLimit::MAXIMUM
+		    || (dustLimit - ForgeDustLimit::BASE) % ForgeDustLimit::INCREASE != 0) {
+			g_logger().warn(
+				"[ProtocolGame] Invalid modern forge dust capacity {}; expected 100 + upgrades * 20, up to 4600.",
+				dustLimit
+			);
+			return 0;
+		}
+
+		return static_cast<uint8_t>((dustLimit - ForgeDustLimit::BASE) / ForgeDustLimit::INCREASE);
+	}
+
+	enum class WeaponProficiencyCommand : uint8_t {
+		GetProficiency = 0x00,
+		GetAllProficiencies = 0x01,
+		ResetProficiency = 0x02,
+		PickPerks = 0x03,
+		ShapePerk = 0x04,
+		RefineShapedPerk = 0x05,
+		MaximizeShapedPerk = 0x06,
+		ReshapeShapedPerk = 0x07,
+		SelectReshapeOption = 0x08,
+		ClearShapedPerk = 0x09,
+	};
+
+	enum class SpellAimMode : uint8_t {
+		None = 0,
+		Crosshair = 1,
+		AtMousePosition = 2,
+		AtTargetOrSelf = 3,
+	};
+
+	struct WeaponProficiencyPerkPick {
+		uint8_t level = 0;
+		uint8_t index = 0;
+	};
+
+	[[nodiscard]] std::optional<WeaponProficiencyPerkPick> readWeaponProficiencyPerkPick(NetworkMessage &msg) {
+		if (!msg.canRead(2)) {
+			return std::nullopt;
+		}
+
+		return WeaponProficiencyPerkPick {
+			.level = msg.getByte(),
+			.index = msg.getByte(),
+		};
+	}
+
+	[[nodiscard]] std::string_view getWeaponProficiencyShapingError(WeaponProficiencyShapingResult result) {
+		using enum WeaponProficiencyShapingResult;
+		switch (result) {
+			case NotInProtectionZone:
+				return "Weapon proficiency can only be modified in a protection zone.";
+			case RequirementNotMet:
+				return "This weapon does not meet the proficiency requirement for another modified perk.";
+			case AlreadyShaped:
+				return "This proficiency perk is already modified.";
+			case NotShaped:
+				return "This proficiency perk is not modified.";
+			case MaximumSlotsReached:
+				return "This weapon already has the maximum number of modified perks.";
+			case MaximumRankReached:
+				return "This proficiency perk is already at rank 10.";
+			case NotEnoughDust:
+				return "You do not have enough dust.";
+			case MissingLunarAscensionOrb:
+				return "You do not have a lunar ascension orb.";
+			case InvalidReshapeOption:
+				return "This reshape option is no longer available.";
+			case InvalidTarget:
+				return "The selected proficiency perk cannot be modified.";
+			case Success:
+				break;
+		}
+		return {};
+	}
 
 	[[nodiscard]] const ProtocolProfile* getPortPinnedProfile(uint16_t localPort) {
 		if (localPort != protocol_port_utils::getModernGamePort() && localPort == protocol_port_utils::getLegacy1100GamePort()) {
@@ -127,9 +299,12 @@ namespace {
 	 * list count is sent, while captured later builds require that list boundary.
 	 */
 	[[nodiscard]] bool shouldSendWeaponProficiencyDetailList(const ProtocolProfile* profile, std::string_view versionString) {
-		return profile
-			&& profile->hasFeature(ProtocolFeature::OfficialWeaponProficiencyPayload)
-			&& supportsWeaponProficiencyDetailList(versionString);
+		if (!profile || !profile->hasFeature(ProtocolFeature::OfficialWeaponProficiencyPayload)) {
+			return false;
+		}
+
+		return profile->hasFeature(ProtocolFeature::WeaponProficiencyShapingPayload)
+			|| supportsWeaponProficiencyDetailList(versionString);
 	}
 
 	[[nodiscard]] bool shouldDispatchRecvbyteModuleForProfile(const ProtocolProfile* profile, uint8_t recvbyte) {
@@ -141,27 +316,7 @@ namespace {
 			return profile && profile->hasFeature(ProtocolFeature::OfficialSoulSealsPackets);
 		}
 
-		if (recvbyte == CLIENT_PACKET_OFFER_DESCRIPTION && profile && profile->hasFeature(ProtocolFeature::CurrentPayload)) {
-			return false;
-		}
-
 		return true;
-	}
-
-	[[nodiscard]] bool resourceBalanceUsesU32(uint8_t resourceType) {
-		switch (resourceType) {
-			case RESOURCE_CHARM:
-			case RESOURCE_MINOR_CHARM:
-			case RESOURCE_MAX_CHARM:
-			case RESOURCE_MAX_MINOR_CHARM:
-			case RESOURCE_NPC_TRADE_QUEST_FLAG_CURRENCY:
-			case RESOURCE_UNSPENT_SKILL_POINTS:
-			case RESOURCE_BOUNTY_POINTS:
-			case RESOURCE_SOULSEALS:
-				return true;
-			default:
-				return false;
-		}
 	}
 
 	[[nodiscard]] bool itemTypeHasSubtype(uint16_t itemId) {
@@ -246,17 +401,6 @@ namespace {
 				msg.add<uint16_t>(0);
 			}
 		}
-	}
-
-	// Send bytes function for avoid repetitions
-	void sendBosstiarySlotsBytes(NetworkMessage &msg, uint8_t bossRace, uint32_t bossKillCount, uint16_t bonusBossSlotOne, uint8_t killBonus, uint8_t isSlotOneInactive, uint32_t removePrice) {
-		msg.addByte(bossRace); // Boss Race
-		msg.add<uint32_t>(bossKillCount); // Kill Count
-		msg.add<uint16_t>(bonusBossSlotOne); // Loot Bonus
-		msg.addByte(killBonus); // Kill Bonus
-		msg.addByte(bossRace); // Boss Race
-		msg.add<uint32_t>(isSlotOneInactive == 1 ? 0 : removePrice); // Remove Price
-		msg.addByte(isSlotOneInactive); // Inactive? (Only true if equal to Boosted Boss)
 	}
 
 	/**
@@ -435,7 +579,6 @@ namespace {
 			skillWheel = playerWheel.getStat(WheelStat_t::MANA_LEECH);
 		} else if (skill == SKILL_CRITICAL_HIT_DAMAGE) {
 			skillWheel = playerWheel.getStat(WheelStat_t::CRITICAL_DAMAGE);
-			skillWheel += playerWheel.getMajorStatConditional("Combat Mastery", WheelMajor_t::CRITICAL_DMG_2);
 			skillWheel += playerWheel.getMajorStatConditional("Ballistic Mastery", WheelMajor_t::CRITICAL_DMG);
 			skillWheel += playerWheel.checkAvatarSkill(WheelAvatarSkill_t::CRITICAL_DAMAGE);
 		}
@@ -443,17 +586,22 @@ namespace {
 		double skillEquipmentValue = skillEquipment.equipment + (player->weaponProficiency().getSkillBonus(skill) / 10000.);
 		double skillEvent = 0.0;
 
-		msg.addDouble(skillTotal / 10000.);
-		msg.addDouble(skillEquipmentValue);
-		msg.addDouble(skillEquipment.imbuement);
-		msg.addDouble(skillWheel / 10000.);
-		msg.addDouble(skillEvent);
+		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Leech {
+													  .total = skillTotal / 10000.,
+													  .equipment = skillEquipmentValue,
+													  .imbuement = skillEquipment.imbuement,
+													  .wheel = skillWheel / 10000.,
+													  .eventBonus = skillEvent,
+												  });
 	}
 
-	void addCyclopediaCriticalSkill(std::shared_ptr<Player> &player, NetworkMessage &msg, skills_t skill, const SkillsEquipment &skillEquipment) {
+	void addCyclopediaCriticalSkill(std::shared_ptr<Player> &player, NetworkMessage &msg, skills_t skill, const SkillsEquipment &skillEquipment, std::optional<double> eventBonus = std::nullopt) {
 		const auto &playerBaseCritical = player->getBaseCritical();
 
-		double concoctionCritical = 0.0;
+		const double concoctionCritical = OffenceStatsPayload::getStrikeEnhancementCritical(
+			skill == SKILL_CRITICAL_HIT_CHANCE,
+			player->isConcoctionActive(Concoction_t::StrikeEnhancement)
+		);
 		double baseCritical = skill == SKILL_CRITICAL_HIT_CHANCE ? playerBaseCritical.chance : playerBaseCritical.damage;
 		double wheelCritical = player->wheel().getStat(skill == SKILL_CRITICAL_HIT_CHANCE ? WheelStat_t::CRITICAL_CHANCE : WheelStat_t::CRITICAL_DAMAGE) / 10000.0;
 
@@ -462,12 +610,15 @@ namespace {
 		double skillEquipmentValue = skillEquipment.equipment + proficiencyCriticalValue;
 		const auto totalCritical = baseCritical + skillEquipmentValue + wheelCritical + skillEquipment.imbuement + concoctionCritical;
 
-		msg.addDouble(totalCritical);
-		msg.addDouble(baseCritical);
-		msg.addDouble(skillEquipmentValue);
-		msg.addDouble(skillEquipment.imbuement);
-		msg.addDouble(wheelCritical);
-		msg.addDouble(concoctionCritical);
+		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Critical {
+													  .total = totalCritical,
+													  .base = baseCritical,
+													  .equipment = skillEquipmentValue,
+													  .imbuement = skillEquipment.imbuement,
+													  .wheel = wheelCritical,
+													  .concoction = concoctionCritical,
+													  .eventBonus = eventBonus,
+												  });
 	}
 
 	[[nodiscard]] bool isCipsoft860Profile(const ProtocolProfile* profile) {
@@ -1030,6 +1181,7 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 		}
 
 		player->setOperatingSystem(operatingSystem);
+		player->setTacticsWithoutFightMode(hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode));
 
 		const auto tile = g_game().map.getOrCreateTile(player->getLoginPosition());
 		// moving from a pz tile to a non-pz tile
@@ -1074,7 +1226,7 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 		}
 
 		if (foundPlayer->client) {
-			foundPlayer->disconnect();
+			foundPlayer->client->sendSessionEndInformation(SESSION_END_TAKEOVER);
 			foundPlayer->isConnecting = true;
 
 			eventConnect = scheduleProtocolTask(
@@ -1116,6 +1268,7 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	g_chat().removeUserFromAllChannels(player);
 	player->clearModalWindows();
 	player->setOperatingSystem(operatingSystem);
+	player->setTacticsWithoutFightMode(hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode));
 	player->isConnecting = false;
 
 	player->client = getThis();
@@ -1139,13 +1292,13 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	acceptPackets = true;
 }
 
-void ProtocolGame::logout(bool displayEffect, bool forced) {
+void ProtocolGame::logout(bool displayEffect, bool forced, SessionEndInformations information) {
 	if (!player) {
 		return;
 	}
 
 	if (m_isLivestreamViewer) {
-		sendSessionEndInformation(SESSION_END_LOGOUT);
+		sendSessionEndInformation(information);
 		return;
 	}
 
@@ -1174,7 +1327,7 @@ void ProtocolGame::logout(bool displayEffect, bool forced) {
 
 	acceptPackets = false;
 	clearReusableSessionHints();
-	sendSessionEndInformation(forced ? SESSION_END_FORCECLOSE : SESSION_END_LOGOUT);
+	sendSessionEndInformation(forced ? SESSION_END_OTHER : information);
 
 	g_game().removeCreature(player, true);
 }
@@ -1566,7 +1719,9 @@ void ProtocolGame::parsePacket(NetworkMessage &msg) {
 		return;
 	}
 
-	// Recvbyte modules own the byte once they run; the dispatcher must not parse it again.
+	const auto moduleRouting = protocol_game_detail::getRecvbyteModuleRouting(recvbyte);
+	// Most recvbyte modules own the packet. Shared routes may run a module side effect
+	// before the regular dispatcher handles the same opcode.
 	const bool profileAllowsModule = shouldDispatchRecvbyteModuleForProfile(protocolProfile, recvbyte);
 	if (recvbyte == CLIENT_PACKET_TASKBOARD || recvbyte == CLIENT_PACKET_SOUL_SEALS_FIGHT_MONSTER) {
 		const auto moduleEvent = g_modules().getEventByRecvbyte(recvbyte, false);
@@ -1584,10 +1739,12 @@ void ProtocolGame::parsePacket(NetworkMessage &msg) {
 		);
 	}
 	if (player
-	    && recvbyte != 0xD3
+	    && moduleRouting != protocol_game_detail::RecvbyteModuleRouting::DispatcherManaged
 	    && profileAllowsModule
 	    && g_modules().executeOnRecvbyte(player, msg, recvbyte)) {
-		return;
+		if (moduleRouting == protocol_game_detail::RecvbyteModuleRouting::Exclusive) {
+			return;
+		}
 	}
 
 	parsePacketFromDispatcher(msg, recvbyte);
@@ -1785,9 +1942,6 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 			break;
 		case 0x75:
 			parseContainerAction(msg);
-			break;
-		case 0x76:
-			parseCharacterTradeConfigurationAction(msg);
 			break;
 		case 0x77:
 			parseHotkeyEquip(msg);
@@ -1991,7 +2145,11 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 			parseGetTransactionDetails(msg);
 			break;
 		case 0xCA:
-			if (!oldProtocol && g_game().getWorldType() == WORLD_TYPE_NO_PVP) {
+			if (protocol_game_detail::usesLegacyContainerRefresh(oldProtocol, isOTC, otclientV8)) {
+				if (getUnreadBytes(msg) == UPDATE_CONTAINER_PAYLOAD_SIZE) {
+					parseUpdateContainer(msg);
+				}
+			} else if (g_game().getWorldType() == WORLD_TYPE_NO_PVP) {
 				parseExivaRestrictions(msg);
 			}
 			break;
@@ -2073,7 +2231,7 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 		case 0xEC:
 			parseSetHirelingName(msg);
 			break;
-		case 0xED:
+		case ResourceBalancePayload::REQUEST_OPCODE:
 			parseSendResourceBalance(msg);
 			break;
 		case 0xEE:
@@ -2088,8 +2246,10 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 			parseQuestLine(msg);
 			break;
 		// case 0xF2: parseRuleViolationReport(msg); break;
-		case 0xF3:
-			parseGetObjectInfo(msg);
+		case ObjectInfoPayload::REQUEST_OPCODE:
+			if (protocol_game_detail::routesObjectInformation(protocolProfile)) {
+				parseGetObjectInfo(msg);
+			}
 			break;
 		case 0xF4:
 			parseMarketLeave();
@@ -2736,6 +2896,36 @@ void ProtocolGame::parseSay(NetworkMessage &msg) {
 		return;
 	}
 
+	Position optionalTargetPosition;
+	const Position* optionalTarget = nullptr;
+	if (hasProtocolFeature(protocolProfile, ProtocolFeature::SpellCastOptionalTarget)) {
+		if (!msg.canRead(1)) {
+			return;
+		}
+
+		const uint8_t rawAimMode = msg.getByte();
+		if (rawAimMode > static_cast<uint8_t>(SpellAimMode::AtTargetOrSelf)) {
+			return;
+		}
+
+		const auto spellAimMode = static_cast<SpellAimMode>(rawAimMode);
+		switch (spellAimMode) {
+			case SpellAimMode::None:
+				break;
+			case SpellAimMode::AtTargetOrSelf:
+				// With no explicit position, optional-target spells resolve the current target or self.
+				break;
+			case SpellAimMode::Crosshair:
+			case SpellAimMode::AtMousePosition:
+				if (!msg.canRead(5)) {
+					return;
+				}
+				optionalTargetPosition = msg.getPosition();
+				optionalTarget = &optionalTargetPosition;
+				break;
+		}
+	}
+
 	if (channelId == CHANNEL_LIVESTREAM) {
 		g_livestream().handleChat(getThis(), text);
 		return;
@@ -2746,16 +2936,26 @@ void ProtocolGame::parseSay(NetworkMessage &msg) {
 		return;
 	}
 
-	g_game().playerSay(player->getID(), channelId, type, receiver, text);
+	g_game().playerSay(player->getID(), channelId, type, receiver, text, optionalTarget);
 }
 
 void ProtocolGame::parseFightModes(NetworkMessage &msg) {
 	if (hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode)) {
+		if (!msg.canRead(3)) {
+			return;
+		}
+
 		const bool chaseMode = msg.getByte() != 0;
 		const bool secureMode = msg.getByte() != 0;
-		msg.getByte(); // PvP mode
+		const auto rawPvpMode = msg.getByte();
+		if (rawPvpMode > PVP_MODE_RED_FIST) {
+			return;
+		}
 
 		g_game().playerSetFightModes(player->getID(), FIGHTMODE_ATTACK, chaseMode, secureMode);
+		return;
+	}
+	if (!msg.canRead(3)) {
 		return;
 	}
 
@@ -2764,6 +2964,9 @@ void ProtocolGame::parseFightModes(NetworkMessage &msg) {
 	uint8_t rawSecureMode = msg.getByte(); // 0 - can't attack unmarked, 1 - can attack unmarked
 	ExpertPvpModeResult pvpMode = ExpertPvp::defaultModeForClient();
 	if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte)) {
+		if (!msg.canRead(1)) {
+			return;
+		}
 		pvpMode = ExpertPvp::modeFromClientByte(msg.getByte()); // pvp mode introduced in 10.0
 	}
 
@@ -2934,8 +3137,7 @@ void ProtocolGame::parseInspectionObject(NetworkMessage &msg) {
 void ProtocolGame::sendSessionEndInformation(SessionEndInformations information) {
 	if (!oldProtocol) {
 		auto output = OutputMessagePool::getOutputMessage();
-		output->addByte(0x18);
-		output->addByte(information);
+		SessionEndProtocol::write(*output, information);
 		send(output);
 	}
 	disconnect();
@@ -3033,6 +3235,10 @@ void ProtocolGame::parseCyclopediaCharacterInfo(NetworkMessage &msg) {
 	CyclopediaCharacterInfoType_t characterInfoType;
 	characterID = msg.get<uint32_t>();
 	characterInfoType = static_cast<CyclopediaCharacterInfoType_t>(msg.getByte());
+	const bool hasCurrentPayload = hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload);
+	if (!CyclopediaCombatStatsProtocol::canDispatchPage(static_cast<uint8_t>(characterInfoType), hasCurrentPayload)) {
+		return;
+	}
 	uint16_t entriesPerPage = 0, page = 0;
 	if (characterInfoType == CYCLOPEDIA_CHARACTERINFO_RECENTDEATHS || characterInfoType == CYCLOPEDIA_CHARACTERINFO_RECENTPVPKILLS) {
 		entriesPerPage = std::min<uint16_t>(30, std::max<uint16_t>(5, msg.get<uint16_t>()));
@@ -3049,18 +3255,14 @@ void ProtocolGame::parseHighscores(NetworkMessage &msg) {
 		return;
 	}
 
-	auto type = static_cast<HighscoreType_t>(msg.getByte());
-	uint8_t category = msg.getByte();
-	auto vocation = msg.get<uint32_t>();
-	uint16_t page = 1;
-	const std::string worldName = msg.getString();
-	msg.getByte(); // Game World Category
-	msg.getByte(); // BattlEye World Type
-	if (type == HIGHSCORE_GETENTRIES) {
-		page = std::max<uint16_t>(1, msg.get<uint16_t>());
+	const auto request = HighscoresPayload::readRequest(msg);
+	if (!request) {
+		return;
 	}
-	uint8_t entriesPerPage = std::min<uint8_t>(30, std::max<uint8_t>(5, msg.getByte()));
-	g_game().playerHighscores(player, type, category, vocation, worldName, page, entriesPerPage);
+
+	const auto page = HighscoresPayload::normalizePage(request->page);
+	const auto entriesPerPage = HighscoresPayload::normalizeEntriesPerPage(request->entriesPerPage);
+	g_game().playerHighscores(player, request->type, request->category, request->vocation, request->worldName, request->filters.worldTypes, request->filters.battlEyeType, page, entriesPerPage);
 }
 
 void ProtocolGame::parseImbuementAction(NetworkMessage &msg) {
@@ -3132,19 +3334,220 @@ void ProtocolGame::parseWeaponProficiency(NetworkMessage &msg) {
 	if (oldProtocol) {
 		return;
 	}
+	if (!msg.canRead(1)) {
+		return;
+	}
 
-	const auto action = msg.getByte();
+	const auto command = static_cast<WeaponProficiencyCommand>(msg.getByte());
+	const bool usesShapingPayload = hasProtocolFeature(protocolProfile, ProtocolFeature::WeaponProficiencyShapingPayload);
 
-	if (action == 0x01) {
+	if (command == WeaponProficiencyCommand::GetAllProficiencies) {
 		for (const auto weaponId : player->weaponProficiency().getTrackedWeaponIds()) {
 			sendWeaponProficiencyWindow(weaponId);
 		}
 		return;
 	}
 
+	if (!msg.canRead(sizeof(uint16_t))) {
+		return;
+	}
+
 	const auto weaponId = msg.get<uint16_t>();
 	const auto equippedWeaponId = player->getWeaponId(true);
 	const bool isEquippedWeapon = equippedWeaponId != 0 && weaponId == equippedWeaponId;
+	const auto resetSelectedPerks = [this, weaponId, isEquippedWeapon]() {
+		if (isEquippedWeapon) {
+			player->weaponProficiency().clearAllStats();
+			player->sendSkills();
+		}
+		player->weaponProficiency().clearSelectedPerks(weaponId);
+		if (isEquippedWeapon) {
+			player->sendSpellDataModifications();
+		}
+	};
+	const auto pickPerks = [this, weaponId, isEquippedWeapon](const std::vector<WeaponProficiencyPerkPick> &picks) {
+		std::vector<std::pair<uint8_t, uint8_t>> selections;
+		selections.reserve(picks.size());
+		for (const auto &pick : picks) {
+			selections.emplace_back(pick.level, pick.index);
+		}
+		if (!player->weaponProficiency().replaceSelectedPerks(selections, weaponId)) {
+			return false;
+		}
+
+		if (isEquippedWeapon) {
+			player->weaponProficiency().clearAllStats();
+		}
+
+		if (isEquippedWeapon) {
+			player->weaponProficiency().applyPerks(weaponId);
+			player->sendSpellDataModifications();
+		}
+		return true;
+	};
+	const auto canChangeSelectedPerks = [this, weaponId](const std::vector<WeaponProficiencyPerkPick> &picks) {
+		if (player->getZoneType() == ZONE_PROTECTION) {
+			return true;
+		}
+
+		for (const auto &selectedPerk : player->weaponProficiency().getSelectedPerks(weaponId)) {
+			const bool keepsSelectedPerk = std::ranges::any_of(picks, [&selectedPerk](const auto &pick) {
+				return pick.level == selectedPerk.level && pick.index == selectedPerk.index;
+			});
+			const bool replacesSelectedPerk = std::ranges::any_of(picks, [&selectedPerk](const auto &pick) {
+				return pick.level == selectedPerk.level && pick.index != selectedPerk.index;
+			});
+			if (!keepsSelectedPerk || replacesSelectedPerk) {
+				return false;
+			}
+		}
+
+		return true;
+	};
+	const auto readPerkPicks = [&msg]() -> std::optional<std::vector<WeaponProficiencyPerkPick>> {
+		if (!msg.canRead(1)) {
+			return std::nullopt;
+		}
+
+		const auto count = msg.getByte();
+		if (!msg.canRead(static_cast<int32_t>(count) * 2)) {
+			return std::nullopt;
+		}
+
+		std::vector<WeaponProficiencyPerkPick> picks;
+		picks.reserve(count);
+		for (uint8_t i = 0; i < count; ++i) {
+			const auto pick = readWeaponProficiencyPerkPick(msg);
+			if (!pick) {
+				return std::nullopt;
+			}
+			picks.push_back(*pick);
+		}
+
+		return picks;
+	};
+
+	if (usesShapingPayload) {
+		std::optional<WeaponProficiencyPerkPick> targetPerk;
+		std::optional<uint8_t> selectedReshapeOption;
+		switch (command) {
+			case WeaponProficiencyCommand::GetProficiency:
+				break;
+			case WeaponProficiencyCommand::ResetProficiency:
+				if (canChangeSelectedPerks({})) {
+					resetSelectedPerks();
+				}
+				break;
+			case WeaponProficiencyCommand::PickPerks: {
+				const auto picks = readPerkPicks();
+				if (!picks) {
+					return;
+				}
+				if (canChangeSelectedPerks(*picks)) {
+					pickPerks(*picks);
+				}
+				break;
+			}
+			case WeaponProficiencyCommand::ShapePerk:
+			case WeaponProficiencyCommand::RefineShapedPerk:
+			case WeaponProficiencyCommand::MaximizeShapedPerk:
+			case WeaponProficiencyCommand::ReshapeShapedPerk:
+			case WeaponProficiencyCommand::ClearShapedPerk:
+				targetPerk = readWeaponProficiencyPerkPick(msg);
+				if (!targetPerk) {
+					return;
+				}
+				break;
+			case WeaponProficiencyCommand::SelectReshapeOption:
+				targetPerk = readWeaponProficiencyPerkPick(msg);
+				if (!targetPerk || !msg.canRead(1)) {
+					return;
+				}
+				selectedReshapeOption = msg.getByte();
+				break;
+			default:
+				return;
+		}
+
+		using enum WeaponProficiencyShapingResult;
+		auto shapingResult = Success;
+		switch (command) {
+			case WeaponProficiencyCommand::ShapePerk:
+				pendingWeaponProficiencyReshape.reset();
+				shapingResult = player->weaponProficiency().shapePerk(targetPerk->level, targetPerk->index, weaponId);
+				break;
+			case WeaponProficiencyCommand::RefineShapedPerk:
+				pendingWeaponProficiencyReshape.reset();
+				shapingResult = player->weaponProficiency().refineShapedPerk(targetPerk->level, targetPerk->index, weaponId);
+				break;
+			case WeaponProficiencyCommand::MaximizeShapedPerk:
+				pendingWeaponProficiencyReshape.reset();
+				shapingResult = player->weaponProficiency().maximizeShapedPerk(targetPerk->level, targetPerk->index, weaponId);
+				break;
+			case WeaponProficiencyCommand::ReshapeShapedPerk: {
+				pendingWeaponProficiencyReshape.reset();
+				std::vector<ShapedProficiencyPerk> offers;
+				shapingResult = player->weaponProficiency().reshapeShapedPerk(targetPerk->level, targetPerk->index, offers, weaponId);
+				if (shapingResult == Success) {
+					pendingWeaponProficiencyReshape = PendingWeaponProficiencyReshape {
+						.weaponId = weaponId,
+						.level = targetPerk->level,
+						.perkIndex = targetPerk->index,
+						.offers = std::move(offers),
+					};
+					sendWeaponProficiencyReshapeOffers(weaponId, targetPerk->level, targetPerk->index, pendingWeaponProficiencyReshape->offers);
+				}
+				break;
+			}
+			case WeaponProficiencyCommand::SelectReshapeOption: {
+				if (!pendingWeaponProficiencyReshape
+				    || pendingWeaponProficiencyReshape->weaponId != weaponId
+				    || pendingWeaponProficiencyReshape->level != targetPerk->level
+				    || pendingWeaponProficiencyReshape->perkIndex != targetPerk->index) {
+					shapingResult = InvalidReshapeOption;
+					pendingWeaponProficiencyReshape.reset();
+					break;
+				}
+
+				const auto offerIndex = static_cast<size_t>(*selectedReshapeOption);
+				if (offerIndex >= pendingWeaponProficiencyReshape->offers.size()) {
+					shapingResult = InvalidReshapeOption;
+					pendingWeaponProficiencyReshape.reset();
+					break;
+				}
+				const std::optional<ShapedProficiencyPerk> selectedOffer = pendingWeaponProficiencyReshape->offers[offerIndex];
+
+				pendingWeaponProficiencyReshape.reset();
+				shapingResult = player->weaponProficiency().selectReshapeOption(targetPerk->level, targetPerk->index, selectedOffer, weaponId);
+				break;
+			}
+			case WeaponProficiencyCommand::ClearShapedPerk:
+				pendingWeaponProficiencyReshape.reset();
+				shapingResult = player->weaponProficiency().clearShapedPerk(targetPerk->level, targetPerk->index, weaponId);
+				break;
+			case WeaponProficiencyCommand::ResetProficiency:
+			case WeaponProficiencyCommand::PickPerks:
+				pendingWeaponProficiencyReshape.reset();
+				break;
+			case WeaponProficiencyCommand::GetProficiency:
+			case WeaponProficiencyCommand::GetAllProficiencies:
+				break;
+		}
+
+		if (shapingResult != Success) {
+			const auto error = getWeaponProficiencyShapingError(shapingResult);
+			if (!error.empty()) {
+				player->sendCancelMessage(std::string(error));
+			}
+		}
+		if (command == WeaponProficiencyCommand::MaximizeShapedPerk) {
+			sendLunarAscensionOrbBalance();
+		}
+		sendWeaponProficiencyWindow(weaponId);
+		sendWeaponProficiency(weaponId);
+		return;
+	}
+
 	const auto consumeOfficialPayloadBytes = [this, &msg](uint8_t count) {
 		if (!hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialWeaponProficiencyPayload)) {
 			return;
@@ -3155,43 +3558,28 @@ void ProtocolGame::parseWeaponProficiency(NetworkMessage &msg) {
 		}
 	};
 
-	switch (action) {
-		case 0x00:
+	switch (command) {
+		case WeaponProficiencyCommand::GetProficiency:
 			break;
-		case 0x02:
-			if (isEquippedWeapon) {
-				player->weaponProficiency().clearAllStats();
-				player->sendSkills();
-			}
-			player->weaponProficiency().clearSelectedPerks(weaponId);
+		case WeaponProficiencyCommand::ResetProficiency:
+			resetSelectedPerks();
 			break;
-		case 0x03: {
-			if (isEquippedWeapon) {
-				player->weaponProficiency().clearAllStats();
+		case WeaponProficiencyCommand::PickPerks: {
+			const auto picks = readPerkPicks();
+			if (!picks) {
+				return;
 			}
-			player->weaponProficiency().clearSelectedPerks(weaponId);
-
-			const auto slots = msg.getByte();
-			for (uint8_t slot = 0; slot < slots; slot++) {
-				const auto level = msg.getByte();
-				const auto perkIndex = msg.getByte();
-
-				player->weaponProficiency().setSelectedPerk(level, perkIndex, weaponId);
-			}
-
-			if (isEquippedWeapon) {
-				player->weaponProficiency().applyPerks(weaponId);
-			}
+			pickPerks(*picks);
 			break;
 		}
-		case 0x04:
-		case 0x05:
-		case 0x06:
-		case 0x07:
-		case 0x09:
+		case WeaponProficiencyCommand::ShapePerk:
+		case WeaponProficiencyCommand::RefineShapedPerk:
+		case WeaponProficiencyCommand::MaximizeShapedPerk:
+		case WeaponProficiencyCommand::ReshapeShapedPerk:
+		case WeaponProficiencyCommand::ClearShapedPerk:
 			consumeOfficialPayloadBytes(2);
 			break;
-		case 0x08:
+		case WeaponProficiencyCommand::SelectReshapeOption:
 			consumeOfficialPayloadBytes(3);
 			break;
 		default:
@@ -3268,35 +3656,6 @@ void ProtocolGame::parseContainerAction(NetworkMessage &msg) {
 	}
 }
 
-void ProtocolGame::parseCharacterTradeConfigurationAction(NetworkMessage &msg) {
-	const auto action = msg.getByte(true);
-	if (action == 2 || action == 3) {
-		msg.get<uint32_t>();
-		msg.get<uint32_t>();
-
-		const auto sourceItemCount = msg.getByte(true);
-		for (uint8_t index = 0; index < sourceItemCount; ++index) {
-			const auto itemId = msg.get<uint16_t>();
-			if (itemTypeHasSubtype(itemId)) {
-				msg.getByte(true);
-			}
-		}
-
-		const auto targetItemCount = msg.getByte(true);
-		for (uint8_t index = 0; index < targetItemCount; ++index) {
-			const auto itemId = msg.get<uint16_t>();
-			if (itemTypeHasSubtype(itemId)) {
-				msg.getByte(true);
-			}
-		}
-
-		const auto storeItemCount = msg.getByte(true);
-		for (uint8_t index = 0; index < storeItemCount; ++index) {
-			msg.get<uint16_t>();
-		}
-	}
-}
-
 void ProtocolGame::parseJoinAggression(NetworkMessage &msg) {
 	msg.get<uint32_t>();
 }
@@ -3330,22 +3689,9 @@ void ProtocolGame::parseInspectPlayer(NetworkMessage &msg) {
 	}
 }
 
-void ProtocolGame::parseCyclopediaMapAction(NetworkMessage &msg) {
-	const auto action = msg.getByte(true);
-	switch (action) {
-		case 0:
-			msg.get<uint16_t>();
-			break;
-		case 1:
-			msg.get<uint16_t>();
-			msg.get<uint32_t>();
-			break;
-		case 2:
-			msg.get<uint16_t>();
-			break;
-		default:
-			break;
-	}
+void ProtocolGame::parseCyclopediaMapAction(NetworkMessage &) {
+	// This 15.30 notification is payloadless. Discovery Map remains unavailable
+	// until its catalog, progression and persistence have an authoritative backend.
 }
 
 void ProtocolGame::parseSetHirelingName(NetworkMessage &msg) {
@@ -3365,7 +3711,7 @@ void ProtocolGame::sendHighscoresNoData() {
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, uint16_t page, uint16_t pages, uint32_t updateTimer) {
+void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint16_t page, uint16_t pages, uint32_t updateTimer) {
 	if (oldProtocol) {
 		return;
 	}
@@ -3379,8 +3725,9 @@ void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &charact
 	msg.addString(serverName); // First World
 	msg.addString(serverName); // Selected World
 
-	msg.addByte(0); // Game World Category: 0xFF(-1) - Selected World
-	msg.addByte(0); // BattlEye World Type
+	if (!HighscoresPayload::writeFilters(msg, worldTypes, battlEyeType)) {
+		return;
+	}
 
 	auto vocationPosition = msg.getBufferPosition();
 	uint8_t vocations = 1;
@@ -3408,6 +3755,7 @@ void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &charact
 	msg.add<uint32_t>(selectedVocation); // Selected Vocation
 
 	uint8_t selectedCategory = 0;
+	HighscoreValueType_t valueType = HighscoreValueType_t::Points;
 	const auto &highscoreCategories = g_game().getHighscoreCategories();
 	msg.addByte(highscoreCategories.size()); // Category Count
 	for (const HighscoreCategory &category : highscoreCategories) {
@@ -3415,6 +3763,7 @@ void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &charact
 		msg.addString(category.m_name); // Category Name
 		if (category.m_id == categoryId) {
 			selectedCategory = categoryId;
+			valueType = category.m_valueType;
 		}
 	}
 	msg.addByte(selectedCategory); // Selected Category
@@ -3434,9 +3783,8 @@ void ProtocolGame::sendHighscores(const std::vector<HighscoreCharacter> &charact
 		msg.add<uint64_t>(character.points); // Points
 	}
 
-	msg.addByte(0xFF); // ??
-	msg.addByte(0); // ??
-	msg.addByte(1); // ??
+	const auto metadata = HighscoresPayload::deriveResultMetadata(characters, player->getGUID(), valueType);
+	HighscoresPayload::writeResultMetadata(msg, metadata);
 	msg.add<uint32_t>(updateTimer); // Last Update
 	msg.setBufferPosition(vocationPosition);
 	msg.addByte(vocations);
@@ -3540,6 +3888,7 @@ void ProtocolGame::parseBestiarysendMonsterData(NetworkMessage &msg) {
 
 	uint32_t killCounter = player->getBestiaryKillCount(raceId);
 	uint8_t currentLevel = g_iobestiary().getKillStatus(mtype, killCounter);
+	const bool usesReworkedPayload = hasProtocolFeature(protocolProfile, ProtocolFeature::ReworkedMonsterCyclopediaPayload);
 
 	NetworkMessage newmsg;
 	newmsg.addByte(0xD7);
@@ -3548,67 +3897,90 @@ void ProtocolGame::parseBestiarysendMonsterData(NetworkMessage &msg) {
 
 	newmsg.addByte(currentLevel);
 
-	if (player->animusMastery().has(mtype->name)) {
-		newmsg.add<uint16_t>(static_cast<uint16_t>(std::round((player->animusMastery().getExperienceMultiplier() - 1) * 1000))); // Animus Mastery Bonus
-		newmsg.add<uint16_t>(player->animusMastery().getPoints()); // Animus Mastery Points
-	} else {
-		newmsg.add<uint16_t>(0);
-		newmsg.add<uint16_t>(0);
-	}
-	newmsg.add<uint32_t>(killCounter);
+	const bool hasAnimusMastery = player->animusMastery().has(mtype->name);
+	const auto animusMasteryBonus = hasAnimusMastery
+		? static_cast<uint16_t>(std::round((player->animusMastery().getExperienceMultiplier() - 1) * 1000))
+		: uint16_t { 0 };
+	const auto animusMasteryPoints = hasAnimusMastery ? player->animusMastery().getPoints() : uint16_t { 0 };
 
+	// The 15.30 client keeps the legacy header order and appends the
+	// per-creature Echo Warden state after the unlock goals.
+	newmsg.add<uint16_t>(animusMasteryBonus);
+	newmsg.add<uint16_t>(animusMasteryPoints);
+	newmsg.add<uint32_t>(killCounter);
 	newmsg.add<uint16_t>(mtype->info.bestiaryFirstUnlock);
 	newmsg.add<uint16_t>(mtype->info.bestiarySecondUnlock);
 	newmsg.add<uint16_t>(mtype->info.bestiaryToUnlock);
+	if (usesReworkedPayload) {
+		// Canary does not persist the 15.30 per-creature Echo Warden state.
+		newmsg.addByte(0x00);
+	}
 
-	newmsg.addByte(mtype->info.bestiaryStars);
-	newmsg.addByte(mtype->info.bestiaryOccurrence);
+	if (!usesReworkedPayload || currentLevel != 0) {
+		newmsg.addByte(mtype->info.bestiaryStars);
+		newmsg.addByte(mtype->info.bestiaryOccurrence);
 
-	const std::vector<LootBlock> &lootList = mtype->info.lootItems;
-	newmsg.addByte(lootList.size());
-	for (const LootBlock &loot : lootList) {
-		int8_t difficult = g_iobestiary().calculateDifficult(loot.chance);
-		bool shouldAddItem = false;
+		const std::vector<LootBlock> &lootList = mtype->info.lootItems;
+		const auto lootCount = static_cast<uint8_t>(std::min<size_t>(lootList.size(), std::numeric_limits<uint8_t>::max()));
+		newmsg.addByte(lootCount);
+		for (size_t index = 0; index < lootCount; ++index) {
+			const auto &loot = lootList[index];
+			int8_t difficult = g_iobestiary().calculateDifficult(loot.chance);
+			bool shouldAddItem = false;
 
-		switch (currentLevel) {
-			case 1:
-				shouldAddItem = false;
-				break;
-			case 2:
-				if (difficult < 2) {
+			switch (currentLevel) {
+				case 1:
+					shouldAddItem = false;
+					break;
+				case 2:
+					if (difficult < 2) {
+						shouldAddItem = true;
+					}
+					break;
+				case 3:
+					if (difficult < 3) {
+						shouldAddItem = true;
+					}
+					break;
+				case 4:
 					shouldAddItem = true;
-				}
-				break;
-			case 3:
-				if (difficult < 3) {
-					shouldAddItem = true;
-				}
-				break;
-			case 4:
-				shouldAddItem = true;
-				break;
-		}
+					break;
+			}
 
-		newmsg.add<uint16_t>(g_configManager().getBoolean(SHOW_LOOTS_IN_BESTIARY) || shouldAddItem == true ? loot.id : 0);
-		newmsg.addByte(difficult);
-		newmsg.addByte(0); // 1 if special event - 0 if regular loot (?)
-		if (g_configManager().getBoolean(SHOW_LOOTS_IN_BESTIARY) || shouldAddItem == true) {
-			newmsg.addString(loot.name);
-			newmsg.addByte(loot.countmax > 0 ? 0x1 : 0x0);
+			const bool showLoot = g_configManager().getBoolean(SHOW_LOOTS_IN_BESTIARY) || shouldAddItem;
+			newmsg.add<uint16_t>(showLoot ? loot.id : 0);
+			newmsg.addByte(difficult);
+			newmsg.addByte(0); // 1 if special event - 0 if regular loot (?)
+			if (showLoot) {
+				newmsg.addString(loot.name);
+				newmsg.addByte(loot.countmax > 0 ? 0x1 : 0x0);
+			}
 		}
 	}
 
 	if (currentLevel > 1) {
 		newmsg.add<uint16_t>(mtype->info.bestiaryCharmsPoints);
-		int8_t attackmode = 0;
-		if (!mtype->info.isHostile) {
-			attackmode = 2;
-		} else if (mtype->info.targetDistance) {
-			attackmode = 1;
+		if (usesReworkedPayload) {
+			const bool hasSpellAttack = std::ranges::any_of(mtype->info.attackSpells, [](const spellBlock_t &spell) {
+				return spell.isSpellcaster;
+			});
+			const auto attackProfile = BestiaryProtocol::getMonsterAttackProfile(
+				mtype->info.isHostile,
+				mtype->info.targetDistance,
+				hasSpellAttack
+			);
+			newmsg.addByte(static_cast<uint8_t>(attackProfile.type));
+			newmsg.addByte(attackProfile.isSpellcaster ? 0x01 : 0x00);
+		} else {
+			int8_t attackmode = 0;
+			if (!mtype->info.isHostile) {
+				attackmode = 2;
+			} else if (mtype->info.targetDistance) {
+				attackmode = 1;
+			}
+			newmsg.addByte(attackmode);
+			newmsg.addByte(0x02);
 		}
-
-		newmsg.addByte(attackmode);
-		newmsg.addByte(0x02);
 		newmsg.add<uint32_t>(mtype->info.healthMax);
 		newmsg.add<uint32_t>(mtype->info.experience);
 		newmsg.add<uint16_t>(mtype->getBaseSpeed());
@@ -3622,7 +3994,11 @@ void ProtocolGame::parseBestiarysendMonsterData(NetworkMessage &msg) {
 		newmsg.addByte(elements.size());
 		for (auto &element : elements) {
 			newmsg.addByte(element.first);
-			newmsg.add<uint16_t>(element.second);
+			if (usesReworkedPayload) {
+				newmsg.add<int16_t>(element.second);
+			} else {
+				newmsg.add<uint16_t>(element.second);
+			}
 		}
 
 		newmsg.add<uint16_t>(1);
@@ -4031,10 +4407,13 @@ void ProtocolGame::parseSendBuyCharmRune(NetworkMessage &msg) {
 		return;
 	}
 
-	uint8_t action = msg.getByte();
-	auto charmId = static_cast<charmRune_t>(msg.getByte());
-	uint16_t raceId = msg.get<uint16_t>();
-	g_iobestiary().sendBuyCharmRune(player, action, charmId, raceId);
+	const auto payload = BestiaryProtocol::readCharmAction(msg);
+	if (!payload) {
+		g_logger().warn("[{}] Player {} sent an invalid Bestiary charm action.", __FUNCTION__, player->getName());
+		return;
+	}
+
+	g_iobestiary().sendBuyCharmRune(player, payload->action, static_cast<charmRune_t>(payload->charmId), payload->raceId);
 }
 
 void ProtocolGame::refreshCyclopediaMonsterTracker(const std::unordered_set<std::shared_ptr<MonsterType>> &trackerSet, bool isBoss) {
@@ -4045,38 +4424,148 @@ void ProtocolGame::refreshCyclopediaMonsterTracker(const std::unordered_set<std:
 	NetworkMessage msg;
 	msg.addByte(0xB9);
 	msg.addByte(isBoss ? 0x01 : 0x00);
-	msg.addByte(trackerSet.size());
+	std::vector<BestiaryProtocol::MonsterTrackerEntry> entries;
+	entries.reserve(trackerSet.size());
 	for (const auto &mtype : trackerSet) {
 		auto raceId = mtype->info.raceid;
 		const auto stages = g_ioBosstiary().getBossRaceKillStages(mtype->info.bosstiaryRace);
 		if (isBoss && (stages.empty() || stages.size() != 3)) {
-			return;
+			continue;
 		}
 
 		uint32_t killAmount = player->getBestiaryKillCount(raceId);
-		msg.add<uint16_t>(raceId);
-		msg.add<uint32_t>(killAmount);
-		bool completed = false;
+		std::array<uint16_t, 3> stageKills {};
+		bool isComplete = false;
 		if (isBoss) {
-			for (const auto &stage : stages) {
-				msg.add<uint16_t>(static_cast<uint16_t>(stage.kills));
+			for (size_t index = 0; index < stageKills.size(); ++index) {
+				stageKills[index] = static_cast<uint16_t>(stages[index].kills);
 			}
-			completed = g_ioBosstiary().getBossCurrentLevel(player, raceId) == 3;
+			isComplete = g_ioBosstiary().getBossCurrentLevel(player, raceId) == 3;
 		} else {
-			msg.add<uint16_t>(mtype->info.bestiaryFirstUnlock);
-			msg.add<uint16_t>(mtype->info.bestiarySecondUnlock);
-			msg.add<uint16_t>(mtype->info.bestiaryToUnlock);
-			completed = g_iobestiary().getKillStatus(mtype, killAmount) == 4;
+			stageKills = {
+				mtype->info.bestiaryFirstUnlock,
+				mtype->info.bestiarySecondUnlock,
+				mtype->info.bestiaryToUnlock,
+			};
+			isComplete = g_iobestiary().getKillStatus(mtype, killAmount) == 4;
 		}
 
-		if (completed) {
-			msg.addByte(4);
-		} else {
-			msg.addByte(0);
+		entries.emplace_back(BestiaryProtocol::MonsterTrackerEntry {
+			.raceId = raceId,
+			.totalKills = killAmount,
+			.stageKills = stageKills,
+			.isComplete = isComplete,
+		});
+	}
+	BestiaryProtocol::writeMonsterTrackerEntries(msg, entries);
+
+	writeToOutputBuffer(msg);
+}
+
+void ProtocolGame::sendSpellDataModifications() {
+	if (!player || !hasProtocolFeature(protocolProfile, ProtocolFeature::SpellDataModificationPayload)) {
+		return;
+	}
+
+	SpellDataModificationCache activeModifications;
+	SpellDataModificationValues currentBaseValues;
+	const auto addModification = [&activeModifications, &currentBaseValues](uint16_t spellId, SpellDataModificationType type, uint32_t baseValue, uint32_t effectiveValue) {
+		const uint32_t key = getSpellDataModificationKey(spellId, type);
+		currentBaseValues[key] = baseValue;
+		if (effectiveValue != baseValue) {
+			activeModifications[key] = {
+				.effectiveValue = effectiveValue,
+				.baseValue = baseValue,
+			};
+		}
+	};
+
+	for (const uint16_t spellId : g_spells().getSpellsByVocation(player->getVocationId())) {
+		const auto &spell = g_spells().getInstantSpellById(spellId);
+		if (!spell || spell->getSpellId() == 0) {
+			continue;
+		}
+		if (spell->isLearnable() && !player->hasLearnedInstantSpell(spell->getName())) {
+			continue;
+		}
+
+		addModification(spellId, SpellDataModificationType::Mana, spell->getBaseManaCost(player), spell->getManaCost(player));
+		addModification(spellId, SpellDataModificationType::CooldownMilliseconds, spell->getCooldown(), spell->getEffectiveCooldown(player));
+		addModification(spellId, SpellDataModificationType::PrimaryGroupCooldownMilliseconds, spell->getGroupCooldown(), spell->getEffectiveGroupCooldown(player));
+		addModification(spellId, SpellDataModificationType::SecondaryGroupCooldownMilliseconds, spell->getSecondaryCooldown(), spell->getEffectiveSecondaryGroupCooldown(player));
+	}
+
+	if (activeModifications == m_lastSpellDataModifications) {
+		return;
+	}
+
+	// A learned/vocation filter may hide a spell that still exists in the
+	// registry. Resolve its current base independently so the tombstone does
+	// not fall back to a stale player-dependent value.
+	for (const auto &[key, previousValues] : m_lastSpellDataModifications) {
+		(void)previousValues;
+		if (activeModifications.contains(key) || currentBaseValues.contains(key)) {
+			continue;
+		}
+
+		const auto &spell = g_spells().getInstantSpellById(getSpellIdFromModificationKey(key));
+		if (!spell) {
+			continue;
+		}
+
+		switch (getSpellDataModificationTypeFromKey(key)) {
+			case SpellDataModificationType::Mana:
+				currentBaseValues[key] = spell->getBaseManaCost(player);
+				break;
+			case SpellDataModificationType::CooldownMilliseconds:
+				currentBaseValues[key] = spell->getCooldown();
+				break;
+			case SpellDataModificationType::PrimaryGroupCooldownMilliseconds:
+				currentBaseValues[key] = spell->getGroupCooldown();
+				break;
+			case SpellDataModificationType::SecondaryGroupCooldownMilliseconds:
+				currentBaseValues[key] = spell->getSecondaryCooldown();
+				break;
 		}
 	}
 
+	// The exact client layout does not prove whether this collection replaces
+	// the previous state or patches it. Explicit base values safely clear keys
+	// that were sent earlier without relying on an empty collection.
+	const auto serializedModifications = SpellDataModificationPayload::buildSerializedValues(
+		m_lastSpellDataModifications,
+		activeModifications,
+		currentBaseValues
+	);
+
+	if (serializedModifications.empty()) {
+		m_lastSpellDataModifications.clear();
+		return;
+	}
+
+	std::vector<SpellDataModification> modifications;
+	modifications.reserve(serializedModifications.size());
+	for (const auto &[key, value] : serializedModifications) {
+		modifications.emplace_back(SpellDataModification {
+			.spellId = getSpellIdFromModificationKey(key),
+			.type = getSpellDataModificationTypeFromKey(key),
+			.value = value,
+		});
+	}
+
+	NetworkMessage msg;
+	if (!SpellDataModificationPayload::write(msg, modifications)) {
+		g_logger().error(
+			"[{}] Cannot serialize {} spell data modifications for player '{}': payload exceeds the message contract",
+			__FUNCTION__,
+			modifications.size(),
+			player->getName()
+		);
+		return;
+	}
+
 	writeToOutputBuffer(msg);
+	m_lastSpellDataModifications = std::move(activeModifications);
 }
 
 void ProtocolGame::sendBestiaryCharms() {
@@ -4120,37 +4609,68 @@ void ProtocolGame::sendBestiaryCharms() {
 	}
 
 	std::list<charmRune_t> usedCharms = g_iobestiary().getCharmUsedRuneBitAll(player);
-	uint8_t availableCharmSlots;
-	if (player->isPremium() && player->hasCharmExpansion()) {
-		availableCharmSlots = 0xFF;
-	} else {
-		uint8_t totalCharmSlots = player->isPremium() ? 6 : 2;
-		availableCharmSlots = totalCharmSlots - usedCharms.size();
-	}
-
-	msg.addByte(availableCharmSlots);
+	msg.addByte(BestiaryProtocol::getAvailableCharmSlots(player->isPremium(), player->hasCharmExpansion(), usedCharms.size()));
 
 	auto finishedMonstersSet = g_iobestiary().getBestiaryStageTwo(player);
-	std::unordered_map<uint16_t, uint8_t> charmsAssigned;
+	struct AssignedCharmState {
+		charmRune_t id = CHARM_NONE;
+		uint8_t amount = 0;
+	};
+	std::unordered_map<uint16_t, AssignedCharmState> assignedCharmsByRace;
 	for (charmRune_t charmRune : usedCharms) {
 		const auto &tmpCharm = g_iobestiary().getBestiaryCharm(charmRune);
 		if (!tmpCharm) {
 			continue;
 		}
 
-		uint16_t tmpRaceId = player->parseRacebyCharm(tmpCharm->id);
-		charmsAssigned[tmpRaceId]++;
+		const uint16_t tmpRaceId = player->parseRacebyCharm(tmpCharm->id);
+		if (tmpRaceId == 0) {
+			continue;
+		}
+
+		auto &assignedCharm = assignedCharmsByRace[tmpRaceId];
+		if (assignedCharm.amount == 0) {
+			assignedCharm.id = charmRune;
+		}
+		assignedCharm.amount++;
 	}
 
-	for (const auto &[raceId, amount] : charmsAssigned) {
-		if (amount >= 2) {
+	for (const auto &[raceId, assignedCharm] : assignedCharmsByRace) {
+		if (assignedCharm.amount >= 2) {
 			std::erase(finishedMonstersSet, raceId);
 		}
 	}
 
-	msg.add<uint16_t>(finishedMonstersSet.size());
-	for (uint16_t tmpRaceId : finishedMonstersSet) {
-		msg.add<uint32_t>(tmpRaceId);
+	const bool usesReworkedPayload = hasProtocolFeature(protocolProfile, ProtocolFeature::ReworkedMonsterCyclopediaPayload);
+	if (usesReworkedPayload) {
+		std::vector<BestiaryProtocol::CharmMonsterEntry> entries;
+		entries.reserve(finishedMonstersSet.size());
+		for (const uint16_t tmpRaceId : finishedMonstersSet) {
+			const auto &mtype = g_monsters().getMonsterTypeByRaceId(tmpRaceId);
+			const bool isFullyUnlocked = mtype
+				&& player->getBestiaryKillCount(tmpRaceId) >= mtype->info.bestiaryToUnlock;
+
+			std::optional<uint8_t> assignedCharmId;
+			const auto assignedCharm = assignedCharmsByRace.find(tmpRaceId);
+			if (assignedCharm != assignedCharmsByRace.end()) {
+				assignedCharmId = static_cast<uint8_t>(assignedCharm->second.id);
+			}
+			entries.emplace_back(BestiaryProtocol::CharmMonsterEntry {
+				.raceId = tmpRaceId,
+				.isFullyUnlocked = isFullyUnlocked,
+				.assignedCharmId = assignedCharmId,
+			});
+		}
+
+		if (!BestiaryProtocol::writeModernCharmMonsterEntries(msg, entries)) {
+			g_logger().error("[{}] Cannot serialize {} modern charm monster entries for player '{}'", __FUNCTION__, entries.size(), player->getName());
+			return;
+		}
+	} else {
+		msg.add<uint16_t>(finishedMonstersSet.size());
+		for (const uint16_t tmpRaceId : finishedMonstersSet) {
+			msg.add<uint32_t>(tmpRaceId);
+		}
 	}
 
 	writeToOutputBuffer(msg);
@@ -4201,12 +4721,12 @@ void ProtocolGame::parseBestiarySendCreatures(NetworkMessage &msg) {
 	newmsg.addString(text);
 	newmsg.add<uint16_t>(race.size());
 	std::map<uint16_t, uint32_t> creaturesKilled = g_iobestiary().getBestiaryKillCountByMonsterIDs(player, race);
+	const bool usesReworkedPayload = hasProtocolFeature(protocolProfile, ProtocolFeature::ReworkedMonsterCyclopediaPayload);
 
 	for (const auto &it_ : race) {
 		uint16_t raceid_ = it_.first;
-		newmsg.add<uint16_t>(raceid_);
-
 		uint8_t progress = 0;
+		uint8_t difficulty = 0;
 		uint8_t occurrence = 0;
 		for (const auto &_it : creaturesKilled) {
 			if (_it.first == raceid_) {
@@ -4215,22 +4735,33 @@ void ProtocolGame::parseBestiarySendCreatures(NetworkMessage &msg) {
 					return;
 				}
 				progress = g_iobestiary().getKillStatus(tmpType, _it.second);
+				difficulty = tmpType->info.bestiaryStars;
 				occurrence = tmpType->info.bestiaryOccurrence;
 			}
 		}
 
-		if (progress > 0) {
-			newmsg.addByte(progress);
-			newmsg.addByte(occurrence);
-		} else {
-			newmsg.addByte(0);
+		const auto monsterType = g_monsters().getMonsterType(it_.second);
+		uint16_t animusBonus = 0;
+		if (monsterType && player->animusMastery().has(it_.second)) {
+			animusBonus = static_cast<uint16_t>(std::round((player->animusMastery().getExperienceMultiplier() - 1) * 1000));
 		}
 
-		const auto monsterType = g_monsters().getMonsterType(it_.second);
-		if (monsterType && player->animusMastery().has(it_.second)) {
-			newmsg.add<uint16_t>(static_cast<uint16_t>(std::round((player->animusMastery().getExperienceMultiplier() - 1) * 1000))); // Animus Mastery Bonus
+		if (usesReworkedPayload) {
+			BestiaryProtocol::addModernMonsterSearchEntry(newmsg, {
+																	  .raceId = raceid_,
+																	  .isNew = false, // The server does not persist the client-side "new entry" acknowledgement.
+																	  .progress = progress,
+																	  .difficulty = difficulty,
+																	  .occurrence = occurrence,
+																	  .animusBonus = animusBonus,
+																  });
 		} else {
-			newmsg.add<uint16_t>(0);
+			newmsg.add<uint16_t>(raceid_);
+			newmsg.addByte(progress);
+			if (progress > 0) {
+				newmsg.addByte(occurrence);
+			}
+			newmsg.add<uint16_t>(animusBonus);
 		}
 	}
 
@@ -4282,7 +4813,11 @@ void ProtocolGame::parsePreyAction(NetworkMessage &msg) {
 	g_game().playerPreyAction(player->getID(), slot, action, option, index, raceId);
 }
 
-void ProtocolGame::parseSendResourceBalance() {
+void ProtocolGame::sendAllResourceBalances() {
+	if (!player) {
+		return;
+	}
+
 	auto [sliverCount, coreCount] = player->getForgeSliversAndCores();
 
 	sendResourcesBalance(
@@ -4304,34 +4839,89 @@ void ProtocolGame::parseSendResourceBalance() {
 }
 
 void ProtocolGame::parseSendResourceBalance(NetworkMessage &msg) {
-	if (!hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
-		parseSendResourceBalance();
+	if (!player) {
 		return;
 	}
 
-	const auto requestedResource = msg.getByte(true);
-	const bool isBountyPoints = requestedResource == RESOURCE_BOUNTY_POINTS;
-	const bool isSoulseals = requestedResource == RESOURCE_SOULSEALS;
-	if (isBountyPoints || isSoulseals) {
-		const bool supported = isBountyPoints
-			? hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets)
-			: hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialSoulSealsPackets);
-		if (!supported) {
+	if (ResourceBalancePayload::requestMode(protocolProfile) == ResourceBalancePayload::RequestMode::FullSnapshot) {
+		sendAllResourceBalances();
+		return;
+	}
+
+	const auto request = ResourceBalancePayload::readSelectedRequest(msg);
+	if (!request) {
+		return;
+	}
+
+	using enum ResourceBalancePayload::Source;
+	switch (request->source) {
+		case Bank:
+			sendResourceBalance(RESOURCE_BANK, player->getBankBalance());
+			return;
+		case InventoryMoney:
+			sendResourceBalance(RESOURCE_INVENTORY_MONEY, player->getMoney());
+			return;
+		case PreyCards:
+			sendResourceBalance(RESOURCE_PREY_CARDS, player->getPreyCards());
+			return;
+		case TaskHunting:
+			sendResourceBalance(RESOURCE_TASK_HUNTING, player->getTaskHuntingPoints());
+			return;
+		case Charm:
+			sendCharmResourceBalance(RESOURCE_CHARM, player->getCharmPoints());
+			return;
+		case MinorCharm:
+			sendCharmResourceBalance(RESOURCE_MINOR_CHARM, player->getMinorCharmEchoes());
+			return;
+		case MaxCharm:
+			sendCharmResourceBalance(RESOURCE_MAX_CHARM, player->getMaxCharmPoints());
+			return;
+		case MaxMinorCharm:
+			sendCharmResourceBalance(RESOURCE_MAX_MINOR_CHARM, player->getMaxMinorCharmEchoes());
+			return;
+		case ForgeDust:
+			sendResourceBalance(RESOURCE_FORGE_DUST, player->getForgeDusts());
+			return;
+		case ForgeSliver:
+		case ForgeCore: {
+			const auto [sliverCount, coreCount] = player->getForgeSliversAndCores();
+			const auto resourceType = static_cast<Resource_t>(request->resourceType);
+			sendResourceBalance(resourceType, request->source == ForgeSliver ? sliverCount : coreCount);
 			return;
 		}
+		case LunarAscensionOrb:
+			sendLunarAscensionOrbBalance();
+			return;
+		case LesserGems:
+		case RegularGems:
+		case GreaterGems:
+		case LesserFragment:
+		case GreaterFragment: {
+			if (!hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialSkillWheelPayload)) {
+				return;
+			}
 
-		const auto key = isBountyPoints ? "bounty-points" : "soulseals";
-		const auto stored = player->kv()->scoped("task-board")->scoped("general")->get(key);
-		double value = stored.has_value() ? stored->getNumber() : 0;
-		if (!std::isfinite(value) || value < 0) {
-			value = 0;
+			const auto resourceType = static_cast<Resource_t>(request->resourceType);
+			if (const auto balance = player->wheel().getResourceBalance(resourceType)) {
+				sendResourceBalance(resourceType, *balance);
+			}
+			return;
 		}
-		value = std::min(value, static_cast<double>(std::numeric_limits<uint32_t>::max()));
-		sendResourceBalance(static_cast<Resource_t>(requestedResource), static_cast<uint64_t>(value));
-		return;
-	}
+		case BountyPoints:
+		case SoulSeals: {
+			const bool isSoulSeals = request->source == SoulSeals;
+			if (!hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets)
+			    || (isSoulSeals && !hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialSoulSealsPackets))) {
+				return;
+			}
 
-	parseSendResourceBalance();
+			const auto key = isSoulSeals ? "soulseals" : "bounty-points";
+			const auto storedValue = player->kv()->scoped("task-board")->scoped("general")->get(key);
+			const auto balance = ResourceBalancePayload::sanitizeStoredU32(storedValue ? storedValue->getNumber() : 0.0);
+			sendResourceBalance(static_cast<Resource_t>(request->resourceType), balance);
+			return;
+		}
+	}
 }
 
 void ProtocolGame::parseGetTransactionDetails(NetworkMessage &msg) {
@@ -4341,32 +4931,25 @@ void ProtocolGame::parseGetTransactionDetails(NetworkMessage &msg) {
 }
 
 void ProtocolGame::parseGetObjectInfo(NetworkMessage &msg) {
-	struct ObjectInfoEntry {
-		uint16_t id = 0;
-		uint8_t data = 0;
-		std::string name;
-	};
-
-	const auto count = msg.getByte(true);
-	std::vector<ObjectInfoEntry> objects;
-	objects.reserve(count);
-	for (uint8_t index = 0; index < count && msg.canRead(3); ++index) {
-		const auto id = msg.get<uint16_t>();
-		const auto data = msg.getByte(true);
-		objects.push_back(ObjectInfoEntry { id, data, Item::items.hasItemType(id) ? Item::items[id].name : std::string() });
-	}
-
-	if (!hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload) || objects.empty()) {
+	const auto request = ObjectInfoPayload::readRequest(msg);
+	if (!request) {
 		return;
 	}
 
+	std::vector<ObjectInfoPayload::ResponseEntry> objects;
+	objects.reserve(request->size());
+	for (const auto &object : *request) {
+		objects.emplace_back(ObjectInfoPayload::ResponseEntry {
+			.id = object.id,
+			.data = object.data,
+			.name = Item::items.hasItemType(object.id) ? Item::items[object.id].name : std::string {},
+		});
+	}
+
 	NetworkMessage response;
-	response.addByte(0xF4);
-	response.addByte(static_cast<uint8_t>(objects.size()));
-	for (const auto &object : objects) {
-		response.add<uint16_t>(object.id);
-		response.addByte(object.data);
-		response.addString(object.name);
+	if (!ObjectInfoPayload::writeResponse(response, objects)) {
+		g_logger().warn("[{}] Object information response does not fit in one network message", __FUNCTION__);
+		return;
 	}
 	writeToOutputBuffer(response);
 }
@@ -4574,37 +5157,41 @@ void ProtocolGame::sendCreatureLight(const std::shared_ptr<Creature> &creature) 
 	writeToOutputBuffer(msg);
 }
 
+namespace {
+	std::vector<CreatureIcon> collectVisibleCreatureIcons(const std::shared_ptr<Player> &viewer, const std::shared_ptr<Creature> &creature, bool includeTaskBoardIcons) {
+		constexpr size_t maxIcons = CreatureIconPayload::MAX_OTHER_ICONS;
+		auto icons = creature->getIcons();
+		const auto monster = creature->getMonster();
+		if (!includeTaskBoardIcons || !monster || monster->hasBeenSummoned()) {
+			return icons;
+		}
+
+		const auto overlays = viewer->getRaceIconOverlays(monster->getRaceId());
+		const auto overlayCount = std::min(maxIcons, overlays.size());
+		if (overlayCount == 0) {
+			return icons;
+		}
+
+		// The client shows a limited number of icons, so the viewer's task markers take the last slots.
+		const auto baseIconCount = maxIcons - overlayCount;
+		if (icons.size() > baseIconCount) {
+			icons.resize(baseIconCount);
+		}
+		icons.insert(icons.end(), overlays.begin(), overlays.begin() + static_cast<std::ptrdiff_t>(overlayCount));
+		return icons;
+	}
+}
+
 void ProtocolGame::addCreatureIcon(NetworkMessage &msg, const std::shared_ptr<Creature> &creature) {
 	if (!creature || !player || oldProtocol) {
 		return;
 	}
 
-	constexpr size_t maxIcons = 3;
-	auto icons = creature->getIcons();
-	const bool supportsTaskboardCreatureIcons = hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets);
-	if (const auto monster = creature->getMonster();
-	    monster && supportsTaskboardCreatureIcons && !monster->hasBeenSummoned()) {
-		const auto overlays = player->getRaceIconOverlays(monster->getRaceId());
-		const auto overlayCount = std::min(maxIcons, overlays.size());
-		if (overlayCount > 0) {
-			const auto baseIconCount = maxIcons - overlayCount;
-			if (icons.size() > baseIconCount) {
-				icons.resize(baseIconCount);
-			}
-			for (size_t overlayIndex = 0; overlayIndex < overlayCount; ++overlayIndex) {
-				icons.push_back(overlays[overlayIndex]);
-			}
-		}
-	}
-	// client only supports 3 icons, otherwise it will crash
-	const auto count = std::min(maxIcons, icons.size());
-	msg.addByte(count);
-	for (uint8_t i = 0; i < count; ++i) {
-		const auto icon = icons[i];
-		msg.addByte(icon.serialize());
-		msg.addByte(static_cast<uint8_t>(icon.category));
-		msg.add<uint16_t>(icon.count);
-	}
+	CreatureIconPayload::writeOtherIcons(
+		msg,
+		collectVisibleCreatureIcons(player, creature, hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets)),
+		hasProtocolFeature(protocolProfile, ProtocolFeature::ExtendedCreatureIconPayload)
+	);
 }
 
 void ProtocolGame::sendCreatureIcon(const std::shared_ptr<Creature> &creature) {
@@ -4612,13 +5199,18 @@ void ProtocolGame::sendCreatureIcon(const std::shared_ptr<Creature> &creature) {
 		return;
 	}
 
+	const auto icons = collectVisibleCreatureIcons(player, creature, hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets));
+	const bool hasExtendedPayload = hasProtocolFeature(protocolProfile, ProtocolFeature::ExtendedCreatureIconPayload);
+
 	NetworkMessage msg;
-	msg.addByte(0x8B);
-	msg.add<uint32_t>(creature->getID());
-	// Type 14 for this
-	msg.addByte(14);
-	addCreatureIcon(msg, creature);
+	CreatureIconPayload::writeOtherIconsUpdate(msg, creature->getID(), icons, hasExtendedPayload);
 	writeToOutputBuffer(msg);
+
+	if (hasExtendedPayload) {
+		NetworkMessage creatureIconsMsg;
+		CreatureIconPayload::writeCreatureIconsUpdate(creatureIconsMsg, creature->getID(), icons);
+		writeToOutputBuffer(creatureIconsMsg);
+	}
 }
 
 void ProtocolGame::sendWorldLight(const LightInfo &lightInfo) {
@@ -4829,10 +5421,10 @@ void ProtocolGame::sendCyclopediaCharacterGeneralStats() {
 	msg.add<uint16_t>(player->getStaminaXpBoost()); // StaminaMultiplier(100=x1.0)
 	msg.add<uint16_t>(player->getXpBoostTime()); // xpBoostRemainingTime
 	msg.addByte(player->getXpBoostTime() > 0 ? 0x00 : 0x01); // canBuyXpBoost
-	msg.add<uint32_t>(std::min<int32_t>(player->getHealth(), std::numeric_limits<uint16_t>::max()));
-	msg.add<uint32_t>(std::min<int32_t>(player->getMaxHealth(), std::numeric_limits<uint16_t>::max()));
-	msg.add<uint32_t>(std::min<int32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
-	msg.add<uint32_t>(std::min<int32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
+	msg.add<uint32_t>(static_cast<uint32_t>(std::max<int32_t>(player->getHealth(), 0)));
+	msg.add<uint32_t>(static_cast<uint32_t>(std::max<int32_t>(player->getMaxHealth(), 0)));
+	msg.add<uint32_t>(player->getMana());
+	msg.add<uint32_t>(player->getMaxMana());
 	msg.addByte(player->getSoul());
 	msg.add<uint16_t>(player->getStaminaMinutes());
 
@@ -4861,19 +5453,7 @@ void ProtocolGame::sendCyclopediaCharacterGeneralStats() {
 		msg.add<uint16_t>(player->getSkillPercent(skill) * 100);
 	}
 
-	auto bufferPosition = msg.getBufferPosition();
-	msg.skipBytes(1);
-	uint8_t total = 0;
-	for (size_t i = 0; i < COMBAT_COUNT; i++) {
-		auto specializedMagicLevel = player->getSpecializedMagicLevel(indexToCombatType(i));
-		if (specializedMagicLevel > 0) {
-			++total;
-			msg.addByte(getCipbiaElement(indexToCombatType(i)));
-			msg.add<uint16_t>(specializedMagicLevel);
-		}
-	}
-	msg.setBufferPosition(bufferPosition);
-	msg.addByte(total);
+	addSpecializedMagicSkillBoosts(msg);
 	writeToOutputBuffer(msg);
 }
 
@@ -5113,7 +5693,7 @@ void ProtocolGame::sendCyclopediaCharacterOutfitsMounts() {
 }
 
 void ProtocolGame::sendCyclopediaCharacterStoreSummary() {
-	if (!player || oldProtocol) {
+	if (!player || oldProtocol || !CyclopediaStoreSummaryProtocol::supports(protocolProfile)) {
 		return;
 	}
 
@@ -5145,14 +5725,16 @@ void ProtocolGame::sendCyclopediaCharacterStoreSummary() {
 	    slotP && slotP->state != PreyDataState_Locked) {
 		preySlotsUnlocked++;
 	}
-	msg.addByte(preySlotsUnlocked);
-
-	msg.addByte(cyclopediaSummary.m_preyWildcards); // getPreyCardsObtained
 	const auto weeklyExpansion = player->kv()->scoped("task-board")->scoped("general")->get("weekly-expansion-unlocked");
-	msg.addByte(weeklyExpansion && weeklyExpansion->get<bool>() ? 0x01 : 0x00);
-	msg.addByte(cyclopediaSummary.m_instantRewards); // getRewardCollectionObtained
-	msg.addByte(player->hasCharmExpansion() ? 0x01 : 0x00);
-	msg.addByte(cyclopediaSummary.m_hirelings); // getHirelingsObtained
+
+	CyclopediaStoreSummaryProtocol::writeAccessState(msg, {
+															  .preySlots = preySlotsUnlocked,
+															  .preyWildcards = cyclopediaSummary.m_preyWildcards,
+															  .permanentWeeklyTaskExpansion = weeklyExpansion && weeklyExpansion->get<bool>(),
+															  .collectionTokens = cyclopediaSummary.m_instantRewards,
+															  .charmExpansion = player->hasCharmExpansion(),
+															  .hirelings = cyclopediaSummary.m_hirelings,
+														  });
 
 	std::vector<uint16_t> m_hSkills;
 	for (const auto &[skillId, skillName] : g_game().getHirelingSkills()) {
@@ -5179,13 +5761,19 @@ void ProtocolGame::sendCyclopediaCharacterStoreSummary() {
 	}*/
 	msg.addByte(0x00); // hireling outfit size
 
-	auto houseItems = player->cyclopedia().getResult(static_cast<uint8_t>(Summary_t::HOUSE_ITEMS));
-	msg.add<uint16_t>(houseItems.size());
-	for (const auto &[itemId, count] : houseItems) {
-		const ItemType &it = Item::items[itemId];
-		msg.add<uint16_t>(it.id); // Item ID
-		msg.addString(it.name);
-		msg.addByte(count);
+	const auto houseItems = player->cyclopedia().getResult(static_cast<uint8_t>(Summary_t::HOUSE_ITEMS));
+	std::vector<CyclopediaStoreSummaryProtocol::HouseItem> protocolHouseItems;
+	protocolHouseItems.reserve(std::min<size_t>(houseItems.size(), std::numeric_limits<uint16_t>::max()));
+	for (const auto &[itemId, itemCount] : houseItems) {
+		if (protocolHouseItems.size() == std::numeric_limits<uint16_t>::max()) {
+			break;
+		}
+
+		const ItemType &itemType = Item::items[itemId];
+		protocolHouseItems.push_back({ itemType.id, itemType.name, itemCount });
+	}
+	if (!CyclopediaStoreSummaryProtocol::writeHouseItems(msg, protocolHouseItems)) {
+		return;
 	}
 
 	writeToOutputBuffer(msg);
@@ -5390,7 +5978,7 @@ void ProtocolGame::sendCyclopediaCharacterTitles() {
 }
 
 void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
-	if (!player || oldProtocol) {
+	if (!player || oldProtocol || !hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
 		return;
 	}
 
@@ -5401,7 +5989,11 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 
 	const auto &skilsEquipment = player->getSkillsEquipment();
 
-	addCyclopediaCriticalSkill(player, msg, SKILL_CRITICAL_HIT_CHANCE, skilsEquipment[SKILL_CRITICAL_HIT_CHANCE]);
+	// No event raises the critical hit chance, but the official client still reads the value.
+	const auto chanceEventBonus = protocol_game_detail::usesCriticalChanceEventBonus(protocolProfile, isOTC, otclientV8)
+		? std::optional<double>(0.0)
+		: std::nullopt;
+	addCyclopediaCriticalSkill(player, msg, SKILL_CRITICAL_HIT_CHANCE, skilsEquipment[SKILL_CRITICAL_HIT_CHANCE], chanceEventBonus);
 	addCyclopediaCriticalSkill(player, msg, SKILL_CRITICAL_HIT_DAMAGE, skilsEquipment[SKILL_CRITICAL_HIT_DAMAGE]);
 
 	addCyclopediaSkills(player, msg, SKILL_LIFE_LEECH_AMOUNT, skilsEquipment[SKILL_LIFE_LEECH_AMOUNT]);
@@ -5409,10 +6001,12 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 
 	const double onslaughtTotal = getForgeSkillStat(CONST_SLOT_LEFT);
 	const double onslaughtEquipment = getForgeSkillStat(CONST_SLOT_LEFT, false);
-	msg.addDouble(onslaughtTotal); // Onslaught Total
-	msg.addDouble(onslaughtEquipment);
-	msg.addDouble(onslaughtTotal - onslaughtEquipment);
-	msg.addDouble(0.0); // NOTHING
+	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Onslaught {
+												  .total = onslaughtTotal,
+												  .equipment = onslaughtEquipment,
+												  .amplification = onslaughtTotal - onslaughtEquipment,
+												  .eventBonus = 0.0,
+											  });
 
 	msg.addDouble(player->getCleavePercent() / 100.);
 
@@ -5421,11 +6015,8 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 		msg.add<uint16_t>(static_cast<uint16_t>(player->getPerfectShotDamage(range)));
 	}
 
-	const auto flatBonus = player->calculateFlatDamageHealing();
-	uint16_t flatDamageHealingUnknown = 0;
-	msg.add<uint16_t>(flatBonus); // Flat Damage and Healing Total
-	msg.add<uint16_t>(flatBonus);
-	msg.add<uint16_t>(flatDamageHealingUnknown);
+	const auto flatDamageHealing = player->getFlatDamageHealingStats();
+	OffenceStatsPayload::writeFlatDamageHealing(msg, flatDamageHealing);
 
 	const auto &weapon = player->getWeapon();
 	if (weapon) {
@@ -5444,25 +6035,24 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 		} else if (it.weaponType == WEAPON_DISTANCE || it.weaponType == WEAPON_AMMO || it.weaponType == WEAPON_MISSILE) {
 			int32_t physicalAttack = std::max<int32_t>(0, weapon->getAttack());
 			physicalAttack += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::ATTACK_DAMAGE);
+			if (it.weaponType == WEAPON_AMMO) {
+				if (const auto launcher = player->getWeapon(true)) {
+					physicalAttack += std::max<int32_t>(0, launcher->getAttack());
+				}
+			}
 			int32_t elementalAttack = 0;
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
 				elementalAttack = std::max<int32_t>(0, it.abilities->elementDamage);
 			}
 			int32_t attackValue = physicalAttack + elementalAttack;
-			if (it.weaponType == WEAPON_AMMO) {
-				std::shared_ptr<Item> weaponItem = player->getWeapon(true);
-				if (weaponItem) {
-					attackValue += weaponItem->getAttack();
-				}
-			}
 
 			int32_t distanceValue = player->getSkillLevel(SKILL_DISTANCE);
 			int32_t attackSkill = player->getDistanceAttackSkill(distanceValue, attackValue);
-			const auto attackRawTotal = player->attackRawTotal(flatBonus, attackValue, distanceValue);
-			const auto attackTotal = player->attackTotal(flatBonus, attackValue, distanceValue);
+			const auto attackRawTotal = player->attackRawTotal(flatDamageHealing.total, attackValue, distanceValue);
+			const auto attackTotal = player->attackTotal(flatDamageHealing.total, attackValue, distanceValue);
 
 			msg.add<uint16_t>(attackTotal);
-			msg.add<uint16_t>(flatBonus);
+			msg.add<uint16_t>(flatDamageHealing.total);
 			msg.add<uint16_t>(static_cast<uint16_t>(attackValue));
 			msg.addByte(0x07);
 			msg.add<uint16_t>(attackSkill);
@@ -5471,11 +6061,7 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 
 			// Converted Damage
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
-				if (physicalAttack) {
-					msg.addDouble(elementalAttack / static_cast<double>(attackValue));
-				} else {
-					msg.addDouble(0.0);
-				}
+				msg.addDouble(OffenceStatsPayload::getElementalDamageConversion(elementalAttack, attackValue));
 				msg.addByte(getCipbiaElement(it.abilities->elementType));
 			} else {
 				handleImbuementDamage(msg, player);
@@ -5499,11 +6085,11 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 			int32_t weaponSkill = player->getWeaponSkill(weapon);
 			int32_t attackSkill = player->getAttackSkill(weapon);
 			uint8_t skillId = player->getWeaponSkillId(weapon);
-			const auto attackRawTotal = player->attackRawTotal(flatBonus, weaponAttack, weaponSkill);
-			const auto attackTotal = player->attackTotal(flatBonus, weaponAttack, weaponSkill);
+			const auto attackRawTotal = player->attackRawTotal(flatDamageHealing.total, weaponAttack, weaponSkill);
+			const auto attackTotal = player->attackTotal(flatDamageHealing.total, weaponAttack, weaponSkill);
 
 			msg.add<uint16_t>(attackTotal);
-			msg.add<uint16_t>(flatBonus);
+			msg.add<uint16_t>(flatDamageHealing.total);
 			msg.add<uint16_t>(static_cast<uint16_t>(weaponAttack));
 			msg.addByte(skillId);
 			msg.add<uint16_t>(attackSkill);
@@ -5512,11 +6098,7 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 
 			// Converted Damage
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
-				if (physicalAttack) {
-					msg.addDouble(elementalAttack / static_cast<double>(weaponAttack));
-				} else {
-					msg.addDouble(0);
-				}
+				msg.addDouble(OffenceStatsPayload::getElementalDamageConversion(elementalAttack, weaponAttack));
 				msg.addByte(getCipbiaElement(it.abilities->elementType));
 			} else {
 				handleImbuementDamage(msg, player);
@@ -5527,11 +6109,11 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 		uint16_t attackValue = 7;
 		int32_t fistValue = player->getSkillLevel(SKILL_FIST);
 		int32_t attackSkill = player->getDistanceAttackSkill(fistValue, attackValue);
-		const auto attackRawTotal = player->attackRawTotal(flatBonus, attackValue, fistValue);
-		const auto attackTotal = player->attackTotal(flatBonus, attackValue, fistValue);
+		const auto attackRawTotal = player->attackRawTotal(flatDamageHealing.total, attackValue, fistValue);
+		const auto attackTotal = player->attackTotal(flatDamageHealing.total, attackValue, fistValue);
 
 		msg.add<uint16_t>(attackTotal);
-		msg.add<uint16_t>(flatBonus);
+		msg.add<uint16_t>(flatDamageHealing.total);
 		msg.add<uint16_t>(attackValue);
 		msg.addByte(11);
 		msg.add<uint16_t>(attackSkill);
@@ -5634,16 +6216,22 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 		msg.addDouble(std::round(playerSkill * skillPercentage.spellHealing)); // Applied Spell Healing Value
 	}
 
-	msg.addDouble(0.0); // Full hit points extra damage
-	msg.addDouble(0.0); // Low hit points extra damage
-	msg.addDouble(0.0); // Armor penetration
-	msg.addByte(0x00); // Elemental pierces count
+	msg.addDouble(player->weaponProficiency().getStat(WeaponProficiencyBonus_t::ALPHA_STRIKE_EXTRA_DAMAGE)); // Full hit points extra damage
+	msg.addDouble(player->weaponProficiency().getStat(WeaponProficiencyBonus_t::OMEGA_STRIKE_EXTRA_DAMAGE)); // Low hit points extra damage
+	msg.addDouble(player->weaponProficiency().getStat(WeaponProficiencyBonus_t::ARMOR_PENETRATION)); // Armor penetration
+
+	const auto elementalPierces = player->weaponProficiency().getActiveElementalPierces();
+	msg.addByte(static_cast<uint8_t>(elementalPierces.size())); // Elemental pierces count
+	for (const auto &[combatType, amount] : elementalPierces) {
+		msg.addByte(getCipbiaElement(combatType));
+		msg.addDouble(amount);
+	}
 
 	writeToOutputBuffer(msg);
 }
 
 void ProtocolGame::sendCyclopediaCharacterDefenceStats() {
-	if (!player || oldProtocol) {
+	if (!player || oldProtocol || !hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
 		return;
 	}
 
@@ -5652,12 +6240,15 @@ void ProtocolGame::sendCyclopediaCharacterDefenceStats() {
 	msg.addByte(CYCLOPEDIA_CHARACTERINFO_DEFENCESTATS);
 	msg.addByte(0x00); // 0x00 Here means 'no error'
 
-	const double dodgeTotal = getForgeSkillStat(CONST_SLOT_ARMOR) + player->wheel().getStat(WheelStat_t::DODGE);
-	msg.addDouble(dodgeTotal);
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_ARMOR, false));
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_ARMOR) - getForgeSkillStat(CONST_SLOT_ARMOR, false));
-	msg.addDouble(0.00);
-	msg.addDouble(player->wheel().getStat(WheelStat_t::DODGE));
+	const double wheelDodge = player->wheel().getStat(WheelStat_t::DODGE) / 10000.;
+	const double dodgeTotal = player->getDodgeChance() / 10000.;
+	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Dodge {
+												  .total = dodgeTotal,
+												  .equipment = getForgeSkillStat(CONST_SLOT_ARMOR, false),
+												  .amplification = getForgeSkillStat(CONST_SLOT_ARMOR) - getForgeSkillStat(CONST_SLOT_ARMOR, false),
+												  .eventBonus = 0.0,
+												  .skillWheel = wheelDodge,
+											  });
 
 	msg.add<uint32_t>(player->getMagicShieldCapacityFlat() * (1 + player->getMagicShieldCapacityPercent()));
 	msg.add<uint16_t>(static_cast<uint16_t>(player->getMagicShieldCapacityFlat())); // Direct bonus
@@ -5669,19 +6260,20 @@ void ProtocolGame::sendCyclopediaCharacterDefenceStats() {
 	msg.add<uint16_t>(player->getMantra());
 
 	const auto shieldingSkill = player->getSkillLevel(SKILL_SHIELD);
-	const uint16_t defenseWheel = player->wheel().getMajorStatConditional("Combat Mastery", WheelMajor_t::DEFENSE);
 	msg.add<uint16_t>(player->getDefense(true));
 	msg.add<uint16_t>(player->getDefenseEquipment());
 	msg.addByte(0x06);
 	msg.add<uint16_t>(shieldingSkill);
-	msg.add<uint16_t>(defenseWheel);
+	msg.add<uint16_t>(0); // Dynamic Combat Mastery reduction is not a flat defence value.
 
 	const auto wheelMultiplier = player->wheel().getMitigationMultiplier();
-	msg.addDouble(player->getMitigation() / 100.);
-	msg.addDouble(0.0);
-	msg.addDouble(player->getDefenseEquipment() / 10000.);
-	msg.addDouble(player->getSkillLevel(SKILL_SHIELD) * player->getVocation()->mitigationFactor / 10000.);
-	msg.addDouble(wheelMultiplier / 100.);
+	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Mitigation {
+												  .total = player->getMitigation() / 100.,
+												  .equipment = 0.0,
+												  .defence = player->getDefenseEquipment() / 10000.,
+												  .skill = player->getSkillLevel(SKILL_SHIELD) * player->getVocation()->mitigationFactor / 10000.,
+												  .skillWheel = wheelMultiplier / 100.,
+											  });
 
 	// Store the "combats" to increase in absorb values function and send to client later
 	uint8_t combats = 0;
@@ -5701,7 +6293,7 @@ void ProtocolGame::sendCyclopediaCharacterDefenceStats() {
 }
 
 void ProtocolGame::sendCyclopediaCharacterMiscStats() {
-	if (!player || oldProtocol) {
+	if (!player || oldProtocol || !hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
 		return;
 	}
 
@@ -5710,21 +6302,28 @@ void ProtocolGame::sendCyclopediaCharacterMiscStats() {
 	msg.addByte(CYCLOPEDIA_CHARACTERINFO_MISCSTATS);
 	msg.addByte(0x00); // 0x00 Here means 'no error'
 
-	const double momentumTotal = getForgeSkillStat(CONST_SLOT_HEAD) + player->wheel().getBonusData().momentum;
-	msg.addDouble(momentumTotal);
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_HEAD, false));
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_HEAD) - getForgeSkillStat(CONST_SLOT_HEAD, false));
-	msg.addDouble(player->wheel().getBonusData().momentum);
-	msg.addDouble(0.00);
+	const double wheelMomentum = player->wheel().getBonusData().momentum / 100.;
+	const double momentumTotal = getForgeSkillStat(CONST_SLOT_HEAD) + wheelMomentum;
+	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Momentum {
+												  .total = momentumTotal,
+												  .equipment = getForgeSkillStat(CONST_SLOT_HEAD, false),
+												  .amplification = getForgeSkillStat(CONST_SLOT_HEAD) - getForgeSkillStat(CONST_SLOT_HEAD, false),
+												  .skillWheel = wheelMomentum,
+												  .eventBonus = 0.0,
+											  });
 
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_LEGS));
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_LEGS, false));
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_LEGS) - getForgeSkillStat(CONST_SLOT_LEGS, false));
-	msg.addDouble(0.09);
+	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Transcendence {
+												  .total = getForgeSkillStat(CONST_SLOT_LEGS),
+												  .equipment = getForgeSkillStat(CONST_SLOT_LEGS, false),
+												  .amplification = getForgeSkillStat(CONST_SLOT_LEGS) - getForgeSkillStat(CONST_SLOT_LEGS, false),
+												  .eventBonus = 0,
+											  });
 
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_FEET, false));
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_FEET, false));
-	msg.addDouble(0.00);
+	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Amplification {
+												  .total = getForgeSkillStat(CONST_SLOT_FEET, false),
+												  .equipment = getForgeSkillStat(CONST_SLOT_FEET, false),
+												  .eventBonus = 0.0,
+											  });
 
 	uint8_t haveBlesses = 0;
 	for (auto bless : magic_enum::enum_values<Blessings>()) {
@@ -5740,32 +6339,44 @@ void ProtocolGame::sendCyclopediaCharacterMiscStats() {
 	msg.addByte(haveBlesses);
 	msg.addByte(magic_enum::enum_count<Blessings>() - 1); // Skip Twist of Fate
 
-	auto activeConcoctions = player->getActiveConcoctions();
+	// Active concoction effects: item appearance ID followed by remaining seconds.
+	const auto &activeConcoctions = player->getActiveConcoctions();
+	std::vector<CyclopediaConsumablesProtocol::Entry> validActiveConcoctions;
+	validActiveConcoctions.reserve(activeConcoctions.size());
 	for (const auto &[concoctionId, duration] : activeConcoctions) {
 		if (duration == 0) {
-			g_logger().error(
-				"sendCyclopediaCharacterMiscStats: Player {} has concoction with itemId {} and timeLeft 0, this should not happen.",
-				player->getName(), concoctionId
-			);
-			player->updateConcoction(concoctionId, duration);
+			continue;
+		}
+		validActiveConcoctions.push_back({ concoctionId, duration });
+	}
+	if (!CyclopediaConsumablesProtocol::write(msg, validActiveConcoctions)) {
+		return;
+	}
+
+	const auto nowTimestamp = time(nullptr);
+	const uint64_t now = nowTimestamp > 0 ? static_cast<uint64_t>(nowTimestamp) : 0;
+	std::vector<CyclopediaConsumablesProtocol::Entry> activeConsumableCooldowns;
+	activeConsumableCooldowns.reserve(player->getConcoctionCooldowns().size());
+	for (const auto &[concoctionId, expiresAt] : player->getConcoctionCooldowns()) {
+		if (activeConsumableCooldowns.size() == std::numeric_limits<uint8_t>::max()) {
+			break;
+		}
+		if (expiresAt <= now) {
+			continue;
+		}
+
+		const uint32_t remaining = CyclopediaConsumablesProtocol::remainingSeconds(expiresAt, now);
+		activeConsumableCooldowns.push_back({ concoctionId,
+		                                      remaining });
+	}
+	// Active foods share this record list with the consumable cooldowns.
+	for (const auto &[foodId, duration] : player->getActiveFoods()) {
+		if (duration > 0) {
+			activeConsumableCooldowns.push_back({ foodId, duration });
 		}
 	}
-
-	msg.addByte(activeConcoctions.size());
-	for (const auto &[concoctionId, duration] : activeConcoctions) {
-		msg.add<uint16_t>(concoctionId);
-		msg.addByte(0x00);
-		msg.addByte(0x00);
-		msg.add<uint32_t>(duration);
-	}
-
-	const auto &activeFoods = player->getActiveFoods();
-	msg.addByte(activeFoods.size());
-	for (const auto &[foodId, duration] : activeFoods) {
-		msg.add<uint16_t>(foodId);
-		msg.addByte(0x00);
-		msg.addByte(0x00);
-		msg.add<uint32_t>(duration);
+	if (!CyclopediaConsumablesProtocol::write(msg, activeConsumableCooldowns)) {
+		return;
 	}
 
 	const auto &weaponProficiencyAugments = player->weaponProficiency().getActiveAugments();
@@ -5851,42 +6462,36 @@ void ProtocolGame::sendBasicData() {
 		msg.addByte(1); // has reached Main (allow player to open Prey window)
 	}
 
-	// Filter only valid ids
-	std::list<uint16_t> spellsList = g_spells().getSpellsByVocation(vocationId);
-	std::vector<std::shared_ptr<InstantSpell>> validSpells;
+	const std::list<uint16_t> spellsList = g_spells().getSpellsByVocation(vocationId);
+	std::vector<uint16_t> knownSpellIds;
+	knownSpellIds.reserve(std::min<size_t>(spellsList.size(), std::numeric_limits<uint16_t>::max()));
 	for (uint16_t sid : spellsList) {
-		auto spell = g_spells().getInstantSpellById(sid);
-		if (spell && spell->getSpellId() > 0) {
-			validSpells.emplace_back(spell);
+		const auto spell = g_spells().getInstantSpellById(sid);
+		if (!spell || spell->getSpellId() == 0) {
+			continue;
+		}
+
+		const uint16_t spellId = spell->getSpellId();
+		if (oldProtocol && spellId > std::numeric_limits<uint8_t>::max()) {
+			continue;
+		}
+
+		if (!oldProtocol && spell->isLearnable() && !player->hasLearnedInstantSpell(spell->getName())) {
+			continue;
+		}
+
+		knownSpellIds.emplace_back(spellId);
+		if (knownSpellIds.size() == std::numeric_limits<uint16_t>::max()) {
+			break;
 		}
 	}
 
-	// Send total size of spells
-	msg.add<uint16_t>(validSpells.size());
-	// Send each spell valid ids
-	for (const auto &spell : validSpells) {
-		if (!spell) {
-			continue;
-		}
-
-		// Only send valid spells to old client
+	msg.add<uint16_t>(static_cast<uint16_t>(knownSpellIds.size()));
+	for (uint16_t spellId : knownSpellIds) {
 		if (oldProtocol) {
-			msg.addByte(spell->getSpellId());
-			continue;
-		}
-
-		if (spell->isLearnable() && !player->hasLearnedInstantSpell(spell->getName())) {
-			msg.add<uint16_t>(0);
-		} else if (spell && spell->isLearnable() && player->hasLearnedInstantSpell(spell->getName())) {
-			// Ignore spell if not have wheel grade (or send if you have)
-			auto grade = player->wheel().getSpellUpgrade(spell->getName());
-			if (static_cast<uint8_t>(grade) == 0) {
-				msg.add<uint16_t>(0);
-			} else {
-				msg.add<uint16_t>(spell->getSpellId());
-			}
+			msg.addByte(static_cast<uint8_t>(spellId));
 		} else {
-			msg.add<uint16_t>(spell->getSpellId());
+			msg.add<uint16_t>(spellId);
 		}
 	}
 
@@ -5895,6 +6500,7 @@ void ProtocolGame::sendBasicData() {
 	}
 
 	writeToOutputBuffer(msg);
+	sendSpellDataModifications();
 }
 
 void ProtocolGame::sendBlessingWindow() {
@@ -6201,9 +6807,11 @@ void ProtocolGame::sendCreatePrivateChannel(uint16_t channelId, const std::strin
 	msg.addByte(0xB2);
 	msg.add<uint16_t>(channelId);
 	msg.addString(channelName);
-	msg.add<uint16_t>(0x01);
-	msg.addString(player->getName());
-	msg.add<uint16_t>(0x00);
+	if (hasProtocolFeature(protocolProfile, ProtocolFeature::ChannelPlayerLists)) {
+		msg.add<uint16_t>(0x01);
+		msg.addString(player->getName());
+		msg.add<uint16_t>(0x00);
+	}
 	writeToOutputBuffer(msg);
 }
 
@@ -6228,7 +6836,7 @@ void ProtocolGame::sendChannel(uint16_t channelId, const std::string &channelNam
 	msg.add<uint16_t>(channelId);
 	msg.addString(channelName);
 
-	if (version >= 910) {
+	if (hasProtocolFeature(protocolProfile, ProtocolFeature::ChannelPlayerLists)) {
 		addChannelUserNames(msg, channelUsers);
 		addChannelUserNames(msg, invitedUsers);
 	}
@@ -6295,15 +6903,11 @@ void ProtocolGame::sendIcons(const std::unordered_set<PlayerIcon> &iconSet, cons
 }
 
 void ProtocolGame::sendIconBakragore(const IconBakragore icon) {
-	if (oldProtocol || shouldSuppressPreLoginPacket()) {
+	if (!player || oldProtocol || shouldSuppressPreLoginPacket()) {
 		return;
 	}
 
-	NetworkMessage msg;
-	msg.addByte(0xA2);
-	msg.add<uint64_t>(0); // Send empty normal icons
-	msg.addByte(enumToValue(icon));
-	writeToOutputBuffer(msg);
+	sendIcons(player->getClientIcons(), icon);
 }
 
 void ProtocolGame::sendUnjustifiedPoints(const uint8_t &dayProgress, const uint8_t &dayLeft, const uint8_t &weekProgress, const uint8_t &weekLeft, const uint8_t &monthProgress, const uint8_t &monthLeft, const uint8_t &skullDuration) {
@@ -6597,14 +7201,12 @@ void ProtocolGame::sendClientCheck() {
 }
 
 void ProtocolGame::sendGameNews() {
-	if (!player || oldProtocol) {
+	if (!player || !hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
 		return;
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0x98);
-	msg.add<uint32_t>(1); // game news category/group id
-	msg.addByte(1); // bool: 0 = open, 1 = highlight
+	GameNewsProtocol::writeCheckLocalNews(msg);
 	writeToOutputBuffer(msg);
 }
 
@@ -6624,6 +7226,18 @@ void ProtocolGame::sendResourcesBalance(uint64_t money /*= 0*/, uint64_t bank /*
 	sendResourceBalance(RESOURCE_FORGE_DUST, forgeDust);
 	sendResourceBalance(RESOURCE_FORGE_SLIVER, forgeSliver);
 	sendResourceBalance(RESOURCE_FORGE_CORES, forgeCores);
+	sendLunarAscensionOrbBalance();
+}
+
+void ProtocolGame::sendLunarAscensionOrbBalance() {
+	if (!player || m_isLivestreamViewer || oldProtocol || version < 1530
+	    || !hasProtocolFeature(protocolProfile, ProtocolFeature::WeaponProficiencyShapingPayload)) {
+		return;
+	}
+
+	const uint64_t orbCount = static_cast<uint64_t>(player->getItemTypeCount(ITEM_LUNAR_ASCENSION_ORB))
+		+ player->getStashItemCount(ITEM_LUNAR_ASCENSION_ORB);
+	sendResourceBalance(RESOURCE_LUNAR_ASCENSION_ORB, orbCount);
 }
 
 void ProtocolGame::sendResourceBalance(Resource_t resourceType, uint64_t value) {
@@ -6636,12 +7250,12 @@ void ProtocolGame::sendResourceBalance(Resource_t resourceType, uint64_t value) 
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0xEE);
-	msg.addByte(resourceType);
-	if (hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload) && resourceBalanceUsesU32(resourceType)) {
-		msg.add<uint32_t>(static_cast<uint32_t>(std::min<uint64_t>(value, std::numeric_limits<uint32_t>::max())));
-	} else {
-		msg.add<uint64_t>(value);
+	const auto width = ResourceBalancePayload::valueWidth(
+		resourceType,
+		hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)
+	);
+	if (!ResourceBalancePayload::writeResponse(msg, resourceType, value, width)) {
+		return;
 	}
 	writeToOutputBuffer(msg);
 }
@@ -6659,10 +7273,9 @@ void ProtocolGame::sendCharmResourceBalance(CharmResource_t resourceType, uint32
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0xEE);
-
-	msg.addByte(resourceType);
-	msg.add<uint32_t>(value);
+	if (!ResourceBalancePayload::writeResponse(msg, resourceType, value, ResourceBalancePayload::ValueWidth::U32)) {
+		return;
+	}
 
 	writeToOutputBuffer(msg);
 }
@@ -6819,11 +7432,13 @@ void ProtocolGame::sendCoinBalance() {
 	msg.addByte(0xDF);
 	msg.addByte(0x01);
 
-	msg.add<uint32_t>(player->coinBalance); // Normal Coins
+	const uint64_t totalCoins = static_cast<uint64_t>(player->coinBalance) + player->coinTransferableBalance;
+	const auto totalUsableCoins = static_cast<uint32_t>(std::min<uint64_t>(totalCoins, std::numeric_limits<uint32_t>::max()));
+	msg.add<uint32_t>(totalUsableCoins);
 	msg.add<uint32_t>(player->coinTransferableBalance); // Transferable Coins
 
 	if (!oldProtocol) {
-		msg.add<uint32_t>(player->coinBalance); // Reserved Auction Coins
+		msg.add<uint32_t>(0); // Reserved Auction Coins
 	}
 
 	writeToOutputBuffer(msg);
@@ -7135,40 +7750,49 @@ void ProtocolGame::sendForgingData() {
 		msg.add<uint64_t>(price);
 	}
 
-	// (conversion) (left column top) Cost to make 1 bottom item - 20
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_COST_ONE_SLIVER)));
-	// (conversion) (left column bottom) How many items to make - 3
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_SLIVER_AMOUNT)));
-	// (conversion) (middle column top) Cost to make 1 - 50
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_CORE_COST)));
-	// (conversion) (right column top) Current stored dust limit minus this number = cost to increase stored dust limit - 75
-	msg.addByte(75);
-	// (conversion) (right column bottom) Starting stored dust limit
-	msg.add<uint16_t>(player->getForgeDustLevel());
-	// (conversion) (right column bottom) Max stored dust limit - 325
-	msg.add<uint16_t>(g_configManager().getNumber(FORGE_MAX_DUST));
-	// (normal fusion) dust cost - 100
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_FUSION_DUST_COST)));
-	// (convergence fusion) dust cost - 130
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_CONVERGENCE_FUSION_DUST_COST)));
-	// (normal transfer) dust cost - 100
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_TRANSFER_DUST_COST)));
-	// (convergence transfer) dust cost - 160
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_CONVERGENCE_TRANSFER_DUST_COST)));
-	// (fusion) Base success rate - 50
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_BASE_SUCCESS_RATE)));
-	// (fusion) Bonus success rate - 15
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_BONUS_SUCCESS_RATE)));
-	// (fusion) Tier loss chance after reduction - 50
-	msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_TIER_LOSS_REDUCTION)));
+	if (hasProtocolFeature(protocolProfile, ProtocolFeature::CompactExaltationBaseData)) {
+		// 15.25+ uses the same completed dust-limit upgrade count carried by
+		// ExaltationDialogRefresh. Both packets update the same client state.
+		msg.addByte(getForgeDustLimitUpgradeCount(player));
+	} else {
+		// (conversion) (left column top) Cost to make 1 bottom item - 20
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_COST_ONE_SLIVER)));
+		// (conversion) (left column bottom) How many items to make - 3
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_SLIVER_AMOUNT)));
+		// (conversion) (middle column top) Cost to make 1 - 50
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_CORE_COST)));
+		// (conversion) (right column top) Current stored dust limit minus this number = cost to increase stored dust limit - 75
+		msg.addByte(75);
+		// (conversion) (right column bottom) Starting stored dust limit
+		msg.add<uint16_t>(player->getForgeDustLevel());
+		// (conversion) (right column bottom) Max stored dust limit - 325
+		msg.add<uint16_t>(g_configManager().getNumber(FORGE_MAX_DUST));
+		// (normal fusion) dust cost - 100
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_FUSION_DUST_COST)));
+		// (convergence fusion) dust cost - 130
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_CONVERGENCE_FUSION_DUST_COST)));
+		// (normal transfer) dust cost - 100
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_TRANSFER_DUST_COST)));
+		// (convergence transfer) dust cost - 160
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_CONVERGENCE_TRANSFER_DUST_COST)));
+		// (fusion) Base success rate - 50
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_BASE_SUCCESS_RATE)));
+		// (fusion) Bonus success rate - 15
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_BONUS_SUCCESS_RATE)));
+		// (fusion) Tier loss chance after reduction - 50
+		msg.addByte(static_cast<uint8_t>(g_configManager().getNumber(FORGE_TIER_LOSS_REDUCTION)));
+	}
 
 	// Update player resources
-	parseSendResourceBalance();
+	sendAllResourceBalances();
 
 	writeToOutputBuffer(msg);
 }
 
 void ProtocolGame::sendOpenForge() {
+	using ForgeOpenPayload::TierEntry;
+	using ForgeOpenPayload::TransferGroup;
+
 	// We will use it when sending the bytes to send the item information to the client
 	std::map<uint16_t, std::map<uint8_t, uint16_t>> fusionItemsMap;
 	std::map<int32_t, std::map<uint16_t, std::map<uint8_t, uint16_t>>> convergenceFusionItemsMap;
@@ -7217,180 +7841,79 @@ void ProtocolGame::sendOpenForge() {
 		}
 	}
 
-	// Checking size of map to send in the addByte (total fusion items count)
-	uint8_t fusionTotalItemsCount = 0;
+	ForgeOpenPayload::Payload payload;
 	for (const auto &[itemId, tierAndCountMap] : fusionItemsMap) {
 		for (const auto &[itemTier, itemCount] : tierAndCountMap) {
 			if (itemCount >= 2) {
-				fusionTotalItemsCount++;
+				payload.fusionGroups.push_back({ TierEntry { itemId, itemTier, itemCount } });
 			}
 		}
 	}
 
-	/*
-	 * Start - Sending bytes
-	 */
-	NetworkMessage msg;
-
-	// Header byte (135)
-	msg.addByte(0x87);
-
-	msg.add<uint16_t>(fusionTotalItemsCount);
-	for (const auto &[itemId, tierAndCountMap] : fusionItemsMap) {
-		for (const auto &[itemTier, itemCount] : tierAndCountMap) {
-			if (itemCount >= 2) {
-				msg.addByte(0x01); // Number of friend items?
-				msg.add<uint16_t>(itemId);
-				msg.addByte(itemTier);
-				msg.add<uint16_t>(itemCount);
-			}
-		}
-	}
-
-	// msg.add<uint16_t>(convergenceItemsMap.size());
-	auto convergenceFusionCountPosition = msg.getBufferPosition();
-	msg.skipBytes(2);
-	uint16_t convergenceFusionCount = 0;
-	/*
-	for each convergence fusion (1 per item slot, only class 4):
-	1 byte: count fusable items
-	for each fusable item:
-	    2 bytes: item id
-	    1 byte: tier
-	    2 bytes: count
-	*/
-	for (const auto &[slot, itemMap] : convergenceFusionItemsMap) {
-		uint8_t totalItemsCount = 0;
-		auto totalItemsCountPosition = msg.getBufferPosition();
-		msg.skipBytes(1); // Total items count
+	for (const auto &slotAndItems : convergenceFusionItemsMap) {
+		const auto &itemMap = slotAndItems.second;
+		ForgeOpenPayload::ConvergenceFusionGroup group;
 		for (const auto &[itemId, tierAndCountMap] : itemMap) {
 			for (const auto &[tier, itemCount] : tierAndCountMap) {
 				if (tier >= maxConfigTier) {
 					continue;
 				}
-				totalItemsCount++;
-				msg.add<uint16_t>(itemId);
-				msg.addByte(tier);
-				msg.add<uint16_t>(itemCount);
+				group.push_back({ itemId, tier, itemCount });
 			}
 		}
-		auto endPosition = msg.getBufferPosition();
-		msg.setBufferPosition(totalItemsCountPosition);
-		if (totalItemsCount > 0) {
-			msg.addByte(totalItemsCount);
-			msg.setBufferPosition(endPosition);
-			convergenceFusionCount++;
+		if (!group.empty()) {
+			payload.convergenceFusionGroups.push_back(std::move(group));
 		}
 	}
 
-	auto transferTotalCountPosition = msg.getBufferPosition();
-	msg.setBufferPosition(convergenceFusionCountPosition);
-	msg.add<uint16_t>(convergenceFusionCount);
-	msg.setBufferPosition(transferTotalCountPosition);
-
-	auto transferTotalCount = donorTierItemMap.size();
-	msg.addByte(transferTotalCount);
 	for (const auto &[itemId, tierAndCountMap] : donorTierItemMap) {
-		// Let's access the itemType to check the item's (donator of tier) classification level
-		// Must be the same as the item that will receive the tier
+		TransferGroup group;
+		for (const auto &[tier, itemCount] : tierAndCountMap) {
+			group.senders.push_back({ itemId, tier, itemCount });
+		}
+
+		// Regular transfers only require the same classification on both items.
 		const ItemType &donorType = Item::items[itemId];
-
-		// Total count of item (donator of tier)
-		auto donorTierTotalItemsCount = tierAndCountMap.size();
-		msg.add<uint16_t>(donorTierTotalItemsCount);
-		for (const auto &[donorItemTier, donorItemCount] : tierAndCountMap) {
-			msg.add<uint16_t>(itemId);
-			msg.addByte(donorItemTier);
-			msg.add<uint16_t>(donorItemCount);
-		}
-
-		uint16_t receiveTierTotalItemCount = 0;
-		for (const auto &[iteratorItemId, unusedTierAndCountMap] : receiveTierItemMap) {
-			// Let's access the itemType to check the item's (receiver of tier) classification level
-			const ItemType &receiveType = Item::items[iteratorItemId];
-			if (donorType.upgradeClassification == receiveType.upgradeClassification) {
-				receiveTierTotalItemCount++;
-			}
-		}
-
-		// Total count of item (receiver of tier)
-		msg.add<uint16_t>(receiveTierTotalItemCount);
-		if (receiveTierTotalItemCount == 0) {
-			continue;
-		}
-
 		for (const auto &[receiveItemId, receiveTierAndCountMap] : receiveTierItemMap) {
-			// Let's access the itemType to check the item's (receiver of tier) classification level
 			const ItemType &receiveType = Item::items[receiveItemId];
 			if (donorType.upgradeClassification != receiveType.upgradeClassification) {
 				continue;
 			}
-
-			for (const auto &[receiveItemTier, receiveItemCount] : receiveTierAndCountMap) {
-				msg.add<uint16_t>(receiveItemId);
-				msg.add<uint16_t>(receiveItemCount);
+			for (const auto &tierAndCount : receiveTierAndCountMap) {
+				group.receivers.push_back({ receiveItemId, tierAndCount.second });
 			}
 		}
+		payload.transferGroups.push_back(std::move(group));
 	}
 
-	auto convergenceCountPosition = msg.getBufferPosition();
-	msg.skipBytes(1);
-	uint8_t convergenceTransferCount = 0;
-
-	/*
-	for each convergence transfer:
-	    2 bytes: count donors
-	    for each donor:
-	        2 bytes: item id
-	        1 byte: tier
-	        2 bytes: count
-	    2 bytes: count receivers
-	    for each receiver:
-	        2 bytes: item id
-	        2 bytes: count
-	*/
-	for (const auto &[slot, itemMap] : convergenceTransferItemsMap) {
-		uint16_t donorCount = 0;
-		uint16_t receiverCount = 0;
-		auto donorCountPosition = msg.getBufferPosition();
-		msg.skipBytes(2); // Donor count
+	for (const auto &slotAndItems : convergenceTransferItemsMap) {
+		const auto &itemMap = slotAndItems.second;
+		TransferGroup group;
 		for (const auto &[itemId, tierAndCountMap] : itemMap) {
-			for (const auto [tier, itemCount] : tierAndCountMap) {
+			for (const auto &[tier, itemCount] : tierAndCountMap) {
 				if (tier >= 1) {
-					donorCount++;
-					msg.add<uint16_t>(itemId);
-					msg.addByte(tier);
-					msg.add<uint16_t>(itemCount);
+					group.senders.push_back({ itemId, tier, itemCount });
 				} else {
-					receiverCount++;
+					group.receivers.push_back({ itemId, itemCount });
 				}
 			}
 		}
-		if (donorCount == 0 && receiverCount == 0) {
-			msg.setBufferPosition(donorCountPosition);
-			continue;
-		}
-		auto receiverCountPosition = msg.getBufferPosition();
-		msg.setBufferPosition(donorCountPosition);
-		msg.add<uint16_t>(donorCount);
-		++convergenceTransferCount;
-		msg.setBufferPosition(receiverCountPosition);
-		msg.add<uint16_t>(receiverCount);
-		for (const auto &[itemId, tierAndCountMap] : itemMap) {
-			for (const auto [tier, itemCount] : tierAndCountMap) {
-				if (tier == 0) {
-					msg.add<uint16_t>(itemId);
-					msg.add<uint16_t>(itemCount);
-				}
-			}
+		if (!group.senders.empty() || !group.receivers.empty()) {
+			payload.convergenceTransferGroups.push_back(std::move(group));
 		}
 	}
-	auto dustLevelPosition = msg.getBufferPosition();
-	msg.setBufferPosition(convergenceCountPosition);
-	msg.addByte(convergenceTransferCount);
-	msg.setBufferPosition(dustLevelPosition);
 
-	msg.add<uint16_t>(player->getForgeDustLevel()); // Player dust limit
+	if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExaltationDialogRefreshDustLimitUpgradeCount)) {
+		payload.dustLimit = ForgeOpenPayload::DustLimit::upgradeCount(getForgeDustLimitUpgradeCount(player));
+	} else {
+		payload.dustLimit = ForgeOpenPayload::DustLimit::legacyCapacity(player->getForgeDustLevel());
+	}
+
+	NetworkMessage msg;
+	if (!ForgeOpenPayload::write(msg, payload)) {
+		g_logger().warn("[ProtocolGame::sendOpenForge] Unable to serialize the minimum Exaltation Dialog Refresh payload.");
+		return;
+	}
 	writeToOutputBuffer(msg);
 	// Update forging informations
 	sendForgingData();
@@ -7428,19 +7951,26 @@ void ProtocolGame::parseForgeEnter(NetworkMessage &msg) {
 }
 
 void ProtocolGame::parseForgeBrowseHistory(NetworkMessage &msg) {
-	if (oldProtocol) {
+	if (oldProtocol || !player) {
 		return;
 	}
 
-	uint8_t page = 0;
-	if (hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
-		msg.get<uint16_t>();
-		page = msg.getByte(true);
-	} else {
-		page = msg.getByte(true);
+	if (!hasProtocolFeature(protocolProfile, ProtocolFeature::ModernForgeHistoryPagination)) {
+		if (!msg.canRead(sizeof(uint8_t))) {
+			return;
+		}
+
+		constexpr uint8_t legacyEntriesPerPage = 9;
+		g_game().playerBrowseForgeHistory(player->getID(), msg.getByte(), legacyEntriesPerPage);
+		return;
 	}
 
-	g_game().playerBrowseForgeHistory(player->getID(), page);
+	const auto request = ForgeHistoryPayload::read(msg);
+	if (!request) {
+		return;
+	}
+
+	g_game().playerBrowseForgeHistory(player->getID(), request->currentPage, request->entriesPerPage);
 }
 
 void ProtocolGame::sendForgeResult(ForgeAction_t actionType, uint16_t leftItemId, uint8_t leftTier, uint16_t rightItemId, uint8_t rightTier, bool success, uint8_t bonus, uint8_t coreCount, bool convergence) {
@@ -7481,51 +8011,27 @@ void ProtocolGame::sendForgeResult(ForgeAction_t actionType, uint16_t leftItemId
 	sendOpenForge();
 }
 
-void ProtocolGame::sendForgeHistory(uint8_t page) {
-	static constexpr size_t entriesPerPage = 9;
-	const auto requestedPage = static_cast<size_t>(page) + 1;
+void ProtocolGame::sendForgeHistory(uint16_t requestedPage, uint8_t entriesPerPage) {
 	const auto &historyVector = player->forgeHistory().get();
-	const auto historyVectorLen = historyVector.size();
+	const auto page = ForgeHistoryPayload::paginate(historyVector.size(), requestedPage, entriesPerPage);
 
-	uint16_t currentPage = 1;
-	uint16_t lastPage = 1;
-
-	std::vector<ForgeHistory> historyPerPage;
-	if (historyVectorLen > 0) {
-		const auto lastPageCount = ((historyVectorLen - 1) / entriesPerPage) + 1;
-		lastPage = static_cast<uint16_t>(std::min<size_t>(lastPageCount, std::numeric_limits<uint16_t>::max()));
-		currentPage = static_cast<uint16_t>(std::min(requestedPage, static_cast<size_t>(lastPage)));
-
-		const auto pageFirstEntry = historyVectorLen - (static_cast<size_t>(currentPage) - 1) * entriesPerPage;
-		const auto pageLastEntry = historyVectorLen > static_cast<size_t>(currentPage) * entriesPerPage ? historyVectorLen - static_cast<size_t>(currentPage) * entriesPerPage : 0;
-
-		for (auto entry = pageFirstEntry; entry > pageLastEntry; --entry) {
-			[[maybe_unused]] auto &history_ref = historyPerPage.emplace_back(historyVector[entry - 1]);
-		}
-	}
-
-	auto historyPageToSend = historyPerPage.size();
 	NetworkMessage msg;
-	msg.addByte(0x88);
-	msg.add<uint16_t>(currentPage - 1); // Current page
-	msg.add<uint16_t>(lastPage); // Last page
-	msg.addByte(static_cast<uint8_t>(historyPageToSend)); // History to send
+	ForgeHistoryPayload::writeHeader(msg, page);
 
-	if (historyPageToSend > 0) {
-		for (const auto &history : historyPerPage) {
-			auto action = magic_enum::enum_integer(history.actionType);
-			msg.add<uint32_t>(static_cast<uint32_t>(history.createdAt));
-			msg.addByte(action);
-			msg.addString(history.description);
-			msg.addByte((history.bonus >= 1 && history.bonus < 8) ? 0x01 : 0x00);
-		}
+	for (size_t offset = 0; offset < page.entryCount; ++offset) {
+		const auto &history = historyVector[historyVector.size() - 1 - page.newestEntryOffset - offset];
+		const auto action = magic_enum::enum_integer(history.actionType);
+		ForgeHistoryPayload::writeTimestamp(msg, history.createdAt);
+		msg.addByte(action);
+		msg.addString(history.description);
+		msg.addByte((history.bonus >= 1 && history.bonus < 8) ? 0x01 : 0x00);
 	}
 
 	writeToOutputBuffer(msg);
 }
 
 void ProtocolGame::sendForgeError(const ReturnValue returnValue) {
-	sendMessageDialog(getReturnMessage(returnValue));
+	sendMessageDialog(getReturnMessage(returnValue), ShowMessageDialogType::ExaltationError);
 	closeForgeWindow();
 }
 
@@ -8132,6 +8638,11 @@ void ProtocolGame::sendCancelTarget() {
 	NetworkMessage msg;
 	msg.addByte(0xA3);
 	msg.add<uint32_t>(0x00);
+	if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExtendedUpdateTargetPayload)) {
+		// The 15.30 UpdateTarget message carries a second u32 field. Both fields
+		// are cleared for the cancel-target state.
+		msg.add<uint32_t>(0x00);
+	}
 	writeToOutputBuffer(msg);
 }
 
@@ -8167,6 +8678,17 @@ void ProtocolGame::sendSkills() {
 	NetworkMessage msg;
 	AddPlayerSkills(msg);
 	writeToOutputBuffer(msg);
+}
+
+void ProtocolGame::addSpecializedMagicSkillBoosts(NetworkMessage &msg) const {
+	std::vector<PlayerSkillsProtocol::MagicSkillBoost> boosts;
+	boosts.reserve(COMBAT_COUNT);
+	for (size_t index = 0; index < COMBAT_COUNT; ++index) {
+		const auto combatType = indexToCombatType(index);
+		boosts.push_back({ getCipbiaElement(combatType), player->getSpecializedMagicLevel(combatType) });
+	}
+
+	PlayerSkillsProtocol::writeMagicSkillBoosts(msg, boosts);
 }
 
 void ProtocolGame::sendPing() {
@@ -8322,11 +8844,7 @@ void ProtocolGame::sendCreatureHealth(const std::shared_ptr<Creature> &creature)
 	NetworkMessage msg;
 	msg.addByte(0x8C);
 	msg.add<uint32_t>(creature->getID());
-	if (creature->isHealthHidden()) {
-		msg.addByte(0x00);
-	} else {
-		msg.addByte(static_cast<uint8_t>(std::min<double>(100, std::ceil((static_cast<double>(creature->getHealth()) / std::max<int32_t>(creature->getMaxHealth(), 1)) * 100))));
-	}
+	msg.addByte(static_cast<uint8_t>(std::min<double>(100, std::ceil((static_cast<double>(creature->getHealth()) / std::max<int32_t>(creature->getMaxHealth(), 1)) * 100))));
 
 	writeToOutputBuffer(msg);
 }
@@ -8586,8 +9104,8 @@ void ProtocolGame::sendFightModes() {
 		msg.addByte(player->fightMode);
 		msg.addByte(player->chaseMode);
 		msg.addByte(player->secureMode);
-		if (!hasProtocolFeature(protocolProfile, ProtocolFeature::CurrentPayload)) {
-			msg.addByte(ExpertPvp::isEnabled() && hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte) ? player->getPvpMode() : PVP_MODE_DOVE);
+		if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte)) {
+			msg.addByte(ExpertPvp::isEnabled() ? player->getPvpMode() : PVP_MODE_DOVE);
 		}
 	}
 	writeToOutputBuffer(msg);
@@ -8639,50 +9157,28 @@ void ProtocolGame::sendAddCreature(const std::shared_ptr<Creature> &creature, co
 	}
 
 	NetworkMessage msg;
-	msg.addByte(version >= 980 ? 0x17 : 0x0A);
-
-	msg.add<uint32_t>(player->getID());
-	msg.add<uint16_t>(SERVER_BEAT); // beat duration (50)
-
-	if (version >= 981 && hasProtocolFeature(protocolProfile, ProtocolFeature::LoginSpeedFormula)) {
-		msg.addDouble(Creature::speedA, 3);
-		msg.addDouble(Creature::speedB, 3);
-		msg.addDouble(Creature::speedC, 3);
-	}
-
-	// Allow bug report (Ctrl + Z)
-	const bool hasInlineBugReportFlag = oldProtocol && (version >= 1054 || (protocolProfile && protocolProfile->hasFeature(ProtocolFeature::InlineLoginBugReportFlag)));
-	if (hasInlineBugReportFlag) {
-		if (player->getAccountType() >= ACCOUNT_TYPE_NORMAL) {
-			msg.addByte(0x01);
-		} else {
-			msg.addByte(0x00);
+	const auto loginWorldProfile = LoginWorldProfilePayload::writeLoginSuccess(
+		msg,
+		{
+			.profile = protocolProfile,
+			.playerId = player->getID(),
+			.serverBeat = SERVER_BEAT,
+			.speedA = Creature::speedA,
+			.speedB = Creature::speedB,
+			.speedC = Creature::speedC,
+			.inlineBugReportAllowed = player->getAccountType() >= ACCOUNT_TYPE_NORMAL,
+			.expertPvpEnabled = ExpertPvp::isEnabled(),
+			.storeImagesUrl = g_configManager().getString(STORE_IMAGES_URL),
+			.coinPackageSize = g_configManager().getNumber(STORE_COIN_PACKET),
+			.worldType = g_game().getWorldType(),
+			.isOtc = isOTC,
+			.otcV8Version = otclientV8,
 		}
-	}
-
-	const bool expertPvpControlsEnabled = ExpertPvp::isEnabled() && hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte);
-	if (version >= 1054) {
-		msg.addByte(expertPvpControlsEnabled ? 0x01 : 0x00); // can change pvp framing option
-	}
-
-	if (version >= 1058) {
-		msg.addByte(expertPvpControlsEnabled ? 0x01 : 0x00); // expert mode button enabled
-	}
-
-	if (version >= 1080) {
-		msg.addString(g_configManager().getString(STORE_IMAGES_URL));
-		msg.add<uint16_t>(static_cast<uint16_t>(g_configManager().getNumber(STORE_COIN_PACKET)));
-	}
-
-	if (!oldProtocol) {
-		const bool exivaEnabled = g_game().getWorldType() == WORLD_TYPE_NO_PVP;
-		msg.addByte(exivaEnabled ? 0x01 : 0x00); // exiva button enabled
-		if (exivaEnabled) {
-			sendExivaRestrictions(true);
-		}
-	}
-
+	);
 	writeToOutputBuffer(msg);
+	if (loginWorldProfile.sendExivaRestrictions) {
+		sendExivaRestrictions(true);
+	}
 
 	// Allow bug report (Ctrl + Z)
 	sendAllowBugReport();
@@ -8704,16 +9200,15 @@ void ProtocolGame::sendAddCreature(const std::shared_ptr<Creature> &creature, co
 		sendInventoryItem(static_cast<Slots_t>(i), player->getInventoryItem(static_cast<Slots_t>(i)));
 	}
 
+	const bool sendModernLoginSideSystems = version >= 1100 && hasProtocolFeature(protocolProfile, ProtocolFeature::ModernLoginSideSystems);
+	if (sendModernLoginSideSystems) {
+		player->refreshEquippedWeaponProficiency(CONST_SLOT_WHEREEVER, false);
+	}
+
 	sendStats();
 	sendSkills();
 	if (version >= 1100) {
-		const bool sendModernLoginSideSystems = hasProtocolFeature(protocolProfile, ProtocolFeature::ModernLoginSideSystems);
 		if (sendModernLoginSideSystems) {
-			player->weaponProficiency().clearAllStats();
-			if (const auto equippedWeaponId = player->getWeaponId(true); equippedWeaponId != 0) {
-				player->weaponProficiency().applyPerks(equippedWeaponId, false);
-			}
-
 			player->sendWeaponProficiency();
 		}
 
@@ -8737,11 +9232,16 @@ void ProtocolGame::sendAddCreature(const std::shared_ptr<Creature> &creature, co
 	if (player->getPlayerVocationEnum() == Vocation_t::VOCATION_MONK_CIP) {
 		sendMonkData(MonkData_t::Harmony, player->getHarmony());
 		const bool officialVocationData = hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialVocationSpecificPlayerData);
-		const auto virtue = player->getVirtue();
-		if (virtue != Virtue_t::None || !officialVocationData) {
+		if (!officialVocationData) {
+			const auto virtue = player->getVirtue();
 			sendMonkData(MonkData_t::Virtue, enumToValue(virtue != Virtue_t::None ? virtue : Virtue_t::Harmony));
 		}
 		sendMonkData(MonkData_t::Serenity, officialVocationData ? player->hasCondition(CONDITION_SERENE) : true);
+	}
+	if (hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialVocationSpecificPlayerData)) {
+		if (const auto activeStances = player->getActiveStanceSpellIds(); !activeStances.empty()) {
+			sendVocationSpecificActiveSpells(activeStances);
+		}
 	}
 
 	if (version >= 1100) {
@@ -8902,33 +9402,25 @@ void ProtocolGame::sendInventoryIds() {
 	const auto &items = player->getInventoryItemsId();
 
 	NetworkMessage msg;
-	msg.addByte(0xF5);
-	const auto countPosition = msg.getBufferPosition();
-	msg.skipBytes(2); // Total items count
+	InventoryIdsPayload::Writer writer(msg);
 
-	uint16_t totalItemsCount = 0;
-
-	for (auto [key, amount] : items) {
+	for (const auto &[key, amount] : items) {
 		const auto &[itemId, tier] = key;
-
-		if (amount >= 0x40000000) {
-			g_logger().warn("[{}] player: {}, failed to write count for item: {} tier: {}, amount: {}, total count: {}, skipping item.", __FUNCTION__, player->getName(), itemId, tier, amount, totalItemsCount);
+		const auto result = writer.add(itemId, tier, amount);
+		if (result == InventoryIdsPayload::AddRecordResult::Added) {
 			continue;
 		}
 
-		msg.add<uint16_t>(itemId);
-		msg.addByte(tier);
-		if (!msg.writeCount(amount)) {
-			g_logger().warn("[{}] player: {}, failed to write count for item: {} tier: {}, amount: {}, total count: {}, skipping item.", __FUNCTION__, player->getName(), itemId, tier, amount, totalItemsCount);
+		if (result == InventoryIdsPayload::AddRecordResult::InvalidCount) {
+			g_logger().warn("[{}] player: {}, cannot encode inventory count for item: {} tier: {}, amount: {}, written records: {}; skipping item.", __FUNCTION__, player->getName(), itemId, tier, amount, writer.count());
 			continue;
 		}
 
-		++totalItemsCount;
+		g_logger().warn("[{}] player: {}, inventory summary reached the {} after {} complete records; truncating without a partial record.", __FUNCTION__, player->getName(), result == InventoryIdsPayload::AddRecordResult::CountLimit ? "record-count limit" : "message-size limit", writer.count());
+		break;
 	}
 
-	msg.setBufferPosition(countPosition);
-	msg.add<uint16_t>(totalItemsCount);
-
+	writer.finish();
 	writeToOutputBuffer(msg);
 }
 
@@ -9593,12 +10085,9 @@ void ProtocolGame::sendPreyData(const std::unique_ptr<PreySlot> &slot) {
 	}
 
 	if (oldProtocol) {
-		auto currentTime = OTSYS_TIME();
-		auto timeDiffMs = (slot->freeRerollTimeStamp > currentTime) ? (slot->freeRerollTimeStamp - currentTime) : 0;
-		auto timeDiffMinutes = timeDiffMs / 60000;
-		msg.add<uint16_t>(timeDiffMinutes ? timeDiffMinutes : 0);
+		msg.add<uint16_t>(PreyRerollPayload::legacyRemainingMinutes(slot->freeRerollTimeStamp, OTSYS_TIME()));
 	} else {
-		msg.add<uint32_t>(std::max<uint32_t>(static_cast<uint32_t>(((slot->freeRerollTimeStamp - OTSYS_TIME()) / 1000)), 0));
+		msg.add<uint32_t>(PreyRerollPayload::remainingSeconds(slot->freeRerollTimeStamp, OTSYS_TIME()));
 		msg.addByte(static_cast<uint8_t>(slot->option));
 	}
 
@@ -9721,6 +10210,9 @@ void ProtocolGame::AddCreature(NetworkMessage &msg, const std::shared_ptr<Creatu
 
 	if (!cipsoft860) {
 		addCreatureIcon(msg, creature);
+		if (hasProtocolFeature(protocolProfile, ProtocolFeature::ExtendedCreatureIconPayload)) {
+			CreatureIconPayload::writeCreatureIcons(msg, collectVisibleCreatureIcons(player, creature, hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialTaskboardPackets)));
+		}
 	}
 
 	msg.addByte(player->getSkullClient(creature));
@@ -9783,6 +10275,8 @@ void ProtocolGame::AddCreature(NetworkMessage &msg, const std::shared_ptr<Creatu
 void ProtocolGame::AddPlayerStats(NetworkMessage &msg) {
 	msg.addByte(0xA0);
 
+	const uint32_t health = static_cast<uint32_t>(std::max<int32_t>(player->getHealth(), 0));
+	const uint32_t maxHealth = static_cast<uint32_t>(std::max<int32_t>(player->getMaxHealth(), 0));
 	if (isCipsoft860Profile(protocolProfile)) {
 		uint32_t clientLevel = player->getLevel();
 		uint64_t clientExperience = player->getExperience();
@@ -9793,14 +10287,14 @@ void ProtocolGame::AddPlayerStats(NetworkMessage &msg) {
 			clientLevelPercent = 0;
 		}
 
-		msg.add<uint16_t>(std::min<int32_t>(player->getHealth(), std::numeric_limits<uint16_t>::max()));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMaxHealth(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(health, std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(maxHealth, std::numeric_limits<uint16_t>::max()));
 		msg.add<uint32_t>(player->hasFlag(PlayerFlags_t::HasInfiniteCapacity) ? 1000000 : player->getFreeCapacity());
 		msg.add<uint32_t>(static_cast<uint32_t>(clientExperience));
 		msg.add<uint16_t>(std::min<uint32_t>(clientLevel, std::numeric_limits<uint16_t>::max()));
 		msg.addByte(std::min<uint8_t>(clientLevelPercent, 100));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
 		msg.addByte(static_cast<uint8_t>(std::min<uint32_t>(player->getMagicLevel(), std::numeric_limits<uint8_t>::max())));
 		msg.addByte(std::min<uint8_t>(static_cast<uint8_t>(player->getMagicLevelPercent()), 100));
 		msg.addByte(player->getSoul());
@@ -9809,11 +10303,11 @@ void ProtocolGame::AddPlayerStats(NetworkMessage &msg) {
 	}
 
 	if (oldProtocol) {
-		msg.add<uint16_t>(std::min<int32_t>(player->getHealth(), std::numeric_limits<uint16_t>::max()));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMaxHealth(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(health, std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(maxHealth, std::numeric_limits<uint16_t>::max()));
 	} else {
-		msg.add<uint32_t>(std::min<int32_t>(player->getHealth(), std::numeric_limits<int32_t>::max()));
-		msg.add<uint32_t>(std::min<int32_t>(player->getMaxHealth(), std::numeric_limits<int32_t>::max()));
+		msg.add<uint32_t>(health);
+		msg.add<uint32_t>(maxHealth);
 	}
 
 	msg.add<uint32_t>(player->hasFlag(PlayerFlags_t::HasInfiniteCapacity) ? 1000000 : player->getFreeCapacity());
@@ -9846,11 +10340,11 @@ void ProtocolGame::AddPlayerStats(NetworkMessage &msg) {
 	msg.add<uint16_t>(player->getStaminaXpBoost()); // stamina multiplier (100 = 1.0x)
 
 	if (!oldProtocol) {
-		msg.add<uint32_t>(std::min<int32_t>(player->getMana(), std::numeric_limits<int32_t>::max()));
-		msg.add<uint32_t>(std::min<int32_t>(player->getMaxMana(), std::numeric_limits<int32_t>::max()));
+		msg.add<uint32_t>(player->getMana());
+		msg.add<uint32_t>(player->getMaxMana());
 	} else {
-		msg.add<uint16_t>(std::min<int32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
-		msg.add<uint16_t>(std::min<int32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(player->getMana(), std::numeric_limits<uint16_t>::max()));
+		msg.add<uint16_t>(std::min<uint32_t>(player->getMaxMana(), std::numeric_limits<uint16_t>::max()));
 
 		msg.addByte(static_cast<uint8_t>(std::min<uint32_t>(player->getMagicLevel(), std::numeric_limits<uint8_t>::max())));
 		msg.addByte(static_cast<uint8_t>(std::min<uint32_t>(player->getBaseMagicLevel(), std::numeric_limits<uint8_t>::max())));
@@ -9927,15 +10421,14 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 		}
 	}
 
-	// 13.10 List (U8 + U16)
-	msg.addByte(0);
+	addSpecializedMagicSkillBoosts(msg);
 
 	// Used for Imbuement (Feather)
 	msg.add<uint32_t>(player->getCapacity()); // Total Capacity
 	msg.add<uint32_t>(player->getBaseCapacity()); // Base Total Capacity
 
-	const auto flatBonus = player->calculateFlatDamageHealing();
-	msg.add<uint16_t>(flatBonus); // Flat Damage and Healing Total
+	const auto flatDamageHealing = player->getFlatDamageHealingStats();
+	msg.add<uint16_t>(flatDamageHealing.total); // Flat Damage and Healing Total
 
 	const auto &weapon = player->getWeapon();
 	if (weapon) {
@@ -9948,31 +10441,26 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 		} else if (it.weaponType == WEAPON_DISTANCE || it.weaponType == WEAPON_AMMO || it.weaponType == WEAPON_MISSILE) {
 			int32_t physicalAttack = std::max<int32_t>(0, weapon->getAttack());
 			physicalAttack += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::ATTACK_DAMAGE);
+			if (it.weaponType == WEAPON_AMMO) {
+				if (const auto launcher = player->getWeapon(true)) {
+					physicalAttack += std::max<int32_t>(0, launcher->getAttack());
+				}
+			}
 			int32_t elementalAttack = 0;
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
 				elementalAttack = std::max<int32_t>(0, it.abilities->elementDamage);
 			}
 			int32_t attackValue = physicalAttack + elementalAttack;
-			if (it.weaponType == WEAPON_AMMO) {
-				std::shared_ptr<Item> weaponItem = player->getWeapon(true);
-				if (weaponItem) {
-					attackValue += weaponItem->getAttack();
-				}
-			}
 
 			int32_t distanceValue = player->getSkillLevel(SKILL_DISTANCE);
-			const auto attackTotal = player->attackTotal(flatBonus, attackValue, distanceValue);
+			const auto attackTotal = player->attackTotal(flatDamageHealing.total, attackValue, distanceValue);
 
 			msg.add<uint16_t>(attackTotal);
 			msg.addByte(CIPBIA_ELEMENTAL_PHYSICAL);
 
 			// Converted Damage
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
-				if (physicalAttack) {
-					msg.addDouble(elementalAttack / static_cast<double>(attackValue));
-				} else {
-					msg.addDouble(0.0);
-				}
+				msg.addDouble(OffenceStatsPayload::getElementalDamageConversion(elementalAttack, attackValue));
 				msg.addByte(getCipbiaElement(it.abilities->elementType));
 			} else {
 				handleImbuementDamage(msg, player);
@@ -9986,18 +10474,14 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 			}
 			int32_t weaponAttack = physicalAttack + elementalAttack;
 			int32_t weaponSkill = player->getWeaponSkill(weapon);
-			const auto attackTotal = player->attackTotal(flatBonus, weaponAttack, weaponSkill);
+			const auto attackTotal = player->attackTotal(flatDamageHealing.total, weaponAttack, weaponSkill);
 
 			msg.add<uint16_t>(attackTotal);
 			msg.addByte(CIPBIA_ELEMENTAL_PHYSICAL);
 
 			// Converted Damage
 			if (it.abilities && it.abilities->elementType != COMBAT_NONE) {
-				if (physicalAttack) {
-					msg.addDouble(elementalAttack / static_cast<double>(weaponAttack));
-				} else {
-					msg.addDouble(0);
-				}
+				msg.addDouble(OffenceStatsPayload::getElementalDamageConversion(elementalAttack, weaponAttack));
 				msg.addByte(getCipbiaElement(it.abilities->elementType));
 			} else {
 				handleImbuementDamage(msg, player);
@@ -10006,7 +10490,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 	} else {
 		uint16_t attackValue = 7;
 		int32_t fistValue = player->getSkillLevel(SKILL_FIST);
-		const auto attackTotal = player->attackTotal(flatBonus, attackValue, fistValue);
+		const auto attackTotal = player->attackTotal(flatDamageHealing.total, attackValue, fistValue);
 
 		msg.add<uint16_t>(attackTotal);
 		msg.addByte(CIPBIA_ELEMENTAL_PHYSICAL);
@@ -10025,9 +10509,9 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 
 	msg.add<uint16_t>(player->getDefense(true));
 	msg.add<uint16_t>(player->getArmor());
-	msg.add<uint16_t>(player->getPartyMantra());
+	msg.add<uint16_t>(static_cast<uint16_t>(std::clamp<int32_t>(player->getEffectiveMantra(), 0, std::numeric_limits<uint16_t>::max())));
 	msg.addDouble(player->getMitigation() / 100.); // Mitigation
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_ARMOR)); // Dodge (Ruse)
+	msg.addDouble(player->getDodgeChance() / 10000.); // Dodge (Ruse)
 	msg.add<uint16_t>(static_cast<uint16_t>(player->getReflectFlat(COMBAT_PHYSICALDAMAGE))); // Damage Reflection
 
 	// Store the "combats" to increase in absorb values function and send to client later
@@ -10045,7 +10529,7 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 	msg.setBufferPosition(endCombats);
 
 	// Forge Bonus
-	msg.addDouble(getForgeSkillStat(CONST_SLOT_HEAD)); // Momentum
+	msg.addDouble(getForgeSkillStat(CONST_SLOT_HEAD) + player->wheel().getBonusData().momentum / 100.); // Momentum
 	msg.addDouble(getForgeSkillStat(CONST_SLOT_LEGS)); // Transcedence
 	msg.addDouble(getForgeSkillStat(CONST_SLOT_FEET, false)); // Amplification
 }
@@ -10078,6 +10562,10 @@ void ProtocolGame::AddOutfit(NetworkMessage &msg, const Outfit_t &outfit, bool a
 
 void ProtocolGame::addImbuementInfo(NetworkMessage &msg, uint16_t imbuementID, bool isScrollAction /* = false */) const {
 	Imbuement* imbuement = g_imbuements().getImbuement(imbuementID);
+	if (!canSerializeImbuement(imbuement, isScrollAction)) {
+		return;
+	}
+
 	const BaseImbuement* baseImbuement = g_imbuements().getBaseByID(imbuement->getBaseID());
 
 	msg.add<uint32_t>(imbuement->getID());
@@ -10089,17 +10577,19 @@ void ProtocolGame::addImbuementInfo(NetworkMessage &msg, uint16_t imbuementID, b
 	msg.add<uint16_t>(imbuement->getIconID());
 	msg.add<uint32_t>(baseImbuement->duration);
 
-	auto items = imbuement->getItems();
-	if (isScrollAction) {
-		(void)items.emplace_back(std::make_pair(ITEM_EMPTY_IMBUEMENT_SCROLL, 1));
-	}
-	msg.addByte(items.size());
-
+	const auto &items = imbuement->getItems();
+	msg.addByte(static_cast<uint8_t>(items.size() + (isScrollAction ? 1 : 0)));
 	for (const auto &[id, amount] : items) {
 		const ItemType &it = Item::items[id];
 		msg.add<uint16_t>(id);
 		msg.addString(it.name);
 		msg.add<uint16_t>(amount);
+	}
+	if (isScrollAction) {
+		const ItemType &blankScrollType = Item::items[ITEM_EMPTY_IMBUEMENT_SCROLL];
+		msg.add<uint16_t>(ITEM_EMPTY_IMBUEMENT_SCROLL);
+		msg.addString(blankScrollType.name);
+		msg.add<uint16_t>(1);
 	}
 
 	msg.add<uint32_t>(baseImbuement->price);
@@ -10134,8 +10624,8 @@ void ProtocolGame::addTibia1100ImbuementInfo(NetworkMessage &msg, uint16_t imbue
 }
 
 void ProtocolGame::addAvailableImbuementsInfo(NetworkMessage &msg, const std::shared_ptr<Item> &item, phmap::flat_hash_map<uint16_t, uint16_t> &neededItems, bool isScrollAction /* = false */) const {
-	auto imbuements = g_imbuements().getImbuements(player, item, isScrollAction);
-	msg.add<uint16_t>(imbuements.size());
+	const auto imbuements = collectSerializableImbuements(g_imbuements().getImbuements(player, item, isScrollAction), isScrollAction);
+	msg.add<uint16_t>(static_cast<uint16_t>(imbuements.size()));
 	for (const Imbuement* imbuement : imbuements) {
 		addImbuementInfo(msg, imbuement->getID(), isScrollAction);
 
@@ -10185,9 +10675,12 @@ void ProtocolGame::openImbuementWindow(ImbuementAction action, const std::shared
 
 	phmap::flat_hash_map<uint16_t, uint16_t> neededItems;
 
-	msg.addByte(static_cast<uint8_t>(action));
-	const auto emptyImbuementScrolls = player->getItemTypeCount(ITEM_EMPTY_IMBUEMENT_SCROLL) + player->getStashItemCount(ITEM_EMPTY_IMBUEMENT_SCROLL);
-	msg.addByte(emptyImbuementScrolls > 0 ? 0x01 : 0x00);
+	ImbuingDialogPayload::writeHeader(
+		msg,
+		static_cast<uint8_t>(action),
+		player->getItemTypeCount(ITEM_EMPTY_IMBUEMENT_SCROLL) > 0
+			|| player->getStashItemCount(ITEM_EMPTY_IMBUEMENT_SCROLL) > 0
+	);
 	if (action == ImbuementAction::Open) {
 		msg.add<uint16_t>(0);
 	} else if (action == ImbuementAction::PickItem) {
@@ -10202,7 +10695,7 @@ void ProtocolGame::openImbuementWindow(ImbuementAction action, const std::shared
 		// Imbuements applied
 		for (uint8_t slotID = 0; slotID < item->getImbuementSlot(); slotID++) {
 			ImbuementInfo imbuementInfo;
-			if (!item->getImbuementInfo(slotID, &imbuementInfo)) {
+			if (!item->getImbuementInfo(slotID, &imbuementInfo) || !canSerializeImbuement(imbuementInfo.imbuement, false)) {
 				msg.addByte(0x00);
 				continue;
 			}
@@ -10216,9 +10709,55 @@ void ProtocolGame::openImbuementWindow(ImbuementAction action, const std::shared
 		addAvailableImbuementsInfo(msg, item, neededItems);
 
 	} else if (action == ImbuementAction::Scroll) {
-		const auto freeSlots = player->getFreeBackpackSlots();
-		msg.addByte(freeSlots > 0 ? 0x01 : 0x00);
-		msg.addByte(0); // Unknown Byte
+		const auto imbuements = collectSerializableImbuements(g_imbuements().getImbuements(player, nullptr, true), true);
+		const auto canCreateScroll = [this](const Imbuement* imbuement) {
+			const auto &scroll = Item::CreateItem(imbuement->getScrollItemID(), 1);
+			if (!scroll) {
+				return false;
+			}
+
+			if (g_game().internalAddItem(player, scroll, INDEX_WHEREEVER, 0, true) == RETURNVALUE_NOERROR) {
+				return true;
+			}
+
+			std::map<uint16_t, uint32_t> requiredItems;
+			for (const auto &[itemId, amount] : imbuement->getItems()) {
+				auto &requiredAmount = requiredItems[itemId];
+				if (requiredAmount > std::numeric_limits<uint32_t>::max() - amount) {
+					return false;
+				}
+				requiredAmount += amount;
+			}
+			if (requiredItems[ITEM_EMPTY_IMBUEMENT_SCROLL] == std::numeric_limits<uint32_t>::max()) {
+				return false;
+			}
+			requiredItems[ITEM_EMPTY_IMBUEMENT_SCROLL]++;
+
+			bool releasesSlot = false;
+			uint64_t capacityAfterConsumption = player->getFreeCapacity();
+			for (const auto &[itemId, requiredAmount] : requiredItems) {
+				const uint32_t inventoryCount = player->getItemTypeCount(itemId);
+				const uint32_t inventoryToConsume = std::min(inventoryCount, requiredAmount);
+				if (inventoryToConsume == 0) {
+					continue;
+				}
+
+				const ItemType &itemType = Item::items[itemId];
+				const uint64_t releasedCapacity = static_cast<uint64_t>(std::max(itemType.weight, 0)) * inventoryToConsume;
+				if (releasedCapacity > std::numeric_limits<uint64_t>::max() - capacityAfterConsumption) {
+					capacityAfterConsumption = std::numeric_limits<uint64_t>::max();
+				} else {
+					capacityAfterConsumption += releasedCapacity;
+				}
+				if (!itemType.stackable || inventoryToConsume == inventoryCount) {
+					releasesSlot = true;
+				}
+			}
+
+			return releasesSlot
+				&& (player->hasFlag(PlayerFlags_t::HasInfiniteCapacity) || capacityAfterConsumption >= scroll->getWeight());
+		};
+		ImbuingDialogPayload::writeScrollState(msg, std::ranges::any_of(imbuements, canCreateScroll));
 
 		addAvailableImbuementsInfo(msg, nullptr, neededItems, true);
 	}
@@ -10287,20 +10826,14 @@ void ProtocolGame::openTibia1100ImbuementWindow(const std::shared_ptr<Item> &ite
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::sendMessageDialog(const std::string &message) {
+void ProtocolGame::sendMessageDialog(const std::string &message, ShowMessageDialogType messageType) {
 	NetworkMessage msg;
-	msg.addByte(0xED);
-	msg.addByte(0x14); // Unknown type
-	msg.addString(message);
+	MessageDialogPayload::write(msg, messageType, message);
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::sendImbuementResult(const std::string &message) {
-	NetworkMessage msg;
-	msg.addByte(0xED);
-	msg.addByte(0x01);
-	msg.addString(message);
-	writeToOutputBuffer(msg);
+void ProtocolGame::sendImbuementResult(const std::string &message, ShowMessageDialogType messageType) {
+	sendMessageDialog(message, messageType);
 }
 
 void ProtocolGame::closeImbuementWindow() {
@@ -10545,7 +11078,7 @@ void ProtocolGame::sendTaskHuntingData(const std::unique_ptr<TaskHuntingSlot> &s
 		return;
 	}
 
-	msg.add<uint32_t>(std::max<uint32_t>(static_cast<uint32_t>(((slot->freeRerollTimeStamp - OTSYS_TIME()) / 1000)), 0));
+	msg.add<uint32_t>(PreyRerollPayload::remainingSeconds(slot->freeRerollTimeStamp, OTSYS_TIME()));
 	writeToOutputBuffer(msg);
 }
 
@@ -10739,11 +11272,27 @@ void ProtocolGame::sendInventoryImbuements(const std::map<Slots_t, std::shared_p
 		return;
 	}
 
+	std::vector<std::pair<Slots_t, std::shared_ptr<Item>>> serializableItems;
+	serializableItems.reserve(std::min<size_t>(items.size(), std::numeric_limits<uint8_t>::max()));
+	for (const auto &[slot, item] : items) {
+		if (serializableItems.size() >= std::numeric_limits<uint8_t>::max()) {
+			break;
+		}
+		if (item) {
+			serializableItems.emplace_back(slot, item);
+		}
+	}
+
+	// The tracker lists the backpack last; every other slot keeps its inventory order.
+	std::ranges::stable_partition(serializableItems, [](const auto &entry) {
+		return entry.first != CONST_SLOT_BACKPACK;
+	});
+
 	NetworkMessage msg;
 	msg.addByte(0x5D);
 
-	msg.addByte(static_cast<uint8_t>(items.size()));
-	for (const auto &[slot, item] : items) {
+	msg.addByte(static_cast<uint8_t>(serializableItems.size()));
+	for (const auto &[slot, item] : serializableItems) {
 		msg.addByte(slot);
 		AddItem(msg, item);
 
@@ -10767,6 +11316,11 @@ void ProtocolGame::sendInventoryImbuements(const std::map<Slots_t, std::shared_p
 			}
 
 			const BaseImbuement* baseImbuement = g_imbuements().getBaseByID(imbuement->getBaseID());
+			if (!baseImbuement) {
+				msg.addByte(0x00);
+				continue;
+			}
+
 			msg.addByte(0x01);
 			msg.addString(baseImbuement->name + " " + imbuement->getName());
 			msg.add<uint16_t>(imbuement->getIconID());
@@ -11087,15 +11641,8 @@ void ProtocolGame::sendUpdateCreature(const std::shared_ptr<Creature> &creature)
 }
 
 void ProtocolGame::getForgeInfoMap(const std::shared_ptr<Item> &item, std::map<uint16_t, std::map<uint8_t, uint16_t>> &itemsMap) const {
-	std::map<uint8_t, uint16_t> itemInfo;
-	[[maybe_unused]] auto result = itemInfo.insert({ item->getTier(), item->getItemCount() });
-	auto [first, inserted] = itemsMap.try_emplace(item->getID(), itemInfo);
-	if (!inserted) {
-		auto [otherFirst, otherInserted] = itemsMap[item->getID()].try_emplace(item->getTier(), item->getItemCount());
-		if (!otherInserted) {
-			(itemsMap[item->getID()])[item->getTier()] += item->getItemCount();
-		}
-	}
+	auto &amount = itemsMap[item->getID()][item->getTier()];
+	amount = ForgeOpenPayload::saturatingAmount(amount, item->getItemCount());
 }
 
 void ProtocolGame::sendForgeSkillStats(NetworkMessage &msg) const {
@@ -11312,12 +11859,23 @@ void ProtocolGame::parseSendBosstiarySlots() {
 	msg.add<uint32_t>(isSlotOneUnlocked ? bossIdSlotOne : 0);
 	if (isSlotOneUnlocked && bossIdSlotOne != 0) {
 		// Variables Boss Slot One
-		auto bossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(bossIdSlotOne));
-		auto slotOneBossLevel = g_ioBosstiary().getBossCurrentLevel(player, (uint16_t)bossIdSlotOne);
-		uint16_t bonusBossSlotOne = currentBonus + (slotOneBossLevel == 3 ? 25 : 0);
-		uint8_t isSlotOneInactive = bossIdSlotOne == boostedBossId ? 1 : 0;
-		// Bytes Slot One
-		sendBosstiarySlotsBytes(msg, static_cast<uint8_t>(bossRaceSlotOne), bossKillCount, bonusBossSlotOne, 0, isSlotOneInactive, removePrice);
+		const auto bossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(bossIdSlotOne));
+		const auto slotOneBossLevel = g_ioBosstiary().getBossCurrentLevel(player, static_cast<uint16_t>(bossIdSlotOne));
+		const uint16_t bonusBossSlotOne = currentBonus + (slotOneBossLevel == 3 ? 25 : 0);
+		const bool isSlotOneInactive = bossIdSlotOne == boostedBossId;
+		const BestiaryProtocol::BosstiarySlotData slotData {
+			.rarity = static_cast<uint8_t>(bossRaceSlotOne),
+			.killCount = bossKillCount,
+			.lootBonus = bonusBossSlotOne,
+			.killBonus = 0,
+			.unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(slotOneBossLevel),
+			.removePrice = removePrice,
+			.inactive = isSlotOneInactive,
+		};
+		if (!BestiaryProtocol::writeBosstiarySlotData(msg, slotData)) {
+			g_logger().error("[{}] Failed to serialize Bosstiary slot one", __FUNCTION__);
+			return;
+		}
 		bossesUnlockedSize--;
 	}
 
@@ -11327,12 +11885,23 @@ void ProtocolGame::parseSendBosstiarySlots() {
 	msg.add<uint32_t>(isSlotTwoUnlocked ? bossIdSlotTwo : slotTwoPoints);
 	if (isSlotTwoUnlocked && bossIdSlotTwo != 0) {
 		// Variables Boss Slot Two
-		auto bossKillCount = player->getBestiaryKillCount((uint16_t)(bossIdSlotTwo));
-		auto slotTwoBossLevel = g_ioBosstiary().getBossCurrentLevel(player, (uint16_t)bossIdSlotTwo);
-		uint16_t bonusBossSlotTwo = currentBonus + (slotTwoBossLevel == 3 ? 25 : 0);
-		uint8_t isSlotTwoInactive = bossIdSlotTwo == boostedBossId ? 1 : 0;
-		// Bytes Slot Two
-		sendBosstiarySlotsBytes(msg, static_cast<uint8_t>(bossRaceSlotTwo), bossKillCount, bonusBossSlotTwo, 0, isSlotTwoInactive, removePrice);
+		const auto bossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(bossIdSlotTwo));
+		const auto slotTwoBossLevel = g_ioBosstiary().getBossCurrentLevel(player, static_cast<uint16_t>(bossIdSlotTwo));
+		const uint16_t bonusBossSlotTwo = currentBonus + (slotTwoBossLevel == 3 ? 25 : 0);
+		const bool isSlotTwoInactive = bossIdSlotTwo == boostedBossId;
+		const BestiaryProtocol::BosstiarySlotData slotData {
+			.rarity = static_cast<uint8_t>(bossRaceSlotTwo),
+			.killCount = bossKillCount,
+			.lootBonus = bonusBossSlotTwo,
+			.killBonus = 0,
+			.unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(slotTwoBossLevel),
+			.removePrice = removePrice,
+			.inactive = isSlotTwoInactive,
+		};
+		if (!BestiaryProtocol::writeBosstiarySlotData(msg, slotData)) {
+			g_logger().error("[{}] Failed to serialize Bosstiary slot two", __FUNCTION__);
+			return;
+		}
 		bossesUnlockedSize--;
 	}
 
@@ -11340,11 +11909,24 @@ void ProtocolGame::parseSendBosstiarySlots() {
 	msg.addByte(isTodaySlotUnlocked ? 1 : 0);
 	msg.add<uint32_t>(boostedBossId);
 	if (isTodaySlotUnlocked && boostedBossId != 0) {
-		auto boostedBossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(boostedBossId));
-		auto boostedLootBonus = static_cast<uint16_t>(g_configManager().getNumber(BOOSTED_BOSS_LOOT_BONUS));
-		auto bosstiaryMultiplier = static_cast<uint8_t>(g_configManager().getNumber(BOSSTIARY_KILL_MULTIPLIER));
-		auto boostedKillBonus = static_cast<uint8_t>(g_configManager().getNumber(BOOSTED_BOSS_KILL_BONUS));
-		sendBosstiarySlotsBytes(msg, static_cast<uint8_t>(boostedBossRace), boostedBossKillCount, boostedLootBonus, bosstiaryMultiplier + boostedKillBonus, 0, 0);
+		const auto boostedBossKillCount = player->getBestiaryKillCount(static_cast<uint16_t>(boostedBossId));
+		const auto boostedBossLevel = g_ioBosstiary().getBossCurrentLevel(player, static_cast<uint16_t>(boostedBossId));
+		const auto boostedLootBonus = static_cast<uint16_t>(g_configManager().getNumber(BOOSTED_BOSS_LOOT_BONUS));
+		const auto bosstiaryMultiplier = static_cast<uint8_t>(g_configManager().getNumber(BOSSTIARY_KILL_MULTIPLIER));
+		const auto boostedKillBonus = static_cast<uint8_t>(g_configManager().getNumber(BOOSTED_BOSS_KILL_BONUS));
+		const BestiaryProtocol::BosstiarySlotData slotData {
+			.rarity = static_cast<uint8_t>(boostedBossRace),
+			.killCount = boostedBossKillCount,
+			.lootBonus = boostedLootBonus,
+			.killBonus = static_cast<uint8_t>(bosstiaryMultiplier + boostedKillBonus),
+			.unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(boostedBossLevel),
+			.removePrice = 0,
+			.inactive = false,
+		};
+		if (!BestiaryProtocol::writeBosstiarySlotData(msg, slotData)) {
+			g_logger().error("[{}] Failed to serialize the boosted Bosstiary slot", __FUNCTION__);
+			return;
+		}
 	}
 
 	msg.addByte(bossesUnlockedSize != 0 ? 1 : 0);
@@ -11378,7 +11960,7 @@ void ProtocolGame::parseSendBosstiarySlots() {
 	}
 
 	writeToOutputBuffer(msg);
-	parseSendResourceBalance();
+	sendAllResourceBalances();
 }
 
 void ProtocolGame::parseBosstiarySlot(NetworkMessage &msg) {
@@ -11393,13 +11975,17 @@ void ProtocolGame::parseBosstiarySlot(NetworkMessage &msg) {
 }
 
 void ProtocolGame::sendPodiumDetails(NetworkMessage &msg, const std::vector<uint16_t> &toSendMonsters, bool isBoss) const {
-	auto toSendMonstersSize = static_cast<uint16_t>(toSendMonsters.size());
-	msg.add<uint16_t>(toSendMonstersSize);
+	std::vector<uint16_t> validMonsters;
+	validMonsters.reserve(toSendMonsters.size());
 	for (const auto &raceId : toSendMonsters) {
-		const auto mType = g_monsters().getMonsterTypeByRaceId(raceId, isBoss);
-		if (!mType) {
-			continue;
+		if (g_monsters().getMonsterTypeByRaceId(raceId, isBoss)) {
+			validMonsters.emplace_back(raceId);
 		}
+	}
+
+	msg.add<uint16_t>(static_cast<uint16_t>(validMonsters.size()));
+	for (const auto &raceId : validMonsters) {
+		const auto mType = g_monsters().getMonsterTypeByRaceId(raceId, isBoss);
 
 		// Podium of tenacity only need raceId
 		if (!isBoss) {
@@ -11441,17 +12027,18 @@ void ProtocolGame::sendMonsterPodiumWindow(const std::shared_ptr<Item> &podium, 
 
 	auto podiumVisible = podium->getCustomAttribute("PodiumVisible");
 	auto lookType = podium->getCustomAttribute("LookType");
+	auto lookTypeEx = podium->getCustomAttribute("LookTypeEx");
 	auto lookDirection = podium->getCustomAttribute("LookDirection");
+	auto monsterVisible = podium->getCustomAttribute("MonsterVisible");
+	auto podiumMonsterRaceId = podium->getCustomAttribute("PodiumMonsterRaceId");
+	const uint16_t selectedRaceId = podiumMonsterRaceId ? static_cast<uint16_t>(podiumMonsterRaceId->getInteger()) : 0;
 
-	bool isBossSelected = false;
-	uint16_t lookValue = 0;
-	if (lookType) {
-		lookValue = static_cast<uint16_t>(lookType->getInteger());
-		isBossSelected = lookValue > 0;
-	}
+	const uint16_t lookValue = lookType ? static_cast<uint16_t>(lookType->getInteger()) : 0;
+	const uint16_t lookExValue = lookTypeEx ? static_cast<uint16_t>(lookTypeEx->getInteger()) : 0;
+	const bool isMonsterVisible = monsterVisible ? static_cast<bool>(monsterVisible->getInteger()) : (lookValue != 0 || lookExValue != 0);
 
-	msg.add<uint16_t>(isBossSelected ? lookValue : 0); // Boss LookType
-	if (isBossSelected) {
+	msg.add<uint16_t>(isMonsterVisible ? lookValue : 0); // Boss LookType
+	if (isMonsterVisible && lookValue != 0) {
 		auto lookHead = podium->getCustomAttribute("LookHead");
 		auto lookBody = podium->getCustomAttribute("LookBody");
 		auto lookLegs = podium->getCustomAttribute("LookLegs");
@@ -11465,9 +12052,9 @@ void ProtocolGame::sendMonsterPodiumWindow(const std::shared_ptr<Item> &podium, 
 		auto lookAddons = podium->getCustomAttribute("LookAddons");
 		msg.addByte(lookAddons ? static_cast<uint8_t>(lookAddons->getInteger()) : 0);
 	} else {
-		msg.add<uint16_t>(0); // Boss LookType
+		msg.add<uint16_t>(isMonsterVisible ? lookExValue : 0); // Boss LookTypeEx
 	}
-	msg.add<uint16_t>(0); // Size of an unknown list. (No ingame visual effect)
+	msg.add<uint16_t>(selectedRaceId);
 
 	bool isBossPodium = podium->getID() == ITEM_PODIUM_OF_VIGOUR;
 	msg.addByte(isBossPodium ? 0x01 : 0x00); // Bosstiary or bestiary
@@ -11484,7 +12071,7 @@ void ProtocolGame::sendMonsterPodiumWindow(const std::shared_ptr<Item> &podium, 
 	msg.addByte(stackPos); // StackPos of the podium on the map
 
 	msg.addByte(podiumVisible ? static_cast<uint8_t>(podiumVisible->getInteger()) : 0x01); // A boolean saying if it's visible or not
-	msg.addByte(lookType ? 0x01 : 0x00); // A boolean saying if there's a boss selected
+	msg.addByte(isMonsterVisible ? 0x01 : 0x00); // A boolean saying if the monster is visible or not
 	msg.addByte(lookDirection ? static_cast<uint8_t>(lookDirection->getInteger()) : 2); // Direction where the boss is looking
 	writeToOutputBuffer(msg);
 }
@@ -11494,14 +12081,17 @@ void ProtocolGame::parseSetMonsterPodium(NetworkMessage &msg) const {
 		return;
 	}
 
-	// For some reason the cip sends uint32_t, but we use uint16_t, so let's just ignore that
-	auto monsterRaceId = static_cast<uint16_t>(msg.get<uint32_t>());
+	const uint32_t monsterRaceId = msg.get<uint32_t>();
 	Position pos = msg.getPosition();
 	auto itemId = msg.get<uint16_t>();
 	uint8_t stackpos = msg.getByte();
 	uint8_t direction = msg.getByte();
 	uint8_t podiumVisible = msg.getByte();
 	uint8_t monsterVisible = msg.getByte();
+	if (monsterRaceId > std::numeric_limits<uint16_t>::max()) {
+		player->sendCancelMessage(RETURNVALUE_NOTPOSSIBLE);
+		return;
+	}
 
 	g_game().playerSetMonsterPodium(player->getID(), monsterRaceId, pos, stackpos, itemId, direction, std::make_pair(podiumVisible, monsterVisible));
 }
@@ -11529,18 +12119,11 @@ void ProtocolGame::sendBosstiaryCooldownTimer() {
 			continue;
 		}
 
-		auto scheduleTimerOpt = g_kv().scoped("eventscheduler")->get("boss-cooldown");
-		uint8_t schedulePercentage = 0;
-		if (scheduleTimerOpt) {
-			schedulePercentage = static_cast<uint8_t>(scheduleTimerOpt->getNumber());
-		}
-		if (schedulePercentage == 0) {
-			schedulePercentage = 100;
-		}
-
-		auto timer = timerValue->getNumber();
-		timer = static_cast<uint32_t>(timer * schedulePercentage / 100);
-		uint64_t sendTimer = timer > 0 ? static_cast<uint64_t>(timer) : 0;
+		// The KV value is an absolute expiry, also used to admit the player
+		// to the boss room. Scaling a Unix timestamp corrupts the displayed
+		// cooldown instead of reducing its duration.
+		const auto timer = timerValue->getNumber();
+		const uint64_t sendTimer = timer > 0 ? static_cast<uint64_t>(timer) : 0;
 		msg.add<uint32_t>(bossRaceId); // bossRaceId
 		msg.add<uint64_t>(sendTimer); // Boss cooldown in seconds
 		bossesCount++;
@@ -11570,12 +12153,9 @@ void ProtocolGame::sendSingleSoundEffect(const Position &pos, SoundEffect_t id, 
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0x83);
-	msg.addPosition(pos);
-	msg.addByte(0x06); // Sound effect type
-	msg.addByte(static_cast<uint8_t>(source)); // Sound source type
-	msg.add<uint16_t>(static_cast<uint16_t>(id)); // Sound id
-	msg.addByte(0x00); // Breaking the effects loop
+	GraphicalEffectsProtocol::writeHeader(msg, pos);
+	GraphicalEffectsProtocol::writeSound(msg, static_cast<uint8_t>(source), static_cast<uint16_t>(id));
+	GraphicalEffectsProtocol::writeEnd(msg);
 	writeToOutputBuffer(msg);
 }
 
@@ -11591,21 +12171,15 @@ void ProtocolGame::sendDoubleSoundEffect(
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0x83);
-	msg.addPosition(pos);
-
-	// Primary sound
-	msg.addByte(0x06); // Sound effect type
-	msg.addByte(static_cast<uint8_t>(mainSource)); // Sound source type
-	msg.add<uint16_t>(static_cast<uint16_t>(mainSoundId)); // Sound id
-
-	// Secondary sound (Can be an array too, but not necessary here)
-	msg.addByte(0x07); // Multiple effect type
-	msg.addByte(0x01); // Useless ENUM (So far)
-	msg.addByte(static_cast<uint8_t>(secondarySource)); // Sound source type
-	msg.add<uint16_t>(static_cast<uint16_t>(secondarySoundId)); // Sound id
-
-	msg.addByte(0x00); // Breaking the effects loop
+	GraphicalEffectsProtocol::writeHeader(msg, pos);
+	GraphicalEffectsProtocol::writeSound(msg, static_cast<uint8_t>(mainSource), static_cast<uint16_t>(mainSoundId));
+	GraphicalEffectsProtocol::writeTimedSound(
+		msg,
+		GraphicalEffectsProtocol::SoundTiming::DELAYED,
+		static_cast<uint8_t>(secondarySource),
+		static_cast<uint16_t>(secondarySoundId)
+	);
+	GraphicalEffectsProtocol::writeEnd(msg);
 	writeToOutputBuffer(msg);
 }
 
@@ -11720,9 +12294,11 @@ void ProtocolGame::sendDisableLoginMusic() {
 	}
 
 	NetworkMessage msg;
-	msg.addByte(0x85);
-	msg.addByte(0x01);
-	msg.add<uint16_t>(0x00);
+	SoundTriggerProtocol::write(
+		msg,
+		SoundTriggerProtocol::Type::MUSIC_TEMPLATE,
+		SoundTriggerProtocol::STOP_MUSIC_TEMPLATE_ID
+	);
 	writeToOutputBuffer(msg);
 }
 
@@ -11837,6 +12413,20 @@ void ProtocolGame::sendTakeScreenshot(Screenshot_t screenshotType, uint8_t skill
 		msg.addByte(screenshotType);
 	}
 
+	writeToOutputBuffer(msg);
+}
+
+void ProtocolGame::sendClientEventSpellUnlocked(uint32_t spellId) {
+	if (oldProtocol || clientVersion < 1520) {
+		return;
+	}
+
+	constexpr uint8_t clientEventTypeSpellUnlocked = 13;
+
+	NetworkMessage msg;
+	msg.addByte(0x75);
+	msg.addByte(clientEventTypeSpellUnlocked);
+	msg.add<uint32_t>(spellId);
 	writeToOutputBuffer(msg);
 }
 
@@ -12182,6 +12772,25 @@ void ProtocolGame::sendMonkData(MonkData_t type, uint8_t value) {
 	if (!hasProtocolFeature(protocolProfile, ProtocolFeature::CustomMonkPackets) && !hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialVocationSpecificPlayerData)) {
 		return;
 	}
+	if (hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialVocationSpecificPlayerData) && type == MonkData_t::Virtue) {
+		uint16_t spellId = 0;
+		switch (static_cast<Virtue_t>(value)) {
+			case Virtue_t::Harmony:
+				spellId = 274;
+				break;
+			case Virtue_t::Justice:
+				spellId = 275;
+				break;
+			case Virtue_t::Sustain:
+				spellId = 276;
+				break;
+			case Virtue_t::None:
+				break;
+		}
+
+		sendVocationSpecificActiveSpells(spellId != 0 ? std::vector<uint16_t> { spellId } : std::vector<uint16_t> {});
+		return;
+	}
 
 	NetworkMessage msg;
 
@@ -12196,29 +12805,8 @@ void ProtocolGame::sendMonkData(MonkData_t type, uint8_t value) {
 			case MonkData_t::Serenity:
 				msg.addByte(value != 0 ? 0x01 : 0x00);
 				break;
-			case MonkData_t::Virtue: {
-				uint16_t spellId = 0;
-				switch (static_cast<Virtue_t>(value)) {
-					case Virtue_t::Harmony:
-						spellId = 274;
-						break;
-					case Virtue_t::Justice:
-						spellId = 275;
-						break;
-					case Virtue_t::Sustain:
-						spellId = 276;
-						break;
-					case Virtue_t::None:
-						break;
-				}
-
-				const uint8_t virtueCount = spellId != 0 ? 1 : 0;
-				msg.addByte(virtueCount);
-				if (virtueCount != 0) {
-					msg.add<uint16_t>(spellId);
-				}
+			case MonkData_t::Virtue:
 				break;
-			}
 		}
 	} else {
 		msg.addByte(value);
@@ -12227,17 +12815,65 @@ void ProtocolGame::sendMonkData(MonkData_t type, uint8_t value) {
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::parseAimAtTarget(NetworkMessage &msg) {
-	if (!player) {
-		return; // Safety check: ensure player exists
+void ProtocolGame::sendVocationSpecificActiveSpells(const std::vector<uint16_t> &spellIds) {
+	if (!hasProtocolFeature(protocolProfile, ProtocolFeature::OfficialVocationSpecificPlayerData)) {
+		if (hasProtocolFeature(protocolProfile, ProtocolFeature::CustomMonkPackets) && player->getPlayerVocationEnum() == Vocation_t::VOCATION_MONK_CIP) {
+			Virtue_t virtue = Virtue_t::None;
+			for (const uint16_t spellId : spellIds) {
+				switch (spellId) {
+					case 274:
+						virtue = Virtue_t::Harmony;
+						break;
+					case 275:
+						virtue = Virtue_t::Justice;
+						break;
+					case 276:
+						virtue = Virtue_t::Sustain;
+						break;
+					default:
+						break;
+				}
+			}
+			sendMonkData(MonkData_t::Virtue, enumToValue(virtue));
+		}
+		return;
 	}
 
-	uint8_t amount = msg.getByte(); // Number of spells being updated
-	for (uint8_t i = 0; i < amount; ++i) {
-		uint16_t spellId = msg.get<uint16_t>(); // ID of the spell
-		uint8_t state = msg.getByte(); // State: 1 = enabled, 0 = disabled
-		player->updateAimAtTargetSpells(spellId, state); // Update player's config
+	if (spellIds.size() > std::numeric_limits<uint8_t>::max()) {
+		g_logger().warn("[ProtocolGame::sendVocationSpecificActiveSpells] - Too many active spells: {}", spellIds.size());
+		return;
 	}
+
+	NetworkMessage msg;
+	msg.addByte(0xC1); // VocationSpecificPlayerData
+	msg.addByte(enumToValue(MonkData_t::Virtue));
+	msg.addByte(static_cast<uint8_t>(spellIds.size()));
+	for (const uint16_t spellId : spellIds) {
+		msg.add<uint16_t>(spellId);
+	}
+	writeToOutputBuffer(msg);
+}
+
+void ProtocolGame::parseAimAtTarget(NetworkMessage &msg) {
+	if (!player) {
+		return;
+	}
+
+	if (player->isUIExhausted(200)) {
+		player->sendCancelMessage("You need to wait to do this again.");
+		return;
+	}
+
+	const auto entries = SpellTargetConfigPayload::read(msg);
+	if (!entries) {
+		return;
+	}
+
+	for (const auto &[spellId, enabled] : *entries) {
+		player->updateAimAtTargetSpells(spellId, enabled);
+	}
+
+	player->updateUIExhausted();
 }
 
 void ProtocolGame::parseExivaRestrictions(NetworkMessage &msg) {
@@ -12345,10 +12981,6 @@ void ProtocolGame::sendWeaponProficiency(uint16_t weaponId) {
 		return;
 	}
 
-	if (weaponId == 0) {
-		weaponId = player->getWeaponId(true);
-	}
-
 	NetworkMessage msg;
 
 	msg.addByte(0x5C);
@@ -12386,9 +13018,39 @@ void ProtocolGame::sendWeaponProficiencyWindow(uint16_t weaponId) {
 	}
 
 	if (shouldSendWeaponProficiencyDetailList(protocolProfile, clientVersionString)) {
-		msg.addByte(0x00);
+		const auto shapedPerks = hasProtocolFeature(protocolProfile, ProtocolFeature::WeaponProficiencyShapingPayload)
+			? player->weaponProficiency().getShapedPerks(weaponId)
+			: std::vector<ShapedProficiencyPerk> {};
+		const auto shapedPerkCount = static_cast<uint8_t>(std::min<size_t>(shapedPerks.size(), std::numeric_limits<uint8_t>::max()));
+		msg.addByte(shapedPerkCount);
+		for (size_t i = 0; i < shapedPerkCount; ++i) {
+			const auto &perk = shapedPerks[i];
+			msg.addByte(perk.level);
+			msg.addByte(perk.index);
+			msg.add<uint16_t>(perk.perkId);
+			msg.addByte(perk.rank);
+		}
 	}
 
+	writeToOutputBuffer(msg);
+}
+
+void ProtocolGame::sendWeaponProficiencyReshapeOffers(uint16_t weaponId, uint8_t proficiencyLevel, uint8_t perkIndex, const std::vector<ShapedProficiencyPerk> &offers) {
+	if (!player || oldProtocol || !hasProtocolFeature(protocolProfile, ProtocolFeature::WeaponProficiencyShapingPayload)) {
+		return;
+	}
+
+	NetworkMessage msg;
+	msg.addByte(0xBB);
+	msg.add<uint16_t>(weaponId);
+	msg.addByte(proficiencyLevel);
+	msg.addByte(perkIndex);
+	const auto offerCount = static_cast<uint8_t>(std::min<size_t>(offers.size(), std::numeric_limits<uint8_t>::max()));
+	msg.addByte(offerCount);
+	for (size_t i = 0; i < offerCount; ++i) {
+		msg.add<uint16_t>(offers[i].perkId);
+		msg.addByte(offers[i].rank);
+	}
 	writeToOutputBuffer(msg);
 }
 

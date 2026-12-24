@@ -64,7 +64,8 @@ enum LightState_t : uint8_t {
 enum CyclopediaCharacterInfoType_t : uint8_t {
 	CYCLOPEDIA_CHARACTERINFO_BASEINFORMATION = 0,
 	CYCLOPEDIA_CHARACTERINFO_GENERALSTATS = 1,
-	CYCLOPEDIA_CHARACTERINFO_COMBATSTATS = 2, // unused
+	// Historical combined combat-stats page used before 14.10; no registered profile serializes it.
+	CYCLOPEDIA_CHARACTERINFO_COMBATSTATS = 2,
 	CYCLOPEDIA_CHARACTERINFO_RECENTDEATHS = 3,
 	CYCLOPEDIA_CHARACTERINFO_RECENTPVPKILLS = 4,
 	CYCLOPEDIA_CHARACTERINFO_ACHIEVEMENTS = 5,
@@ -109,6 +110,27 @@ enum class HighscoreCategories_t : uint8_t {
 enum HighscoreType_t : uint8_t {
 	HIGHSCORE_GETENTRIES = 0,
 	HIGHSCORE_OURRANK = 1
+};
+
+enum class HighscoreWorldType_t : uint8_t {
+	OpenPvp = 0,
+	OptionalPvp = 1,
+	HardcorePvp = 2,
+	RetroOpenPvp = 3,
+	RetroHardcorePvp = 4,
+};
+
+enum class HighscoreBattlEyeType_t : uint8_t {
+	InitiallyProtected = 0,
+	Protected = 1,
+	Unprotected = 2,
+	Unspecified = 3,
+};
+
+enum class HighscoreValueType_t : uint8_t {
+	Points = 0,
+	Score = 1,
+	SkillLevel = 2,
 };
 
 enum Webhook_Colors_t : uint32_t {

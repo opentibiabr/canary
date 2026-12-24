@@ -58,6 +58,8 @@ struct TextMessage;
 
 enum ObjectCategory_t : uint8_t;
 enum class ForgeAction_t : uint8_t;
+enum class HighscoreWorldType_t : uint8_t;
+enum class HighscoreBattlEyeType_t : uint8_t;
 
 using CreatureVector = std::vector<std::shared_ptr<Creature>>;
 
@@ -288,7 +290,7 @@ public:
 		bool convergence
 	);
 	void playerForgeResourceConversion(uint32_t playerId, ForgeAction_t actionType);
-	void playerBrowseForgeHistory(uint32_t playerId, uint8_t page);
+	void playerBrowseForgeHistory(uint32_t playerId, uint16_t page, uint8_t entriesPerPage);
 
 	void playerBosstiarySlot(uint32_t playerId, uint8_t slotId, uint32_t selectedBossId);
 	void playerSetMonsterPodium(uint32_t playerId, uint32_t monsterRaceId, const Position &pos, uint8_t stackPos, uint16_t itemId, uint8_t direction, const std::pair<uint8_t, uint8_t> &podiumAndMonsterVisible);
@@ -306,7 +308,7 @@ public:
 
 	void playerCyclopediaCharacterInfo(const std::shared_ptr<Player> &player, uint32_t characterID, CyclopediaCharacterInfoType_t characterInfoType, uint16_t entriesPerPage, uint16_t page);
 
-	void playerHighscores(const std::shared_ptr<Player> &player, HighscoreType_t type, uint8_t category, uint32_t vocation, const std::string &worldName, uint16_t page, uint8_t entriesPerPage);
+	void playerHighscores(const std::shared_ptr<Player> &player, HighscoreType_t type, uint8_t category, uint32_t vocation, const std::string &worldName, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint16_t page, uint8_t entriesPerPage);
 	[[nodiscard]] static uint16_t calculateHighscorePages(uint32_t totalEntries, uint8_t entriesPerPage);
 	[[nodiscard]] static uint16_t resolveRandomMountClientId(const Mounts &mounts, uint8_t randomMountId);
 	[[nodiscard]] static bool outfitAppearanceSupportsMount(const Canary::protobuf::appearances::Appearance &appearance);
@@ -431,7 +433,7 @@ public:
 	void playerRequestOutfit(uint32_t playerId);
 	void playerShowQuestLog(uint32_t playerId);
 	void playerShowQuestLine(uint32_t playerId, uint16_t questId);
-	void playerSay(uint32_t playerId, uint16_t channelId, SpeakClasses type, const std::string &receiver, const std::string &text);
+	void playerSay(uint32_t playerId, uint16_t channelId, SpeakClasses type, const std::string &receiver, const std::string &text, const Position* optionalTarget);
 	void playerChangeOutfit(const std::shared_ptr<Player> &player, Outfit_t outfit, bool setMount, uint8_t isMountRandomized = 0);
 	void playerChangeOutfit(uint32_t playerId, Outfit_t outfit, bool setMount, uint8_t isMountRandomized = 0);
 	void playerInviteToParty(uint32_t playerId, uint32_t invitedId);
@@ -521,7 +523,10 @@ public:
 	void applyWheelOfDestinyEffectsToDamage(CombatDamage &damage, const std::shared_ptr<Player> &attackerPlayer, const std::shared_ptr<Creature> &target) const;
 	int32_t applyHealthChange(const CombatDamage &damage, const std::shared_ptr<Creature> &target) const;
 
-	bool combatChangeHealth(const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target, CombatDamage &damage, bool isEvent = false);
+	bool combatChangeHealth(
+		const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target,
+		CombatDamage &damage, bool isEvent = false, CombatOrigin sourceOrigin = ORIGIN_NONE
+	);
 	void applyCharmRune(
 		const std::shared_ptr<Monster> &targetMonster, const std::shared_ptr<Player> &attackerPlayer,
 		const std::shared_ptr<Creature> &target, const CombatDamage &damage, const int32_t &realDamage
@@ -797,7 +802,7 @@ private:
 	std::map<uint32_t, int32_t> forgeMonsterEventIds;
 	std::unordered_set<uint32_t> fiendishMonsters;
 	std::unordered_set<uint32_t> influencedMonsters;
-	bool playerSaySpell(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &text);
+	bool playerSaySpell(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &text, const Position* optionalTarget);
 	void playerWhisper(const std::shared_ptr<Player> &player, const std::string &text);
 	bool playerYell(const std::shared_ptr<Player> &player, const std::string &text);
 	bool playerSpeakTo(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &receiver, const std::string &text);
@@ -1002,7 +1007,7 @@ private:
 	std::unique_ptr<AttachedEffects> m_attachedEffects;
 
 	void cacheQueryHighscore(const std::string &key, const std::string &query, uint32_t page, uint8_t entriesPerPage);
-	void processHighscoreResults(const DBResult_ptr &result, uint32_t playerID, uint8_t category, uint32_t vocation, uint8_t entriesPerPage);
+	void processHighscoreResults(const DBResult_ptr &result, uint32_t playerID, uint8_t category, uint32_t vocation, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint8_t entriesPerPage);
 
 	std::string generateVocationConditionHighscore(uint32_t vocation, const std::string &conditionPrefix = " WHERE ");
 	std::string generateHighscoreQuery(

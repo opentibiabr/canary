@@ -4,8 +4,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_CARNIPHILA)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_SMALLEARTH)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 1.403) + 8
-	local max = (level / 5) + (maglevel * 2.203) + 13
+	local min = player:calculateFlatDamageHealing() + (maglevel * 1.403) + 8
+	local max = player:calculateFlatDamageHealing() + (maglevel * 2.203) + 13
 	return -min, -max
 end
 
@@ -20,6 +20,7 @@ end
 spell:group("attack")
 spell:id(113)
 spell:name("Terra Strike")
+spell:element(COMBAT_EARTHDAMAGE)
 spell:words("exori tera")
 spell:castSound(SOUND_EFFECT_TYPE_SPELL_OR_RUNE)
 spell:impactSound(SOUND_EFFECT_TYPE_SPELL_TERRA_STRIKE)

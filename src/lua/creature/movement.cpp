@@ -664,11 +664,10 @@ uint32_t MoveEvent::EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const
 		player->setMainBackpackUnassigned(item->getContainer());
 	}
 
-	if (slot == CONST_SLOT_LEFT) {
-		player->weaponProficiency().clearAllStats();
-		player->weaponProficiency().applyPerks(item->getID(), false);
-		player->sendWeaponProficiency(item->getID());
+	if (slot == CONST_SLOT_LEFT || slot == CONST_SLOT_RIGHT) {
+		player->refreshEquippedWeaponProficiency();
 	}
+	player->sendSpellDataModifications();
 
 	player->sendStats();
 	player->sendSkills();
@@ -761,10 +760,10 @@ uint32_t MoveEvent::DeEquipItem(const std::shared_ptr<MoveEvent> &, const std::s
 		g_game().transformItem(item, it.transformDeEquipTo);
 	}
 
-	if (slot == CONST_SLOT_LEFT) {
-		player->weaponProficiency().clearAllStats();
-		player->sendWeaponProficiency(item->getID());
+	if (slot == CONST_SLOT_LEFT || slot == CONST_SLOT_RIGHT) {
+		player->refreshEquippedWeaponProficiency(slot);
 	}
+	player->sendSpellDataModifications();
 
 	player->sendStats();
 	player->sendSkills();

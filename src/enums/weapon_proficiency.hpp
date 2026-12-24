@@ -48,6 +48,7 @@ enum class WeaponProficiencyBonus_t : uint8_t {
 	OMEGA_STRIKE_EXTRA_DAMAGE = 29, // extra damage against creatures below the low-health threshold
 	ARMOR_PENETRATION = 30, // physical armor penetration percentage
 	ELEMENTAL_PIERCE = 31, // elemental resistance penetration percentage
+	HOMING_MISSILE = 32, // chance for offensive spells to fire a level-scaled elemental missile
 };
 
 enum class SkillPercentage_t : uint8_t {
@@ -90,6 +91,20 @@ enum class WeaponProficiencyExperience_t : uint8_t {
 	Hard = 3,
 };
 
+enum class WeaponProficiencyShapingResult : uint8_t {
+	Success,
+	NotInProtectionZone,
+	InvalidTarget,
+	RequirementNotMet,
+	AlreadyShaped,
+	NotShaped,
+	MaximumSlotsReached,
+	MaximumRankReached,
+	NotEnoughDust,
+	MissingLunarAscensionOrb,
+	InvalidReshapeOption,
+};
+
 struct ProficiencyPerk {
 	ProficiencyPerk() = default;
 
@@ -99,10 +114,13 @@ struct ProficiencyPerk {
 	double_t value = 0.0;
 
 	uint16_t spellId = 0;
+	uint16_t missileId = 0;
 	uint8_t range = 0;
 	uint16_t bestiaryId = 0;
 	std::string bestiaryName = "";
 	uint8_t augmentType = 0;
+	double_t multiplier = 0.0;
+	double_t probability = 0.0;
 	skills_t skillId = SKILL_NONE;
 	CombatType_t element = COMBAT_NONE;
 	WeaponProficiencyBonus_t type = WeaponProficiencyBonus_t::ATTACK_DAMAGE;
@@ -122,20 +140,23 @@ struct Proficiency {
 	uint8_t maxLevel = 0;
 };
 
+struct ShapedProficiencyPerk {
+	uint8_t level = 0;
+	uint8_t index = 0;
+	uint16_t perkId = 0;
+	uint8_t rank = 0;
+};
+
 struct WeaponProficiencyData {
 	uint32_t experience = 0;
 	std::vector<ProficiencyPerk> perks = {};
+	std::vector<ShapedProficiencyPerk> shapedPerks = {};
 	bool mastered = false;
 };
 
 struct WeaponProficiencyBonusStat {
 	CombatType_t element = COMBAT_NONE;
 	uint32_t value = 0;
-};
-
-struct WeaponProficiencyPerfectShotBonus {
-	uint8_t range = 0;
-	double_t damage = 0;
 };
 
 struct SkillPercentage {

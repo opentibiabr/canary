@@ -1,8 +1,13 @@
 target_sources(
     canary_ut
-    PRIVATE player_depot_test.cpp
+    PRIVATE aim_at_target_test.cpp
+            concoction_state_test.cpp
+            flat_damage_healing_test.cpp
+            mantra_test.cpp
+            player_depot_test.cpp
             player_item_batch_test.cpp
             reward_iteration_test.cpp
+            spell_cost_test.cpp
 )
 
 add_subdirectory(components)

@@ -16,6 +16,7 @@
 #include "server/network/protocol/protocolgame.hpp"
 #include "server/network/protocol/protocol_profile.hpp"
 #include "server/network/protocol/protocol_session_hint.hpp"
+#include "server/network/protocol/protocolgame.hpp"
 #include "server/network/protocol/transport_codec.hpp"
 #include "server/network/message/networkmessage.hpp"
 #include "server/network/message/outputmessage.hpp"
@@ -284,16 +285,139 @@ TEST(ProtocolProfileRegistryTest, Cipsoft860UsesClassicLoginLayouts) {
 TEST(ProtocolProfileRegistryTest, CurrentAnd1100UseDifferentInitialWireBehavior) {
 	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
 	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
 
 	ASSERT_NE(nullptr, tibia1100);
+	ASSERT_NE(nullptr, tibia860);
+	EXPECT_EQ(1532, current.clientVersion);
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::WeaponProficiencyShapingPayload));
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::CompactExaltationBaseData));
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExaltationDialogRefreshDustLimitUpgradeCount));
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExtendedCreatureIconPayload));
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExtendedUpdateTargetPayload));
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ReworkedMonsterCyclopediaPayload));
 	EXPECT_NE(current.id, tibia1100->id);
 	EXPECT_FALSE(current.initialBehavior.hasSameWireBehavior(tibia1100->initialBehavior));
 	EXPECT_FALSE(current.hasFeature(ProtocolFeature::ExpertPvpModeByte));
 	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ExpertPvpModeByte));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::TacticsWithoutFightMode));
 	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::OldProtocolCompat));
+	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::ExtendedCreatureIconPayload));
 	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::TacticsWithoutFightMode));
 	EXPECT_TRUE(ProtocolProfileRegistry::isProfileAllowed(tibia1100->id));
+}
+
+TEST(ProtocolProfileRegistryTest, SpellDataModificationPayloadIsCurrentProfileOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::SpellDataModificationPayload));
+
+	for (const auto profileId : {
+			 ProtocolProfileId::Tibia1100,
+			 ProtocolProfileId::Cipsoft860Vanilla,
+			 ProtocolProfileId::Cipsoft860ExtendedAssets,
+			 ProtocolProfileId::Cipsoft860CanaryExtended,
+			 ProtocolProfileId::OTCv8Extended860,
+		 }) {
+		const auto* profile = ProtocolProfileRegistry::getProfile(profileId);
+		ASSERT_NE(nullptr, profile);
+		EXPECT_FALSE(profile->hasFeature(ProtocolFeature::SpellDataModificationPayload));
+	}
+}
+
+TEST(ProtocolProfileRegistryTest, CurrentCyclopediaPayloadIsCurrentProfileOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::CurrentPayload));
+
+	for (const auto profileId : {
+			 ProtocolProfileId::Tibia1100,
+			 ProtocolProfileId::Cipsoft860Vanilla,
+			 ProtocolProfileId::Cipsoft860ExtendedAssets,
+			 ProtocolProfileId::Cipsoft860CanaryExtended,
+			 ProtocolProfileId::OTCv8Extended860,
+		 }) {
+		const auto* profile = ProtocolProfileRegistry::getProfile(profileId);
+		ASSERT_NE(nullptr, profile);
+		EXPECT_FALSE(profile->hasFeature(ProtocolFeature::CurrentPayload));
+	}
+}
+
+TEST(ProtocolProfileRegistryTest, ChannelPlayerListsAreProfileScoped) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
+
+	ASSERT_NE(nullptr, tibia1100);
+	ASSERT_NE(nullptr, tibia860);
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ChannelPlayerLists));
+	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ChannelPlayerLists));
+	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ChannelPlayerLists));
+}
+
+TEST(ProtocolProfileRegistryTest, ModernForgeHistoryPaginationIsCurrentProfileOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
+
+	ASSERT_NE(nullptr, tibia1100);
+	ASSERT_NE(nullptr, tibia860);
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ModernForgeHistoryPagination));
+	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::ModernForgeHistoryPagination));
+	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ModernForgeHistoryPagination));
+}
+
+TEST(ProtocolProfileRegistryTest, TacticsLayoutsStayProfileSpecific) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	const auto* tibia1100 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Tibia1100);
+	const auto* tibia860 = ProtocolProfileRegistry::getProfile(ProtocolProfileId::Cipsoft860Vanilla);
+	ASSERT_NE(tibia1100, nullptr);
+	ASSERT_NE(tibia860, nullptr);
+
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::TacticsWithoutFightMode));
+	EXPECT_FALSE(current.hasFeature(ProtocolFeature::ExpertPvpModeByte));
+	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::TacticsWithoutFightMode));
+	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ExpertPvpModeByte));
+	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::TacticsWithoutFightMode));
+	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::ExpertPvpModeByte));
+}
+
+TEST(ProtocolProfileRegistryTest, ObjectInformationPayloadIsCurrentProfileOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	EXPECT_TRUE(protocol_game_detail::routesObjectInformation(&current));
+
+	for (const auto profileId : {
+			 ProtocolProfileId::Tibia1100,
+			 ProtocolProfileId::Cipsoft860Vanilla,
+			 ProtocolProfileId::Cipsoft860ExtendedAssets,
+			 ProtocolProfileId::Cipsoft860CanaryExtended,
+			 ProtocolProfileId::OTCv8Extended860,
+		 }) {
+		const auto* profile = ProtocolProfileRegistry::getProfile(profileId);
+		ASSERT_NE(nullptr, profile);
+		EXPECT_FALSE(protocol_game_detail::routesObjectInformation(profile));
+	}
+}
+
+TEST(ProtocolProfileRegistryTest, CriticalChanceEventBonusIsCurrentOfficialOnly) {
+	const auto &current = ProtocolProfileRegistry::getCurrentProfile();
+	EXPECT_TRUE(protocol_game_detail::usesCriticalChanceEventBonus(&current, false, 0));
+	EXPECT_FALSE(protocol_game_detail::usesCriticalChanceEventBonus(&current, true, 0));
+	EXPECT_FALSE(protocol_game_detail::usesCriticalChanceEventBonus(&current, false, 1));
+	EXPECT_FALSE(protocol_game_detail::usesCriticalChanceEventBonus(nullptr, false, 0));
+}
+
+TEST(ProtocolGameRecvbyteRoutingTest, KeepsLegacyContainerRefreshSeparateFromModernExiva) {
+	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(true, false, 0));
+	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(false, true, 0));
+	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(false, false, 1));
+	EXPECT_FALSE(protocol_game_detail::usesLegacyContainerRefresh(false, false, 0));
+}
+
+TEST(ProtocolGameRecvbyteRoutingTest, PreservesSharedHirelingOutfitRequestFlow) {
+	using enum protocol_game_detail::RecvbyteModuleRouting;
+
+	EXPECT_EQ(SharedWithDispatcher, protocol_game_detail::getRecvbyteModuleRouting(0xD2));
+	EXPECT_EQ(DispatcherManaged, protocol_game_detail::getRecvbyteModuleRouting(0xD3));
+	EXPECT_EQ(Exclusive, protocol_game_detail::getRecvbyteModuleRouting(0xE8));
 }
 
 TEST(ConnectionTransportTest, ProtocolGameNoLongerImpliesModernFraming) {

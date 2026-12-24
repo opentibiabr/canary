@@ -6989,7 +6989,7 @@
 		<attribute key="primarytype" value="spellbooks"/>
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="spellbook"/>
-		<attribute key="defense" value="14"/>
+		<attribute key="defense" value="23"/>
 		<attribute key="weight" value="1800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -7034,7 +7034,6 @@
 		<attribute key="weight" value="2500"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="26"/>
-			<attribute key="mana" value="8"/>
 			<attribute key="fromDamage" value="37"/>
 			<attribute key="toDamage" value="53"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7052,7 +7051,6 @@
 		<attribute key="weight" value="1900"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="6"/>
-			<attribute key="mana" value="2"/>
 			<attribute key="fromDamage" value="8"/>
 			<attribute key="toDamage" value="18"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7070,7 +7068,6 @@
 		<attribute key="weight" value="2700"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="33"/>
-			<attribute key="mana" value="13"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7092,7 +7089,6 @@
 		<attribute key="weight" value="2300"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="19"/>
-			<attribute key="mana" value="5"/>
 			<attribute key="fromDamage" value="23"/>
 			<attribute key="toDamage" value="37"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7110,7 +7106,6 @@
 		<attribute key="weight" value="2100"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="13"/>
-			<attribute key="mana" value="3"/>
 			<attribute key="fromDamage" value="13"/>
 			<attribute key="toDamage" value="25"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7127,7 +7122,6 @@
 		<attribute key="weight" value="2700"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="33"/>
-			<attribute key="mana" value="8"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7144,7 +7138,6 @@
 		<attribute key="weight" value="2300"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="19"/>
-			<attribute key="mana" value="5"/>
 			<attribute key="fromDamage" value="23"/>
 			<attribute key="toDamage" value="37"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7161,7 +7154,6 @@
 		<attribute key="weight" value="2500"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="26"/>
-			<attribute key="mana" value="8"/>
 			<attribute key="fromDamage" value="37"/>
 			<attribute key="toDamage" value="53"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7178,7 +7170,6 @@
 		<attribute key="weight" value="1900"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="6"/>
-			<attribute key="mana" value="1"/>
 			<attribute key="fromDamage" value="8"/>
 			<attribute key="toDamage" value="18"/>
 			<attribute key="weaponType" value="wand"/>
@@ -7200,7 +7191,6 @@
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="13"/>
-			<attribute key="mana" value="3"/>
 			<attribute key="fromDamage" value="13"/>
 			<attribute key="toDamage" value="25"/>
 			<attribute key="weaponType" value="wand"/>
@@ -10226,7 +10216,7 @@
 	<item id="3409" article="a" name="steel shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="21"/>
+		<attribute key="defense" value="28"/>
 		<attribute key="weight" value="6900"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10244,7 +10234,7 @@
 	<item id="3410" article="a" name="plate shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="17"/>
+		<attribute key="defense" value="23"/>
 		<attribute key="weight" value="6500"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10253,7 +10243,7 @@
 	<item id="3411" article="a" name="brass shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="16"/>
+		<attribute key="defense" value="21"/>
 		<attribute key="weight" value="6000"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10262,7 +10252,7 @@
 	<item id="3412" article="a" name="wooden shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="14"/>
+		<attribute key="defense" value="19"/>
 		<attribute key="weight" value="4000"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10271,7 +10261,7 @@
 	<item id="3413" article="a" name="battle shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="23"/>
+		<attribute key="defense" value="30"/>
 		<attribute key="weight" value="6200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10281,7 +10271,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="It's an enchanted shield"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="37"/>
+		<attribute key="defense" value="49"/>
 		<attribute key="weight" value="5700"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10299,7 +10289,7 @@
 	<item id="3415" article="a" name="guardian shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="30"/>
+		<attribute key="defense" value="39"/>
 		<attribute key="weight" value="5500"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10308,7 +10298,7 @@
 	<item id="3416" article="a" name="dragon shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="31"/>
+		<attribute key="defense" value="41"/>
 		<attribute key="weight" value="6000"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10326,7 +10316,7 @@
 	<item id="3417" article="a" name="shield of honour">
 		<attribute key="description" value="A mighty shield awarded by the gods of Tibia"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="33"/>
+		<attribute key="defense" value="43"/>
 		<attribute key="weight" value="5400"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10335,7 +10325,7 @@
 	<item id="3418" article="a" name="bonelord shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="28"/>
+		<attribute key="defense" value="37"/>
 		<attribute key="weight" value="4700"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10353,7 +10343,7 @@
 	<item id="3419" article="a" name="crown shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="32"/>
+		<attribute key="defense" value="42"/>
 		<attribute key="weight" value="6200"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10372,7 +10362,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="This powerful shield seems to be as light as air"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="35"/>
+		<attribute key="defense" value="46"/>
 		<attribute key="weight" value="2600"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10390,7 +10380,7 @@
 	<item id="3421" article="a" name="dark shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="25"/>
+		<attribute key="defense" value="33"/>
 		<attribute key="weight" value="5200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10400,7 +10390,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="The shield is made of dragon scales"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="38"/>
+		<attribute key="defense" value="50"/>
 		<attribute key="weight" value="8400"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10419,7 +10409,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="The shield grants divine protection"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="40"/>
+		<attribute key="defense" value="52"/>
 		<attribute key="weight" value="6800"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10429,7 +10419,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="Many gems sparkle on the shield"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="22"/>
+		<attribute key="defense" value="29"/>
 		<attribute key="weight" value="6700"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10447,7 +10437,7 @@
 	<item id="3425" article="a" name="dwarven shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="26"/>
+		<attribute key="defense" value="34"/>
 		<attribute key="weight" value="5500"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10456,7 +10446,7 @@
 	<item id="3426" article="a" name="studded shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="15"/>
+		<attribute key="defense" value="20"/>
 		<attribute key="weight" value="5800"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10465,7 +10455,7 @@
 	<item id="3427" article="a" name="rose shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="27"/>
+		<attribute key="defense" value="36"/>
 		<attribute key="weight" value="5200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10474,7 +10464,7 @@
 	<item id="3428" article="a" name="tower shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="32"/>
+		<attribute key="defense" value="42"/>
 		<attribute key="weight" value="8200"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10493,7 +10483,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="An unholy creature covers the shield"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="18"/>
+		<attribute key="defense" value="24"/>
 		<attribute key="weight" value="4200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10502,7 +10492,7 @@
 	<item id="3430" article="a" name="copper shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="19"/>
+		<attribute key="defense" value="25"/>
 		<attribute key="weight" value="6300"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10511,7 +10501,7 @@
 	<item id="3431" article="a" name="viking shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="22"/>
+		<attribute key="defense" value="29"/>
 		<attribute key="weight" value="6600"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10529,7 +10519,7 @@
 	<item id="3432" article="an" name="ancient shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="27"/>
+		<attribute key="defense" value="36"/>
 		<attribute key="weight" value="6100"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10538,7 +10528,7 @@
 	<item id="3433" article="a" name="griffin shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="29"/>
+		<attribute key="defense" value="38"/>
 		<attribute key="weight" value="5000"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10557,7 +10547,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="Dark powers enchant this shield"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="34"/>
+		<attribute key="defense" value="45"/>
 		<attribute key="weight" value="3800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10575,7 +10565,7 @@
 	<item id="3435" article="a" name="castle shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="28"/>
+		<attribute key="defense" value="37"/>
 		<attribute key="weight" value="4900"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10593,7 +10583,7 @@
 	<item id="3436" article="a" name="medusa shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="33"/>
+		<attribute key="defense" value="43"/>
 		<attribute key="weight" value="5800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10611,7 +10601,7 @@
 	<item id="3437" article="an" name="amazon shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="32"/>
+		<attribute key="defense" value="42"/>
 		<attribute key="weight" value="6200"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10629,7 +10619,7 @@
 	<item id="3438" article="an" name="eagle shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="32"/>
+		<attribute key="defense" value="42"/>
 		<attribute key="weight" value="6200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10639,7 +10629,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="This shield feels warm to the touch"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="34"/>
+		<attribute key="defense" value="45"/>
 		<attribute key="weight" value="3500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10657,7 +10647,7 @@
 	<item id="3440" article="a" name="scarab shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="25"/>
+		<attribute key="defense" value="33"/>
 		<attribute key="weight" value="4700"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10666,7 +10656,7 @@
 	<item id="3441" article="a" name="bone shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="20"/>
+		<attribute key="defense" value="26"/>
 		<attribute key="weight" value="5500"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10675,7 +10665,7 @@
 	<item id="3442" article="a" name="tempest shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="36"/>
+		<attribute key="defense" value="47"/>
 		<attribute key="weight" value="5100"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10693,7 +10683,7 @@
 	<item id="3443" article="a" name="tusk shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="27"/>
+		<attribute key="defense" value="36"/>
 		<attribute key="weight" value="6900"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -10702,7 +10692,7 @@
 	<item id="3444" article="a" name="sentinel shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="22"/>
+		<attribute key="defense" value="29"/>
 		<attribute key="weight" value="4900"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -10720,7 +10710,7 @@
 	<item id="3445" article="a" name="salamander shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="26"/>
+		<attribute key="defense" value="34"/>
 		<attribute key="weight" value="5900"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -17032,7 +17022,7 @@
 	<item id="6131" article="a" name="tortoise shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="26"/>
+		<attribute key="defense" value="34"/>
 		<attribute key="weight" value="5200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -17666,7 +17656,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="It was crafted by the ancient order of the nightmare knights"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="37"/>
+		<attribute key="defense" value="49"/>
 		<attribute key="weight" value="3200"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -17707,7 +17697,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="It is enchanted with unholy, necromantic powers"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="37"/>
+		<attribute key="defense" value="49"/>
 		<attribute key="weight" value="3200"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -20556,7 +20546,7 @@
 	<item id="7460" article="a" name="norse shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="28"/>
+		<attribute key="defense" value="37"/>
 		<attribute key="weight" value="4100"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -21959,7 +21949,7 @@
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="magiclevelpoints" value="1"/>
-		<attribute key="defense" value="18"/>
+		<attribute key="defense" value="29"/>
 		<attribute key="weight" value="1950"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -21980,7 +21970,7 @@
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="magiclevelpoints" value="1"/>
-		<attribute key="defense" value="22"/>
+		<attribute key="defense" value="36"/>
 		<attribute key="weight" value="2100"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -22001,7 +21991,7 @@
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="magiclevelpoints" value="2"/>
-		<attribute key="defense" value="16"/>
+		<attribute key="defense" value="26"/>
 		<attribute key="weight" value="2450"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="50"/>
@@ -22013,7 +22003,7 @@
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="magiclevelpoints" value="2"/>
-		<attribute key="defense" value="20"/>
+		<attribute key="defense" value="32"/>
 		<attribute key="weight" value="2560"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="60"/>
@@ -22025,7 +22015,7 @@
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="magiclevelpoints" value="3"/>
-		<attribute key="defense" value="12"/>
+		<attribute key="defense" value="20"/>
 		<attribute key="weight" value="2650"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="70"/>
@@ -22037,7 +22027,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="Strange elemental magic flows over this shield"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="30"/>
+		<attribute key="defense" value="39"/>
 		<attribute key="weight" value="6900"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
@@ -22052,7 +22042,7 @@
 		<attribute key="skillshield" value="3"/>
 		<attribute key="duration" value="1200"/>
 		<attribute key="decayTo" value="8077"/>
-		<attribute key="defense" value="36"/>
+		<attribute key="defense" value="47"/>
 		<attribute key="weight" value="6900"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
@@ -22066,7 +22056,7 @@
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="duration" value="1200"/>
 		<attribute key="decayTo" value="8077"/>
-		<attribute key="defense" value="39"/>
+		<attribute key="defense" value="51"/>
 		<attribute key="weight" value="6900"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
@@ -22081,7 +22071,7 @@
 		<attribute key="speed" value="10"/>
 		<attribute key="duration" value="1200"/>
 		<attribute key="decayTo" value="8077"/>
-		<attribute key="defense" value="36"/>
+		<attribute key="defense" value="47"/>
 		<attribute key="weight" value="6900"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
@@ -22099,7 +22089,7 @@
 		<attribute key="healthgain" value="1"/>
 		<attribute key="duration" value="1200"/>
 		<attribute key="decayTo" value="8077"/>
-		<attribute key="defense" value="37"/>
+		<attribute key="defense" value="49"/>
 		<attribute key="weight" value="6900"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
@@ -22121,7 +22111,6 @@
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="42"/>
-			<attribute key="mana" value="13"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -22144,7 +22133,6 @@
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="22"/>
-			<attribute key="mana" value="5"/>
 			<attribute key="fromDamage" value="23"/>
 			<attribute key="toDamage" value="37"/>
 			<attribute key="weaponType" value="wand"/>
@@ -22162,7 +22150,6 @@
 		<attribute key="weight" value="2700"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="37"/>
-			<attribute key="mana" value="13"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -22176,7 +22163,7 @@
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="magiclevelpoints" value="3"/>
-		<attribute key="defense" value="16"/>
+		<attribute key="defense" value="26"/>
 		<attribute key="weight" value="2850"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="80"/>
@@ -22201,7 +22188,6 @@
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="37"/>
-			<attribute key="mana" value="13"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -22223,7 +22209,6 @@
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="22"/>
-			<attribute key="mana" value="5"/>
 			<attribute key="fromDamage" value="23"/>
 			<attribute key="toDamage" value="37"/>
 			<attribute key="weaponType" value="wand"/>
@@ -22245,7 +22230,6 @@
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="42"/>
-			<attribute key="mana" value="13"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -23619,21 +23603,21 @@
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="description" value="If you can remove the rust layer and dirt from the shield you will be able to see what it is"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="1"/>
+		<attribute key="defense" value="2"/>
 		<attribute key="weight" value="6500"/>
 	</item>
 	<item id="8901" article="a" name="rusted shield">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="description" value="If you can remove the rust layer and dirt from the shield you will be able to see what it is"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="1"/>
+		<attribute key="defense" value="2"/>
 		<attribute key="weight" value="6500"/>
 	</item>
 	<item id="8902" article="a" name="slightly rusted shield">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="description" value="If you can remove the rust layer and dirt from the shield you will be able to see what it is"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="1"/>
+		<attribute key="defense" value="2"/>
 		<attribute key="weight" value="6500"/>
 	</item>
 	<item fromid="8903" toid="8905" article="a" name="rusty boots">
@@ -25135,7 +25119,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="description" value="A sturdy shield made of old meat"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="10"/>
+		<attribute key="defense" value="13"/>
 		<attribute key="weight" value="500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -25204,7 +25188,7 @@
 	<item id="9377" article="a" name="shield of the white knight">
 		<attribute key="description" value="It seems a bit chunky, but what was good enough for a white knight should be good for everyone"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="8"/>
+		<attribute key="defense" value="11"/>
 		<attribute key="weight" value="500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -25258,7 +25242,7 @@
 	<item id="9380" article="a" name="shield of care">
 		<attribute key="description" value="This shield will surely care for anyone who can bear it"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="8"/>
+		<attribute key="defense" value="11"/>
 		<attribute key="weight" value="1700"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -25449,7 +25433,7 @@
 	<item id="9401" article="the" name="shield Nevermourn">
 		<attribute key="description" value="It is said that the wearer of Nevermourn will never mourn. What a powerful shield"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="25"/>
+		<attribute key="defense" value="33"/>
 		<attribute key="weight" value="5200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -25514,7 +25498,7 @@
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="duration" value="300"/>
 		<attribute key="decayTo" value="9401"/>
-		<attribute key="defense" value="25"/>
+		<attribute key="defense" value="33"/>
 		<attribute key="weight" value="5200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -29013,7 +28997,7 @@
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="showAttributes" value="1"/>
 		<attribute key="skillsword" value="3"/>
-		<attribute key="defense" value="36"/>
+		<attribute key="defense" value="47"/>
 		<attribute key="weight" value="4900"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -29059,7 +29043,7 @@
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="magiclevelpoints" value="3"/>
-		<attribute key="defense" value="14"/>
+		<attribute key="defense" value="23"/>
 		<attribute key="weight" value="2800"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
@@ -30514,7 +30498,6 @@
 		<attribute key="weight" value="2800"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="37"/>
-			<attribute key="mana" value="9"/>
 			<attribute key="fromDamage" value="44"/>
 			<attribute key="toDamage" value="62"/>
 			<attribute key="weaponType" value="wand"/>
@@ -30826,7 +30809,6 @@
 		<attribute key="weight" value="3100"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="40"/>
-			<attribute key="mana" value="13"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -30893,7 +30875,6 @@
 		<attribute key="weight" value="3100"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="40"/>
-			<attribute key="mana" value="13"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -31997,7 +31978,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="magiclevelpoints" value="2"/>
-		<attribute key="defense" value="25"/>
+		<attribute key="defense" value="33"/>
 		<attribute key="weight" value="3000"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -32031,7 +32012,7 @@
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="showAttributes" value="1"/>
 		<attribute key="absorbpercentphysical" value="5"/>
-		<attribute key="defense" value="36"/>
+		<attribute key="defense" value="47"/>
 		<attribute key="weight" value="7100"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -32243,7 +32224,7 @@
 	</item>
 	<item id="14042" article="a" name="warrior's shield">
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="33"/>
+		<attribute key="defense" value="43"/>
 		<attribute key="weight" value="7500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -32380,7 +32361,7 @@
 	<item id="14088" article="a" name="carapace shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="36"/>
+		<attribute key="defense" value="47"/>
 		<attribute key="weight" value="5500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -32910,7 +32891,7 @@
 		<attribute key="showAttributes" value="1"/>
 		<attribute key="absorbpercentdeath" value="5"/>
 		<attribute key="magiclevelpoints" value="4"/>
-		<attribute key="defense" value="19"/>
+		<attribute key="defense" value="31"/>
 		<attribute key="weight" value="2500"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="150"/>
@@ -34033,7 +34014,6 @@
 		<attribute key="weight" value="3700"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="65"/>
-			<attribute key="mana" value="17"/>
 			<attribute key="fromDamage" value="75"/>
 			<attribute key="toDamage" value="95"/>
 			<attribute key="weaponType" value="wand"/>
@@ -34132,7 +34112,7 @@
 		<attribute key="absorbpercentpoison" value="3"/>
 		<attribute key="absorbpercentfire" value="-3"/>
 		<attribute key="magiclevelpoints" value="3"/>
-		<attribute key="defense" value="20"/>
+		<attribute key="defense" value="32"/>
 		<attribute key="weight" value="2700"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="130"/>
@@ -34251,7 +34231,6 @@
 		<attribute key="weight" value="3700"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="65"/>
-			<attribute key="mana" value="17"/>
 			<attribute key="fromDamage" value="75"/>
 			<attribute key="toDamage" value="95"/>
 			<attribute key="weaponType" value="wand"/>
@@ -34266,7 +34245,7 @@
 		<attribute key="showAttributes" value="1"/>
 		<attribute key="absorbpercentphysical" value="4"/>
 		<attribute key="skillshield" value="2"/>
-		<attribute key="defense" value="37"/>
+		<attribute key="defense" value="49"/>
 		<attribute key="weight" value="7200"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="150"/>
@@ -34284,7 +34263,6 @@
 		<attribute key="weight" value="3700"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="65"/>
-			<attribute key="mana" value="17"/>
 			<attribute key="fromDamage" value="75"/>
 			<attribute key="toDamage" value="95"/>
 			<attribute key="weaponType" value="wand"/>
@@ -34303,7 +34281,6 @@
 		<attribute key="weight" value="3700"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="65"/>
-			<attribute key="mana" value="17"/>
 			<attribute key="fromDamage" value="75"/>
 			<attribute key="toDamage" value="95"/>
 			<attribute key="weaponType" value="wand"/>
@@ -35066,7 +35043,6 @@
 		<attribute key="weight" value="1900"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="1"/>
-			<attribute key="mana" value="2"/>
 			<attribute key="fromDamage" value="8"/>
 			<attribute key="toDamage" value="18"/>
 			<attribute key="weaponType" value="wand"/>
@@ -35923,7 +35899,7 @@
 	<item id="17810" article="a" name="spike shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="28"/>
+		<attribute key="defense" value="37"/>
 		<attribute key="weight" value="5900"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -39463,7 +39439,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="showAttributes" value="1"/>
-		<attribute key="defense" value="31"/>
+		<attribute key="defense" value="41"/>
 		<attribute key="weight" value="4900"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -39517,7 +39493,7 @@
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="showAttributes" value="1"/>
-		<attribute key="defense" value="34"/>
+		<attribute key="defense" value="45"/>
 		<attribute key="weight" value="2800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -40341,7 +40317,7 @@
 		<attribute key="absorbpercentfire" value="2"/>
 		<attribute key="absorbpercentenergy" value="2"/>
 		<attribute key="magiclevelpoints" value="1"/>
-		<attribute key="defense" value="14"/>
+		<attribute key="defense" value="23"/>
 		<attribute key="weight" value="4000"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="75"/>
@@ -40357,7 +40333,7 @@
 		<attribute key="absorbpercentfire" value="3"/>
 		<attribute key="absorbpercentenergy" value="3"/>
 		<attribute key="magiclevelpoints" value="2"/>
-		<attribute key="defense" value="16"/>
+		<attribute key="defense" value="26"/>
 		<attribute key="weight" value="3500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -40378,7 +40354,7 @@
 		<attribute key="absorbpercentfire" value="5"/>
 		<attribute key="absorbpercentenergy" value="5"/>
 		<attribute key="magiclevelpoints" value="4"/>
-		<attribute key="defense" value="20"/>
+		<attribute key="defense" value="32"/>
 		<attribute key="weight" value="3000"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -41932,7 +41908,7 @@
 	<item id="21175" article="a" name="mino shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="31"/>
+		<attribute key="defense" value="41"/>
 		<attribute key="weight" value="6500"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -42285,7 +42261,6 @@
 		<attribute key="weight" value="1500"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="1"/>
-			<attribute key="mana" value="1"/>
 			<attribute key="fromDamage" value="4"/>
 			<attribute key="toDamage" value="8"/>
 			<attribute key="weaponType" value="wand"/>
@@ -42303,7 +42278,6 @@
 		<attribute key="weight" value="1500"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="1"/>
-			<attribute key="mana" value="1"/>
 			<attribute key="fromDamage" value="4"/>
 			<attribute key="toDamage" value="8"/>
 			<attribute key="weaponType" value="wand"/>
@@ -42405,7 +42379,7 @@
 	<item id="21400" article="a" name="spellbook of the novice">
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="spellbook"/>
-		<attribute key="defense" value="8"/>
+		<attribute key="defense" value="13"/>
 		<attribute key="weight" value="1400"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="shield"/>
@@ -44338,7 +44312,6 @@ Awarded by TibiaMisterios.com.br"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="37"/>
-			<attribute key="mana" value="13"/>
 			<attribute key="fromDamage" value="56"/>
 			<attribute key="toDamage" value="74"/>
 			<attribute key="weaponType" value="wand"/>
@@ -45126,7 +45099,7 @@ Awarded by TibiaMisterios.com.br"/>
 	<item id="22726" article="a" name="rift shield">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="37"/>
+		<attribute key="defense" value="49"/>
 		<attribute key="weight" value="6500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -45271,7 +45244,7 @@ Awarded by TibiaMisterios.com.br"/>
 	<item id="22755" article="a" name="book of lies">
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="magiclevelpoints" value="4"/>
-		<attribute key="defense" value="18"/>
+		<attribute key="defense" value="29"/>
 		<attribute key="weight" value="2400"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -45311,7 +45284,7 @@ Awarded by TibiaMisterios.com.br"/>
 	<item id="22758" article="a" name="death gaze">
 		<attribute key="primarytype" value="shields"/>
 		<attribute key="weaponType" value="shield"/>
-		<attribute key="defense" value="38"/>
+		<attribute key="defense" value="50"/>
 		<attribute key="weight" value="7900"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -45409,7 +45382,6 @@ Awarded by TibiaMisterios.com.br"/>
 		<attribute key="weight" value="2900"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="65"/>
-			<attribute key="mana" value="17"/>
 			<attribute key="fromDamage" value="65"/>
 			<attribute key="toDamage" value="95"/>
 			<attribute key="weaponType" value="wand"/>
@@ -45429,7 +45401,6 @@ Awarded by TibiaMisterios.com.br"/>
 		<attribute key="weight" value="2250"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="100"/>
-			<attribute key="mana" value="19"/>
 			<attribute key="fromDamage" value="80"/>
 			<attribute key="toDamage" value="110"/>
 			<attribute key="weaponType" value="wand"/>
@@ -48752,7 +48723,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="absorbpercentpoison" value="5"/>
 		<attribute key="magiclevelpoints" value="2"/>
-		<attribute key="defense" value="16"/>
+		<attribute key="defense" value="26"/>
 		<attribute key="weight" value="1200"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -48784,7 +48755,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="80"/>
-			<attribute key="mana" value="18"/>
 			<attribute key="fromDamage" value="63"/>
 			<attribute key="toDamage" value="77"/>
 			<attribute key="weaponType" value="wand"/>
@@ -49015,7 +48985,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weight" value="3200"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="41"/>
-			<attribute key="mana" value="15"/>
 			<attribute key="fromDamage" value="80"/>
 			<attribute key="toDamage" value="100"/>
 			<attribute key="weaponType" value="wand"/>
@@ -51861,7 +51830,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="200"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="fromDamage" value="80"/>
 			<attribute key="toDamage" value="110"/>
 			<attribute key="weaponType" value="wand"/>
@@ -51884,7 +51852,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="200"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="fromDamage" value="80"/>
 			<attribute key="toDamage" value="110"/>
 			<attribute key="weaponType" value="wand"/>
@@ -52540,7 +52507,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="absorbpercentice" value="-2"/>
 		<attribute key="absorbpercentenergy" value="8"/>
 		<attribute key="skillshield" value="2"/>
-		<attribute key="defense" value="38"/>
+		<attribute key="defense" value="50"/>
 		<attribute key="weight" value="6000"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -54127,7 +54094,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="fromDamage" value="87"/>
 			<attribute key="toDamage" value="101"/>
 			<attribute key="weaponType" value="wand"/>
@@ -54152,7 +54118,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="fromDamage" value="86"/>
 			<attribute key="toDamage" value="102"/>
 			<attribute key="weaponType" value="wand"/>
@@ -54228,7 +54193,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentphysical" value="6"/>
 		<attribute key="absorbpercentfire" value="10"/>
-		<attribute key="defense" value="39"/>
+		<attribute key="defense" value="51"/>
 		<attribute key="weight" value="5700"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -54250,7 +54215,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentphysical" value="7"/>
 		<attribute key="absorbpercentfire" value="15"/>
-		<attribute key="defense" value="40"/>
+		<attribute key="defense" value="52"/>
 		<attribute key="weight" value="6000"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -54730,7 +54695,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="180"/>
-			<attribute key="mana" value="23"/>
 			<attribute key="fromDamage" value="86"/>
 			<attribute key="toDamage" value="98"/>
 			<attribute key="weaponType" value="wand"/>
@@ -54757,7 +54721,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="230"/>
-			<attribute key="mana" value="23"/>
 			<attribute key="fromDamage" value="80"/>
 			<attribute key="toDamage" value="120"/>
 			<attribute key="weaponType" value="wand"/>
@@ -55498,7 +55461,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="absorbpercentphysical" value="2"/>
 		<attribute key="absorbpercentpoison" value="6"/>
 		<attribute key="magiclevelpoints" value="3"/>
-		<attribute key="defense" value="26"/>
+		<attribute key="defense" value="34"/>
 		<attribute key="weight" value="3500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -55611,7 +55574,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="180"/>
-			<attribute key="mana" value="24"/>
 			<attribute key="fromDamage" value="88"/>
 			<attribute key="toDamage" value="108"/>
 			<attribute key="weaponType" value="wand"/>
@@ -55624,7 +55586,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentpoison" value="7"/>
 		<attribute key="magiclevelpoints" value="3"/>
-		<attribute key="defense" value="19"/>
+		<attribute key="defense" value="31"/>
 		<attribute key="weight" value="2700"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -55685,7 +55647,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="absorbpercentfire" value="-3"/>
 		<attribute key="skillclub" value="3"/>
 		<attribute key="skillaxe" value="3"/>
-		<attribute key="defense" value="37"/>
+		<attribute key="defense" value="49"/>
 		<attribute key="weight" value="5800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -55707,7 +55669,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentenergy" value="6"/>
 		<attribute key="magiclevelpoints" value="4"/>
-		<attribute key="defense" value="17"/>
+		<attribute key="defense" value="28"/>
 		<attribute key="weight" value="1800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -57417,7 +57379,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="270"/>
-			<attribute key="mana" value="22"/>
 			<attribute key="fromDamage" value="94"/>
 			<attribute key="toDamage" value="100"/>
 			<attribute key="weaponType" value="wand"/>
@@ -57442,7 +57403,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="220"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="fromDamage" value="70"/>
 			<attribute key="toDamage" value="110"/>
 			<attribute key="weaponType" value="wand"/>
@@ -64198,7 +64158,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="400"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="fromDamage" value="100"/>
 			<attribute key="toDamage" value="120"/>
 			<attribute key="weaponType" value="wand"/>
@@ -64226,7 +64185,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="400"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="fromDamage" value="98"/>
 			<attribute key="toDamage" value="118"/>
 			<attribute key="weaponType" value="wand"/>
@@ -64361,7 +64319,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentphysical" value="10"/>
 		<attribute key="absorbpercentdeath" value="10"/>
-		<attribute key="defense" value="42"/>
+		<attribute key="defense" value="55"/>
 		<attribute key="weight" value="5800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -64615,7 +64573,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="270"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="fromDamage" value="85"/>
 			<attribute key="toDamage" value="105"/>
 			<attribute key="weaponType" value="wand"/>
@@ -64640,7 +64597,6 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="220"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="fromDamage" value="89"/>
 			<attribute key="toDamage" value="109"/>
 			<attribute key="weaponType" value="wand"/>
@@ -64655,7 +64611,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="absorbpercentphysical" value="3"/>
 		<attribute key="absorbpercentice" value="7"/>
 		<attribute key="magiclevelpoints" value="4"/>
-		<attribute key="defense" value="20"/>
+		<attribute key="defense" value="32"/>
 		<attribute key="weight" value="2500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -64677,7 +64633,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentphysical" value="7"/>
 		<attribute key="absorbpercentpoison" value="10"/>
-		<attribute key="defense" value="39"/>
+		<attribute key="defense" value="51"/>
 		<attribute key="weight" value="6500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -66041,7 +65997,6 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="150"/>
-			<attribute key="mana" value="19"/>
 			<attribute key="fromDamage" value="80"/>
 			<attribute key="toDamage" value="100"/>
 			<attribute key="weaponType" value="wand"/>
@@ -66065,7 +66020,6 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="150"/>
-			<attribute key="mana" value="19"/>
 			<attribute key="fromDamage" value="80"/>
 			<attribute key="toDamage" value="100"/>
 			<attribute key="weaponType" value="wand"/>
@@ -67354,7 +67308,7 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentphysical" value="4"/>
 		<attribute key="reflectdamage" value="42"/>
-		<attribute key="defense" value="39"/>
+		<attribute key="defense" value="51"/>
 		<attribute key="weight" value="6900"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -67628,7 +67582,6 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="250"/>
-			<attribute key="mana" value="22"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="85"/>
 			<attribute key="toDamage" value="105"/>
@@ -67656,7 +67609,6 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="250"/>
-			<attribute key="mana" value="22"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="85"/>
 			<attribute key="toDamage" value="105"/>
@@ -67714,7 +67666,7 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		<attribute key="deathmagiclevelpoints" value="1"/>
 		<attribute key="magicshieldCapacityflat" value="80"/>
 		<attribute key="magicshieldCapacitypercent" value="8"/>
-		<attribute key="defense" value="21"/>
+		<attribute key="defense" value="34"/>
 		<attribute key="weight" value="2800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -67738,7 +67690,7 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		<attribute key="earthmagiclevelpoints" value="1"/>
 		<attribute key="magicshieldCapacityflat" value="80"/>
 		<attribute key="magicshieldCapacitypercent" value="8"/>
-		<attribute key="defense" value="21"/>
+		<attribute key="defense" value="34"/>
 		<attribute key="weight" value="2600"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -67773,7 +67725,6 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="250"/>
-			<attribute key="mana" value="22"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="85"/>
 			<attribute key="toDamage" value="105"/>
@@ -67803,7 +67754,6 @@ former students at the Noodles Academy. Awarded by TibiaLabs.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="250"/>
-			<attribute key="mana" value="22"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="85"/>
 			<attribute key="toDamage" value="105"/>
@@ -71471,7 +71421,7 @@ Granted by TibiaGoals.com"/>
 		<attribute key="magiclevelpoints" value="5"/>
 		<attribute key="firemagiclevelpoints" value="1"/>
 		<attribute key="energymagiclevelpoints" value="1"/>
-		<attribute key="defense" value="22"/>
+		<attribute key="defense" value="36"/>
 		<attribute key="weight" value="2600"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -71514,7 +71464,7 @@ Granted by TibiaGoals.com"/>
 		<attribute key="magiclevelpoints" value="5"/>
 		<attribute key="healingmagiclevelpoints" value="1"/>
 		<attribute key="icemagiclevelpoints" value="1"/>
-		<attribute key="defense" value="22"/>
+		<attribute key="defense" value="36"/>
 		<attribute key="weight" value="2300"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -71687,7 +71637,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="250"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="90"/>
 			<attribute key="toDamage" value="120"/>
@@ -71714,7 +71663,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="250"/>
-			<attribute key="mana" value="22"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="90"/>
 			<attribute key="toDamage" value="110"/>
@@ -74074,7 +74022,7 @@ Granted by TibiaGoals.com"/>
 		<attribute key="magiclevelpoints" value="2"/>
 		<attribute key="firemagiclevelpoints" value="2"/>
 		<attribute key="energymagiclevelpoints" value="2"/>
-		<attribute key="defense" value="20"/>
+		<attribute key="defense" value="32"/>
 		<attribute key="weight" value="1300"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -76188,7 +76136,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="600"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="113"/>
 			<attribute key="toDamage" value="125"/>
@@ -76229,7 +76176,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="600"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="103"/>
 			<attribute key="toDamage" value="125"/>
@@ -76300,7 +76246,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="600"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="100"/>
 			<attribute key="toDamage" value="124"/>
@@ -76341,7 +76286,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="600"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="100"/>
 			<attribute key="toDamage" value="124"/>
@@ -76677,7 +76621,7 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="augments" value="1">
 			<attribute key="intense wound cleansing" value="cooldown">
-				<attribute key="value" value="120000" />
+				<attribute key="value" value="24000" />
 			</attribute>
 		</attribute>
 		<attribute key="script" value="moveevent">
@@ -77315,7 +77259,7 @@ Granted by TibiaGoals.com"/>
 		<attribute key="firemagiclevelpoints" value="1"/>
 		<attribute key="magicshieldCapacityflat" value="150"/>
 		<attribute key="magicshieldCapacitypercent" value="3"/>
-		<attribute key="defense" value="19"/>
+		<attribute key="defense" value="31"/>
 		<attribute key="weight" value="1500"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -77346,7 +77290,7 @@ Granted by TibiaGoals.com"/>
 		<attribute key="healingmagiclevelpoints" value="1"/>
 		<attribute key="magicshieldCapacityflat" value="150"/>
 		<attribute key="magicshieldCapacitypercent" value="3"/>
-		<attribute key="defense" value="19"/>
+		<attribute key="defense" value="31"/>
 		<attribute key="weight" value="1700"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -77407,7 +77351,7 @@ Granted by TibiaGoals.com"/>
 		<attribute key="healthticks" value="5000"/>
 		<attribute key="healthgain" value="4"/>
 		<attribute key="lifeleechamount" value="200"/>
-		<attribute key="defense" value="36"/>
+		<attribute key="defense" value="47"/>
 		<attribute key="weight" value="5200"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -77622,7 +77566,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="330"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="82"/>
 			<attribute key="toDamage" value="95"/>
@@ -77653,7 +77596,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="330"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="80"/>
 			<attribute key="toDamage" value="95"/>
@@ -81785,7 +81727,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="95"/>
 			<attribute key="toDamage" value="115"/>
@@ -81811,7 +81752,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="90"/>
 			<attribute key="toDamage" value="110"/>
@@ -82589,7 +82529,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="95"/>
 			<attribute key="toDamage" value="115"/>
@@ -82615,7 +82554,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="95"/>
 			<attribute key="toDamage" value="115"/>
@@ -82641,7 +82579,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="21"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="95"/>
 			<attribute key="toDamage" value="115"/>
@@ -82668,7 +82605,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="90"/>
 			<attribute key="toDamage" value="110"/>
@@ -82694,7 +82630,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="90"/>
 			<attribute key="toDamage" value="110"/>
@@ -82720,7 +82655,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="300"/>
-			<attribute key="mana" value="20"/>
 			<attribute key="unproperly" value="true"/>
 			<attribute key="fromDamage" value="90"/>
 			<attribute key="toDamage" value="110"/>
@@ -85480,7 +85414,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="450" />
-			<attribute key="mana" value="23" />
 			<attribute key="fromDamage" value="94" />
 			<attribute key="toDamage" value="116" />
 			<attribute key="weaponType" value="wand" />
@@ -85506,7 +85439,6 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="450" />
-			<attribute key="mana" value="22" />
 			<attribute key="fromDamage" value="95" />
 			<attribute key="toDamage" value="115" />
 			<attribute key="weaponType" value="wand" />
@@ -86771,6 +86703,6 @@ Granted by TibiaGoals.com"/>
 	<item id="54266" article="a" name="lesser proficiency catalyst">
 		<attribute key="primarytype" value="valuables" />
 		<attribute key="description" value="A catalyst used to enhance proficiencies." />
-		<attribute key="weight" value="100" />
+		<attribute key="weight" value="200" />
 	</item>
 </items>

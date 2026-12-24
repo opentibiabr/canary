@@ -16,7 +16,8 @@ function onGetFormulaValuesRecast(player, skill, attack, factor)
 	local min = (damage - (damage / 10)) * defaultDecreasedDamage
 	local max = (damage + (damage / 10)) * defaultDecreasedDamage
 
-	return player:getHarmonyDamage(min, max)
+	local harmonyMin, harmonyMax = player:getHarmonyDamage(min, max)
+	return -harmonyMin, -harmonyMax
 end
 combatRecast:setCallback(CALLBACK_PARAM_SKILLVALUE, "onGetFormulaValuesRecast")
 
@@ -30,8 +31,8 @@ end
 combatRecast:setCallback(CALLBACK_PARAM_CHAINPICKER, "canChainRecast")
 
 function getChainValueRecast(creature)
-	local targets = 6
-	return targets, 2, false
+	local targets = 7
+	return targets, 4, false
 end
 
 combatRecast:setCallback(CALLBACK_PARAM_CHAINVALUE, "getChainValueRecast")
@@ -48,7 +49,8 @@ function onGetFormulaValues(player, skill, attack, factor)
 	local min = damage - (damage / 10)
 	local max = damage + (damage / 10)
 
-	return player:getHarmonyDamage(min, max)
+	local harmonyMin, harmonyMax = player:getHarmonyDamage(min, max)
+	return -harmonyMin, -harmonyMax
 end
 combat:setCallback(CALLBACK_PARAM_SKILLVALUE, "onGetFormulaValues")
 
@@ -62,8 +64,8 @@ end
 combat:setCallback(CALLBACK_PARAM_CHAINPICKER, "canChain")
 
 function getChainValue(creature)
-	local targets = 6
-	return targets, 2, false
+	local targets = 7
+	return targets, 4, false
 end
 
 combat:setCallback(CALLBACK_PARAM_CHAINVALUE, "getChainValue")

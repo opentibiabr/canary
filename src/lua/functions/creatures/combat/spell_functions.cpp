@@ -28,6 +28,23 @@ void SpellFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Spell", "register", SpellFunctions::luaSpellRegister);
 	Lua::registerMethod(L, "Spell", "name", SpellFunctions::luaSpellName);
 	Lua::registerMethod(L, "Spell", "id", SpellFunctions::luaSpellId);
+	/***
+	 * Assigns an instant spell to a persistent vocation stance slot.
+	 *
+	 * @function Spell:stance
+	 * @param slot 'standard'|'elemental'|'crippling'
+	 * @return boolean
+	 */
+	Lua::registerMethod(L, "Spell", "stance", SpellFunctions::luaSpellStance);
+	/***
+	 * Declares the intrinsic damage element of an instant spell for Sorcerer
+	 * elemental stance handling. Rune spells do not support this property.
+	 *
+	 * @function Spell:element
+	 * @param combatType? CombatType
+	 * @return boolean|CombatType
+	 */
+	Lua::registerMethod(L, "Spell", "element", SpellFunctions::luaSpellElement);
 	Lua::registerMethod(L, "Spell", "group", SpellFunctions::luaSpellGroup);
 	Lua::registerMethod(L, "Spell", "cooldown", SpellFunctions::luaSpellCooldown);
 	Lua::registerMethod(L, "Spell", "groupCooldown", SpellFunctions::luaSpellGroupCooldown);
@@ -58,6 +75,15 @@ void SpellFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Spell", "hasParams", SpellFunctions::luaSpellHasParams);
 	Lua::registerMethod(L, "Spell", "hasPlayerNameParam", SpellFunctions::luaSpellHasPlayerNameParam);
 	Lua::registerMethod(L, "Spell", "needCasterTargetOrDirection", SpellFunctions::luaSpellNeedCasterTargetOrDirection);
+	/***
+	 * Enables the 15.25+ optional spell targeting modes. Without an explicit position,
+	 * the spell is centred below the attacked creature or below the caster.
+	 *
+	 * @function Spell:optionalTarget
+	 * @param value? boolean
+	 * @return boolean
+	 */
+	Lua::registerMethod(L, "Spell", "optionalTarget", SpellFunctions::luaSpellOptionalTarget);
 	Lua::registerMethod(L, "Spell", "isBlockingWalls", SpellFunctions::luaSpellIsBlockingWalls);
 
 	// Only for RuneSpells.
@@ -238,6 +264,66 @@ int SpellFunctions::luaSpellId(lua_State* L) {
 		lua_pushnil(L);
 	}
 	return 1;
+}
+
+int SpellFunctions::luaSpellStance(lua_State* L) {
+	// spell:stance(slot)
+	const auto &spell = Lua::getUserdataShared<Spell>(L, 1, "Spell");
+	if (!spell || spell->spellType != SPELL_INSTANT) {
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+
+	const auto slotName = asLowerCaseString(Lua::getString(L, 2));
+	StanceSlot_t slot = StanceSlot_t::None;
+	if (slotName == "standard") {
+		slot = StanceSlot_t::Standard;
+	} else if (slotName == "elemental") {
+		slot = StanceSlot_t::Elemental;
+	} else if (slotName == "crippling") {
+		slot = StanceSlot_t::Crippling;
+	} else {
+		g_logger().warn("[SpellFunctions::luaSpellStance] - Unknown stance slot: {}", slotName);
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+
+	spell->setStanceSlot(slot);
+	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+int SpellFunctions::luaSpellElement(lua_State* L) {
+	// get: spell:element() set: spell:element(combatType)
+	const auto &spell = Lua::getUserdataShared<Spell>(L, 1, "Spell");
+	if (!spell || spell->spellType != SPELL_INSTANT) {
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+
+	if (lua_gettop(L) == 1) {
+		lua_pushnumber(L, spell->getElement());
+		return 1;
+	}
+
+	const auto element = Lua::getNumber<CombatType_t>(L, 2);
+	switch (element) {
+		case COMBAT_FIREDAMAGE:
+		case COMBAT_EARTHDAMAGE:
+		case COMBAT_ENERGYDAMAGE:
+		case COMBAT_ICEDAMAGE:
+		case COMBAT_DEATHDAMAGE:
+			spell->setElement(element);
+			Lua::pushBoolean(L, true);
+			return 1;
+		default:
+			g_logger().warn(
+				"[SpellFunctions::luaSpellElement] - Unsupported spell element: {}",
+				static_cast<uint16_t>(element)
+			);
+			Lua::pushBoolean(L, false);
+			return 1;
+	}
 }
 
 int SpellFunctions::luaSpellGroup(lua_State* L) {
@@ -802,6 +888,29 @@ int SpellFunctions::luaSpellNeedCasterTargetOrDirection(lua_State* L) {
 			Lua::pushBoolean(L, spell->getNeedCasterTargetOrDirection());
 		} else {
 			spell->setNeedCasterTargetOrDirection(Lua::getBoolean(L, 2));
+			Lua::pushBoolean(L, true);
+		}
+	} else {
+		lua_pushnil(L);
+	}
+	return 1;
+}
+
+// only for InstantSpells
+int SpellFunctions::luaSpellOptionalTarget(lua_State* L) {
+	// spell:optionalTarget(bool)
+	const auto &spellBase = Lua::getUserdataShared<Spell>(L, 1, "Spell");
+	const auto &spell = std::static_pointer_cast<InstantSpell>(spellBase);
+	if (spell) {
+		if (spell->spellType != SPELL_INSTANT) {
+			lua_pushnil(L);
+			return 1;
+		}
+
+		if (lua_gettop(L) == 1) {
+			Lua::pushBoolean(L, spell->getOptionalTarget());
+		} else {
+			spell->setOptionalTarget(Lua::getBoolean(L, 2));
 			Lua::pushBoolean(L, true);
 		}
 	} else {

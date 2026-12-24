@@ -9,11 +9,15 @@
 
 #pragma once
 
+#include "game/game_definitions.hpp"
+
 struct HighscoreCategory {
-	HighscoreCategory(std::string name, uint8_t id) :
+	HighscoreCategory(std::string name, uint8_t id, HighscoreValueType_t valueType) :
 		m_name(std::move(name)),
-		m_id(id) { }
+		m_id(id),
+		m_valueType(valueType) { }
 
 	std::string m_name;
 	uint8_t m_id;
+	HighscoreValueType_t m_valueType;
 };

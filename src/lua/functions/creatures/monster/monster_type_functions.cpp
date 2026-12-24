@@ -983,11 +983,12 @@ int MonsterTypeFunctions::luaMonsterTypeGetAttackList(lua_State* L) {
 
 	int index = 0;
 	for (const auto &spellBlock : monsterType->info.attackSpells) {
-		lua_createtable(L, 0, 8);
+		lua_createtable(L, 0, 9);
 
 		Lua::setField(L, "chance", spellBlock.chance);
 		Lua::setField(L, "isCombatSpell", spellBlock.combatSpell ? 1 : 0);
 		Lua::setField(L, "isMelee", spellBlock.isMelee ? 1 : 0);
+		Lua::setField(L, "isSpellcaster", spellBlock.isSpellcaster ? 1 : 0);
 		Lua::setField(L, "minCombatValue", spellBlock.minCombatValue);
 		Lua::setField(L, "maxCombatValue", spellBlock.maxCombatValue);
 		Lua::setField(L, "range", spellBlock.range);
@@ -1034,11 +1035,12 @@ int MonsterTypeFunctions::luaMonsterTypeGetDefenseList(lua_State* L) {
 
 	int index = 0;
 	for (const auto &spellBlock : monsterType->info.defenseSpells) {
-		lua_createtable(L, 0, 8);
+		lua_createtable(L, 0, 9);
 
 		Lua::setField(L, "chance", spellBlock.chance);
 		Lua::setField(L, "isCombatSpell", spellBlock.combatSpell ? 1 : 0);
 		Lua::setField(L, "isMelee", spellBlock.isMelee ? 1 : 0);
+		Lua::setField(L, "isSpellcaster", spellBlock.isSpellcaster ? 1 : 0);
 		Lua::setField(L, "minCombatValue", spellBlock.minCombatValue);
 		Lua::setField(L, "maxCombatValue", spellBlock.maxCombatValue);
 		Lua::setField(L, "range", spellBlock.range);

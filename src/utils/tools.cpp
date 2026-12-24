@@ -788,6 +788,12 @@ MagicEffectNames magicEffectNames = {
 	{ "whitenote", CONST_ME_SOUND_WHITE },
 	{ "watercreature", CONST_ME_WATERCREATURE },
 	{ "watersplash", CONST_ME_WATERSPLASH },
+	{ "weaponimpactaxe", CONST_ME_WEAPON_IMPACT_AXE },
+	{ "weaponimpactclub", CONST_ME_WEAPON_IMPACT_CLUB },
+	{ "weaponimpactdualfist", CONST_ME_WEAPON_IMPACT_DUAL_FIST },
+	{ "weaponimpactfist", CONST_ME_WEAPON_IMPACT_FIST },
+	{ "weaponimpactsword", CONST_ME_WEAPON_IMPACT_SWORD },
+	{ "weaponimpacttwohandedfist", CONST_ME_WEAPON_IMPACT_TWO_HANDED_FIST },
 	{ "whiteenergyspark", CONST_ME_WHITE_ENERGY_SPARK },
 	{ "fatal", CONST_ME_FATAL },
 	{ "dodge", CONST_ME_DODGE },
@@ -1664,8 +1670,8 @@ SpellGroup_t stringToSpellGroup(const std::string &value) {
 	if (tmpStr == "greatbeams" || tmpStr == "10") {
 		return SPELLGROUP_GREAT_BEAMS;
 	}
-	if (tmpStr == "virtue" || tmpStr == "11") {
-		return SPELLGROUP_VIRTUE;
+	if (tmpStr == "stance" || tmpStr == "virtue" || tmpStr == "11") {
+		return SPELLGROUP_STANCE;
 	}
 
 	return SPELLGROUP_NONE;
@@ -2320,11 +2326,15 @@ uint32_t getVocationIdFromClientId(uint32_t clientId) {
 }
 
 Direction getPrimaryDirection(const Position &from, const Position &to) {
+	if (from == to) {
+		return DIRECTION_NONE;
+	}
+
 	int dx = to.x - from.x;
 	int dy = to.y - from.y;
 
 	// Determine whether horizontal or vertical movement is dominant
-	if (std::abs(dx) > std::abs(dy)) {
+	if (std::abs(dx) >= std::abs(dy)) {
 		return (dx > 0) ? DIRECTION_EAST : DIRECTION_WEST;
 	}
 	return (dy > 0) ? DIRECTION_SOUTH : DIRECTION_NORTH;

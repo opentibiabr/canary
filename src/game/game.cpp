@@ -52,10 +52,11 @@
 #include "lua/global/globalevent.hpp"
 #include "lua/scripts/lua_environment.hpp"
 #include "map/spectators.hpp"
-#include "server/network/protocol/protocollogin.hpp"
+#include "server/network/protocol/cyclopedia_combat_stats_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/protocolstatus.hpp"
 #include "server/network/protocol/protocolgame.hpp"
+#include "server/network/protocol/protocollogin.hpp"
 #include "server/network/webhook/webhook.hpp"
 #include "server/server.hpp"
 #include "utils/tools.hpp"
@@ -122,6 +123,191 @@ namespace {
 			return OTHERS;
 		}
 		return CREATURES;
+	}
+
+	void applySanctuaryAdjacentBonus(CombatDamage &damage, const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target) {
+		const auto &attackerPlayer = attacker ? attacker->getPlayer() : nullptr;
+		if (!attackerPlayer || !target || attacker == target || attackerPlayer->getPlayerVocationEnum() != VOCATION_MONK_CIP || !attackerPlayer->wheel().getInstant(WheelInstant_t::SANCTUARY)) {
+			return;
+		}
+
+		if (attacker->getPosition() == target->getPosition() || !Position::areInRange<1, 1, 0>(attacker->getPosition(), target->getPosition())) {
+			return;
+		}
+
+		const auto applyBonus = [](int32_t &value) {
+			const int64_t scaledValue = static_cast<int64_t>(value) * 110 / 100;
+			value = static_cast<int32_t>(std::clamp<int64_t>(scaledValue, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+		};
+		applyBonus(damage.primary.value);
+		applyBonus(damage.secondary.value);
+	}
+
+	void applyWayOfTheMonkMeleeReduction(CombatDamage &damage, const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Player> &targetPlayer, CombatOrigin sourceOrigin) {
+		// Health change events clear damage.origin before this runs, so the source origin identifies a melee auto-attack.
+		if (!targetPlayer || targetPlayer->getPlayerVocationEnum() != VOCATION_MONK_CIP || (sourceOrigin != ORIGIN_MELEE && sourceOrigin != ORIGIN_FIST)) {
+			return;
+		}
+
+		// A wand or rod hit carries the melee origin as well, but it is not a melee attack.
+		const auto attackerPlayer = attacker ? attacker->getPlayer() : nullptr;
+		const auto attackerWeapon = attackerPlayer ? attackerPlayer->getWeapon(true) : nullptr;
+		if (attackerWeapon && attackerWeapon->getWeaponType() == WEAPON_WAND) {
+			return;
+		}
+
+		const int32_t shrinesCompleted = std::clamp(targetPlayer->getStorageValue(STORAGEVALUE_WAY_OF_THE_MONK_SHRINES_COUNT) - 1, 0, 10);
+		const int32_t multiplier = 100 - (shrinesCompleted * 2);
+		const auto applyReduction = [multiplier](int32_t &value) {
+			value = static_cast<int32_t>(static_cast<int64_t>(value) * multiplier / 100);
+		};
+		applyReduction(damage.primary.value);
+		applyReduction(damage.secondary.value);
+	}
+
+	uint16_t getMeleeWeaponImpactEffect(const std::shared_ptr<Creature> &attacker, const CombatDamage &damage) {
+		if (damage.extension || (damage.origin != ORIGIN_MELEE && damage.origin != ORIGIN_FIST)) {
+			return CONST_ME_NONE;
+		}
+
+		const auto &attackerPlayer = attacker ? attacker->getPlayer() : nullptr;
+		if (!attackerPlayer) {
+			return CONST_ME_NONE;
+		}
+
+		const auto &weapon = attackerPlayer->getWeapon(true);
+		if (!weapon) {
+			return CONST_ME_WEAPON_IMPACT_FIST;
+		}
+
+		switch (weapon->getWeaponType()) {
+			case WEAPON_AXE:
+				return CONST_ME_WEAPON_IMPACT_AXE;
+			case WEAPON_CLUB:
+				return CONST_ME_WEAPON_IMPACT_CLUB;
+			case WEAPON_SWORD:
+				return CONST_ME_WEAPON_IMPACT_SWORD;
+			case WEAPON_FIST: {
+				const ItemType &weaponType = Item::items[weapon->getID()];
+				if (weaponType.isDualWielding) {
+					return CONST_ME_WEAPON_IMPACT_DUAL_FIST;
+				}
+				if (weaponType.slotPosition & SLOTP_TWO_HAND) {
+					return CONST_ME_WEAPON_IMPACT_TWO_HANDED_FIST;
+				}
+				return CONST_ME_WEAPON_IMPACT_FIST;
+			}
+			default:
+				return CONST_ME_NONE;
+		}
+	}
+
+	void applyVocationStanceDamageModifiers(CombatDamage &damage, const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target) {
+		if (damage.stanceModifiersApplied) {
+			return;
+		}
+
+		const bool hasPrimaryDamage = damage.primary.type != COMBAT_NONE && damage.primary.type != COMBAT_HEALING;
+		const bool hasSecondaryDamage = damage.secondary.type != COMBAT_NONE && damage.secondary.type != COMBAT_HEALING;
+		if (!hasPrimaryDamage && !hasSecondaryDamage) {
+			return;
+		}
+
+		uint32_t dealtMultiplier = 100;
+		if (const auto &attackerPlayer = attacker ? attacker->getPlayer() : nullptr; attackerPlayer && attackerPlayer->isStanceActive(132)) {
+			dealtMultiplier = 85;
+		}
+
+		uint32_t receivedMultiplier = 100;
+		if (const auto &targetPlayer = target ? target->getPlayer() : nullptr) {
+			if (targetPlayer->isStanceActive(133)) {
+				receivedMultiplier = 115;
+			} else if (targetPlayer->isStanceActive(132)) {
+				receivedMultiplier = 85;
+			}
+		}
+		if (dealtMultiplier == 100 && receivedMultiplier == 100) {
+			return;
+		}
+
+		const int64_t combinedMultiplier = static_cast<int64_t>(dealtMultiplier) * receivedMultiplier;
+		const auto applyMultiplier = [combinedMultiplier](int32_t &value) {
+			const int64_t scaledValue = static_cast<int64_t>(value) * combinedMultiplier / 10000;
+			value = static_cast<int32_t>(std::clamp<int64_t>(scaledValue, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+		};
+
+		if (hasPrimaryDamage) {
+			applyMultiplier(damage.primary.value);
+		}
+		if (hasSecondaryDamage) {
+			applyMultiplier(damage.secondary.value);
+		}
+		damage.stanceModifiersApplied = true;
+	}
+
+	void applySorcererCripplingStance(
+		const std::shared_ptr<Player> &attacker, const std::shared_ptr<Monster> &target,
+		const CombatDamage &damage, CombatOrigin sourceOrigin, int32_t realDamage
+	) {
+		if (!attacker || !target || target->getMaster() || realDamage <= 0 || attacker->getPlayerVocationEnum() != VOCATION_SORCERER_CIP) {
+			return;
+		}
+
+		const bool isAutoAttack = sourceOrigin == ORIGIN_MELEE || sourceOrigin == ORIGIN_RANGED || sourceOrigin == ORIGIN_FIST;
+		const bool isSpellOrRune = sourceOrigin == ORIGIN_SPELL && (!damage.instantSpellName.empty() || !damage.runeSpellName.empty());
+		if (!isAutoAttack && !isSpellOrRune) {
+			return;
+		}
+
+		uint32_t conditionSubId = 0;
+		if (attacker->isStanceActive(311)) {
+			conditionSubId = magic_enum::enum_integer(AttrSubId_t::SappedStrength);
+		} else if (attacker->isStanceActive(312)) {
+			conditionSubId = magic_enum::enum_integer(AttrSubId_t::ExposedWeakness);
+		} else {
+			return;
+		}
+
+		const bool hadActiveCondition = target->hasCondition(CONDITION_ATTRIBUTES, conditionSubId);
+		const auto &condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, 10 * 1000, 0, false, conditionSubId);
+		condition->setParam(CONDITION_PARAM_OWNER, attacker->getID());
+		if (target->addCondition(condition, true) && !hadActiveCondition) {
+			g_game().updateCreatureIcon(target);
+		}
+	}
+
+	void applySappedStrengthDamageReduction(CombatDamage &damage, const std::shared_ptr<Monster> &attacker, CombatOrigin sourceOrigin) {
+		if (!attacker || sourceOrigin == ORIGIN_NONE || !attacker->hasCondition(CONDITION_ATTRIBUTES, magic_enum::enum_integer(AttrSubId_t::SappedStrength))) {
+			return;
+		}
+
+		const auto applyReduction = [](int32_t &value) {
+			value = static_cast<int32_t>(static_cast<int64_t>(value) * 90 / 100);
+		};
+		applyReduction(damage.primary.value);
+		applyReduction(damage.secondary.value);
+	}
+
+	void applyMonkVirtuePartyDamageReceivedBonus(CombatDamage &damage, const std::shared_ptr<Player> &targetPlayer) {
+		const auto bonusPercent = targetPlayer ? targetPlayer->getVirtuePartyBonusPercent(VOCATION_KNIGHT_CIP) : 0;
+		if (bonusPercent == 0) {
+			return;
+		}
+
+		const auto isHealthDamage = [](CombatType_t combatType) {
+			return combatType != COMBAT_NONE && combatType != COMBAT_HEALING && combatType != COMBAT_MANADRAIN;
+		};
+		const auto applyReduction = [bonusPercent](int32_t &value) {
+			const int64_t scaledValue = static_cast<int64_t>(value) * (100 - bonusPercent) / 100;
+			value = static_cast<int32_t>(std::clamp<int64_t>(scaledValue, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+		};
+
+		if (isHealthDamage(damage.primary.type)) {
+			applyReduction(damage.primary.value);
+		}
+		if (isHealthDamage(damage.secondary.type)) {
+			applyReduction(damage.secondary.value);
+		}
 	}
 
 	MonsterPostThinkQueue &getMonsterPostThinkQueue(bool playerVisible) {
@@ -739,15 +925,15 @@ Game::Game() {
 	};
 
 	m_highscoreCategories = {
-		HighscoreCategory("Experience Points", static_cast<uint8_t>(HighscoreCategories_t::EXPERIENCE)),
-		HighscoreCategory("Fist Fighting", static_cast<uint8_t>(HighscoreCategories_t::FIST_FIGHTING)),
-		HighscoreCategory("Club Fighting", static_cast<uint8_t>(HighscoreCategories_t::CLUB_FIGHTING)),
-		HighscoreCategory("Sword Fighting", static_cast<uint8_t>(HighscoreCategories_t::SWORD_FIGHTING)),
-		HighscoreCategory("Axe Fighting", static_cast<uint8_t>(HighscoreCategories_t::AXE_FIGHTING)),
-		HighscoreCategory("Distance Fighting", static_cast<uint8_t>(HighscoreCategories_t::DISTANCE_FIGHTING)),
-		HighscoreCategory("Shielding", static_cast<uint8_t>(HighscoreCategories_t::SHIELDING)),
-		HighscoreCategory("Fishing", static_cast<uint8_t>(HighscoreCategories_t::FISHING)),
-		HighscoreCategory("Magic Level", static_cast<uint8_t>(HighscoreCategories_t::MAGIC_LEVEL))
+		HighscoreCategory("Experience Points", static_cast<uint8_t>(HighscoreCategories_t::EXPERIENCE), HighscoreValueType_t::Points),
+		HighscoreCategory("Fist Fighting", static_cast<uint8_t>(HighscoreCategories_t::FIST_FIGHTING), HighscoreValueType_t::SkillLevel),
+		HighscoreCategory("Club Fighting", static_cast<uint8_t>(HighscoreCategories_t::CLUB_FIGHTING), HighscoreValueType_t::SkillLevel),
+		HighscoreCategory("Sword Fighting", static_cast<uint8_t>(HighscoreCategories_t::SWORD_FIGHTING), HighscoreValueType_t::SkillLevel),
+		HighscoreCategory("Axe Fighting", static_cast<uint8_t>(HighscoreCategories_t::AXE_FIGHTING), HighscoreValueType_t::SkillLevel),
+		HighscoreCategory("Distance Fighting", static_cast<uint8_t>(HighscoreCategories_t::DISTANCE_FIGHTING), HighscoreValueType_t::SkillLevel),
+		HighscoreCategory("Shielding", static_cast<uint8_t>(HighscoreCategories_t::SHIELDING), HighscoreValueType_t::SkillLevel),
+		HighscoreCategory("Fishing", static_cast<uint8_t>(HighscoreCategories_t::FISHING), HighscoreValueType_t::SkillLevel),
+		HighscoreCategory("Magic Level", static_cast<uint8_t>(HighscoreCategories_t::MAGIC_LEVEL), HighscoreValueType_t::SkillLevel)
 	};
 
 	m_summaryCategories = {
@@ -7468,7 +7654,7 @@ void Game::playerShowQuestLine(uint32_t playerId, uint16_t questId) {
 	g_callbacks().executeCallback(EventCallback_t::playerOnRequestQuestLine, player, questId);
 }
 
-void Game::playerSay(uint32_t playerId, uint16_t channelId, SpeakClasses type, const std::string &receiver, const std::string &text) {
+void Game::playerSay(uint32_t playerId, uint16_t channelId, SpeakClasses type, const std::string &receiver, const std::string &text, const Position* optionalTarget) {
 	const auto &player = getPlayerByID(playerId);
 	if (!player) {
 		return;
@@ -7477,7 +7663,7 @@ void Game::playerSay(uint32_t playerId, uint16_t channelId, SpeakClasses type, c
 	player->resetLoginProtection();
 	player->resetIdleTime();
 
-	if (playerSaySpell(player, type, text)) {
+	if (playerSaySpell(player, type, text, optionalTarget)) {
 		return;
 	}
 
@@ -7534,14 +7720,14 @@ void Game::playerSay(uint32_t playerId, uint16_t channelId, SpeakClasses type, c
 	}
 }
 
-bool Game::playerSaySpell(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &text) {
+bool Game::playerSaySpell(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &text, const Position* optionalTarget) {
 	std::string words = text;
 	TalkActionResult_t result = g_talkActions().checkPlayerCanSayTalkAction(player, type, words);
 	if (result == TALKACTION_BREAK) {
 		return true;
 	}
 
-	result = g_spells().playerSaySpell(player, words);
+	result = g_spells().playerSaySpell(player, words, optionalTarget);
 	if (result == TALKACTION_BREAK) {
 		if (!g_configManager().getBoolean(PUSH_WHEN_ATTACKING)) {
 			player->cancelPush();
@@ -7944,10 +8130,12 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 	if (damage.primary.value > 0 || damage.primary.type == COMBAT_AGONYDAMAGE) {
 		return false;
 	}
-
 	// Skill dodge (ruse)
 	if (targetPlayer) {
-		auto chance = targetPlayer->getDodgeChance();
+		uint32_t chance = targetPlayer->getDodgeChance();
+		if (targetPlayer->isStanceActive(314) && attacker && !Position::areInRange<1, 1, 0>(target->getPosition(), attacker->getPosition())) {
+			chance = std::min<uint32_t>(10000, chance + 1200);
+		}
 		if ((chance > 0 && uniform_random(0, 10000) < chance) || damage.hazardDodge) {
 			InternalGame::sendBlockEffect(BLOCK_DODGE, damage.primary.type, target->getPosition(), attacker);
 			targetPlayer->sendTextMessage(MESSAGE_ATTENTION, "You dodged an attack.");
@@ -7988,12 +8176,12 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 		}
 		damage.primary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 
-		if (!condition) {
-			Combat::applyMantraAbsorb(targetPlayer, damage.primary.type, damage.primary.value);
-			damage.primary.value = std::max<int32_t>(damage.primary.value, 0);
+		const bool derivedExtension = damage.extension && damage.origin == ORIGIN_NONE;
+		const bool applyElementalPierce = !derivedExtension && damage.origin != ORIGIN_CONDITION;
+		primaryBlockType = target->blockHit(attacker, damage.primary.type, damage.primary.value, checkDefense, checkArmor, field, applyElementalPierce);
+		if (!condition && Combat::applyMantraAbsorb(targetPlayer, damage.primary.type, damage.primary.value) && primaryBlockType == BLOCK_NONE) {
+			primaryBlockType = BLOCK_ARMOR;
 		}
-
-		primaryBlockType = target->blockHit(attacker, damage.primary.type, damage.primary.value, checkDefense, checkArmor, field);
 
 		damage.primary.value = -damage.primary.value;
 		InternalGame::sendBlockEffect(primaryBlockType, damage.primary.type, target->getPosition(), attacker);
@@ -8063,12 +8251,12 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 		}
 		damage.secondary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 
-		if (!condition) {
-			Combat::applyMantraAbsorb(targetPlayer, damage.secondary.type, damage.secondary.value);
-			damage.secondary.value = std::max<int32_t>(damage.secondary.value, 0);
+		const bool derivedExtension = damage.extension && damage.origin == ORIGIN_NONE;
+		const bool applyElementalPierce = !derivedExtension && damage.origin != ORIGIN_CONDITION;
+		secondaryBlockType = target->blockHit(attacker, damage.secondary.type, damage.secondary.value, false, false, field, applyElementalPierce);
+		if (!condition && Combat::applyMantraAbsorb(targetPlayer, damage.secondary.type, damage.secondary.value) && secondaryBlockType == BLOCK_NONE) {
+			secondaryBlockType = BLOCK_ARMOR;
 		}
-
-		secondaryBlockType = target->blockHit(attacker, damage.secondary.type, damage.secondary.value, false, false, field);
 
 		damage.secondary.value = -damage.secondary.value;
 		InternalGame::sendBlockEffect(secondaryBlockType, damage.secondary.type, target->getPosition(), attacker);
@@ -8331,6 +8519,15 @@ void Game::applyWheelOfDestinyHealing(CombatDamage &damage, const std::shared_pt
 			damage.secondary.value += attackerPlayer->wheel().getStat(WheelStat_t::HEALING);
 		}
 
+		if (!damage.instantSpellName.empty() && attackerPlayer->wheel().getInstant("Battle Healing")) {
+			const auto &leftHand = attackerPlayer->getInventoryItem(CONST_SLOT_LEFT);
+			const auto &rightHand = attackerPlayer->getInventoryItem(CONST_SLOT_RIGHT);
+			const bool wearsShield = (leftHand && leftHand->isShield()) || (rightHand && rightHand->isShield());
+			const int32_t healingBonus = wearsShield ? 20 : 10;
+			damage.primary.value += (damage.primary.value * healingBonus) / 100;
+			damage.secondary.value += (damage.secondary.value * healingBonus) / 100;
+		}
+
 		if (damage.healingLink > 0) {
 			CombatDamage tmpDamage;
 			tmpDamage.primary.value = (damage.primary.value * damage.healingLink) / 100;
@@ -8339,12 +8536,25 @@ void Game::applyWheelOfDestinyHealing(CombatDamage &damage, const std::shared_pt
 		}
 
 		if (attackerPlayer->wheel().getInstant("Blessing of the Grove")) {
-			damage.primary.value += (damage.primary.value * attackerPlayer->wheel().checkBlessingGroveHealingByTarget(target)) / 100.;
+			damage.primary.value += (damage.primary.value * attackerPlayer->wheel().checkBlessingGroveHealingByTarget(target)) / 10000;
 		}
+
+		if (!damage.instantSpellName.empty() && attackerPlayer == target && attackerPlayer->isStanceActive(309)) {
+			damage.primary.value += damage.primary.value * 10 / 100;
+			damage.secondary.value += damage.secondary.value * 10 / 100;
+		}
+	}
+
+	if (damage.sharedConservationSecondary) {
+		damage.primary.value = damage.primary.value * 30 / 100;
+		damage.secondary.value = damage.secondary.value * 30 / 100;
 	}
 }
 
 void Game::applyWheelOfDestinyEffectsToDamage(CombatDamage &damage, const std::shared_ptr<Player> &attackerPlayer, const std::shared_ptr<Creature> &target) const {
+	const uint8_t beamMasterySideDamagePercent = damage.beamMasterySideDamagePercent;
+	damage.beamMasterySideDamagePercent = 0;
+
 	// If damage is 0, it means the target is immune to the damage type, or that we missed.
 	if (damage.primary.value == 0 && damage.secondary.value == 0) {
 		return;
@@ -8356,9 +8566,19 @@ void Game::applyWheelOfDestinyEffectsToDamage(CombatDamage &damage, const std::s
 	}
 
 	if (attackerPlayer) {
-		damage.primary.value -= attackerPlayer->wheel().getStat(WheelStat_t::DAMAGE);
+		const int32_t combatMasteryBonus = attackerPlayer->wheel().getCombatMasteryDamageBonus(target);
+		if (combatMasteryBonus > 0) {
+			damage.primary.value += (damage.primary.value * combatMasteryBonus) / 100;
+			damage.secondary.value += (damage.secondary.value * combatMasteryBonus) / 100;
+		}
+
+		int32_t flatDamageBonus = attackerPlayer->wheel().getStat(WheelStat_t::DAMAGE);
+		if (beamMasterySideDamagePercent != 0) {
+			flatDamageBonus = static_cast<int32_t>(std::round(static_cast<double>(flatDamageBonus) * beamMasterySideDamagePercent / 100.0));
+		}
+		damage.primary.value -= flatDamageBonus;
 		if (damage.secondary.value != 0) {
-			damage.secondary.value -= attackerPlayer->wheel().getStat(WheelStat_t::DAMAGE);
+			damage.secondary.value -= flatDamageBonus;
 		}
 		if (damage.instantSpellName == "Ice Burst" || damage.instantSpellName == "Terra Burst") {
 			int32_t damageBonus = attackerPlayer->wheel().checkTwinBurstByTarget(target);
@@ -8382,6 +8602,14 @@ void Game::applyWheelOfDestinyEffectsToDamage(CombatDamage &damage, const std::s
 			}
 		}
 	}
+
+	if (const auto &targetPlayer = target->getPlayer()) {
+		const int32_t combatMasteryReduction = targetPlayer->wheel().getCombatMasteryDamageReduction();
+		if (combatMasteryReduction > 0) {
+			damage.primary.value -= (damage.primary.value * combatMasteryReduction) / 100;
+			damage.secondary.value -= (damage.secondary.value * combatMasteryReduction) / 100;
+		}
+	}
 }
 
 int32_t Game::applyHealthChange(const CombatDamage &damage, const std::shared_ptr<Creature> &target) const {
@@ -8389,10 +8617,14 @@ int32_t Game::applyHealthChange(const CombatDamage &damage, const std::shared_pt
 
 	// Wheel of destiny (Gift of Life)
 	if (std::shared_ptr<Player> targetPlayer = target->getPlayer()) {
-		if (targetPlayer->wheel().getInstant("Gift of Life") && targetPlayer->wheel().getGiftOfCooldown() == 0 && (damage.primary.value + damage.secondary.value) >= targetHealth) {
-			int32_t overkillMultiplier = (damage.primary.value + damage.secondary.value) - targetHealth;
-			overkillMultiplier = (overkillMultiplier * 100) / targetPlayer->getMaxHealth();
-			if (overkillMultiplier <= targetPlayer->wheel().getGiftOfLifeValue()) {
+		const int64_t maxHealth = targetPlayer->getMaxHealth();
+		const int64_t incomingDamage = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
+		if (targetHealth > 0 && maxHealth > 0 && damage.primary.type != COMBAT_AGONYDAMAGE && damage.secondary.type != COMBAT_AGONYDAMAGE && targetPlayer->wheel().getInstant("Gift of Life") && targetPlayer->wheel().getGiftOfCooldown() == 0 && incomingDamage >= targetHealth) {
+			const int64_t overkill = incomingDamage - targetHealth;
+			// Same rounding as the heal in PlayerWheel::checkGiftOfLife; the hit must also stay below the maximum
+			// health, which caps the heal. Otherwise the gift would be spent and the same hit would still kill.
+			const int64_t giftHealing = maxHealth * targetPlayer->wheel().getGiftOfLifeValue() / 100;
+			if (overkill < giftHealing && incomingDamage < maxHealth) {
 				targetPlayer->wheel().checkGiftOfLife();
 				targetHealth = target->getHealth();
 			}
@@ -8401,12 +8633,15 @@ int32_t Game::applyHealthChange(const CombatDamage &damage, const std::shared_pt
 	return targetHealth;
 }
 
-bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target, CombatDamage &damage, bool isEvent /*= false*/) {
+bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target, CombatDamage &damage, bool isEvent /*= false*/, CombatOrigin sourceOrigin /*= ORIGIN_NONE*/) {
 	using namespace std;
 	if (damage.originalOrigin == ORIGIN_NONE) {
 		damage.originalOrigin = damage.origin;
 	}
 
+	if (sourceOrigin == ORIGIN_NONE) {
+		sourceOrigin = damage.origin;
+	}
 	const Position &targetPos = target->getPosition();
 	if (damage.primary.value > 0) {
 		if (target->getHealth() <= 0) {
@@ -8432,12 +8667,13 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 					creatureEvent->executeHealthChange(target, attacker, damage);
 				}
 				damage.origin = ORIGIN_NONE;
-				return combatChangeHealth(attacker, target, damage);
+				return combatChangeHealth(attacker, target, damage, false, sourceOrigin);
 			}
 		}
 
 		// Wheel of destiny combat healing
 		applyWheelOfDestinyHealing(damage, attackerPlayer, target);
+		applySanctuaryAdjacentBonus(damage, attacker, target);
 
 		auto realHealthChange = target->getHealth();
 		target->gainHealth(attacker, damage.primary.value);
@@ -8524,7 +8760,6 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 		if (attackerPlayer && targetPlayer && attackerPlayer->getSkull() == SKULL_BLACK && attackerPlayer->getSkullClient(targetPlayer) == SKULL_NONE) {
 			return false;
 		}
-
 		if (damage.origin != ORIGIN_NONE) {
 			const auto events = target->getCreatureEvents(CREATURE_EVENT_HEALTHCHANGE);
 			if (!events.empty()) {
@@ -8532,7 +8767,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 					creatureEvent->executeHealthChange(target, attacker, damage);
 				}
 				damage.origin = ORIGIN_NONE;
-				return combatChangeHealth(attacker, target, damage);
+				return combatChangeHealth(attacker, target, damage, false, sourceOrigin);
 			}
 		}
 
@@ -8595,6 +8830,37 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			g_events().eventCreatureOnDrainHealth(target, attacker, damage.primary.type, damage.primary.value, damage.secondary.type, damage.secondary.value, message.primary.color, message.secondary.color);
 			g_callbacks().executeCallback(EventCallback_t::creatureOnDrainHealth, target, attacker, std::ref(damage.primary.type), std::ref(damage.primary.value), std::ref(damage.secondary.type), std::ref(damage.secondary.value), std::ref(message.primary.color), std::ref(message.secondary.color));
 		}
+		applyVocationStanceDamageModifiers(damage, attacker, target);
+		applySappedStrengthDamageReduction(damage, attackerMonster, sourceOrigin);
+		applyMonkVirtuePartyDamageReceivedBonus(damage, targetPlayer);
+		applySanctuaryAdjacentBonus(damage, attacker, target);
+		applyWayOfTheMonkMeleeReduction(damage, attacker, targetPlayer, sourceOrigin);
+		if (attacker && damage.primary.type != COMBAT_HEALING) {
+			// A target with health change events gets here with damage.origin already cleared, so the source origin is
+			// what tells an auto-attack apart.
+			const bool isAutoAttack = sourceOrigin == ORIGIN_MELEE || sourceOrigin == ORIGIN_RANGED || sourceOrigin == ORIGIN_FIST;
+			const auto shieldAttackDebuff = isAutoAttack
+				? attacker->getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, magic_enum::enum_integer(AttrSubId_t::ShieldAttackDebuff))
+				: nullptr;
+			if (shieldAttackDebuff) {
+				const auto &conditionAttributes = shieldAttackDebuff->dynamic_self_cast<ConditionAttributes>();
+				const uint8_t augmentBonus = conditionAttributes ? conditionAttributes->getShieldAttackDamageReductionBonus() : 0;
+				const double damageMultiplier = (100 - std::clamp<int32_t>(50 + augmentBonus, 0, 100)) / 100.;
+				damage.primary.value *= damageMultiplier;
+				damage.secondary.value *= damageMultiplier;
+
+				g_dispatcher().addEvent(
+					[weakAttacker = std::weak_ptr<Creature>(attacker), weakDebuff = std::weak_ptr<ConditionAttributes>(conditionAttributes), revision = conditionAttributes ? conditionAttributes->getShieldAttackRevision() : 0] {
+						const auto debuffedAttacker = weakAttacker.lock();
+						const auto debuff = weakDebuff.lock();
+						if (debuffedAttacker && !debuffedAttacker->isRemoved() && debuff && debuff->getShieldAttackRevision() == revision) {
+							debuffedAttacker->removeCondition(debuff);
+						}
+					},
+					"Game::consumeShieldAttackDebuff"
+				);
+			}
+		}
 		if (damage.origin != ORIGIN_NONE && attacker && damage.primary.type != COMBAT_HEALING) {
 			damage.primary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
 			damage.secondary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
@@ -8603,7 +8869,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			damage.primary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 			damage.secondary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 		}
-		auto healthChange = damage.primary.value + damage.secondary.value;
+		auto healthChange = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
 		if (healthChange == 0) {
 			return true;
 		}
@@ -8652,122 +8918,155 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 
 		std::string attackMsg = fmt::format("{} attack", damage.critical ? "critical " : " ");
 		std::stringstream ss;
+		auto sendManaDamageMessage = [&](int32_t manaDamage) {
+			addMagicEffect(spectators.data(), targetPos, CONST_ME_LOSEENERGY);
+
+			const std::string damageString = std::to_string(manaDamage);
+			std::string spectatorMessage;
+
+			message.primary.value = manaDamage;
+			message.primary.color = TEXTCOLOR_BLUE;
+
+			for (const auto &spectator : spectators) {
+				const auto &tmpPlayer = spectator->getPlayer();
+				if (!tmpPlayer || tmpPlayer->getPosition().z != targetPos.z) {
+					continue;
+				}
+
+				if (tmpPlayer == attackerPlayer && attackerPlayer != targetPlayer) {
+					ss.str({});
+					ss << ucfirst(target->getNameDescription()) << " loses " << damageString + " mana due to your " << attackMsg << ".";
+
+					if (!damage.exString.empty()) {
+						ss << " (" << damage.exString << ")";
+					}
+					message.type = MESSAGE_DAMAGE_DEALT;
+					message.text = ss.str();
+				} else if (tmpPlayer == targetPlayer) {
+					ss.str({});
+					ss << "You lose " << damageString << " mana";
+					if (!attacker) {
+						ss << '.';
+					} else if (targetPlayer == attackerPlayer) {
+						ss << " due to your own " << attackMsg << ".";
+					} else {
+						ss << " due to an " << attackMsg << " by " << attacker->getNameDescription() << '.';
+					}
+					message.type = MESSAGE_DAMAGE_RECEIVED;
+					message.text = ss.str();
+				} else {
+					if (spectatorMessage.empty()) {
+						ss.str({});
+						ss << ucfirst(target->getNameDescription()) << " loses " << damageString + " mana";
+						if (attacker) {
+							ss << " due to ";
+							if (attacker == target) {
+								ss << (targetPlayer ? targetPlayer->getPossessivePronoun() : "its") << " own attack";
+							} else {
+								ss << "an " << attackMsg << " by " << attacker->getNameDescription();
+							}
+						}
+						ss << '.';
+						spectatorMessage = ss.str();
+					}
+					message.type = MESSAGE_DAMAGE_OTHERS;
+					message.text = spectatorMessage;
+				}
+				tmpPlayer->sendTextMessage(message);
+			}
+		};
+		auto drainConvertedMana = [&](uint32_t manaLoss, int32_t creditedDamage) {
+			bool firstDrain = true;
+			while (manaLoss > 0) {
+				const int32_t chunk = static_cast<int32_t>(std::min<uint32_t>(manaLoss, std::numeric_limits<int32_t>::max()));
+				target->drainMana(attacker, chunk, firstDrain ? creditedDamage : 0);
+				sendManaDamageMessage(chunk);
+				manaLoss -= chunk;
+				firstDrain = false;
+			}
+		};
 
 		if (target->hasCondition(CONDITION_MANASHIELD) && damage.primary.type != COMBAT_UNDEFINEDDAMAGE) {
-			int32_t manaDamage = std::min<int32_t>(target->getMana(), healthChange);
-			uint32_t manaShield = target->getManaShield();
-			if (manaShield > 0) {
-				if (manaShield > manaDamage) {
-					target->setManaShield(manaShield - manaDamage);
-					manaShield = manaShield - manaDamage;
-				} else {
-					manaDamage = manaShield;
-					target->removeCondition(CONDITION_MANASHIELD);
-					manaShield = 0;
+			auto getManaCostPerDamage = [&]() -> int32_t {
+				const auto &ring = targetPlayer ? targetPlayer->getInventoryItem(CONST_SLOT_RING) : nullptr;
+				const bool energyRingShield = target->getManaShield() == 0 && ring && ring->getID() == ITEM_ENERGY_RING_ACTIVATED && target->getCondition(CONDITION_MANASHIELD, CONDITIONID_RING);
+				return energyRingShield ? 2 : 1;
+			};
+			auto getAbsorbedDamage = [&](int32_t manaCostPerDamage) -> int32_t {
+				if (!target->hasCondition(CONDITION_MANASHIELD) || damage.primary.type == COMBAT_UNDEFINEDDAMAGE) {
+					return 0;
 				}
-			}
-			if (manaDamage != 0) {
+				uint32_t availableAbsorption = target->getMana() / manaCostPerDamage;
+				const uint32_t manaShieldCapacity = target->getManaShield();
+				if (manaShieldCapacity > 0) {
+					availableAbsorption = std::min(availableAbsorption, manaShieldCapacity);
+				}
+				const int64_t currentDamage = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
+				return static_cast<int32_t>(std::clamp<int64_t>(currentDamage, 0, std::min<uint32_t>(availableAbsorption, std::numeric_limits<int32_t>::max())));
+			};
+
+			int32_t manaCostPerDamage = getManaCostPerDamage();
+			int32_t absorbedDamage = getAbsorbedDamage(manaCostPerDamage);
+			if (absorbedDamage > 0) {
 				if (damage.origin != ORIGIN_NONE) {
 					const auto events = target->getCreatureEvents(CREATURE_EVENT_MANACHANGE);
 					if (!events.empty()) {
 						for (const auto &creatureEvent : events) {
 							creatureEvent->executeManaChange(target, attacker, damage);
 						}
-						healthChange = damage.primary.value + damage.secondary.value;
+						healthChange = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
 						if (healthChange == 0) {
 							return true;
 						}
-						manaDamage = std::min<int32_t>(target->getMana(), healthChange);
+						manaCostPerDamage = getManaCostPerDamage();
+						absorbedDamage = getAbsorbedDamage(manaCostPerDamage);
 					}
 				}
 
-				target->drainMana(attacker, manaDamage);
-
-				if (target->getMana() == 0 && manaShield > 0) {
-					target->removeCondition(CONDITION_MANASHIELD);
-				}
-
-				addMagicEffect(spectators.data(), targetPos, CONST_ME_LOSEENERGY);
-
-				std::string damageString = std::to_string(manaDamage);
-
-				std::string spectatorMessage;
-
-				message.primary.value = manaDamage;
-				message.primary.color = TEXTCOLOR_BLUE;
-
-				for (const auto &spectator : spectators) {
-					const auto &tmpPlayer = spectator->getPlayer();
-					if (!tmpPlayer || tmpPlayer->getPosition().z != targetPos.z) {
-						continue;
-					}
-
-					if (tmpPlayer == attackerPlayer && attackerPlayer != targetPlayer) {
-						ss.str({});
-						ss << ucfirst(target->getNameDescription()) << " loses " << damageString + " mana due to your " << attackMsg << ".";
-
-						if (!damage.exString.empty()) {
-							ss << " (" << damage.exString << ")";
-						}
-						message.type = MESSAGE_DAMAGE_DEALT;
-						message.text = ss.str();
-					} else if (tmpPlayer == targetPlayer) {
-						ss.str({});
-						ss << "You lose " << damageString << " mana";
-						if (!attacker) {
-							ss << '.';
-						} else if (targetPlayer == attackerPlayer) {
-							ss << " due to your own " << attackMsg << ".";
+				if (absorbedDamage > 0) {
+					uint32_t manaShield = target->getManaShield();
+					if (manaShield > 0) {
+						absorbedDamage = static_cast<int32_t>(std::min<uint32_t>(absorbedDamage, manaShield));
+						if (manaShield > absorbedDamage) {
+							target->setManaShield(manaShield - absorbedDamage);
+							manaShield -= absorbedDamage;
 						} else {
-							ss << " due to an " << attackMsg << " by " << attacker->getNameDescription() << '.';
+							target->removeCondition(CONDITION_MANASHIELD);
+							manaShield = 0;
 						}
-						message.type = MESSAGE_DAMAGE_RECEIVED;
-						message.text = ss.str();
-					} else {
-						if (spectatorMessage.empty()) {
-							ss.str({});
-							ss << ucfirst(target->getNameDescription()) << " loses " << damageString + " mana";
-							if (attacker) {
-								ss << " due to ";
-								if (attacker == target) {
-									ss << (targetPlayer ? targetPlayer->getPossessivePronoun() : "its") << " own attack";
-								} else {
-									ss << "an " << attackMsg << " by " << attacker->getNameDescription();
-								}
-							}
-							ss << '.';
-							spectatorMessage = ss.str();
+					}
+
+					const uint32_t manaDamage = static_cast<uint32_t>(absorbedDamage) * manaCostPerDamage;
+					drainConvertedMana(manaDamage, absorbedDamage);
+
+					if (target->getMana() == 0 && manaShield > 0) {
+						target->removeCondition(CONDITION_MANASHIELD);
+					}
+
+					damage.primary.value -= absorbedDamage;
+					if (damage.primary.value < 0) {
+						damage.secondary.value = std::max<int32_t>(0, damage.secondary.value + damage.primary.value);
+						damage.primary.value = 0;
+					}
+
+					if (attackerPlayer) {
+						attackerPlayer->updateImpactTracker(damage.primary.type, damage.primary.value);
+						if (damage.secondary.type != COMBAT_NONE) {
+							attackerPlayer->updateImpactTracker(damage.secondary.type, damage.secondary.value);
 						}
-						message.type = MESSAGE_DAMAGE_OTHERS;
-						message.text = spectatorMessage;
 					}
-					tmpPlayer->sendTextMessage(message);
-				}
 
-				damage.primary.value -= manaDamage;
-				if (damage.primary.value < 0) {
-					damage.secondary.value = std::max<int32_t>(0, damage.secondary.value + damage.primary.value);
-					damage.primary.value = 0;
-				}
-
-				if (attackerPlayer) {
-					attackerPlayer->updateImpactTracker(damage.primary.type, damage.primary.value);
-					if (damage.secondary.type != COMBAT_NONE) {
-						attackerPlayer->updateImpactTracker(damage.secondary.type, damage.secondary.value);
-					}
-				}
-
-				if (targetPlayer) {
-					targetPlayer->updateImpactTracker(damage.primary.type, manaDamage);
-					if (damage.secondary.type != COMBAT_NONE) {
-						targetPlayer->updateImpactTracker(damage.secondary.type, damage.secondary.value);
+					if (targetPlayer) {
+						targetPlayer->updateImpactTracker(damage.primary.type, absorbedDamage);
+						if (damage.secondary.type != COMBAT_NONE) {
+							targetPlayer->updateImpactTracker(damage.secondary.type, damage.secondary.value);
+						}
 					}
 				}
 			}
 		}
 
-		auto realDamage = damage.primary.value + damage.secondary.value;
-		if (realDamage == 0) {
+		if (static_cast<int64_t>(damage.primary.value) + damage.secondary.value == 0) {
 			return true;
 		}
 
@@ -8776,8 +9075,39 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			applyPvPDamage(damage, attackerPlayer, targetPlayer);
 		}
 
+		bool failedManaBuffer = false;
+		bool manaBufferSurchargeApplies = false;
+		if (targetPlayer && damage.primary.type != COMBAT_UNDEFINEDDAMAGE) {
+			const auto vocation = static_cast<Vocation_t>(targetPlayer->getPlayerVocationEnum());
+			const bool hasManaBuffer = vocation == VOCATION_SORCERER_CIP || vocation == VOCATION_DRUID_CIP;
+			const int32_t currentHealth = target->getHealth();
+			const int64_t incomingDamage = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
+			if (hasManaBuffer && currentHealth > 0 && incomingDamage > currentHealth) {
+				constexpr uint32_t surchargeInterval = 2000;
+				constexpr uint64_t overkillMultiplier = 10;
+				const uint64_t overkill = static_cast<uint64_t>(incomingDamage - currentHealth);
+				manaBufferSurchargeApplies = !targetPlayer->checkLastManaBufferSurchargeWithin(surchargeInterval);
+				const uint64_t surcharge = manaBufferSurchargeApplies ? static_cast<uint64_t>(targetPlayer->getMaxMana()) * 25 / 100 : 0;
+				const uint64_t manaCost = overkill * overkillMultiplier + surcharge;
+
+				if (targetPlayer->getMana() > manaCost) {
+					drainConvertedMana(static_cast<uint32_t>(manaCost), static_cast<int32_t>(overkill));
+					if (manaBufferSurchargeApplies) {
+						targetPlayer->updateLastManaBufferSurcharge();
+					}
+
+					const int32_t healthDamage = std::max<int32_t>(0, currentHealth - 1);
+					damage.primary.value = std::min(damage.primary.value, healthDamage);
+					damage.secondary.value = std::min(damage.secondary.value, healthDamage - damage.primary.value);
+				} else {
+					failedManaBuffer = true;
+				}
+			}
+		}
+
 		auto targetHealth = target->getHealth();
-		realDamage = std::min<int32_t>(targetHealth, damage.primary.value + damage.secondary.value);
+		const int64_t remainingDamage = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
+		auto realDamage = static_cast<int32_t>(std::min<int64_t>(targetHealth, remainingDamage));
 		if (realDamage == 0) {
 			return true;
 		} else if (realDamage >= targetHealth) {
@@ -8788,7 +9118,19 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			}
 		}
 
+		if (failedManaBuffer) {
+			const uint32_t manaToDrain = targetPlayer->getMana();
+			if (manaToDrain > 0) {
+				drainConvertedMana(manaToDrain, 0);
+			}
+			if (manaBufferSurchargeApplies) {
+				targetPlayer->updateLastManaBufferSurcharge();
+			}
+		}
+
 		targetHealth = applyHealthChange(damage, target);
+		// A Gift of Life heal raises the health the hit is applied against.
+		realDamage = static_cast<int32_t>(std::min<int64_t>(targetHealth, static_cast<int64_t>(damage.primary.value) + damage.secondary.value));
 		if (damage.primary.value >= targetHealth) {
 			damage.primary.value = targetHealth;
 			damage.secondary.value = 0;
@@ -8796,7 +9138,11 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			damage.secondary.value = std::min<int32_t>(damage.secondary.value, targetHealth - damage.primary.value);
 		}
 
+		if (targetMonster) {
+			targetMonster->setLastHitSuppressCharms(damage.suppressCharms);
+		}
 		target->drainHealth(attacker, realDamage);
+		applySorcererCripplingStance(attackerPlayer, targetMonster, damage, sourceOrigin, realDamage);
 		if (realDamage > 0 && targetMonster) {
 			if (targetMonster->israndomStepping()) {
 				targetMonster->setIgnoreFieldDamage(true);
@@ -8823,7 +9169,9 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 
 		if (attackerPlayer) {
 			if (!damage.extension && damage.origin != ORIGIN_CONDITION) {
-				applyCharmRune(targetMonster, attackerPlayer, target, damage, realDamage);
+				if (!damage.suppressCharms) {
+					applyCharmRune(targetMonster, attackerPlayer, target, damage, realDamage);
+				}
 				applyLifeLeech(attackerPlayer, targetMonster, target, damage, realDamage);
 				applyManaLeech(attackerPlayer, targetMonster, target, damage, realDamage);
 			}
@@ -8988,7 +9336,9 @@ void Game::buildMessageAsAttacker(
 	ss.str({});
 	ss << ucfirst(target->getNameDescription()) << " loses " << damageString << " due to your " << (damage.critical ? "critical " : " ") << "attack.";
 
-	if (damage.critical && target->getMonster() && attackerPlayer) {
+	const bool isAutoAttack = damage.origin == ORIGIN_MELEE || damage.origin == ORIGIN_RANGED || damage.origin == ORIGIN_FIST;
+	const bool canApplyOffensiveCharm = !isAutoAttack || (attackerPlayer && target == attackerPlayer->getAttackedCreature());
+	if (!damage.suppressCharms && canApplyOffensiveCharm && damage.critical && target->getMonster() && attackerPlayer) {
 		const auto &targetMonster = target->getMonster();
 		static const std::pair<charmRune_t, std::string_view> charms[] = {
 			{ CHARM_LOW, " (low blow charm)" },
@@ -9032,6 +9382,13 @@ void Game::sendEffects(
 			addMagicEffect(spectators, targetPos, hitEffect, attacker);
 		}
 	}
+
+	if (message.primary.value || message.secondary.value) {
+		const uint16_t weaponImpactEffect = getMeleeWeaponImpactEffect(attacker, damage);
+		if (weaponImpactEffect != CONST_ME_NONE) {
+			addMagicEffect(spectators, targetPos, weaponImpactEffect);
+		}
+	}
 }
 
 void Game::applyCharmRune(
@@ -9069,12 +9426,12 @@ void Game::applyCharmRune(
 void Game::applyManaLeech(
 	const std::shared_ptr<Player> &attackerPlayer, const std::shared_ptr<Monster> &targetMonster, const std::shared_ptr<Creature> &target, const CombatDamage &damage, const int32_t &realDamage
 ) const {
-	// Wheel of destiny bonus - mana leech chance and amount
-	auto wheelLeechAmount = attackerPlayer->wheel().checkDrainBodyLeech(target, SKILL_MANA_LEECH_AMOUNT);
-	int64_t manaSkill = static_cast<int64_t>(attackerPlayer->getSkillLevel(SKILL_MANA_LEECH_AMOUNT)) + wheelLeechAmount + damage.manaLeech;
+	int64_t manaSkill = static_cast<int64_t>(attackerPlayer->getSkillLevel(SKILL_MANA_LEECH_AMOUNT)) + damage.manaLeech;
 
 	// Void charm rune
-	if (targetMonster && attackerPlayer->parseRacebyCharm(CHARM_VOID) == targetMonster->getRaceId()) {
+	const bool isAutoAttack = damage.origin == ORIGIN_MELEE || damage.origin == ORIGIN_RANGED || damage.origin == ORIGIN_FIST;
+	const bool canApplyOffensiveCharm = !isAutoAttack || target == attackerPlayer->getAttackedCreature();
+	if (!damage.suppressCharms && canApplyOffensiveCharm && targetMonster && attackerPlayer->parseRacebyCharm(CHARM_VOID) == targetMonster->getRaceId()) {
 		if (const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_VOID)) {
 			manaSkill += charm->chance[attackerPlayer->getCharmTier(CHARM_VOID)] * 100;
 		}
@@ -9100,11 +9457,11 @@ void Game::applyManaLeech(
 void Game::applyLifeLeech(
 	const std::shared_ptr<Player> &attackerPlayer, const std::shared_ptr<Monster> &targetMonster, const std::shared_ptr<Creature> &target, const CombatDamage &damage, const int32_t &realDamage
 ) const {
-	// Wheel of destiny bonus - life leech chance and amount
-	auto wheelLeechAmount = attackerPlayer->wheel().checkDrainBodyLeech(target, SKILL_LIFE_LEECH_AMOUNT);
-	int64_t lifeSkill = static_cast<int64_t>(attackerPlayer->getSkillLevel(SKILL_LIFE_LEECH_AMOUNT)) + wheelLeechAmount + damage.lifeLeech;
+	int64_t lifeSkill = static_cast<int64_t>(attackerPlayer->getSkillLevel(SKILL_LIFE_LEECH_AMOUNT)) + damage.lifeLeech;
 
-	if (targetMonster && attackerPlayer->parseRacebyCharm(CHARM_VAMP) == targetMonster->getRaceId()) {
+	const bool isAutoAttack = damage.origin == ORIGIN_MELEE || damage.origin == ORIGIN_RANGED || damage.origin == ORIGIN_FIST;
+	const bool canApplyOffensiveCharm = !isAutoAttack || target == attackerPlayer->getAttackedCreature();
+	if (!damage.suppressCharms && canApplyOffensiveCharm && targetMonster && attackerPlayer->parseRacebyCharm(CHARM_VAMP) == targetMonster->getRaceId()) {
 		if (const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_VAMP)) {
 			lifeSkill += charm->chance[attackerPlayer->getCharmTier(CHARM_VAMP)] * 100;
 		}
@@ -9243,8 +9600,13 @@ bool Game::combatChangeMana(const std::shared_ptr<Creature> &attacker, const std
 			return false;
 		}
 
+		applyVocationStanceDamageModifiers(damage, attacker, target);
+		manaChange = damage.primary.value + damage.secondary.value;
 		auto manaLoss = std::min<int32_t>(target->getMana(), -manaChange);
 		BlockType_t blockType = target->blockHit(attacker, COMBAT_MANADRAIN, manaLoss);
+		if (damage.origin != ORIGIN_CONDITION && Combat::applyMantraAbsorb(targetPlayer, COMBAT_MANADRAIN, manaLoss) && blockType == BLOCK_NONE) {
+			blockType = BLOCK_ARMOR;
+		}
 		if (blockType != BLOCK_NONE) {
 			addMagicEffect(targetPos, CONST_ME_POFF);
 			return false;
@@ -9901,6 +10263,12 @@ void Game::playerFriendSystemAction(const std::shared_ptr<Player> &player, uint8
 }
 
 void Game::playerCyclopediaCharacterInfo(const std::shared_ptr<Player> &player, uint32_t characterID, CyclopediaCharacterInfoType_t characterInfoType, uint16_t entriesPerPage, uint16_t page) {
+	const auto* profile = player->client ? player->client->getProtocolProfile() : nullptr;
+	const bool hasCurrentPayload = profile && profile->hasFeature(ProtocolFeature::CurrentPayload);
+	if (!CyclopediaCombatStatsProtocol::canDispatchPage(static_cast<uint8_t>(characterInfoType), hasCurrentPayload)) {
+		return;
+	}
+
 	uint32_t playerID = player->getID();
 	if (playerID != characterID) {
 		// For now allow viewing only our character since we don't have tournaments supported
@@ -10063,7 +10431,7 @@ std::string Game::generateVocationConditionHighscore(uint32_t vocation, const st
 	return queryPart.str();
 }
 
-void Game::processHighscoreResults(const DBResult_ptr &result, uint32_t playerID, uint8_t category, uint32_t vocationCID, uint8_t entriesPerPage) {
+void Game::processHighscoreResults(const DBResult_ptr &result, uint32_t playerID, uint8_t category, uint32_t vocationCID, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint8_t entriesPerPage) {
 	const auto &player = g_game().getPlayerByID(playerID);
 	if (!player) {
 		return;
@@ -10092,7 +10460,7 @@ void Game::processHighscoreResults(const DBResult_ptr &result, uint32_t playerID
 		auto durationSinceEpoch = cachedTime.time_since_epoch();
 		auto secondsSinceEpoch = std::chrono::duration_cast<std::chrono::seconds>(durationSinceEpoch).count();
 		auto updateTimer = static_cast<uint32_t>(secondsSinceEpoch);
-		player->sendHighscores(cacheEntry.characters, category, vocationCID, cacheEntry.page, static_cast<uint16_t>(cacheEntry.entriesPerPage), updateTimer);
+		player->sendHighscores(cacheEntry.characters, category, vocationCID, worldTypes, battlEyeType, cacheEntry.page, static_cast<uint16_t>(cacheEntry.entriesPerPage), updateTimer);
 	} else {
 		std::vector<HighscoreCharacter> characters;
 		characters.reserve(result->countResults());
@@ -10105,7 +10473,7 @@ void Game::processHighscoreResults(const DBResult_ptr &result, uint32_t playerID
 			} while (result->next());
 		}
 
-		player->sendHighscores(characters, category, vocationCID, page, static_cast<uint16_t>(pages), getTimeNow());
+		player->sendHighscores(characters, category, vocationCID, worldTypes, battlEyeType, page, static_cast<uint16_t>(pages), getTimeNow());
 		highscoreCache[cacheKey] = { characters, page, pages, now };
 	}
 }
@@ -10201,7 +10569,7 @@ std::string Game::generateHighscoreOrGetCachedQueryForOurRank(const std::string 
 	return newQuery;
 }
 
-void Game::playerHighscores(const std::shared_ptr<Player> &player, HighscoreType_t type, uint8_t category, uint32_t vocation, const std::string &, uint16_t page, uint8_t entriesPerPage) {
+void Game::playerHighscores(const std::shared_ptr<Player> &player, HighscoreType_t type, uint8_t category, uint32_t vocation, const std::string &, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint16_t page, uint8_t entriesPerPage) {
 	if (player->hasAsyncOngoingTask(PlayerAsyncTask_Highscore)) {
 		return;
 	}
@@ -10226,8 +10594,8 @@ void Game::playerHighscores(const std::shared_ptr<Player> &player, HighscoreType
 	}
 
 	uint32_t playerID = player->getID();
-	std::function<void(DBResult_ptr, bool)> callback = [this, playerID, category, vocation, entriesPerPage](const DBResult_ptr &result, bool) {
-		processHighscoreResults(result, playerID, category, vocation, entriesPerPage);
+	std::function<void(DBResult_ptr, bool)> callback = [this, playerID, category, vocation, worldTypes, battlEyeType, entriesPerPage](const DBResult_ptr &result, bool) {
+		processHighscoreResults(result, playerID, category, vocation, worldTypes, battlEyeType, entriesPerPage);
 	};
 
 	g_databaseTasks().store(query, callback);
@@ -11321,7 +11689,7 @@ void Game::playerForgeResourceConversion(uint32_t playerId, ForgeAction_t action
 	player->forgeResourceConversion(actionType);
 }
 
-void Game::playerBrowseForgeHistory(uint32_t playerId, uint8_t page) {
+void Game::playerBrowseForgeHistory(uint32_t playerId, uint16_t page, uint8_t entriesPerPage) {
 	const auto &player = getPlayerByID(playerId);
 	if (!player) {
 		return;
@@ -11333,7 +11701,7 @@ void Game::playerBrowseForgeHistory(uint32_t playerId, uint8_t page) {
 	}
 
 	player->updateUIExhausted();
-	player->forgeHistory(page);
+	player->forgeHistory(page, entriesPerPage);
 }
 
 void Game::playerBosstiarySlot(uint32_t playerId, uint8_t slotId, uint32_t selectedBossId) {
@@ -11447,6 +11815,7 @@ void Game::playerSetMonsterPodium(uint32_t playerId, uint32_t monsterRaceId, con
 		item->setCustomAttribute("LookAddons", static_cast<int64_t>(monsterOutfit.lookAddons));
 	} else {
 		item->removeCustomAttribute("LookType");
+		item->removeCustomAttribute("LookTypeEx");
 	}
 
 	item->setCustomAttribute("PodiumVisible", static_cast<int64_t>(podiumVisible));
@@ -11585,15 +11954,24 @@ void Game::playerRequestInventoryImbuements(uint32_t playerId, bool isTrackerOpe
 			continue;
 		}
 
-		uint8_t imbuementSlot = item->getImbuementSlot();
-		for (uint8_t slot = 0; slot < imbuementSlot; slot++) {
+		bool hasSerializableImbuement = false;
+		const uint8_t imbuementSlots = item->getImbuementSlot();
+		for (uint8_t slot = 0; slot < imbuementSlots; ++slot) {
 			ImbuementInfo imbuementInfo;
-			if (!item->getImbuementInfo(slot, &imbuementInfo)) {
+			if (!item->getImbuementInfo(slot, &imbuementInfo) || !imbuementInfo.imbuement) {
 				continue;
 			}
+			if (!g_imbuements().getBaseByID(imbuementInfo.imbuement->getBaseID())) {
+				continue;
+			}
+
+			hasSerializableImbuement = true;
+			break;
 		}
 
-		itemsWithImbueSlotMap[static_cast<Slots_t>(inventorySlot)] = item;
+		if (hasSerializableImbuement) {
+			itemsWithImbueSlotMap[static_cast<Slots_t>(inventorySlot)] = item;
+		}
 	}
 
 	player->sendInventoryImbuements(itemsWithImbueSlotMap);

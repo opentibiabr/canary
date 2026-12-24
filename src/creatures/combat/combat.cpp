@@ -9,6 +9,11 @@
 
 #include "creatures/combat/combat.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <unordered_map>
+	#include <unordered_set>
+#endif
+
 #include "config/configmanager.hpp"
 #include "creatures/combat/condition.hpp"
 #include "creatures/combat/spells.hpp"
@@ -17,6 +22,8 @@
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/components/pvp/expert_pvp.hpp"
+#include "creatures/players/components/weapon_proficiency.hpp"
+#include "creatures/players/components/weapon_proficiency_homing.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
@@ -130,6 +137,69 @@ namespace {
 		creature->addCondition(condition);
 		return true;
 	}
+
+	void applyWeaponProficiencyThresholdDamage(const std::shared_ptr<Player> &attacker, const std::shared_ptr<Creature> &target, CombatDamage &damage) {
+		if (!attacker || !target || target->getMaxHealth() <= 0) {
+			return;
+		}
+
+		const int64_t targetHealth = target->getHealth();
+		const int64_t targetMaxHealth = target->getMaxHealth();
+		double bonus = 0.0;
+		if (targetHealth * 100 > targetMaxHealth * 95) {
+			bonus = attacker->weaponProficiency().getStat(WeaponProficiencyBonus_t::ALPHA_STRIKE_EXTRA_DAMAGE);
+		} else if (targetHealth * 100 < targetMaxHealth * 30) {
+			bonus = attacker->weaponProficiency().getStat(WeaponProficiencyBonus_t::OMEGA_STRIKE_EXTRA_DAMAGE);
+		}
+
+		if (bonus <= 0.0) {
+			return;
+		}
+
+		const double multiplier = 1.0 + bonus;
+		auto applyBonus = [multiplier](auto &component) {
+			if (component.type == COMBAT_NONE || component.type == COMBAT_HEALING || component.value >= 0) {
+				return;
+			}
+			component.value = static_cast<int32_t>(std::round(static_cast<double>(component.value) * multiplier));
+		};
+
+		applyBonus(damage.primary);
+		applyBonus(damage.secondary);
+	}
+
+	std::shared_ptr<Player> getSharedConservationTarget(const std::shared_ptr<Player> &caster, const std::shared_ptr<Player> &originalTarget) {
+		if (!caster || !originalTarget || !caster->isStanceActive(309)) {
+			return nullptr;
+		}
+
+		const auto &party = caster->getParty();
+		if (!party) {
+			return nullptr;
+		}
+
+		std::shared_ptr<Player> selectedTarget;
+		const bool casterInProtectionZone = caster->getZoneType() == ZONE_PROTECTION;
+		for (const auto &partyMember : party->getPlayers()) {
+			if (!partyMember || partyMember == originalTarget || partyMember->isRemoved() || partyMember->isDead() || partyMember->getHealth() >= partyMember->getMaxHealth()) {
+				continue;
+			}
+
+			if ((partyMember->getZoneType() == ZONE_PROTECTION) != casterInProtectionZone) {
+				continue;
+			}
+
+			if (!Position::areInRange<MAP_MAX_CLIENT_VIEW_PORT_X, MAP_MAX_CLIENT_VIEW_PORT_Y, 0>(caster->getPosition(), partyMember->getPosition())) {
+				continue;
+			}
+
+			if (!selectedTarget || partyMember->getHealth() < selectedTarget->getHealth()) {
+				selectedTarget = partyMember;
+			}
+		}
+
+		return selectedTarget;
+	}
 }
 
 int32_t Combat::getLevelFormula(const std::shared_ptr<Player> &player, const std::shared_ptr<Spell> &wheelSpell, const CombatDamage &damage) const {
@@ -139,7 +209,7 @@ int32_t Combat::getLevelFormula(const std::shared_ptr<Player> &player, const std
 
 	uint32_t magicLevelSkill = player->getMagicLevel();
 	// Wheel of destiny - Runic Mastery
-	if (player->wheel().getInstant("Runic Mastery") && wheelSpell && damage.instantSpellName.empty() && normal_random(0, 100) <= 25) {
+	if (player->wheel().getInstant("Runic Mastery") && wheelSpell && damage.instantSpellName.empty() && uniform_random(1, 100) <= 25) {
 		const auto conjuringSpell = g_spells().getInstantSpellByName(damage.runeSpellName);
 		if (conjuringSpell && conjuringSpell != wheelSpell) {
 			uint32_t castResult = conjuringSpell->canCast(player) ? 20 : 10;
@@ -147,13 +217,14 @@ int32_t Combat::getLevelFormula(const std::shared_ptr<Player> &player, const std
 		}
 	}
 
-	int32_t levelFormula = player->getLevel() * 2 + (player->getMagicLevel() + player->getSpecializedMagicLevel(damage.primary.type, true)) * 3;
+	int32_t levelFormula = player->getLevel() * 2 + (magicLevelSkill + player->getSpecializedMagicLevel(damage.primary.type, true)) * 3;
 	return levelFormula;
 }
 
-CombatDamage Combat::getCombatDamage(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target) const {
+CombatDamage Combat::getCombatDamage(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target, ElementalSpellCastSnapshot elementalSpellCast) const {
 	CombatDamage damage;
 	damage.origin = params.origin;
+	damage.suppressCharms = params.suppressCharms;
 	damage.primary.type = params.combatType;
 
 	// If the caster is a player and their vocation is "Monk" (CipSoft style),
@@ -175,6 +246,13 @@ CombatDamage Combat::getCombatDamage(const std::shared_ptr<Creature> &creature, 
 
 	damage.instantSpellName = instantSpellName;
 	damage.runeSpellName = runeSpellName;
+	if (elementalSpellCast.appliesTo(params.combatType)) {
+		damage.primary.type = elementalSpellCast.resolvedType;
+		damage.damageMultiplier += elementalSpellCast.damageMultiplier;
+		damage.criticalChance += elementalSpellCast.criticalChance;
+		damage.criticalDamage += elementalSpellCast.criticalDamage;
+		damage.elementalSpellCast = elementalSpellCast;
+	}
 	// Wheel of destiny
 	const auto &wheelSpell = casterPlayer ? casterPlayer->wheel().getCombatDataSpell(damage) : nullptr;
 	// End
@@ -221,8 +299,10 @@ CombatDamage Combat::getCombatDamage(const std::shared_ptr<Creature> &creature, 
 				}
 			}
 		}
-		if (casterPlayer && wheelSpell && wheelSpell->isInstant()) {
-			wheelSpell->getCombatDataAugment(casterPlayer, damage);
+		if (casterPlayer && wheelSpell) {
+			if (wheelSpell->isInstant()) {
+				wheelSpell->getCombatDataAugment(casterPlayer, damage);
+			}
 			casterPlayer->weaponProficiency().applySpellAugment(damage, wheelSpell->getSpellId());
 		}
 	}
@@ -373,7 +453,7 @@ ReturnValue Combat::canTargetCreature(const std::shared_ptr<Player> &player, con
 	return canDoCombat(player, target, true);
 }
 
-ReturnValue Combat::canDoCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Tile> &tile, bool aggressive) {
+ReturnValue Combat::canDoCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Tile> &tile, bool aggressive, bool ignoreCasterFloor) {
 	if (!aggressive || !tile) {
 		return RETURNVALUE_NOERROR;
 	}
@@ -404,12 +484,14 @@ ReturnValue Combat::canDoCombat(const std::shared_ptr<Creature> &caster, const s
 	}
 
 	if (caster) {
-		const Position &casterPosition = caster->getPosition();
-		const Position &tilePosition = tile->getPosition();
-		if (casterPosition.z < tilePosition.z) {
-			return RETURNVALUE_FIRSTGODOWNSTAIRS;
-		} else if (casterPosition.z > tilePosition.z) {
-			return RETURNVALUE_FIRSTGOUPSTAIRS;
+		if (!ignoreCasterFloor) {
+			const Position &casterPosition = caster->getPosition();
+			const Position &tilePosition = tile->getPosition();
+			if (casterPosition.z < tilePosition.z) {
+				return RETURNVALUE_FIRSTGODOWNSTAIRS;
+			} else if (casterPosition.z > tilePosition.z) {
+				return RETURNVALUE_FIRSTGOUPSTAIRS;
+			}
 		}
 
 		if (const auto &player = caster->getPlayer()) {
@@ -653,6 +735,16 @@ bool Combat::setParam(CombatParam_t param, uint32_t value) {
 			params.chainEffect = static_cast<uint16_t>(value);
 			return true;
 		}
+
+		case COMBAT_PARAM_SUPPRESSCHARMS: {
+			params.suppressCharms = (value != 0);
+			return true;
+		}
+
+		case COMBAT_PARAM_IGNORECASTERFLOOR: {
+			params.ignoreCasterFloor = (value != 0);
+			return true;
+		}
 	}
 	return false;
 }
@@ -736,26 +828,32 @@ CallBack* Combat::getCallback(CallBackParam_t key) const {
 	return nullptr;
 }
 
-void Combat::applyMantraAbsorb(const std::shared_ptr<Player> &player, CombatType_t combatType, int32_t &value) {
-	if (!player) {
-		return;
+bool Combat::applyMantraAbsorb(const std::shared_ptr<Player> &player, CombatType_t combatType, int32_t &value) {
+	if (!player || value <= 0) {
+		return false;
 	}
 
-	// Get the shared mantra value if active (subtract base 100 from buff)
-	int32_t sharedMantra = player->getBuff(BUFF_MANTRA) - 100;
+	switch (combatType) {
+		case COMBAT_FIREDAMAGE:
+		case COMBAT_EARTHDAMAGE:
+		case COMBAT_ENERGYDAMAGE:
+		case COMBAT_ICEDAMAGE:
+		case COMBAT_HOLYDAMAGE:
+		case COMBAT_DEATHDAMAGE:
+		case COMBAT_LIFEDRAIN:
+		case COMBAT_MANADRAIN:
+			break;
+		default:
+			return false;
+	}
 
-	// Combine individual mantra and shared mantra
-	int32_t mantra = player->getMantra() + sharedMantra;
+	const int32_t mantra = player->getEffectiveMantra();
 	if (mantra <= 0) {
-		return;
+		return false;
 	}
 
-	// Apply mantra absorption only for elemental damage types
-	if (combatType == COMBAT_FIREDAMAGE || combatType == COMBAT_ICEDAMAGE || combatType == COMBAT_ENERGYDAMAGE || combatType == COMBAT_EARTHDAMAGE) {
-		if (value < 0) {
-			value += std::min(mantra, -value);
-		}
-	}
+	value = std::max(0, value - mantra);
+	return value == 0;
 }
 
 void Combat::harmonyHeal(const std::shared_ptr<Player> &casterPlayer, const std::shared_ptr<Player> &targetPlayer, const uint8_t charges) {
@@ -839,14 +937,29 @@ void Combat::CombatHealthFunc(const std::shared_ptr<Creature> &caster, const std
 			}
 		}
 
+		const bool isAutoAttack = damage.origin == ORIGIN_MELEE || damage.origin == ORIGIN_RANGED || damage.origin == ORIGIN_FIST;
+		if (isAutoAttack) {
+			damage.damageMultiplier += attackerPlayer->getVirtuePartyBonusPercent(VOCATION_PALADIN_CIP);
+		}
+
+		const bool isSpellOrRuneDamage = damage.origin == ORIGIN_SPELL && (!damage.instantSpellName.empty() || !damage.runeSpellName.empty());
+		if (damage.primary.type != COMBAT_HEALING && isSpellOrRuneDamage) {
+			damage.damageMultiplier += attackerPlayer->getVirtuePartyBonusPercent(VOCATION_SORCERER_CIP);
+		}
+
 		if (damage.primary.type == COMBAT_HEALING) {
+			damage.healingMultiplier += attackerPlayer->getVirtuePartyBonusPercent(VOCATION_DRUID_CIP);
+
 			damage.primary.value *= attackerPlayer->getBuff(BUFF_HEALINGDEALT) / 100.;
 
 			if (targetPlayer) {
 				damage.primary.value *= targetPlayer->getBuff(BUFF_HEALINGRECEIVED) / 100.;
 			}
 
-			if (params.origin != ORIGIN_HARMONY && attackerPlayer->getVirtue() == Virtue_t::Sustain && attackerPlayer->getPlayerVocationEnum() == VOCATION_MONK_CIP) {
+			// Virtue of Sustain raises the healing of spells and runes, not potions: a potion reaches here as a heal the monk
+			// casts on himself, with no spell name.
+			const bool healingFromSpell = !damage.instantSpellName.empty() || !damage.runeSpellName.empty();
+			if (healingFromSpell && params.origin != ORIGIN_HARMONY && attackerPlayer->getVirtue() == Virtue_t::Sustain && attackerPlayer->getPlayerVocationEnum() == VOCATION_MONK_CIP) {
 				damage.primary.value *= attackerPlayer->hasCondition(CONDITION_SERENE) ? 1.70 : 1.35;
 			}
 		} else if (damage.origin == ORIGIN_FIST || damage.origin == ORIGIN_RANGED) {
@@ -875,11 +988,17 @@ void Combat::CombatHealthFunc(const std::shared_ptr<Creature> &caster, const std
 		g_logger().trace("Wheel Divine Empowerment damage multiplier {}", damage.damageMultiplier);
 	}
 
+	if (damage.beamMasterySideDamagePercent != 0) {
+		damage.primary.value = static_cast<int32_t>(std::round(static_cast<double>(damage.primary.value) * damage.beamMasterySideDamagePercent / 100.0));
+		damage.secondary.value = static_cast<int32_t>(std::round(static_cast<double>(damage.secondary.value) * damage.beamMasterySideDamagePercent / 100.0));
+	}
+
 	if (g_game().combatBlockHit(damage, caster, target, params.blockedByShield, params.blockedByArmor, params.itemId != 0)) {
 		return;
 	}
 
-	if (attackerPlayer) {
+	if (attackerPlayer && WeaponProficiencyCombat::hasOffensiveDamage(damage)) {
+		applyWeaponProficiencyThresholdDamage(attackerPlayer, target, damage);
 		attackerPlayer->weaponProficiency().applyOn(WeaponProficiencyHealth_t::LIFE, WeaponProficiencyGain_t::HIT);
 		attackerPlayer->weaponProficiency().applyOn(WeaponProficiencyHealth_t::MANA, WeaponProficiencyGain_t::HIT);
 	}
@@ -912,7 +1031,7 @@ void Combat::CombatHealthFunc(const std::shared_ptr<Creature> &caster, const std
 		CombatConditionFunc(caster, target, params, &damage);
 		CombatDispelFunc(caster, target, params, nullptr);
 
-		if (!targetMonster || !attackerPlayer) {
+		if (damage.suppressCharms || !targetMonster || !attackerPlayer) {
 			return;
 		}
 
@@ -1072,18 +1191,40 @@ void Combat::CombatConditionFunc(const std::shared_ptr<Creature> &caster, const 
 	}
 
 	for (const auto &condition : params.conditionList) {
+		ConditionType_t appliedConditionType = condition->getType();
+		const bool convertedDamageCondition = data
+			&& data->elementalSpellCast.converted
+			&& condition->dynamic_self_cast<ConditionDamage>() != nullptr;
+		if (convertedDamageCondition) {
+			const auto convertedType = DamageToConditionType(data->elementalSpellCast.resolvedType);
+			if (convertedType != CONDITION_NONE) {
+				appliedConditionType = convertedType;
+			}
+		}
+
 		if (targetPlayer) {
-			if (condition->getType() != CONDITION_FEARED && targetPlayer->isImmuneCleanse(condition->getType())) {
+			if (appliedConditionType != CONDITION_FEARED && targetPlayer->isImmuneCleanse(appliedConditionType)) {
 				return;
 			}
 
-			if (condition->getType() == CONDITION_FEARED && !checkFearConditionAffected(targetPlayer)) {
+			if (appliedConditionType == CONDITION_FEARED && !checkFearConditionAffected(targetPlayer)) {
 				return;
 			}
 		}
 
-		if (caster == target || (target && !target->isImmune(condition->getType()))) {
+		if (caster == target || (target && !target->isImmune(appliedConditionType))) {
 			auto conditionCopy = condition->clone();
+			conditionCopy->setType(appliedConditionType);
+			if (const auto &conditionDamage = conditionCopy->dynamic_self_cast<ConditionDamage>()) {
+				conditionDamage->setSourceSpellType(params.sourceSpellType);
+			}
+			const bool isShieldAttackDebuff = conditionCopy->getType() == CONDITION_ATTRIBUTES
+				&& conditionCopy->getSubId() == static_cast<uint32_t>(AttrSubId_t::ShieldAttackDebuff);
+			if (data && isShieldAttackDebuff) {
+				if (const auto &conditionAttributes = conditionCopy->dynamic_self_cast<ConditionAttributes>()) {
+					conditionAttributes->setShieldAttackDamageReductionBonus(data->damageReductionMultiplier);
+				}
+			}
 			if (caster) {
 				conditionCopy->setParam(CONDITION_PARAM_OWNER, caster->getID());
 				conditionCopy->setPositionParam(CONDITION_PARAM_CASTER_POSITION, caster->getPosition());
@@ -1245,6 +1386,9 @@ void Combat::combatTileEffects(const CreatureVector &spectators, const std::shar
 			if (attachExpertFieldContext) {
 				[[maybe_unused]] const auto fieldContext = ExpertPvp::attachFieldContext(item, caster);
 			}
+		}
+		if (const auto &magicField = item->getMagicField()) {
+			magicField->setSourceSpellType(params.sourceSpellType);
 		}
 
 		ReturnValue ret = g_game().internalAddItem(tile, item);
@@ -1421,39 +1565,60 @@ void Combat::setupChain(const std::shared_ptr<Weapon> &weapon) {
 	}
 }
 
-bool Combat::doCombatChain(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, bool aggressive) const {
+bool Combat::doCombatChain(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, bool aggressive, ElementalSpellCastSnapshot elementalSpellCast) const {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (!params.chainCallback) {
+	if (!params.chainCallback || !caster) {
 		return false;
 	}
 
-	uint8_t maxTargets;
-	uint8_t chainDistance;
+	uint8_t maxTargets = 0;
+	uint8_t chainDistance = 0;
+	uint8_t initialRange = 0;
+	uint8_t damageReduction = 0;
 	bool backtracking = false;
-	params.chainCallback->getChainValues(caster, maxTargets, chainDistance, backtracking);
-	auto targets = pickChainTargets(caster, params, chainDistance, maxTargets, aggressive, backtracking, target);
+	bool fanOut = false;
+	if (!params.chainCallback->getChainValues(caster, maxTargets, chainDistance, backtracking, fanOut, initialRange, damageReduction)) {
+		return false;
+	}
+	auto targets = fanOut
+		? pickForkTargets(caster, params, chainDistance, maxTargets, initialRange, aggressive, target)
+		: pickChainTargets(caster, params, chainDistance, maxTargets, initialRange, aggressive, backtracking, target);
 
 	g_logger().debug("[{}] Chain targets: {}", __FUNCTION__, targets.size());
 	if (targets.empty() || (targets.size() == 1 && targets.begin()->second.empty())) {
 		return false;
 	}
 
-	auto affected = targets.size();
-	int i = 0;
-	auto combat = this;
+	int affected = 0;
+	for (const auto &entry : targets) {
+		affected += static_cast<int>(entry.second.size());
+	}
+	uint64_t chainIndex = 0;
+	const uint64_t chainDelay = std::max<int32_t>(50, g_configManager().getNumber(COMBAT_CHAIN_DELAY));
+	const auto weakCombat = weak_from_this();
+	if (weakCombat.expired()) {
+		g_logger().error("[{}] Chain combat requires shared ownership", __FUNCTION__);
+		return false;
+	}
+	const std::weak_ptr<Creature> weakCaster = caster;
 	for (const auto &[from, toVector] : targets) {
-		auto delay = i * std::max<int32_t>(50, g_configManager().getNumber(COMBAT_CHAIN_DELAY));
-		++i;
+		const auto delay = static_cast<uint32_t>(std::min<uint64_t>(chainIndex * chainDelay, std::numeric_limits<uint32_t>::max()));
+		const double damageMultiplier = std::max(0.0, 1.0 - (static_cast<double>(damageReduction) / 100.0 * chainIndex));
+		++chainIndex;
 		for (const auto &to : toVector) {
 			const auto &nextTarget = g_game().getCreatureByID(to);
 			if (!nextTarget) {
 				continue;
 			}
+			const std::weak_ptr<Creature> weakTarget = nextTarget;
 			g_dispatcher().scheduleEvent(
-				delay, [combat, caster, nextTarget, from, affected]() {
-					if (combat && caster && nextTarget) {
+				delay, [weakCombat, weakCaster, weakTarget, from, affected, damageMultiplier, elementalSpellCast]() {
+					const auto combat = weakCombat.lock();
+					const auto caster = weakCaster.lock();
+					const auto nextTarget = weakTarget.lock();
+					if (combat && caster && nextTarget && !caster->isRemoved() && !caster->isDead() && !nextTarget->isRemoved() && !nextTarget->isDead()) {
 						Combat::doChainEffect(caster, from, nextTarget->getPosition(), combat->params.chainEffect);
-						combat->doCombat(caster, nextTarget, from, affected);
+						combat->doCombat(caster, nextTarget, from, affected, damageMultiplier, elementalSpellCast);
 					}
 				},
 				"Combat::doCombatChain"
@@ -1464,18 +1629,26 @@ bool Combat::doCombatChain(const std::shared_ptr<Creature> &caster, const std::s
 	return true;
 }
 
-bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target) const {
+bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, ElementalSpellCastSnapshot elementalSpellCast, uint32_t instantSpellCastToken) const {
+	bool result;
 	if (caster != nullptr && params.chainCallback) {
-		return doCombatChain(caster, target, params.aggressive);
+		result = doCombatChain(caster, target, params.aggressive, elementalSpellCast);
+	} else {
+		result = doCombat(caster, target, caster != nullptr ? caster->getPosition() : Position(), 1, 1.0, elementalSpellCast);
 	}
 
-	return doCombat(caster, target, caster != nullptr ? caster->getPosition() : Position());
+	if (result) {
+		tryHomingMissile(caster, instantSpellCastToken);
+	}
+	return result;
 }
 
-bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, const Position &origin, int affected /* = 1 */) const {
+bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, const Position &origin, int affected /* = 1 */, double damageMultiplier /* = 1.0 */, ElementalSpellCastSnapshot elementalSpellCast) const {
 	// target combat callback function
 	if (params.combatType != COMBAT_NONE) {
-		CombatDamage damage = getCombatDamage(caster, target);
+		CombatDamage damage = getCombatDamage(caster, target, elementalSpellCast);
+		damage.primary.value = static_cast<int32_t>(std::round(damage.primary.value * damageMultiplier));
+		damage.secondary.value = static_cast<int32_t>(std::round(damage.secondary.value * damageMultiplier));
 		damage.affected = affected;
 		if (damage.primary.type != COMBAT_MANADRAIN) {
 			doCombatHealth(caster, target, origin, damage, params);
@@ -1489,31 +1662,260 @@ bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared
 	return true;
 }
 
-bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const Position &position) const {
+bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const Position &position, ElementalSpellCastSnapshot elementalSpellCast, uint32_t instantSpellCastToken) const {
+	bool result = true;
 	if (caster != nullptr && params.chainCallback) {
-		return doCombatChain(caster, caster, params.aggressive);
-	}
-
-	// area combat callback function
-	if (params.combatType != COMBAT_NONE) {
-		CombatDamage damage = getCombatDamage(caster, nullptr);
-		if (damage.primary.type != COMBAT_MANADRAIN) {
-			doCombatHealth(caster, position, area, damage, params);
-		} else {
-			doCombatMana(caster, position, area, damage, params);
-		}
+		result = doCombatChain(caster, caster, params.aggressive, elementalSpellCast);
 	} else {
-		auto origin = caster != nullptr ? caster->getPosition() : Position();
-		CombatFunc(caster, origin, position, area, params, CombatNullFunc, nullptr);
+		// area combat callback function
+		if (params.combatType != COMBAT_NONE) {
+			CombatDamage damage = getCombatDamage(caster, nullptr, elementalSpellCast);
+			if (damage.primary.type != COMBAT_MANADRAIN) {
+				doCombatHealth(caster, position, area, damage, params);
+			} else {
+				doCombatMana(caster, position, area, damage, params);
+			}
+		} else {
+			auto origin = caster != nullptr ? caster->getPosition() : Position();
+			CombatFunc(caster, origin, position, area, params, CombatNullFunc, nullptr);
+		}
 	}
 
-	return true;
+	if (result) {
+		tryHomingMissile(caster, instantSpellCastToken);
+	}
+	return result;
+}
+
+void Combat::tryHomingMissile(const std::shared_ptr<Creature> &caster, uint32_t instantSpellCastToken) const {
+	if (!caster || caster->isRemoved()
+	    || !WeaponProficiencyHoming::isEligibleSpell(params.aggressive, params.combatType, !instantSpellName.empty(), !runeSpellName.empty())) {
+		return;
+	}
+
+	const auto &player = caster->getPlayer();
+	if (!player) {
+		return;
+	}
+
+	const auto &homingMissile = player->weaponProficiency().getHomingMissile();
+	if (!homingMissile.isActive()) {
+		return;
+	}
+
+	const auto originalTargetId = player->consumeHomingMissileRoll(instantSpellCastToken);
+	if (!originalTargetId
+	    || !WeaponProficiencyHoming::shouldTrigger(
+			homingMissile.probability,
+			uniform_random(1, WeaponProficiencyHoming::ROLL_SCALE)
+		)) {
+		return;
+	}
+
+	std::vector<std::shared_ptr<Creature>> targets;
+	for (const auto &candidate : Spectators().find<Creature>(
+			 player->getPosition(), false,
+			 homingMissile.range, homingMissile.range,
+			 homingMissile.range, homingMissile.range
+		 )) {
+		if (!candidate || candidate == caster || candidate->isRemoved() || candidate->getHealth() <= 0
+		    || !WeaponProficiencyHoming::isAlternativeTarget(candidate->getID(), *originalTargetId)
+		    || Combat::canTargetCreature(player, candidate) != RETURNVALUE_NOERROR
+		    || !g_game().isSightClear(player->getPosition(), candidate->getPosition(), true)) {
+			continue;
+		}
+
+		targets.emplace_back(candidate);
+	}
+
+	if (targets.empty()) {
+		return;
+	}
+
+	const int32_t damageValue = WeaponProficiencyHoming::calculateDamage(player->getLevel(), homingMissile.multiplier);
+	if (damageValue == 0) {
+		return;
+	}
+
+	const auto &target = targets[static_cast<size_t>(uniform_random(0, static_cast<int32_t>(targets.size() - 1)))];
+	CombatDamage damage;
+	damage.primary.type = homingMissile.element;
+	damage.primary.value = damageValue;
+	damage.origin = ORIGIN_SPELL;
+	damage.extension = true;
+	damage.exString = "(Homing Missile)";
+
+	CombatParams homingParams;
+	homingParams.combatType = homingMissile.element;
+	homingParams.origin = ORIGIN_SPELL;
+	homingParams.aggressive = true;
+
+	Combat::addDistanceEffect(player, player->getPosition(), target->getPosition(), homingMissile.missileId);
+	Combat::doCombatHealth(player, target, damage, homingParams);
+}
+
+void Combat::CombatBeamMasteryFunc(const std::shared_ptr<Creature> &caster, const Position &origin, const Position &toPos, const std::unique_ptr<AreaCombat> &area, const CombatParams &params, const CombatFunction &func, CombatDamage* data, uint8_t sideDamagePercent) {
+	std::vector<std::shared_ptr<Tile>> centralTileList;
+	std::vector<std::shared_ptr<Tile>> sideTileList;
+	getCombatArea(caster->getPosition(), toPos, area, centralTileList);
+	area->getBeamMasteryList(caster->getPosition(), toPos, sideTileList, getDirectionTo(toPos, caster->getPosition()));
+
+	const auto &casterPlayer = caster->getPlayer();
+	uint32_t maxX = 0;
+	uint32_t maxY = 0;
+	std::vector<std::shared_ptr<Creature>> centralTargets;
+	std::vector<std::shared_ptr<Creature>> sideTargets;
+
+	const auto collectTargets = [&](const std::vector<std::shared_ptr<Tile>> &tileList, std::vector<std::shared_ptr<Creature>> &targets) {
+		for (const auto &tile : tileList) {
+			if (g_game().getWorldType() == WORLD_TYPE_NO_PVP && tile->getPosition() == origin && !casterPlayer->isFirstOnStack()) {
+				casterPlayer->sendCancelMessage(RETURNVALUE_NOTPOSSIBLE);
+				casterPlayer->sendMagicEffect(origin, CONST_ME_POFF);
+				return false;
+			}
+
+			const Position &tilePos = tile->getPosition();
+			maxX = std::max<uint32_t>(maxX, Position::getDistanceX(tilePos, toPos));
+			maxY = std::max<uint32_t>(maxY, Position::getDistanceY(tilePos, toPos));
+
+			if (canDoCombat(caster, tile, params.aggressive, params.ignoreCasterFloor) != RETURNVALUE_NOERROR) {
+				continue;
+			}
+
+			if (CreatureVector* creatures = tile->getCreatures()) {
+				const auto &topCreature = tile->getTopCreature();
+				CreatureVector creaturesCopy = *creatures;
+				for (const auto &creature : creaturesCopy) {
+					if (params.targetCasterOrTopMost) {
+						if (caster->getTile() == tile) {
+							if (creature != caster) {
+								continue;
+							}
+						} else if (creature != topCreature) {
+							continue;
+						}
+					}
+
+					if (!params.aggressive || (caster != creature && Combat::canDoCombat(caster, creature, params.aggressive) == RETURNVALUE_NOERROR)) {
+						targets.emplace_back(creature);
+					}
+				}
+			}
+		}
+		return true;
+	};
+
+	if (!collectTargets(centralTileList, centralTargets) || !collectTargets(sideTileList, sideTargets)) {
+		return;
+	}
+
+	std::vector<std::shared_ptr<Creature>> affectedTargets;
+	affectedTargets.reserve(centralTargets.size() + sideTargets.size());
+	affectedTargets.insert(affectedTargets.end(), centralTargets.begin(), centralTargets.end());
+	affectedTargets.insert(affectedTargets.end(), sideTargets.begin(), sideTargets.end());
+
+	CombatDamage tmpDamage = *data;
+	tmpDamage.affected = static_cast<int>(affectedTargets.size());
+	const int32_t baseDamageMultiplier = tmpDamage.damageMultiplier;
+	casterPlayer->wheel().applyBeamMasteryBonus(tmpDamage, centralTargets.size());
+	const int32_t centralDamageMultiplierDelta = tmpDamage.damageMultiplier - baseDamageMultiplier;
+
+	// Resolve critical and fatal extensions once for the complete beam.
+	auto extensionsDamage = tmpDamage;
+	applyExtensions(caster, affectedTargets, extensionsDamage, params);
+	if (affectedTargets.size() == 1) {
+		tmpDamage = extensionsDamage;
+	}
+
+	std::unordered_map<Creature*, CombatDamage> resolvedDamages;
+	resolvedDamages.reserve(affectedTargets.size());
+	for (const auto &target : affectedTargets) {
+		CombatDamage targetDamage = target->getCombatDamage();
+		if (targetDamage.isEmpty()) {
+			targetDamage = tmpDamage;
+		}
+		resolvedDamages.emplace(target.get(), std::move(targetDamage));
+		target->setCombatDamage(CombatDamage());
+	}
+
+	const int32_t rangeX = maxX + MAP_MAX_VIEW_PORT_X;
+	const int32_t rangeY = maxY + MAP_MAX_VIEW_PORT_Y;
+	auto spectators = Spectators().find<Player>(toPos, true, rangeX, rangeX, rangeY, rangeY);
+	std::unordered_set<Creature*> processedTargets;
+	processedTargets.reserve(affectedTargets.size());
+	std::unordered_set<Creature*> sideTargetSet;
+	sideTargetSet.reserve(sideTargets.size());
+	for (const auto &sideTarget : sideTargets) {
+		sideTargetSet.emplace(sideTarget.get());
+	}
+
+	const auto executeTiles = [&](const std::vector<std::shared_ptr<Tile>> &tileList) {
+		for (const auto &tile : tileList) {
+			if (canDoCombat(caster, tile, params.aggressive, params.ignoreCasterFloor) != RETURNVALUE_NOERROR) {
+				continue;
+			}
+
+			if (CreatureVector* creatures = tile->getCreatures()) {
+				const auto &topCreature = tile->getTopCreature();
+				CreatureVector creaturesCopy = *creatures;
+				for (const auto &creature : creaturesCopy) {
+					if (params.targetCasterOrTopMost) {
+						if (caster->getTile() == tile) {
+							if (creature != caster) {
+								continue;
+							}
+						} else if (creature != topCreature) {
+							continue;
+						}
+					}
+
+					if (!params.aggressive || (caster != creature && Combat::canDoCombat(caster, creature, params.aggressive) == RETURNVALUE_NOERROR)) {
+						const auto damageIt = resolvedDamages.find(creature.get());
+						if (damageIt == resolvedDamages.end() || !processedTargets.emplace(creature.get()).second) {
+							continue;
+						}
+
+						if (func) {
+							CombatDamage creatureDamage = damageIt->second;
+
+							if (sideTargetSet.contains(creature.get())) {
+								// The legacy damage bonus applies only to targets in the central beam.
+								creatureDamage.damageMultiplier -= centralDamageMultiplierDelta;
+								creatureDamage.beamMasterySideDamagePercent = sideDamagePercent;
+							}
+
+							func(caster, creature, params, &creatureDamage);
+						}
+						if (params.targetCallback) {
+							params.targetCallback->onTargetCombat(caster, creature);
+						}
+
+						if (params.targetCasterOrTopMost) {
+							break;
+						}
+					}
+				}
+			}
+			combatTileEffects(spectators.data(), caster, tile, params);
+		}
+	};
+
+	executeTiles(centralTileList);
+	executeTiles(sideTileList);
+	postCombatEffects(caster, origin, toPos, params);
 }
 
 void Combat::CombatFunc(const std::shared_ptr<Creature> &caster, const Position &origin, const Position &toPos, const std::unique_ptr<AreaCombat> &area, const CombatParams &params, const CombatFunction &func, CombatDamage* data) {
 	std::vector<std::shared_ptr<Tile>> tileList;
 
 	const std::shared_ptr<Player> &casterPlayer = caster ? caster->getPlayer() : nullptr;
+	if (casterPlayer && data && area) {
+		const uint8_t sideDamagePercent = casterPlayer->wheel().getBeamMasterySideDamage(data->instantSpellName);
+		if (sideDamagePercent != 0) {
+			CombatBeamMasteryFunc(caster, origin, toPos, area, params, func, data, sideDamagePercent);
+			return;
+		}
+	}
 
 	if (caster) {
 		getCombatArea(caster->getPosition(), toPos, area, tileList);
@@ -1547,7 +1949,7 @@ void Combat::CombatFunc(const std::shared_ptr<Creature> &caster, const Position 
 			maxY = diff;
 		}
 
-		if (canDoCombat(caster, tile, params.aggressive) != RETURNVALUE_NOERROR) {
+		if (canDoCombat(caster, tile, params.aggressive, params.ignoreCasterFloor) != RETURNVALUE_NOERROR) {
 			continue;
 		}
 
@@ -1580,12 +1982,12 @@ void Combat::CombatFunc(const std::shared_ptr<Creature> &caster, const Position 
 		tmpDamage = *data;
 	}
 
-	// Wheel of destiny get beam affected total
 	auto spectators = Spectators().find<Player>(toPos, true, rangeX, rangeX, rangeY, rangeY);
-	uint8_t beamAffectedTotal = casterPlayer ? casterPlayer->wheel().getBeamAffectedTotal(tmpDamage) : 0;
-	uint8_t beamAffectedCurrent = 0;
 
 	tmpDamage.affected = affectedTargets.size();
+	if (casterPlayer) {
+		casterPlayer->wheel().applyBeamMasteryBonus(tmpDamage, affectedTargets.size());
+	}
 
 	// The apply extensions can't modifify the damage value, so we need to create a copy of the damage value
 	auto extensionsDamage = tmpDamage;
@@ -1594,7 +1996,7 @@ void Combat::CombatFunc(const std::shared_ptr<Creature> &caster, const Position 
 		tmpDamage = extensionsDamage;
 	}
 	for (const auto &tile : tileList) {
-		if (canDoCombat(caster, tile, params.aggressive) != RETURNVALUE_NOERROR) {
+		if (canDoCombat(caster, tile, params.aggressive, params.ignoreCasterFloor) != RETURNVALUE_NOERROR) {
 			continue;
 		}
 
@@ -1617,11 +2019,6 @@ void Combat::CombatFunc(const std::shared_ptr<Creature> &caster, const Position 
 					if (params.aggressive) {
 						applyExpertPvpCombatSideEffects(ExpertPvpActionKind::AreaSpell, caster, creature);
 					}
-					// Wheel of destiny update beam mastery damage
-					if (casterPlayer) {
-						casterPlayer->wheel().updateBeamMasteryDamage(tmpDamage, beamAffectedTotal, beamAffectedCurrent);
-					}
-
 					if (func) {
 						auto creatureDamage = creature->getCombatDamage();
 						if (!creatureDamage.isEmpty()) {
@@ -1690,6 +2087,20 @@ void Combat::doCombatHealth(const std::shared_ptr<Creature> &caster, const std::
 		}
 	}
 
+	std::shared_ptr<Player> sharedConservationTarget;
+	CombatDamage sharedConservationDamage;
+	const bool isSharedConservationSpell = damage.instantSpellName == "Heal Friend" || damage.instantSpellName == "Nature's Embrace";
+	if (canCombat && !damage.sharedConservationSecondary && isSharedConservationSpell) {
+		const auto &casterPlayer = caster ? caster->getPlayer() : nullptr;
+		const auto &targetPlayer = target ? target->getPlayer() : nullptr;
+		sharedConservationTarget = getSharedConservationTarget(casterPlayer, targetPlayer);
+		if (sharedConservationTarget) {
+			sharedConservationDamage = damage;
+			sharedConservationDamage.sharedConservationSecondary = true;
+			sharedConservationDamage.healingLink = 0;
+		}
+	}
+
 	std::vector<std::shared_ptr<Creature>> affectedTargets;
 	affectedTargets.push_back(target);
 	applyExtensions(caster, affectedTargets, damage, params);
@@ -1704,6 +2115,14 @@ void Combat::doCombatHealth(const std::shared_ptr<Creature> &caster, const std::
 		}
 
 		CombatHealthFunc(caster, target, params, &damage);
+		if (sharedConservationTarget) {
+			CombatParams sharedConservationParams;
+			sharedConservationParams.combatType = COMBAT_HEALING;
+			sharedConservationParams.origin = params.origin;
+			sharedConservationParams.aggressive = false;
+			doCombatHealth(caster, sharedConservationTarget, origin, sharedConservationDamage, sharedConservationParams);
+		}
+
 		if (params.targetCallback) {
 			params.targetCallback->onTargetCombat(caster, target);
 		}
@@ -1871,13 +2290,19 @@ void Combat::doCombatDefault(const std::shared_ptr<Creature> &caster, const std:
 
 void Combat::setInstantSpellName(const std::string &value) {
 	instantSpellName = value;
+	updateSourceSpellType();
 }
 
 void Combat::setRuneSpellName(const std::string &value) {
 	runeSpellName = value;
+	updateSourceSpellType();
 }
 
-std::vector<std::pair<Position, std::vector<uint32_t>>> Combat::pickChainTargets(const std::shared_ptr<Creature> &caster, const CombatParams &params, uint8_t chainDistance, uint8_t maxTargets, bool aggressive, bool backtracking, const std::shared_ptr<Creature> &initialTarget /* = nullptr */) {
+void Combat::updateSourceSpellType() {
+	params.sourceSpellType = !instantSpellName.empty() ? SPELL_INSTANT : (!runeSpellName.empty() ? SPELL_RUNE : SPELL_UNDEFINED);
+}
+
+std::vector<std::pair<Position, std::vector<uint32_t>>> Combat::pickChainTargets(const std::shared_ptr<Creature> &caster, const CombatParams &params, uint8_t chainDistance, uint8_t maxTargets, uint8_t initialRange, bool aggressive, bool backtracking, const std::shared_ptr<Creature> &initialTarget /* = nullptr */) {
 	Benchmark bm_pickChain;
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
 	if (!caster) {
@@ -1900,7 +2325,9 @@ std::vector<std::pair<Position, std::vector<uint32_t>>> Combat::pickChainTargets
 	int backtrackingAttempts = 10;
 	while (!targets.empty() && targets.size() <= maxTargets && backtrackingAttempts > 0) {
 		auto currentTarget = targets.back();
-		auto spectators = Spectators().find<Creature>(currentTarget->getPosition(), false, chainDistance, chainDistance, chainDistance, chainDistance);
+		const bool acquiringInitialTarget = currentTarget == caster && resultMap.empty();
+		const uint8_t searchRange = acquiringInitialTarget && initialRange != 0 ? initialRange : chainDistance;
+		auto spectators = Spectators().find<Creature>(currentTarget->getPosition(), false, searchRange, searchRange, searchRange, searchRange);
 		g_logger().debug("Combat::pickChainTargets: currentTarget: {}, spectators: {}", currentTarget->getName(), spectators.size());
 
 		double closestDistance = std::numeric_limits<double>::max();
@@ -1953,6 +2380,75 @@ std::vector<std::pair<Position, std::vector<uint32_t>>> Combat::pickChainTargets
 	return resultMap;
 }
 
+std::vector<std::pair<Position, std::vector<uint32_t>>> Combat::pickForkTargets(const std::shared_ptr<Creature> &caster, const CombatParams &params, uint8_t forkDistance, uint8_t maxTargets, uint8_t initialRange, bool aggressive, const std::shared_ptr<Creature> &requestedTarget) {
+	if (!caster || maxTargets == 0 || forkDistance == 0 || initialRange == 0) {
+		return {};
+	}
+
+	const auto isValidTarget = [&](const std::shared_ptr<Creature> &origin, const std::shared_ptr<Creature> &candidate) {
+		return candidate && candidate != caster && isValidChainTarget(caster, origin, candidate, params, aggressive);
+	};
+
+	std::shared_ptr<Creature> initialTarget;
+	if (requestedTarget && requestedTarget != caster && isValidTarget(caster, requestedTarget)) {
+		initialTarget = requestedTarget;
+	} else if (!requestedTarget || requestedTarget == caster) {
+		double closestDistance = std::numeric_limits<double>::max();
+		auto spectators = Spectators().find<Creature>(caster->getPosition(), false, initialRange, initialRange, initialRange, initialRange);
+		for (const auto &spectator : spectators) {
+			if (!isValidTarget(caster, spectator)) {
+				continue;
+			}
+
+			const double distance = Position::getEuclideanDistance(caster->getPosition(), spectator->getPosition());
+			if (distance < closestDistance || (distance == closestDistance && initialTarget && spectator->getID() < initialTarget->getID())) {
+				closestDistance = distance;
+				initialTarget = spectator;
+			}
+		}
+	}
+
+	if (!initialTarget) {
+		return {};
+	}
+
+	std::vector<std::pair<Position, std::vector<uint32_t>>> resultMap;
+	resultMap.emplace_back(caster->getPosition(), std::vector<uint32_t> { initialTarget->getID() });
+	if (maxTargets == 1) {
+		return resultMap;
+	}
+
+	auto spectators = Spectators().find<Creature>(initialTarget->getPosition(), false, forkDistance, forkDistance, forkDistance, forkDistance);
+	std::vector<std::shared_ptr<Creature>> additionalTargets;
+	additionalTargets.reserve(spectators.size());
+	for (const auto &spectator : spectators) {
+		if (spectator == initialTarget || !isValidTarget(initialTarget, spectator)) {
+			continue;
+		}
+		additionalTargets.emplace_back(spectator);
+	}
+
+	std::sort(additionalTargets.begin(), additionalTargets.end(), [&initialTarget](const auto &left, const auto &right) {
+		const double leftDistance = Position::getEuclideanDistance(initialTarget->getPosition(), left->getPosition());
+		const double rightDistance = Position::getEuclideanDistance(initialTarget->getPosition(), right->getPosition());
+		return leftDistance != rightDistance ? leftDistance < rightDistance : left->getID() < right->getID();
+	});
+
+	std::vector<uint32_t> additionalTargetIds;
+	additionalTargetIds.reserve(std::min<size_t>(additionalTargets.size(), maxTargets - 1));
+	for (const auto &additionalTarget : additionalTargets) {
+		if (additionalTargetIds.size() >= maxTargets - 1) {
+			break;
+		}
+		additionalTargetIds.emplace_back(additionalTarget->getID());
+	}
+
+	if (!additionalTargetIds.empty()) {
+		resultMap.emplace_back(initialTarget->getPosition(), std::move(additionalTargetIds));
+	}
+	return resultMap;
+}
+
 bool Combat::isValidChainTarget(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &currentTarget, const std::shared_ptr<Creature> &potentialTarget, const CombatParams &params, bool aggressive) {
 	bool canCombat = canDoCombat(caster, potentialTarget, aggressive) == RETURNVALUE_NOERROR;
 	bool pick = params.chainPickerCallback ? params.chainPickerCallback->onChainCombat(caster, potentialTarget) : true;
@@ -1976,7 +2472,7 @@ uint32_t ValueCallback::getMagicLevelSkill(const std::shared_ptr<Player> &player
 		const std::shared_ptr<Spell> &spell = g_spells().getRuneSpellByName(damage.runeSpellName);
 		// Rune conjuring spell have the same name as the rune item spell.
 		const std::shared_ptr<InstantSpell> &conjuringSpell = g_spells().getInstantSpellByName(damage.runeSpellName);
-		if (spell && conjuringSpell && conjuringSpell != spell && normal_random(0, 100) <= 25) {
+		if (spell && conjuringSpell && conjuringSpell != spell && uniform_random(1, 100) <= 25) {
 			uint32_t castResult = conjuringSpell->canCast(player) ? 20 : 10;
 			magicLevelSkill += magicLevelSkill * castResult / 100;
 		}
@@ -2157,39 +2653,42 @@ void TargetCallback::onTargetCombat(const std::shared_ptr<Creature> &creature, c
 
 //**********************************************************//
 
-ChainCallback::ChainCallback(const uint8_t &chainTargets, const uint8_t &chainDistance, const bool &backtracking) :
-	m_chainDistance(chainDistance), m_chainTargets(chainTargets), m_backtracking(backtracking) { }
+ChainCallback::ChainCallback(const uint8_t &chainTargets, const uint8_t &chainDistance, const bool &backtracking, const bool &fanOut, const uint8_t &initialRange, const uint8_t &damageReduction) :
+	m_chainDistance(chainDistance), m_chainTargets(chainTargets), m_initialRange(initialRange), m_damageReduction(damageReduction), m_backtracking(backtracking), m_fanOut(fanOut) { }
 
-void ChainCallback::getChainValues(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking) {
+bool ChainCallback::getChainValues(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction) {
 	if (m_fromLua) {
-		onChainCombat(creature, maxTargets, chainDistance, backtracking);
-		return;
+		return onChainCombat(creature, maxTargets, chainDistance, backtracking, fanOut, initialRange, damageReduction);
 	}
 
 	if (m_chainTargets && m_chainDistance) {
 		maxTargets = m_chainTargets;
 		chainDistance = m_chainDistance;
 		backtracking = m_backtracking;
+		fanOut = m_fanOut;
+		initialRange = m_initialRange;
+		damageReduction = m_damageReduction;
 	}
+	return true;
 }
 
 void ChainCallback::setFromLua(bool fromLua) {
 	m_fromLua = fromLua;
 }
 
-void ChainCallback::onChainCombat(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking) const {
+bool ChainCallback::onChainCombat(const std::shared_ptr<Creature> &creature, uint8_t &maxTargets, uint8_t &chainDistance, bool &backtracking, bool &fanOut, uint8_t &initialRange, uint8_t &damageReduction) const {
 	// onChainCombat(creature)
 	if (!LuaScriptInterface::reserveScriptEnv()) {
 		g_logger().error("[ChainCallback::onTargetCombat - Creature {}] "
 		                 "Call stack overflow. Too many lua script calls being nested.",
 		                 creature->getName());
-		return;
+		return false;
 	}
 
 	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
 	if (!env->setCallbackId(scriptId, scriptInterface)) {
 		LuaScriptInterface::resetScriptEnv();
-		return;
+		return false;
 	}
 
 	lua_State* L = scriptInterface->getLuaState();
@@ -2204,19 +2703,25 @@ void ChainCallback::onChainCombat(const std::shared_ptr<Creature> &creature, uin
 	}
 
 	int size0 = lua_gettop(L);
-	if (lua_pcall(L, 1, 3 /*nReturnValues*/, 0) != 0) {
+	if (lua_pcall(L, 1, 6 /*nReturnValues*/, 0) != 0) {
 		LuaScriptInterface::reportError(nullptr, LuaScriptInterface::popString(L));
+		LuaScriptInterface::resetScriptEnv();
+		return false;
 	}
-	maxTargets = LuaScriptInterface::getNumber<uint8_t>(L, -3);
-	chainDistance = LuaScriptInterface::getNumber<uint8_t>(L, -2);
-	backtracking = LuaScriptInterface::getBoolean(L, -1);
-	lua_pop(L, 3);
+	maxTargets = LuaScriptInterface::getNumber<uint8_t>(L, -6);
+	chainDistance = LuaScriptInterface::getNumber<uint8_t>(L, -5);
+	backtracking = LuaScriptInterface::getBoolean(L, -4);
+	fanOut = LuaScriptInterface::getBoolean(L, -3);
+	initialRange = LuaScriptInterface::getNumber<uint8_t>(L, -2);
+	damageReduction = LuaScriptInterface::getNumber<uint8_t>(L, -1);
+	lua_pop(L, 6);
 
 	if ((lua_gettop(L) + 1 /*nParams*/ + 1) != size0) {
 		LuaScriptInterface::reportError(nullptr, "Stack size changed!");
 	}
 
 	LuaScriptInterface::resetScriptEnv();
+	return true;
 }
 
 bool ChainPickerCallback::onChainCombat(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target) const {
@@ -2225,13 +2730,13 @@ bool ChainPickerCallback::onChainCombat(const std::shared_ptr<Creature> &creatur
 		g_logger().error("[ChainPickerCallback::onTargetCombat - Creature {}] "
 		                 "Call stack overflow. Too many lua script calls being nested.",
 		                 creature->getName());
-		return true;
+		return false;
 	}
 
 	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
 	if (!env->setCallbackId(scriptId, scriptInterface)) {
 		LuaScriptInterface::resetScriptEnv();
-		return true;
+		return false;
 	}
 
 	lua_State* L = scriptInterface->getLuaState();
@@ -2253,12 +2758,12 @@ bool ChainPickerCallback::onChainCombat(const std::shared_ptr<Creature> &creatur
 	}
 
 	int size0 = lua_gettop(L);
-	bool result = true;
-
 	if (lua_pcall(L, 2, 1 /*nReturnValues*/, 0) != 0) {
 		LuaScriptInterface::reportError(nullptr, LuaScriptInterface::popString(L));
+		LuaScriptInterface::resetScriptEnv();
+		return false;
 	}
-	result = LuaScriptInterface::getBoolean(L, -1);
+	const bool result = LuaScriptInterface::getBoolean(L, -1);
 	lua_pop(L, 1);
 
 	if ((lua_gettop(L) + 2 /*nParams*/ + 1) != size0) {
@@ -2327,6 +2832,97 @@ void AreaCombat::getList(const Position &centerPos, const Position &targetPos, s
 		}
 		++tmpPos.y;
 		tmpPos.x -= cols;
+	}
+}
+
+void AreaCombat::getBeamMasteryList(const Position &centerPos, const Position &targetPos, std::vector<std::shared_ptr<Tile>> &list, const Direction dir) const {
+	const std::unique_ptr<MatrixArea> &area = getArea(centerPos, targetPos);
+	if (!area) {
+		return;
+	}
+
+	std::array<std::pair<int32_t, int32_t>, 2> offsets;
+	switch (getAreaDirection(centerPos, targetPos)) {
+		case DIRECTION_NORTH:
+		case DIRECTION_SOUTH:
+			offsets = { std::pair { -1, 0 }, std::pair { 1, 0 } };
+			break;
+		case DIRECTION_EAST:
+		case DIRECTION_WEST:
+			offsets = { std::pair { 0, -1 }, std::pair { 0, 1 } };
+			break;
+		case DIRECTION_NORTHWEST:
+			offsets = { std::pair { 1, 0 }, std::pair { 0, 1 } };
+			break;
+		case DIRECTION_NORTHEAST:
+			offsets = { std::pair { -1, 0 }, std::pair { 0, 1 } };
+			break;
+		case DIRECTION_SOUTHWEST:
+			offsets = { std::pair { 1, 0 }, std::pair { 0, -1 } };
+			break;
+		case DIRECTION_SOUTHEAST:
+			offsets = { std::pair { -1, 0 }, std::pair { 0, -1 } };
+			break;
+		default:
+			return;
+	}
+
+	uint32_t centerY;
+	uint32_t centerX;
+	area->getCenter(centerY, centerX);
+
+	const uint32_t rows = area->getRows();
+	const uint32_t cols = area->getCols();
+	const int32_t originX = static_cast<int32_t>(targetPos.x) - static_cast<int32_t>(centerX);
+	const int32_t originY = static_cast<int32_t>(targetPos.y) - static_cast<int32_t>(centerY);
+
+	std::vector<Position> centralPositions;
+	centralPositions.reserve(rows * cols);
+	std::unordered_set<Position> centralPositionSet;
+	centralPositionSet.reserve(rows * cols);
+	for (uint32_t y = 0; y < rows; ++y) {
+		for (uint32_t x = 0; x < cols; ++x) {
+			if (!area->getValue(y, x)) {
+				continue;
+			}
+
+			const int32_t positionX = originX + static_cast<int32_t>(x);
+			const int32_t positionY = originY + static_cast<int32_t>(y);
+			if (positionX < 0 || positionY < 0 || positionX > std::numeric_limits<uint16_t>::max() || positionY > std::numeric_limits<uint16_t>::max()) {
+				continue;
+			}
+
+			Position position(static_cast<uint16_t>(positionX), static_cast<uint16_t>(positionY), targetPos.z);
+			centralPositions.emplace_back(position);
+			centralPositionSet.emplace(position);
+		}
+	}
+
+	const Position casterPos = getNextPosition(dir, targetPos);
+	std::unordered_set<Position> adjacentPositionSet;
+	adjacentPositionSet.reserve(centralPositions.size() * offsets.size());
+	for (const auto &centralPosition : centralPositions) {
+		for (const auto &[offsetX, offsetY] : offsets) {
+			const int32_t positionX = static_cast<int32_t>(centralPosition.x) + offsetX;
+			const int32_t positionY = static_cast<int32_t>(centralPosition.y) + offsetY;
+			if (positionX < 0 || positionY < 0 || positionX > std::numeric_limits<uint16_t>::max() || positionY > std::numeric_limits<uint16_t>::max()) {
+				continue;
+			}
+
+			Position position(static_cast<uint16_t>(positionX), static_cast<uint16_t>(positionY), targetPos.z);
+			if (position == centerPos || centralPositionSet.contains(position) || !adjacentPositionSet.emplace(position).second) {
+				continue;
+			}
+
+			const auto &tile = g_game().map.getTile(position);
+			if (tile && tile->hasFlag(TILESTATE_FLOORCHANGE)) {
+				continue;
+			}
+
+			if (g_game().isSightClear(casterPos, position, true)) {
+				list.emplace_back(g_game().map.getOrCreateTile(position));
+			}
+		}
 	}
 }
 
@@ -2411,7 +3007,7 @@ void AreaCombat::copyArea(const std::unique_ptr<MatrixArea> &input, const std::u
 	}
 }
 
-const std::unique_ptr<MatrixArea> &AreaCombat::getArea(const Position &centerPos, const Position &targetPos) const {
+Direction AreaCombat::getAreaDirection(const Position &centerPos, const Position &targetPos) const {
 	int32_t dx = Position::getOffsetX(targetPos, centerPos);
 	int32_t dy = Position::getOffsetY(targetPos, centerPos);
 
@@ -2438,7 +3034,11 @@ const std::unique_ptr<MatrixArea> &AreaCombat::getArea(const Position &centerPos
 		}
 	}
 
-	return areas[dir];
+	return dir;
+}
+
+const std::unique_ptr<MatrixArea> &AreaCombat::getArea(const Position &centerPos, const Position &targetPos) const {
+	return areas[getAreaDirection(centerPos, targetPos)];
 }
 
 std::unique_ptr<MatrixArea> AreaCombat::createArea(const std::list<uint32_t> &list, uint32_t rows) {
@@ -2610,6 +3210,9 @@ void MagicField::onStepInField(const std::shared_ptr<Creature> &creature) {
 	const ItemType &it = items[getID()];
 	if (it.conditionDamage) {
 		const auto &conditionCopy = it.conditionDamage->clone();
+		if (const auto &conditionDamage = conditionCopy->dynamic_self_cast<ConditionDamage>()) {
+			conditionDamage->setSourceSpellType(sourceSpellType);
+		}
 		if (applyExpertPvpFieldDamage(getMagicField(), conditionCopy, creature)) {
 			return;
 		}
@@ -2652,19 +3255,55 @@ void MagicField::onStepInField(const std::shared_ptr<Creature> &creature) {
 
 void Combat::applyExtensions(const std::shared_ptr<Creature> &caster, const std::vector<std::shared_ptr<Creature>> targets, CombatDamage &damage, const CombatParams &params) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (damage.extension || !caster || damage.primary.type == COMBAT_HEALING) {
+	damage.suppressCharms = damage.suppressCharms || params.suppressCharms;
+	if (damage.extension || !caster) {
 		return;
 	}
 
 	const auto &player = caster->getPlayer();
 	const auto &monster = caster->getMonster();
+	if (damage.primary.type == COMBAT_HEALING) {
+		if (!player || !player->wheel().getInstant("Blessing of the Grove")) {
+			return;
+		}
+
+		uint16_t criticalChance = player->getSkillLevel(SKILL_CRITICAL_HIT_CHANCE) + player->getBaseCritical().chance * 10000;
+		int32_t criticalDamage = player->getSkillLevel(SKILL_CRITICAL_HIT_DAMAGE) + player->getBaseCritical().damage * 10000;
+		criticalChance += static_cast<uint16_t>(damage.criticalChance);
+		criticalDamage += damage.criticalDamage;
+
+		if (criticalChance == 0 || uniform_random(1, 10000) > criticalChance) {
+			return;
+		}
+
+		const double criticalMultiplier = 1.0 + static_cast<double>(criticalDamage) / 10000.0;
+		CombatDamage criticalHealing = damage;
+		criticalHealing.critical = true;
+		criticalHealing.primary.value *= criticalMultiplier;
+		criticalHealing.secondary.value *= criticalMultiplier;
+
+		if (targets.size() == 1) {
+			damage = criticalHealing;
+		} else {
+			for (const auto &target : targets) {
+				target->setCombatDamage(criticalHealing);
+			}
+		}
+		return;
+	}
 
 	if (player) {
+		const bool isAutoAttack = params.origin == ORIGIN_MELEE || params.origin == ORIGIN_RANGED || params.origin == ORIGIN_FIST;
+		const auto primaryTarget = player->getAttackedCreature();
+		const auto canApplyOffensiveCharm = [&](const std::shared_ptr<Creature> &target) {
+			return !damage.suppressCharms && (!isAutoAttack || target == primaryTarget);
+		};
+
 		uint16_t baseChance = player->getSkillLevel(SKILL_CRITICAL_HIT_CHANCE) + player->getBaseCritical().chance * 10000;
 		int32_t baseBonus = player->getSkillLevel(SKILL_CRITICAL_HIT_DAMAGE) + player->getBaseCritical().damage * 10000;
 
-		uint16_t lowBlowRaceid = player->parseRacebyCharm(CHARM_LOW);
-		uint16_t savageBlowRaceid = player->parseRacebyCharm(CHARM_SAVAGE);
+		uint16_t lowBlowRaceid = damage.suppressCharms ? 0 : player->parseRacebyCharm(CHARM_LOW);
+		uint16_t savageBlowRaceid = damage.suppressCharms ? 0 : player->parseRacebyCharm(CHARM_SAVAGE);
 
 		player->weaponProficiency().applyAutoAttackCritical(damage);
 		player->weaponProficiency().applyRunesCritical(damage, params.aggressive);
@@ -2690,9 +3329,17 @@ void Combat::applyExtensions(const std::shared_ptr<Creature> &caster, const std:
 			const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_LOW);
 			if (charm) {
 				auto charmTier = player->getCharmTier(CHARM_LOW);
-				uint16_t lowBlowChance = baseChance + (charm->chance[charmTier] * 100);
+				const uint16_t lowBlowChance = static_cast<uint16_t>(std::clamp<int32_t>(
+					static_cast<int32_t>(baseChance) + (static_cast<int32_t>(charm->chance[charmTier]) + player->getCharmChanceModifier()) * 100,
+					0,
+					10000
+				));
 
 				for (const auto &target : targets) {
+					if (!canApplyOffensiveCharm(target)) {
+						continue;
+					}
+
 					const auto &targetMonster = target->getMonster();
 					if (!targetMonster) {
 						continue;
@@ -2726,6 +3373,7 @@ void Combat::applyExtensions(const std::shared_ptr<Creature> &caster, const std:
 		bool isSingleCombat = targets.size() == 1;
 		for (const auto &targetCreature : targets) {
 			CombatDamage targetDamage = damage;
+			targetDamage.suppressCharms = damage.suppressCharms || (isAutoAttack && targetCreature != primaryTarget);
 			int32_t finalBonus = baseBonus;
 			bool isTargetCritical = canApplyCritical;
 
@@ -2738,11 +3386,11 @@ void Combat::applyExtensions(const std::shared_ptr<Creature> &caster, const std:
 
 				uint16_t raceId = mType->info.raceid;
 
-				if (!canApplyCritical && lowBlowCrits.contains(raceId) && lowBlowCrits[raceId]) {
+				if (canApplyOffensiveCharm(targetCreature) && !canApplyCritical && lowBlowCrits.contains(raceId) && lowBlowCrits[raceId]) {
 					isTargetCritical = true;
 				}
 
-				if (raceId == savageBlowRaceid) {
+				if (canApplyOffensiveCharm(targetCreature) && raceId == savageBlowRaceid) {
 					finalBonus = savageBlowBonus;
 				}
 			}
@@ -2788,6 +3436,10 @@ void Combat::applyExtensions(const std::shared_ptr<Creature> &caster, const std:
 
 MagicField::MagicField(uint16_t type) :
 	Item(type), createTime(OTSYS_TIME()) { }
+
+void MagicField::setSourceSpellType(SpellType_t spellType) {
+	sourceSpellType = spellType;
+}
 
 std::shared_ptr<MagicField> MagicField::getMagicField() {
 	return static_self_cast<MagicField>();

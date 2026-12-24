@@ -15,7 +15,8 @@
 int main(int argc, char** argv) {
 	::testing::InitGoogleTest(&argc, argv);
 
-	static di::extension::injector<> injector {};
+	// Never destroyed: singletons torn down at process exit still resolve services from it.
+	static auto &injector = *new di::extension::injector<> {};
 	InMemoryLogger::install(injector);
 	DI::setTestContainer(&injector);
 

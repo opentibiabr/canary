@@ -38,7 +38,8 @@ protected:
 	std::vector<std::string> loadPrefix(const std::string &prefix = "") override {
 		return {};
 	}
-	std::optional<ValueWrapper> load(const std::string &key) override {
+	std::optional<ValueWrapper> load(const std::string &key, bool &missing) override {
+		missing = true;
 		return std::nullopt;
 	}
 	bool save(const std::string &key, const ValueWrapper &value) override {

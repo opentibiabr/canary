@@ -11,6 +11,13 @@
 #include "utils/tools.hpp"
 #include "injection_fixture.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <map>
+	#include <optional>
+	#include <string>
+	#include <vector>
+#endif
+
 class KVTest : public ::testing::Test {
 public:
 	InjectionFixture &fixture() {
@@ -156,4 +163,64 @@ TEST_F(KVTest, KeysSkipDeletedEntries) {
 	auto keys = kv.keys();
 	EXPECT_FALSE(keys.contains("key1"));
 	EXPECT_TRUE(keys.contains("key2"));
+}
+
+namespace {
+	// A storage outside the server's memory, which counts how often it is asked and may fail to answer.
+	class StorageKV final : public KVStore {
+	public:
+		using KVStore::forgetMissing;
+		using KVStore::KVStore;
+
+		std::map<std::string, ValueWrapper> rows;
+		bool answers = true;
+		int queries = 0;
+
+	protected:
+		std::vector<std::string> loadPrefix(const std::string &) override {
+			return {};
+		}
+		std::optional<ValueWrapper> load(const std::string &key, bool &missing) override {
+			++queries;
+			const auto row = rows.find(key);
+			missing = answers && row == rows.end();
+			return answers && row != rows.end() ? std::optional(row->second) : std::nullopt;
+		}
+		bool save(const std::string &, const ValueWrapper &) override {
+			return true;
+		}
+	};
+}
+
+TEST(KVStorageTest, AsksOnceForAMissingKey) {
+	StorageKV kv(g_logger());
+	EXPECT_FALSE(kv.get("missing").has_value());
+	EXPECT_FALSE(kv.get("missing").has_value());
+	EXPECT_EQ(1, kv.queries);
+
+	kv.set("missing", 42);
+	ASSERT_TRUE(kv.get("missing").has_value());
+	EXPECT_EQ(42, kv.get("missing")->get<int>());
+}
+
+TEST(KVStorageTest, AsksAgainAfterTheStorageFailedToAnswer) {
+	StorageKV kv(g_logger());
+	kv.rows.emplace("key", 42);
+	kv.answers = false;
+	EXPECT_FALSE(kv.get("key").has_value());
+
+	kv.answers = true;
+	EXPECT_TRUE(kv.get("key").has_value());
+}
+
+TEST(KVStorageTest, FindsAKeyAddedToTheStorageFromOutside) {
+	StorageKV kv(g_logger());
+	EXPECT_FALSE(kv.get("forced").has_value());
+	EXPECT_FALSE(kv.get("saved").has_value());
+	kv.rows.emplace("forced", 1);
+	kv.rows.emplace("saved", 2);
+
+	EXPECT_TRUE(kv.get("forced", true).has_value());
+	kv.forgetMissing();
+	EXPECT_TRUE(kv.get("saved").has_value());
 }

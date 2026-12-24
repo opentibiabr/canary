@@ -96,6 +96,7 @@ public:
 			}
 			snapshot.insert(snapshot.end(), pendingEvictions_.begin(), pendingEvictions_.end());
 			store_.clear();
+			missing_.clear();
 			pendingEvictions_.clear();
 		}
 		for (const auto &[k, v] : snapshot) {
@@ -119,15 +120,24 @@ protected:
 protected:
 	Logger &logger;
 
-	virtual std::optional<ValueWrapper> load(const std::string &key) = 0;
+	// Sets missing only when the storage answered that it does not have the key, not when it could not answer.
+	virtual std::optional<ValueWrapper> load(const std::string &key, bool &missing) = 0;
 	virtual bool save(const std::string &key, const ValueWrapper &value) = 0;
 	virtual std::vector<std::string> loadPrefix(const std::string &prefix = "") = 0;
+
+	// Asks the storage again for keys it did not have, so that one added there from outside is found.
+	void forgetMissing() {
+		std::scoped_lock lock(mutex_);
+		missing_.clear();
+	}
 
 private:
 	void setLocked(const std::string &key, const ValueWrapper &value);
 	void processEvictions();
 
 	phmap::parallel_flat_hash_map<std::string, std::pair<ValueWrapper, std::list<std::string>::iterator>> store_;
+	// Keys the storage does not have, so that reading one again needs no query.
+	phmap::flat_hash_set<std::string> missing_;
 	std::list<std::string> lruQueue_;
 	std::mutex mutex_;
 	// Evicted entries pending persistence; accessed under mutex_

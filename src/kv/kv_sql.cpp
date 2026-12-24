@@ -18,10 +18,12 @@
 KVSQL::KVSQL(Database &db, Logger &logger) :
 	KVStore(logger), db(db) { }
 
-std::optional<ValueWrapper> KVSQL::load(const std::string &key) {
+std::optional<ValueWrapper> KVSQL::load(const std::string &key, bool &missing) {
 	const auto query = fmt::format("SELECT `key_name`, `timestamp`, `value` FROM `kv_store` WHERE `key_name` = {}", db.escapeString(key));
-	const auto result = db.storeQuery(query);
+	bool querySucceeded = false;
+	const auto result = db.storeQuery(query, querySucceeded);
 	if (result == nullptr) {
+		missing = querySucceeded;
 		return std::nullopt;
 	}
 
@@ -82,6 +84,7 @@ bool KVSQL::prepareSave(const std::string &key, const ValueWrapper &value, DBIns
 }
 
 bool KVSQL::saveAll() {
+	forgetMissing();
 	auto store = getStore();
 	const bool success = DBTransaction::executeWithinTransaction([this, &store]() {
 		auto update = dbUpdate();

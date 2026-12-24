@@ -609,7 +609,9 @@ void WheelModifierContext::addStrategies(WheelGemSupremeModifier_t modifier, uin
 		 * @brief Uses the published Flurry of Blows bonuses for each gem grade.
 		 */
 		case WheelGemSupremeModifier_t::Monk_FlurryOfBlows_DamageIncrease:
-			bonus.increase.damage = grade == 1 ? 7.2 : grade == 2 ? 7.9 : grade == 3 ? 9.75 : 6.5;
+			bonus.increase.damage = grade == 1 ? 7.2 : grade == 2 ? 7.9
+				: grade == 3                                      ? 9.75
+																  : 6.5;
 			m_strategies.emplace_back(std::make_unique<GemModifierSpellBonusStrategy>(m_wheel, "Flurry of Blows", bonus));
 			break;
 

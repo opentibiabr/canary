@@ -13425,9 +13425,9 @@ uint8_t Player::getVirtuePartyBonusPercent(Vocation_t vocation) const {
 	if (playerVocation == vocation) {
 		for (const auto &member : party->getPlayers()) {
 			if (isEligiblePartyMember(*this, member)
-				&& member->getPlayerVocationEnum() == VOCATION_MONK_CIP
-				&& member->getVirtue() != Virtue_t::None
-				&& isInGameWindow(*member, *this)) {
+			    && member->getPlayerVocationEnum() == VOCATION_MONK_CIP
+			    && member->getVirtue() != Virtue_t::None
+			    && isInGameWindow(*member, *this)) {
 				if (member->wheel().getInstant(WheelInstant_t::GUIDING_PRESENCE)) {
 					return guidingPresencePercent;
 				}

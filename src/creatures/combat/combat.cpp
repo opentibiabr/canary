@@ -1581,8 +1581,8 @@ bool Combat::doCombatChain(const std::shared_ptr<Creature> &caster, const std::s
 		return false;
 	}
 	auto targets = fanOut
-	                 ? pickForkTargets(caster, params, chainDistance, maxTargets, initialRange, aggressive, target)
-	                 : pickChainTargets(caster, params, chainDistance, maxTargets, initialRange, aggressive, backtracking, target);
+		? pickForkTargets(caster, params, chainDistance, maxTargets, initialRange, aggressive, target)
+		: pickChainTargets(caster, params, chainDistance, maxTargets, initialRange, aggressive, backtracking, target);
 
 	g_logger().debug("[{}] Chain targets: {}", __FUNCTION__, targets.size());
 	if (targets.empty() || (targets.size() == 1 && targets.begin()->second.empty())) {

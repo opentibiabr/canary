@@ -26,10 +26,7 @@ for _, required in ipairs({
 }) do
 	assert(shield:find(required, 1, true), "missing energy-ring integration: " .. required)
 end
-assert(
-	shield:find("executeManaChange", 1, true) < shield:find("manaShield -= absorbedDamage", 1, true),
-	"hooks must precede shield-budget debit"
-)
+assert(shield:find("executeManaChange", 1, true) < shield:find("manaShield -= absorbedDamage", 1, true), "hooks must precede shield-budget debit")
 local movement = read("src/lua/creature/movement.cpp")
 assert(movement:find("Condition::createCondition(static_cast<ConditionId_t>(slot), CONDITION_MANASHIELD", 1, true))
 local items = read("data/items/items.xml")
@@ -56,6 +53,4 @@ for _, case in ipairs({
 	local absorbed = math.min(case.damage, math.floor(case.mana / case.ratio), case.capacity or math.huge, 2147483647)
 	assert(absorbed == case.absorbed and absorbed * case.ratio == case.cost)
 end
-print(
-	"PASS: Energy Ring identity, 2:1 accounting, finite shield isolation, hook ordering and bounded arithmetic examples"
-)
+print("PASS: Energy Ring identity, 2:1 accounting, finite shield isolation, hook ordering and bounded arithmetic examples")

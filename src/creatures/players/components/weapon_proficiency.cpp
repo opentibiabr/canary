@@ -1214,8 +1214,8 @@ WeaponProficiencyShapingResult WeaponProficiency::shapePerk(uint8_t level, uint8
 	}
 
 	if (std::ranges::any_of(playerProficiencyIt->second.shapedPerks, [level, perkIndex](const auto &perk) {
-		return perk.level == level && perk.index == perkIndex;
-	})) {
+			return perk.level == level && perk.index == perkIndex;
+		})) {
 		return AlreadyShaped;
 	}
 

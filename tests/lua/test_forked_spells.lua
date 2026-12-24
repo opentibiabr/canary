@@ -61,8 +61,7 @@ for _, config in ipairs({
 	assert(combat.parameters.COMBAT_PARAM_TYPE == "COMBAT_" .. config.element .. "DAMAGE")
 	for _, extra in ipairs({ 0, 1, 2 }) do
 		bonus = extra
-		local count, distance, backtracking, fanOut, initialRange =
-			env[combat.callbacks.CALLBACK_PARAM_CHAINVALUE](caster)
+		local count, distance, backtracking, fanOut, initialRange = env[combat.callbacks.CALLBACK_PARAM_CHAINVALUE](caster)
 		assert(count == config.count + extra and distance == 4)
 		assert(backtracking == false and fanOut == true and initialRange == 7)
 	end
@@ -104,9 +103,7 @@ contains("std::min<uint64_t>(chainIndex * chainDelay, std::numeric_limits<uint32
 contains("combat->doCombat(caster, nextTarget, from, affected, damageMultiplier, elementalSpellCast)")
 local callback = assert(source:match("bool ChainCallback::onChainCombat(.-)bool ChainPickerCallback::onChainCombat"))
 assert(callback:find("resetScriptEnv%(%)%s*;%s*return false;%s*}%s*maxTargets ="))
-contains(
-	"if (!params.chainCallback->getChainValues(caster, maxTargets, chainDistance, backtracking, fanOut, initialRange, damageReduction))"
-)
+contains("if (!params.chainCallback->getChainValues(caster, maxTargets, chainDistance, backtracking, fanOut, initialRange, damageReduction))")
 local picker = assert(source:match("bool ChainPickerCallback::onChainCombat(.-)//%*"))
 assert(not picker:find("return true;", 1, true))
 assert(picker:find("resetScriptEnv%(%)%s*;%s*return false;%s*}%s*const bool result"))

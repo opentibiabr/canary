@@ -43,7 +43,8 @@ namespace InventoryIdsPayload {
 
 	class Writer final {
 	public:
-		explicit Writer(NetworkMessage &message) : msg(message) {
+		explicit Writer(NetworkMessage &message) :
+			msg(message) {
 			msg.addByte(OPCODE);
 			countPosition = msg.getBufferPosition();
 			msg.skipBytes(sizeof(uint16_t));

@@ -13,13 +13,13 @@ namespace {
 TEST(BestiaryProtocolTest, WritesLockedModernMonsterSearchEntry) {
 	NetworkMessage msg;
 	BestiaryProtocol::addModernMonsterSearchEntry(msg, {
-		.raceId = 22,
-		.isNew = false,
-		.progress = 0,
-		.difficulty = 4,
-		.occurrence = 3,
-		.animusBonus = 0,
-	});
+														   .raceId = 22,
+														   .isNew = false,
+														   .progress = 0,
+														   .difficulty = 4,
+														   .occurrence = 3,
+														   .animusBonus = 0,
+													   });
 	msg.addByte(0xA5);
 	rewind(msg);
 
@@ -34,13 +34,13 @@ TEST(BestiaryProtocolTest, WritesLockedModernMonsterSearchEntry) {
 TEST(BestiaryProtocolTest, WritesNewProgressedModernEntry) {
 	NetworkMessage msg;
 	BestiaryProtocol::addModernMonsterSearchEntry(msg, {
-		.raceId = 22,
-		.isNew = true,
-		.progress = 2,
-		.difficulty = 4,
-		.occurrence = 1,
-		.animusBonus = 125,
-	});
+														   .raceId = 22,
+														   .isNew = true,
+														   .progress = 2,
+														   .difficulty = 4,
+														   .occurrence = 1,
+														   .animusBonus = 125,
+													   });
 	msg.addByte(0xA5);
 	rewind(msg);
 
@@ -276,8 +276,8 @@ TEST(BestiaryProtocolTest, RejectsInvalidBosstiaryUnlockGradeWithoutPartialPaylo
 	const auto length = msg.getLength();
 
 	EXPECT_FALSE(BestiaryProtocol::writeBosstiarySlotData(msg, {
-		.unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(4),
-	}));
+																   .unlockGrade = static_cast<BestiaryProtocol::BossUnlockGrade>(4),
+															   }));
 	EXPECT_EQ(msg.getBufferPosition(), position);
 	EXPECT_EQ(msg.getLength(), length);
 }

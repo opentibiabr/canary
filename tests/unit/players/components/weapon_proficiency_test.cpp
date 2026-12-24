@@ -85,9 +85,9 @@ TEST(WeaponProficiencyTest, GainOnHitRequiresOffensiveDamage) {
 TEST(WeaponProficiencyTest, ElementalCriticalRequiresAnOffensiveSpellOrRuneComponent) {
 	Player player;
 	player.weaponProficiency().addElementCritical(COMBAT_FIREDAMAGE, {
-		.chance = 0.02,
-		.damage = 0.03,
-	});
+																		 .chance = 0.02,
+																		 .damage = 0.03,
+																	 });
 
 	auto autoAttack = makeProficiencyDamage(-100, COMBAT_FIREDAMAGE);
 	player.weaponProficiency().applyElementCritical(autoAttack);
@@ -381,11 +381,34 @@ TEST(WeaponProficiencyTest, CatalogKeepsVersionSensitive1530Adjustments) {
 	ASSERT_TRUE(proficiencies.is_array());
 
 	const std::unordered_map<uint16_t, uint8_t> expectedVersions = {
-		{ 6, 7 }, { 8, 7 }, { 9, 6 }, { 10, 5 }, { 11, 5 }, { 12, 5 },
-		{ 17, 5 }, { 18, 5 }, { 19, 5 }, { 20, 5 }, { 21, 5 }, { 22, 5 },
-		{ 134, 5 }, { 135, 5 }, { 136, 5 }, { 139, 5 }, { 140, 5 }, { 141, 5 },
-		{ 144, 5 }, { 145, 6 }, { 146, 6 }, { 238, 3 }, { 308, 3 }, { 349, 4 },
-		{ 407, 2 }, { 457, 12 }, { 458, 6 }, { 459, 6 },
+		{ 6, 7 },
+		{ 8, 7 },
+		{ 9, 6 },
+		{ 10, 5 },
+		{ 11, 5 },
+		{ 12, 5 },
+		{ 17, 5 },
+		{ 18, 5 },
+		{ 19, 5 },
+		{ 20, 5 },
+		{ 21, 5 },
+		{ 22, 5 },
+		{ 134, 5 },
+		{ 135, 5 },
+		{ 136, 5 },
+		{ 139, 5 },
+		{ 140, 5 },
+		{ 141, 5 },
+		{ 144, 5 },
+		{ 145, 6 },
+		{ 146, 6 },
+		{ 238, 3 },
+		{ 308, 3 },
+		{ 349, 4 },
+		{ 407, 2 },
+		{ 457, 12 },
+		{ 458, 6 },
+		{ 459, 6 },
 	};
 	for (const auto &[proficiencyId, version] : expectedVersions) {
 		const auto* proficiency = findProficiency(proficiencies, proficiencyId);

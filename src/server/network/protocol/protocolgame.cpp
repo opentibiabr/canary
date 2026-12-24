@@ -403,7 +403,6 @@ namespace {
 		}
 	}
 
-
 	/**
 	 * @brief Handles the imbuement damage for a player and adds it to the network message.
 	 * @details This function checks if the player's weapon has any imbuements that provide combat-type damage.
@@ -588,12 +587,12 @@ namespace {
 		double skillEvent = 0.0;
 
 		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Leech {
-			.total = skillTotal / 10000.,
-			.equipment = skillEquipmentValue,
-			.imbuement = skillEquipment.imbuement,
-			.wheel = skillWheel / 10000.,
-			.eventBonus = skillEvent,
-		});
+													  .total = skillTotal / 10000.,
+													  .equipment = skillEquipmentValue,
+													  .imbuement = skillEquipment.imbuement,
+													  .wheel = skillWheel / 10000.,
+													  .eventBonus = skillEvent,
+												  });
 	}
 
 	void addCyclopediaCriticalSkill(std::shared_ptr<Player> &player, NetworkMessage &msg, skills_t skill, const SkillsEquipment &skillEquipment, std::optional<double> eventBonus = std::nullopt) {
@@ -612,14 +611,14 @@ namespace {
 		const auto totalCritical = baseCritical + skillEquipmentValue + wheelCritical + skillEquipment.imbuement + concoctionCritical;
 
 		CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Critical {
-			.total = totalCritical,
-			.base = baseCritical,
-			.equipment = skillEquipmentValue,
-			.imbuement = skillEquipment.imbuement,
-			.wheel = wheelCritical,
-			.concoction = concoctionCritical,
-			.eventBonus = eventBonus,
-		});
+													  .total = totalCritical,
+													  .base = baseCritical,
+													  .equipment = skillEquipmentValue,
+													  .imbuement = skillEquipment.imbuement,
+													  .wheel = wheelCritical,
+													  .concoction = concoctionCritical,
+													  .eventBonus = eventBonus,
+												  });
 	}
 
 	[[nodiscard]] bool isCipsoft860Profile(const ProtocolProfile* profile) {
@@ -4749,13 +4748,13 @@ void ProtocolGame::parseBestiarySendCreatures(NetworkMessage &msg) {
 
 		if (usesReworkedPayload) {
 			BestiaryProtocol::addModernMonsterSearchEntry(newmsg, {
-				.raceId = raceid_,
-				.isNew = false, // The server does not persist the client-side "new entry" acknowledgement.
-				.progress = progress,
-				.difficulty = difficulty,
-				.occurrence = occurrence,
-				.animusBonus = animusBonus,
-			});
+																	  .raceId = raceid_,
+																	  .isNew = false, // The server does not persist the client-side "new entry" acknowledgement.
+																	  .progress = progress,
+																	  .difficulty = difficulty,
+																	  .occurrence = occurrence,
+																	  .animusBonus = animusBonus,
+																  });
 		} else {
 			newmsg.add<uint16_t>(raceid_);
 			newmsg.addByte(progress);
@@ -5729,13 +5728,13 @@ void ProtocolGame::sendCyclopediaCharacterStoreSummary() {
 	const auto weeklyExpansion = player->kv()->scoped("task-board")->scoped("general")->get("weekly-expansion-unlocked");
 
 	CyclopediaStoreSummaryProtocol::writeAccessState(msg, {
-		.preySlots = preySlotsUnlocked,
-		.preyWildcards = cyclopediaSummary.m_preyWildcards,
-		.permanentWeeklyTaskExpansion = weeklyExpansion && weeklyExpansion->get<bool>(),
-		.collectionTokens = cyclopediaSummary.m_instantRewards,
-		.charmExpansion = player->hasCharmExpansion(),
-		.hirelings = cyclopediaSummary.m_hirelings,
-	});
+															  .preySlots = preySlotsUnlocked,
+															  .preyWildcards = cyclopediaSummary.m_preyWildcards,
+															  .permanentWeeklyTaskExpansion = weeklyExpansion && weeklyExpansion->get<bool>(),
+															  .collectionTokens = cyclopediaSummary.m_instantRewards,
+															  .charmExpansion = player->hasCharmExpansion(),
+															  .hirelings = cyclopediaSummary.m_hirelings,
+														  });
 
 	std::vector<uint16_t> m_hSkills;
 	for (const auto &[skillId, skillName] : g_game().getHirelingSkills()) {
@@ -6003,11 +6002,11 @@ void ProtocolGame::sendCyclopediaCharacterOffenceStats() {
 	const double onslaughtTotal = getForgeSkillStat(CONST_SLOT_LEFT);
 	const double onslaughtEquipment = getForgeSkillStat(CONST_SLOT_LEFT, false);
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Onslaught {
-		.total = onslaughtTotal,
-		.equipment = onslaughtEquipment,
-		.amplification = onslaughtTotal - onslaughtEquipment,
-		.eventBonus = 0.0,
-	});
+												  .total = onslaughtTotal,
+												  .equipment = onslaughtEquipment,
+												  .amplification = onslaughtTotal - onslaughtEquipment,
+												  .eventBonus = 0.0,
+											  });
 
 	msg.addDouble(player->getCleavePercent() / 100.);
 
@@ -6244,12 +6243,12 @@ void ProtocolGame::sendCyclopediaCharacterDefenceStats() {
 	const double wheelDodge = player->wheel().getStat(WheelStat_t::DODGE) / 10000.;
 	const double dodgeTotal = player->getDodgeChance() / 10000.;
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Dodge {
-		.total = dodgeTotal,
-		.equipment = getForgeSkillStat(CONST_SLOT_ARMOR, false),
-		.amplification = getForgeSkillStat(CONST_SLOT_ARMOR) - getForgeSkillStat(CONST_SLOT_ARMOR, false),
-		.eventBonus = 0.0,
-		.skillWheel = wheelDodge,
-	});
+												  .total = dodgeTotal,
+												  .equipment = getForgeSkillStat(CONST_SLOT_ARMOR, false),
+												  .amplification = getForgeSkillStat(CONST_SLOT_ARMOR) - getForgeSkillStat(CONST_SLOT_ARMOR, false),
+												  .eventBonus = 0.0,
+												  .skillWheel = wheelDodge,
+											  });
 
 	msg.add<uint32_t>(player->getMagicShieldCapacityFlat() * (1 + player->getMagicShieldCapacityPercent()));
 	msg.add<uint16_t>(static_cast<uint16_t>(player->getMagicShieldCapacityFlat())); // Direct bonus
@@ -6269,12 +6268,12 @@ void ProtocolGame::sendCyclopediaCharacterDefenceStats() {
 
 	const auto wheelMultiplier = player->wheel().getMitigationMultiplier();
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Mitigation {
-		.total = player->getMitigation() / 100.,
-		.equipment = 0.0,
-		.defence = player->getDefenseEquipment() / 10000.,
-		.skill = player->getSkillLevel(SKILL_SHIELD) * player->getVocation()->mitigationFactor / 10000.,
-		.skillWheel = wheelMultiplier / 100.,
-	});
+												  .total = player->getMitigation() / 100.,
+												  .equipment = 0.0,
+												  .defence = player->getDefenseEquipment() / 10000.,
+												  .skill = player->getSkillLevel(SKILL_SHIELD) * player->getVocation()->mitigationFactor / 10000.,
+												  .skillWheel = wheelMultiplier / 100.,
+											  });
 
 	// Store the "combats" to increase in absorb values function and send to client later
 	uint8_t combats = 0;
@@ -6306,25 +6305,25 @@ void ProtocolGame::sendCyclopediaCharacterMiscStats() {
 	const double wheelMomentum = player->wheel().getBonusData().momentum / 100.;
 	const double momentumTotal = getForgeSkillStat(CONST_SLOT_HEAD) + wheelMomentum;
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Momentum {
-		.total = momentumTotal,
-		.equipment = getForgeSkillStat(CONST_SLOT_HEAD, false),
-		.amplification = getForgeSkillStat(CONST_SLOT_HEAD) - getForgeSkillStat(CONST_SLOT_HEAD, false),
-		.skillWheel = wheelMomentum,
-		.eventBonus = 0.0,
-	});
+												  .total = momentumTotal,
+												  .equipment = getForgeSkillStat(CONST_SLOT_HEAD, false),
+												  .amplification = getForgeSkillStat(CONST_SLOT_HEAD) - getForgeSkillStat(CONST_SLOT_HEAD, false),
+												  .skillWheel = wheelMomentum,
+												  .eventBonus = 0.0,
+											  });
 
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Transcendence {
-		.total = getForgeSkillStat(CONST_SLOT_LEGS),
-		.equipment = getForgeSkillStat(CONST_SLOT_LEGS, false),
-		.amplification = getForgeSkillStat(CONST_SLOT_LEGS) - getForgeSkillStat(CONST_SLOT_LEGS, false),
-		.eventBonus = 0,
-	});
+												  .total = getForgeSkillStat(CONST_SLOT_LEGS),
+												  .equipment = getForgeSkillStat(CONST_SLOT_LEGS, false),
+												  .amplification = getForgeSkillStat(CONST_SLOT_LEGS) - getForgeSkillStat(CONST_SLOT_LEGS, false),
+												  .eventBonus = 0,
+											  });
 
 	CyclopediaCombatStatsProtocol::write(msg, CyclopediaCombatStatsProtocol::Amplification {
-		.total = getForgeSkillStat(CONST_SLOT_FEET, false),
-		.equipment = getForgeSkillStat(CONST_SLOT_FEET, false),
-		.eventBonus = 0.0,
-	});
+												  .total = getForgeSkillStat(CONST_SLOT_FEET, false),
+												  .equipment = getForgeSkillStat(CONST_SLOT_FEET, false),
+												  .eventBonus = 0.0,
+											  });
 
 	uint8_t haveBlesses = 0;
 	for (auto bless : magic_enum::enum_values<Blessings>()) {
@@ -6367,10 +6366,8 @@ void ProtocolGame::sendCyclopediaCharacterMiscStats() {
 		}
 
 		const uint32_t remaining = CyclopediaConsumablesProtocol::remainingSeconds(expiresAt, now);
-		activeConsumableCooldowns.push_back({
-			concoctionId,
-			remaining
-		});
+		activeConsumableCooldowns.push_back({ concoctionId,
+		                                      remaining });
 	}
 	// Active foods share this record list with the consumable cooldowns.
 	for (const auto &[foodId, duration] : player->getActiveFoods()) {

@@ -26,7 +26,9 @@ combat:setParameter(COMBAT_PARAM_BLOCKARMOR, 1)
 combat:setArea(createCombatArea(AREA_SQUARE1X1))
 combat:addCondition(debuff)
 
-function onGetFormulaValues(player, skill, attack, factor)
+-- The damage comes from the shield. The skill callback would split it by the element attack of the equipped weapon,
+-- so the formula is registered as a level and magic level callback. An elemental imbuement still converts its share.
+function onGetFormulaValues(player, level, magicLevel)
 	local shieldDefense = getShieldDefense(player)
 	if not shieldDefense then
 		return 0, 0
@@ -37,7 +39,7 @@ function onGetFormulaValues(player, skill, attack, factor)
 	return -damage * 0.9, -damage * 1.1
 end
 
-combat:setCallback(CALLBACK_PARAM_SKILLVALUE, "onGetFormulaValues")
+combat:setCallback(CALLBACK_PARAM_LEVELMAGICVALUE, "onGetFormulaValues")
 
 local spell = Spell("instant")
 

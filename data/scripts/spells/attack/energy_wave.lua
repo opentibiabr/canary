@@ -1,6 +1,6 @@
 local function formulaFunction(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 4.5)
-	local max = (level / 5) + (maglevel * 9)
+	local min = player:calculateFlatDamageHealing() + (maglevel * 4.5)
+	local max = player:calculateFlatDamageHealing() + (maglevel * 9)
 	return -min, -max
 end
 

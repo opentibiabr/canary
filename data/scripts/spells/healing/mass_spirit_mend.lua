@@ -6,10 +6,9 @@ local function getMassHealing(player)
 end
 
 local function getSelfHealing(player)
-	local level = player:getLevel()
 	local magicLevel = player:getMagicLevel()
-	local min = (level * 0.2 + magicLevel * 7.22) + 44
-	local max = (level * 0.2 + magicLevel * 12.79) + 79
+	local min = (player:calculateFlatDamageHealing() + magicLevel * 7.22) + 44
+	local max = (player:calculateFlatDamageHealing() + magicLevel * 12.79) + 79
 	return min, max
 end
 

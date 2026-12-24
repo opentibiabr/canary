@@ -4,8 +4,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_MORTAREA)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_DEATH)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 1.403) + 8
-	local max = (level / 5) + (maglevel * 2.203) + 13
+	local min = player:calculateFlatDamageHealing() + (maglevel * 1.403) + 8
+	local max = player:calculateFlatDamageHealing() + (maglevel * 2.203) + 13
 	return -min, -max
 end
 

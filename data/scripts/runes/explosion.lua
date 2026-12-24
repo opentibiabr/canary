@@ -7,7 +7,7 @@ combat:setArea(createCombatArea(AREA_SQUARE1X1))
 
 function onGetFormulaValues(player, level, maglevel)
 	local min = 0
-	local max = (level / 5) + (maglevel * 4.8)
+	local max = player:calculateFlatDamageHealing() + (maglevel * 4.8)
 	return -min, -max
 end
 

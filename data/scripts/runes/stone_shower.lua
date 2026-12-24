@@ -5,8 +5,8 @@ combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_EARTH)
 combat:setArea(createCombatArea(AREA_CIRCLE3X3))
 
 function onGetFormulaValues(player, level, magicLevel)
-	local min = (level / 5) + (magicLevel * 1.2) + 7
-	local max = (level / 5) + (magicLevel * 2.8) + 17
+	local min = player:calculateFlatDamageHealing() + (magicLevel * 1.2) + 7
+	local max = player:calculateFlatDamageHealing() + (magicLevel * 2.8) + 17
 	return -min, -max
 end
 

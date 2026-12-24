@@ -6,8 +6,8 @@ combat:setParameter(COMBAT_PARAM_TARGETCASTERORTOPMOST, 1)
 combat:setParameter(COMBAT_PARAM_DISPEL, CONDITION_PARALYZE)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 7.3) + 42
-	local max = (level / 5) + (maglevel * 12.4) + 90
+	local min = player:calculateFlatDamageHealing() + (maglevel * 7.3) + 42
+	local max = player:calculateFlatDamageHealing() + (maglevel * 12.4) + 90
 	return min, max
 end
 

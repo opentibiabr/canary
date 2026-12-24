@@ -947,7 +947,8 @@ local probes = {
 for probeName, probe in pairs(probes) do
 	if probeName:sub(1, 5) == "1530-" then
 		probe.minClientVersion = 1530
-		probe.maxClientVersion = 1530
+		-- The server sends the same layouts to 15.32, the only modern version it accepts, so these probes stay usable there.
+		probe.maxClientVersion = 1532
 		probe.boundaryMarker = true
 	end
 end
@@ -1214,7 +1215,7 @@ local function sendBuiltInProbe(player, probeName, args)
 		local client = player:getClient()
 		local clientVersion = client and tonumber(client.version) or 0
 		if clientVersion < probe.minClientVersion or clientVersion > probe.maxClientVersion then
-			player:sendCancelMessage(string.format("Probe '%s' requires a 15.30 client; connected protocol is %d.", probeName, clientVersion))
+			player:sendCancelMessage(string.format("Probe '%s' requires a 15.30 to 15.32 client; connected protocol is %d.", probeName, clientVersion))
 			return true
 		end
 	end

@@ -29043,7 +29043,7 @@
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="magiclevelpoints" value="3"/>
-		<attribute key="defense" value="19"/>
+		<attribute key="defense" value="23"/>
 		<attribute key="weight" value="2800"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
@@ -45244,7 +45244,7 @@ Awarded by TibiaMisterios.com.br"/>
 	<item id="22755" article="a" name="book of lies">
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="magiclevelpoints" value="4"/>
-		<attribute key="defense" value="24"/>
+		<attribute key="defense" value="29"/>
 		<attribute key="weight" value="2400"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -55586,7 +55586,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentpoison" value="7"/>
 		<attribute key="magiclevelpoints" value="3"/>
-		<attribute key="defense" value="25"/>
+		<attribute key="defense" value="31"/>
 		<attribute key="weight" value="2700"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -55669,7 +55669,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="weaponType" value="shield"/>
 		<attribute key="absorbpercentenergy" value="6"/>
 		<attribute key="magiclevelpoints" value="4"/>
-		<attribute key="defense" value="23"/>
+		<attribute key="defense" value="28"/>
 		<attribute key="weight" value="1800"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>
@@ -74022,7 +74022,7 @@ Granted by TibiaGoals.com"/>
 		<attribute key="magiclevelpoints" value="2"/>
 		<attribute key="firemagiclevelpoints" value="2"/>
 		<attribute key="energymagiclevelpoints" value="2"/>
-		<attribute key="defense" value="26"/>
+		<attribute key="defense" value="32"/>
 		<attribute key="weight" value="1300"/>
 		<attribute key="imbuementslot" value="1">
 			<attribute key="elemental protection death" value="3"/>

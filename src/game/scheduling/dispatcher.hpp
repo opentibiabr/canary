@@ -238,8 +238,9 @@ private:
 		}
 	}
 
-	// The dispatcher holds the mutex from its last look for work until it sleeps. Taking it after publishing
-	// work means that look either saw the work or is over, so the signal cannot come too early to be heard.
+	// Before it sleeps, the dispatcher checks for work once more while it holds the mutex, and only lets go of the
+	// mutex once it is asleep. Taking the mutex after publishing work means that check either still comes and sees
+	// the work, or the dispatcher is already asleep and hears the signal.
 	void wake() {
 		{
 			std::scoped_lock lock(dummyMutex);

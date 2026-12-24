@@ -19,6 +19,7 @@ local function loadScript(path)
 	end
 	function combat:setArea() end
 	function combat:setOrigin() end
+	function combat:addCondition() end
 	function combat:execute()
 		return true
 	end
@@ -46,6 +47,9 @@ local function loadScript(path)
 	end
 	env.createCombatArea = function()
 		return {}
+	end
+	env.Condition = function()
+		return { setParameter = function() end }
 	end
 	env.doChallengeCreature = function(_, _, duration)
 		env.challenged[#env.challenged + 1] = duration
@@ -164,6 +168,119 @@ do
 	local env = loadScript("data/scripts/spells/support/divine_dazzle.lua")
 	local targets, range = env.getChainValue(player)
 	assert(targets == 2 and range == 7, "divine dazzle chain")
+end
+
+-- Shield Bash and Shield Slam: base power, shielding and the defense of the shield. The formula is registered as a
+-- level and magic level callback, so the equipped weapon and its element take no part in the damage.
+for _, case in ipairs({
+	{ "shield_bash", 55 },
+	{ "shield_slam", 52 },
+}) do
+	local env, combat = loadScript("data/scripts/spells/attack/" .. case[1] .. ".lua")
+	assert(combat.callbacks.CALLBACK_PARAM_LEVELMAGICVALUE == "onGetFormulaValues", case[1] .. " callback")
+	assert(combat.callbacks.CALLBACK_PARAM_SKILLVALUE == nil, case[1] .. " must not use the weapon skill callback")
+	env.ItemType = function()
+		return {
+			isShield = function()
+				return true
+			end,
+			getDefense = function()
+				return 40
+			end,
+		}
+	end
+	local askedSkill
+	local knight = setmetatable({
+		getSlotItem = function(_, slot)
+			return slot == "CONST_SLOT_RIGHT" and { getId = function() end } or nil
+		end,
+		getEffectiveSkillLevel = function(_, skill)
+			askedSkill = skill
+			return 110
+		end,
+	}, { __index = player })
+	local min, max = env.onGetFormulaValues(knight, 300, 12)
+	local average = case[2] * 1.1 * 4 + FLAT
+	assert(askedSkill == "SKILL_SHIELD", case[1] .. " must scale with shielding")
+	near(min, -average * 0.9, case[1] .. " min")
+	near(max, -average * 1.1, case[1] .. " max")
+
+	knight.getSlotItem = function() end
+	min, max = env.onGetFormulaValues(knight, 300, 12)
+	assert(min == 0 and max == 0, case[1] .. " without a shield")
+end
+
+-- Mass Spirit Mend and Mass Healing hand their name to the heal in the ninth argument, the position the binding reads
+-- it from. Without the name the heal is treated like a potion and loses the bonuses tied to the spell.
+for _, case in ipairs({
+	{ "mass_spirit_mend", "Mass Spirit Mend" },
+	{ "mass_healing", "Mass Healing" },
+}) do
+	local env = loadScript("data/scripts/spells/healing/" .. case[1] .. ".lua")
+	local captured
+	env.doTargetCombatHealth = function(...)
+		captured = { n = select("#", ...), ... }
+	end
+	local caster = setmetatable({
+		getMagicLevel = function()
+			return 20
+		end,
+		getMaster = function() end,
+		isMonster = function()
+			return false
+		end,
+	}, { __index = player })
+	env.onTargetCreature(caster, caster)
+	assert(captured and captured.n == 9, case[1] .. " heal arguments")
+	assert(captured[8] == nil and captured[9] == case[2], case[1] .. " spell name position")
+end
+
+-- Death Echo costs 155 mana (release state of June 2026). The July patch lowered its base power to 75 and left the
+-- mana alone.
+do
+	local env, _, spell = loadScript("data/scripts/spells/attack/death_echo.lua")
+	assert(spell.properties.mana[1] == 155, "death echo mana")
+	local min, max = env.onGetFormulaValues(player, 5000, 20)
+	local average = FLAT + 75 / 25 * 20 + 75 / 4
+	near(min, -average * 0.9, "death echo min")
+	near(max, -average * 1.1, "death echo max")
+end
+
+-- Wand and rod attacks no longer spend mana. The mana they generate instead is not implemented yet, and until it is
+-- no wand or rod may carry a mana value: the weapon code would require that mana before the attack and count it as
+-- mana spent.
+-- Five spellbooks are typed as shields in the item data, so the 60% defense gain of spellbooks is checked by id
+-- (former defense 14, 18, 19, 17 and 20, rounded up like the other spellbooks).
+do
+	local file = assert(io.open("data/items/items.xml", "r"))
+	local items = file:read("*a"):lower()
+	file:close()
+	local spellbookDefense = { ["11691"] = 23, ["22755"] = 29, ["29426"] = 31, ["29431"] = 28, ["40594"] = 32 }
+	local spellbooks = 0
+	local position, wands = 1, 0
+	while true do
+		local first, last, attributes = items:find("<item%s([^>]*)>", position)
+		if not first then
+			break
+		end
+		position = last + 1
+		if attributes:sub(-1) ~= "/" then
+			local id = attributes:match('id="(%d+)"') or "?"
+			local closing = assert(items:find("</item>", position, true), "item " .. id .. " is not closed")
+			local body = items:sub(position, closing)
+			if body:find('key="weapontype"%s+value="wand"') then
+				wands = wands + 1
+				assert(not body:find('key="mana"%s+value='), "wand or rod " .. id .. " still has a mana value")
+			end
+			if spellbookDefense[id] then
+				spellbooks = spellbooks + 1
+				assert(body:find('key="defense"%s+value="' .. spellbookDefense[id] .. '"'), "spellbook " .. id .. " defense")
+			end
+			position = closing
+		end
+	end
+	assert(wands >= 70, "wands and rods found: " .. wands)
+	assert(spellbooks == 5, "spellbooks found: " .. spellbooks)
 end
 
 print("vocation adjustment spells: ok")

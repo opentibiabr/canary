@@ -15,6 +15,7 @@
 	#include <gtest/gtest.h>
 	#include <future>
 	#include <memory>
+	#include <vector>
 #endif
 
 using namespace std::chrono_literals;
@@ -30,8 +31,23 @@ protected:
 		threadPool.wait_for_tasks();
 	}
 
-	ThreadPool threadPool { g_logger() };
-	Dispatcher dispatcher { threadPool };
+private:
+	struct Instance {
+		ThreadPool threadPool { g_logger() };
+		Dispatcher dispatcher { threadPool };
+	};
+
+	// init() leaves callbacks to the dispatcher in services that outlive the test, so it stays until the process ends.
+	static Instance &createInstance() {
+		static std::vector<std::unique_ptr<Instance>> instances;
+		return *instances.emplace_back(std::make_unique<Instance>());
+	}
+
+	Instance &instance = createInstance();
+
+protected:
+	ThreadPool &threadPool = instance.threadPool;
+	Dispatcher &dispatcher = instance.dispatcher;
 };
 
 // Each event is added right after the one before it ran, while the dispatcher is about to sleep.

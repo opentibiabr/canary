@@ -30,11 +30,22 @@ Signals::Signals(asio::io_service &service) :
 #else
 	// Not part of the signal set: closing the console window also raises SIGBREAK, and
 	// Windows terminates the process as soon as that handler returns.
-	breakService = &service;
+	{
+		std::scoped_lock lock(breakServiceMutex);
+		breakService = &service;
+	}
 	signal(SIGBREAK, breakSignalHandler);
 #endif
 
 	asyncWait();
+}
+
+Signals::~Signals() {
+#ifdef _WIN32
+	// A console event can still arrive while the process exits, after the service is gone.
+	std::scoped_lock lock(breakServiceMutex);
+	breakService = nullptr;
+#endif
 }
 
 void Signals::asyncWait() {
@@ -93,7 +104,12 @@ void Signals::breakSignalHandler(int signal) {
 	// Ctrl+Break would kill the process in the middle of the save.
 	::signal(SIGBREAK, breakSignalHandler);
 
-	breakService->post([signal] { dispatchSignalHandler(signal); });
+	{
+		std::scoped_lock lock(breakServiceMutex);
+		if (breakService) {
+			breakService->post([signal] { dispatchSignalHandler(signal); });
+		}
+	}
 
 	// Never return: the main thread tears the services down and ends the process.
 	while (true) {

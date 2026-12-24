@@ -937,6 +937,7 @@ public:
 	void setSkullTicks(int64_t ticks);
 
 	bool hasAttacked(const std::shared_ptr<Player> &attacked) const;
+	[[nodiscard]] bool initiatedAttackAgainst(const std::shared_ptr<Player> &attacked) const;
 	[[nodiscard]] const phmap::flat_hash_set<uint32_t> &getAttackedPlayerGuids() const;
 	[[nodiscard]] const phmap::flat_hash_set<uint32_t> &getAttackerPlayerGuids() const;
 	void addAttacked(const std::shared_ptr<Player> &attacked);
@@ -1681,6 +1682,7 @@ private:
 	void healFromHarmony(uint8_t charges = 1);
 
 	phmap::flat_hash_set<uint32_t> attackedSet {};
+	phmap::flat_hash_set<uint32_t> retaliatedSet {};
 	phmap::flat_hash_set<uint32_t> attackerSet {};
 	std::unordered_map<uint32_t, int64_t> expertAggressors;
 

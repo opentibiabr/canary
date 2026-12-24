@@ -7259,6 +7259,10 @@ bool Player::hasAttacked(const std::shared_ptr<Player> &attacked) const {
 	return attackedSet.contains(attacked->guid);
 }
 
+bool Player::initiatedAttackAgainst(const std::shared_ptr<Player> &attacked) const {
+	return hasAttacked(attacked) && !retaliatedSet.contains(attacked->guid);
+}
+
 const phmap::flat_hash_set<uint32_t> &Player::getAttackedPlayerGuids() const {
 	return attackedSet;
 }
@@ -7275,6 +7279,10 @@ void Player::addAttacked(const std::shared_ptr<Player> &attacked) {
 	const auto [iterator, inserted] = attackedSet.emplace(attacked->guid);
 	(void)iterator;
 	if (inserted) {
+		// Record who started the exchange once, even if both players keep hitting back.
+		if (ExpertPvp::isEnabled() && attacked->attackedSet.contains(guid)) {
+			retaliatedSet.emplace(attacked->guid);
+		}
 		(void)attacked->attackerSet.emplace(guid);
 	}
 }
@@ -7288,6 +7296,7 @@ void Player::removeAttacked(const std::shared_ptr<Player> &attacked) {
 		return;
 	}
 
+	retaliatedSet.erase(attacked->guid);
 	(void)attacked->attackerSet.erase(guid);
 	if (ExpertPvp::isEnabled()) {
 		ExpertPvp::refreshVisibleSituationMarks(static_self_cast<Player>(), attacked);
@@ -7302,6 +7311,7 @@ void Player::clearAttacked() {
 		}
 	}
 	attackedSet.clear();
+	retaliatedSet.clear();
 	if (shouldRefreshExpertMarks) {
 		ExpertPvp::refreshAllVisibleSituationMarks();
 	}

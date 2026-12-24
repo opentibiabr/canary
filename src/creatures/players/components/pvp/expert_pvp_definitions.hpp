@@ -143,6 +143,7 @@ struct ExpertPvpDecision {
 	bool startsFight = false;
 	bool sendsSquare = false;
 	bool countsUnjustified = false;
+	bool selfDefense = false;
 };
 
 struct ExpertPvpWalkthroughDecision {

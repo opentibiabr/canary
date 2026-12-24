@@ -261,7 +261,7 @@ namespace {
 
 		if (const auto &party = actor->getParty()) {
 			for (const auto &partyPlayer : party->getPlayers()) {
-				if (partyPlayer && partyPlayer != actor && partyPlayer != subjectPlayer && subjectPlayer->hasAttacked(partyPlayer)) {
+				if (partyPlayer && partyPlayer != actor && partyPlayer != subjectPlayer && subjectPlayer->initiatedAttackAgainst(partyPlayer)) {
 					return true;
 				}
 			}
@@ -269,7 +269,7 @@ namespace {
 
 		if (const auto &guild = actor->getGuild()) {
 			for (const auto &guildPlayer : guild->getMembersOnline()) {
-				if (guildPlayer && guildPlayer != actor && guildPlayer != subjectPlayer && subjectPlayer->hasAttacked(guildPlayer)) {
+				if (guildPlayer && guildPlayer != actor && guildPlayer != subjectPlayer && subjectPlayer->initiatedAttackAgainst(guildPlayer)) {
 					return true;
 				}
 			}
@@ -322,7 +322,7 @@ namespace {
 		return ExpertPvp::isEnabled() ? ExpertPvpDecisionReason::NotEvaluated : ExpertPvpDecisionReason::FeatureDisabled;
 	}
 
-	void applyPlayerSituationSideEffects(uint32_t ownerGuid, uint32_t subjectGuid, ExpertPvpSkullAction skullAction, bool appliesPzLock) {
+	void applyPlayerSituationSideEffects(uint32_t ownerGuid, uint32_t subjectGuid, ExpertPvpSkullAction skullAction, bool appliesPzLock, bool selfDefense = false) {
 		if (ownerGuid == 0 || subjectGuid == 0 || ownerGuid == subjectGuid) {
 			return;
 		}
@@ -334,7 +334,8 @@ namespace {
 		}
 
 		const bool ownerAlreadyAttacked = owner->hasAttacked(subject);
-		if (!owner->isInWar(subject)) {
+		// A defensive hit keeps combat active without granting the aggressor a justified kill.
+		if (!selfDefense && !owner->isInWar(subject)) {
 			owner->addAttacked(subject);
 		}
 
@@ -352,7 +353,7 @@ namespace {
 		owner->sendOpenPvpSituations();
 		subject->sendOpenPvpSituations();
 		subject->sendCreatureSkull(owner);
-		if (!ownerAlreadyAttacked || skullAction != ExpertPvpSkullAction::None) {
+		if ((!selfDefense && !ownerAlreadyAttacked) || skullAction != ExpertPvpSkullAction::None) {
 			ExpertPvp::refreshVisibleSituationMarks(owner, subject);
 		}
 	}
@@ -619,18 +620,11 @@ ExpertPvpDecision ExpertPvp::evaluateCombatAction(PvpMode_t actorMode, ExpertPvp
 
 	// The closed fist only grants permission for the explicitly selected player.
 	const bool fist = relationContext.explicitTarget && !relationContext.secureMode && actionKind != ExpertPvpActionKind::FieldDamage;
-	if (!fist && mode.mode == PVP_MODE_DOVE && relationContext.secureMode && !(relationContext.whiteSkull && relationContext.directAttacker)) {
-		decision.reason = ExpertPvpDecisionReason::Neutral;
-		return decision;
-	}
-	if (!fist && mode.mode == PVP_MODE_WHITE_HAND && !(relationContext.whiteSkull && relationContext.protectedAllyAttacker)) {
-		decision.reason = ExpertPvpDecisionReason::Neutral;
-		return decision;
-	}
 	if (relation.relation == ExpertPvpRelation::DirectAttacker) {
 		decision.allowed = true;
 		decision.reason = ExpertPvpDecisionReason::DirectCombat;
 		describePvpPressure(decision, relationContext);
+		decision.selfDefense = mode.mode == PVP_MODE_DOVE || mode.mode == PVP_MODE_WHITE_HAND;
 		decision.appliesPzLock = mode.mode == PVP_MODE_YELLOW_HAND;
 		return decision;
 	}
@@ -640,8 +634,9 @@ ExpertPvpDecision ExpertPvp::evaluateCombatAction(PvpMode_t actorMode, ExpertPvp
 		if (fist || mode.mode == PVP_MODE_WHITE_HAND || mode.mode == PVP_MODE_RED_FIST || (mode.mode == PVP_MODE_YELLOW_HAND && relationContext.skulledTarget)) {
 			decision.allowed = true;
 			describePvpPressure(decision, relationContext);
-			decision.appliesPzLock = mode.mode == PVP_MODE_YELLOW_HAND || (fist && !relationContext.whiteSkull);
-			if (fist && !relationContext.skulledTarget) {
+			const bool offensiveFist = fist && mode.mode != PVP_MODE_WHITE_HAND;
+			decision.appliesPzLock = mode.mode == PVP_MODE_YELLOW_HAND || (offensiveFist && !relationContext.whiteSkull);
+			if (offensiveFist && !relationContext.skulledTarget) {
 				decision.skullAction = ExpertPvpSkullAction::White;
 				decision.countsUnjustified = true;
 			}
@@ -941,7 +936,7 @@ void ExpertPvp::applyCombatSideEffects(const ExpertPvpDecision &decision, const 
 		return;
 	}
 
-	applyPlayerSituationSideEffects(decision.sideEffectOwnerGuid, relationContext.subjectGuid, decision.skullAction, decision.appliesPzLock);
+	applyPlayerSituationSideEffects(decision.sideEffectOwnerGuid, relationContext.subjectGuid, decision.skullAction, decision.appliesPzLock, decision.selfDefense);
 }
 
 void ExpertPvp::applyFieldStepSideEffects(const ExpertPvpFieldStepDecision &decision, const ExpertPvpRelationContext &relationContext) {

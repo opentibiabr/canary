@@ -663,18 +663,41 @@ TEST(ExpertPvpFieldVisualDecisionTest, ActiveCombatPlayersSeeBlockingWallVisualF
 	EXPECT_EQ(ExpertPvpRelation::DirectAttacker, decision.relation);
 }
 
-TEST(TinRuleraPvp, SecureHandsRequireActualWhiteSkull) {
+TEST(TinRuleraPvp, DefensiveHandsAllowPersonalDefenseRegardlessOfSkull) {
 	ExpertPvpRelationContext facts;
 	facts.subjectIsPlayer = true;
-	facts.skulledTarget = true;
 	facts.directAttacker = true;
-	facts.protectedAllyAttacker = true;
 	for (const auto mode : { PVP_MODE_DOVE, PVP_MODE_WHITE_HAND }) {
-		EXPECT_FALSE(ExpertPvp::evaluateCombatAction(mode, ExpertPvpActionKind::AreaSpell, facts).allowed);
+		for (const bool skulled : { false, true }) {
+			facts.skulledTarget = skulled;
+			const auto hit = ExpertPvp::evaluateCombatAction(mode, ExpertPvpActionKind::AreaSpell, facts);
+			EXPECT_TRUE(hit.allowed);
+			EXPECT_TRUE(hit.selfDefense);
+			EXPECT_TRUE(hit.startsFight);
+			EXPECT_FALSE(hit.appliesPzLock);
+			EXPECT_FALSE(hit.countsUnjustified);
+			EXPECT_EQ(ExpertPvpSkullAction::None, hit.skullAction);
+		}
 	}
 	facts.whiteSkull = true;
 	EXPECT_TRUE(ExpertPvp::evaluateCombatAction(PVP_MODE_YELLOW_HAND, ExpertPvpActionKind::DirectAttack, facts).appliesPzLock);
-	EXPECT_FALSE(ExpertPvp::evaluateCombatAction(PVP_MODE_WHITE_HAND, ExpertPvpActionKind::DirectAttack, facts).appliesPzLock);
+}
+
+TEST(TinRuleraPvp, WhiteHandProtectsAlliesAgainstUnmarkedAttackersEvenWithFist) {
+	ExpertPvpRelationContext facts;
+	facts.subjectIsPlayer = true;
+	facts.protectedAllyAttacker = true;
+	EXPECT_FALSE(ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, facts).allowed);
+	for (const bool secure : { false, true }) {
+		facts.secureMode = secure;
+		facts.explicitTarget = !secure;
+		const auto hit = ExpertPvp::evaluateCombatAction(PVP_MODE_WHITE_HAND, ExpertPvpActionKind::DirectAttack, facts);
+		EXPECT_TRUE(hit.allowed);
+		EXPECT_FALSE(hit.selfDefense);
+		EXPECT_FALSE(hit.appliesPzLock);
+		EXPECT_FALSE(hit.countsUnjustified);
+		EXPECT_EQ(ExpertPvpSkullAction::None, hit.skullAction);
+	}
 }
 
 TEST(TinRuleraPvp, FistDoesNotAuthorizeBystandersOrAllies) {

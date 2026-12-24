@@ -143,9 +143,16 @@ namespace {
 		applyBonus(damage.secondary.value);
 	}
 
-	void applyWayOfTheMonkMeleeReduction(CombatDamage &damage, const std::shared_ptr<Player> &targetPlayer, CombatOrigin sourceOrigin) {
+	void applyWayOfTheMonkMeleeReduction(CombatDamage &damage, const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Player> &targetPlayer, CombatOrigin sourceOrigin) {
 		// Health change events clear damage.origin before this runs, so the source origin identifies a melee auto-attack.
 		if (!targetPlayer || targetPlayer->getPlayerVocationEnum() != VOCATION_MONK_CIP || (sourceOrigin != ORIGIN_MELEE && sourceOrigin != ORIGIN_FIST)) {
+			return;
+		}
+
+		// A wand or rod hit carries the melee origin as well, but it is not a melee attack.
+		const auto attackerPlayer = attacker ? attacker->getPlayer() : nullptr;
+		const auto attackerWeapon = attackerPlayer ? attackerPlayer->getWeapon(true) : nullptr;
+		if (attackerWeapon && attackerWeapon->getWeaponType() == WEAPON_WAND) {
 			return;
 		}
 
@@ -8827,7 +8834,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 		applySappedStrengthDamageReduction(damage, attackerMonster, sourceOrigin);
 		applyMonkVirtuePartyDamageReceivedBonus(damage, targetPlayer);
 		applySanctuaryAdjacentBonus(damage, attacker, target);
-		applyWayOfTheMonkMeleeReduction(damage, targetPlayer, sourceOrigin);
+		applyWayOfTheMonkMeleeReduction(damage, attacker, targetPlayer, sourceOrigin);
 		if (attacker && damage.primary.type != COMBAT_HEALING) {
 			// A target with health change events gets here with damage.origin already cleared, so the source origin is
 			// what tells an auto-attack apart.

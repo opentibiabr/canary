@@ -143,8 +143,9 @@ namespace {
 		applyBonus(damage.secondary.value);
 	}
 
-	void applyWayOfTheMonkMeleeReduction(CombatDamage &damage, const std::shared_ptr<Player> &targetPlayer) {
-		if (!targetPlayer || targetPlayer->getPlayerVocationEnum() != VOCATION_MONK_CIP || (damage.origin != ORIGIN_MELEE && damage.origin != ORIGIN_FIST)) {
+	void applyWayOfTheMonkMeleeReduction(CombatDamage &damage, const std::shared_ptr<Player> &targetPlayer, CombatOrigin sourceOrigin) {
+		// Health change events clear damage.origin before this runs, so the source origin identifies a melee auto-attack.
+		if (!targetPlayer || targetPlayer->getPlayerVocationEnum() != VOCATION_MONK_CIP || (sourceOrigin != ORIGIN_MELEE && sourceOrigin != ORIGIN_FIST)) {
 			return;
 		}
 
@@ -8826,9 +8827,11 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 		applySappedStrengthDamageReduction(damage, attackerMonster, sourceOrigin);
 		applyMonkVirtuePartyDamageReceivedBonus(damage, targetPlayer);
 		applySanctuaryAdjacentBonus(damage, attacker, target);
-		applyWayOfTheMonkMeleeReduction(damage, targetPlayer);
-		if (damage.origin != ORIGIN_NONE && attacker && damage.primary.type != COMBAT_HEALING) {
-			const bool isAutoAttack = damage.origin == ORIGIN_MELEE || damage.origin == ORIGIN_RANGED || damage.origin == ORIGIN_FIST;
+		applyWayOfTheMonkMeleeReduction(damage, targetPlayer, sourceOrigin);
+		if (attacker && damage.primary.type != COMBAT_HEALING) {
+			// A target with health change events gets here with damage.origin already cleared, so the source origin is
+			// what tells an auto-attack apart.
+			const bool isAutoAttack = sourceOrigin == ORIGIN_MELEE || sourceOrigin == ORIGIN_RANGED || sourceOrigin == ORIGIN_FIST;
 			const auto shieldAttackDebuff = isAutoAttack
 				? attacker->getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, magic_enum::enum_integer(AttrSubId_t::ShieldAttackDebuff))
 				: nullptr;
@@ -8850,7 +8853,8 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 					"Game::consumeShieldAttackDebuff"
 				);
 			}
-
+		}
+		if (damage.origin != ORIGIN_NONE && attacker && damage.primary.type != COMBAT_HEALING) {
 			damage.primary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
 			damage.secondary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
 		}

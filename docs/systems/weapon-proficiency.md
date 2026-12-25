@@ -62,6 +62,8 @@ Validation:
 - unknown/invalid proficiency IDs are ignored and logged
 - item keeps previous valid value (or zero if none is valid)
 
+Weapon stats in `items.xml` are the values without any perk. A stat that a weapon's proficiency tree grants must not also be part of its `items.xml` value, or the player gets it twice.
+
 ## 4. Startup and runtime flow
 
 ### Startup

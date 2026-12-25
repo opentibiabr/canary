@@ -33,7 +33,7 @@ local quest = {
 			endValue = 3,
 			states = {
 				[1] = "Now you need to pull all 11 levers to be able to continue.",
-				[2] = "Now you need to use all the plaques before accessing Diphtrah's room.",
+				[2] = "Now you need to use all the plaques before accessing Diphtrah's room, and defeat Diphtrah.",
 				[3] = "Congratulations, this step has been completed.",
 			},
 		},
@@ -67,7 +67,7 @@ local quest = {
 			startValue = 1,
 			endValue = 2,
 			states = {
-				[1] = "Now you need to go over the blue fireworks on the path.",
+				[1] = "Now you need to go over the blue fireworks on the path and defeat Morguthis.",
 				[2] = "You defeated Morguthis and received a Right Horn.",
 			},
 		},

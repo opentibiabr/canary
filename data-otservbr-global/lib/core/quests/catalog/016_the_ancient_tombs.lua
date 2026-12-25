@@ -33,7 +33,7 @@ local quest = {
 			endValue = 3,
 			states = {
 				[1] = "Now you need to pull all 11 levers to be able to continue.",
-				[2] = "Now you need to use all the plaques before accessing Diphtrah's room.",
+				[2] = "Now you need to use all the plaques before accessing Diphtrah's room, and defeat Diphtrah.",
 				[3] = "Congratulations, this step has been completed.",
 			},
 		},

@@ -38,6 +38,8 @@ local exits = {
 	[4] = { position = Position(32886, 32772, 9), toPosition = Position(32860, 32799, 11) },
 	[5] = { position = Position(32881, 32829, 11), toPosition = Position(32809, 32765, 10) },
 }
+local secondsToDefeat = 10 * 60
+local secondsToFightAgain = 20 * 60 * 60
 local defaultMessage = "You have ten minutes to kill and loot this monster, else you will lose that chance and will be kicked out."
 local purplePosition = Position(32808, 32765, 10)
 local quest = Storage.Quest.U11_80.TheSecretLibrary.Asuras.Questline
@@ -123,8 +125,8 @@ function movements_asura_elemental_portals.onStepIn(creature, item, position, fr
 					clearBossRoom(k.fromPos, k.toPos, k.exit)
 					if player:getStorageValue(k.storage) < os.time() then
 						startBattle(player:getId(), k.toPosition, k.bossName, k.bossPos)
-						addEvent(expelPlayerFromRoom, 10 * 60 * 1000, player:getId(), k.fromPos, k.toPos, k.exit)
-						player:setStorageValue(k.storage, os.time() + (20 * 3600))
+						addEvent(expelPlayerFromRoom, secondsToDefeat * 1000, player:getId(), k.fromPos, k.toPos, k.exit)
+						player:setStorageValue(k.storage, os.time() + secondsToFightAgain)
 					else
 						player:sendCancelMessage("You are still exhausted from your last battle.")
 						player:teleportTo(fromPosition, true)
@@ -156,3 +158,20 @@ end
 
 movements_asura_elemental_portals:aid(4914, 4915)
 movements_asura_elemental_portals:register()
+
+-- The timer of a fight finds only a player who is online when it runs out.
+local asuraRoomLogin = CreatureEvent("AsuraRoomLogin")
+
+function asuraRoomLogin.onLogin(player)
+	for _, k in pairs(entrances) do
+		if k.storage then
+			local fightStart = player:getStorageValue(k.storage) - secondsToFightAgain
+			if fightStart + secondsToDefeat <= os.time() then
+				expelPlayerFromRoom(player:getId(), k.fromPos, k.toPos, k.exit)
+			end
+		end
+	end
+	return true
+end
+
+asuraRoomLogin:register()

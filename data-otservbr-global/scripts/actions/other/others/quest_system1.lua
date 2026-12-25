@@ -53,6 +53,20 @@ local ancientTombsMissions = {
 	[50955] = { storage = Storage.Quest.U7_4.TheAncientTombs.RahemosTreasure, value = 2 },
 }
 
+local function completeTombMission(player, sarcophagusUid)
+	local mission = ancientTombsMissions[sarcophagusUid]
+	if not mission then
+		return
+	end
+
+	if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart) ~= 1 then
+		player:setStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart, 1)
+	end
+	if player:getStorageValue(mission.storage) < mission.value then
+		player:setStorageValue(mission.storage, mission.value)
+	end
+end
+
 local questSystem1 = Action()
 
 function questSystem1.onUse(player, item, fromPosition, target, toPosition, isHotkey)
@@ -69,6 +83,8 @@ function questSystem1.onUse(player, item, fromPosition, target, toPosition, isHo
 	end
 
 	if player:getStorageValue(storage) > 0 and player:getGroup():getId() < GROUP_TYPE_GAMEMASTER then
+		-- Whoever took the part before the quest log had the missions
+		completeTombMission(player, item.uid)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The " .. ItemType(item.itemid):getName() .. " is empty.")
 		return true
 	end
@@ -179,13 +195,7 @@ function questSystem1.onUse(player, item, fromPosition, target, toPosition, isHo
 		end
 	end
 
-	local tombMission = ancientTombsMissions[item.uid]
-	if tombMission then
-		if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart) ~= 1 then
-			player:setStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart, 1)
-		end
-		player:setStorageValue(tombMission.storage, tombMission.value)
-	end
+	completeTombMission(player, item.uid)
 
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have found " .. result .. ".")
 	player:setStorageValue(storage, 1)

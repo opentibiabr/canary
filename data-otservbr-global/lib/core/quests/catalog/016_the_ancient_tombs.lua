@@ -67,7 +67,7 @@ local quest = {
 			startValue = 1,
 			endValue = 2,
 			states = {
-				[1] = "Now you need to go over the blue fireworks on the path.",
+				[1] = "Now you need to go over the blue fireworks on the path and defeat Morguthis.",
 				[2] = "You defeated Morguthis and received a Right Horn.",
 			},
 		},

@@ -1,5 +1,5 @@
 local raxias = {
-	position = Position(33465, 32157, 7),
+	position = Position(33464, 32157, 7),
 	fromPos = Position(33454, 32151, 8),
 	toPos = Position(33477, 32171, 8),
 	storage = Storage.Quest.U11_80.TheSecretLibrary.SmallIslands.RaxiasTimer,
@@ -20,20 +20,27 @@ local svargrond = {
 	toPosition = Position(32127, 31665, 7),
 }
 
+local secondsToDefeat = 10 * 60
+local secondsToFightAgain = 20 * 60 * 60
 local defaultMessage = "You have ten minutes to kill and loot this monster, else you will lose that chance and will be kicked out."
 
-local function resetRoom(position)
-	local spec = Game.getSpectators(position, false, false, 5, 5, 5, 5)
-	for _, c in pairs(spec) do
-		if c and c:isPlayer() then
-			return false
+local function isInLair(creature)
+	return creature:getPosition():isInRange(raxias.fromPos, raxias.toPos)
+end
+
+local function resetLair()
+	local inLair = {}
+	for _, creature in ipairs(Game.getSpectators(raxias.bossPos, false, false, 12, 12, 12, 12)) do
+		if isInLair(creature) then
+			if creature:isPlayer() then
+				return false
+			end
+			table.insert(inLair, creature)
 		end
 	end
 
-	for _, c in pairs(spec) do
-		if c then
-			c:remove()
-		end
+	for _, creature in ipairs(inLair) do
+		creature:remove()
 	end
 
 	return true
@@ -50,6 +57,13 @@ local function startBattle(pid, position, b_name, middle)
 	end
 end
 
+local function expelFromLair(pid)
+	local player = Player(pid)
+	if player and isInLair(player) then
+		player:teleportTo(raxias.exit)
+	end
+end
+
 local movements_isle_stepIn = MoveEvent()
 
 function movements_isle_stepIn.onStepIn(creature, item, position, fromPosition)
@@ -58,6 +72,10 @@ function movements_isle_stepIn.onStepIn(creature, item, position, fromPosition)
 	end
 
 	local player = Player(creature:getId())
+	-- The portal and the ground under it both have the action id: the first of the two has moved the player on.
+	if player:getPosition() ~= position then
+		return true
+	end
 
 	if position == turtle.fromPosition then
 		if Game.getStorageValue(turtle.storageTimer) > os.time() then
@@ -71,18 +89,11 @@ function movements_isle_stepIn.onStepIn(creature, item, position, fromPosition)
 		player:teleportTo(svargrond.toPosition)
 		player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 	elseif position == raxias.position then
-		if resetRoom(raxias.bossPos) then
+		if resetLair() then
 			if player:getStorageValue(raxias.storage) < os.time() then
 				startBattle(player:getId(), raxias.toPosition, raxias.bossName, raxias.bossPos)
-				player:setStorageValue(raxias.storage, os.time() + 20 * 60 * 60)
-				addEvent(function(cid)
-					local p = Player(cid)
-					if p then
-						if p:getPosition():isInRange(raxias.fromPos, raxias.toPos) then
-							p:teleportTo(raxias.exit)
-						end
-					end
-				end, 10 * 1000 * 60, player:getId())
+				player:setStorageValue(raxias.storage, os.time() + secondsToFightAgain)
+				addEvent(expelFromLair, secondsToDefeat * 1000, player:getId())
 			else
 				player:sendCancelMessage("You are still exhausted from your last battle.")
 				player:teleportTo(fromPosition, true)
@@ -98,3 +109,38 @@ end
 
 movements_isle_stepIn:aid(4935)
 movements_isle_stepIn:register()
+
+-- The timer of a fight finds only a player who is online when it runs out.
+local raxiasLairLogin = CreatureEvent("RaxiasLairLogin")
+
+function raxiasLairLogin.onLogin(player)
+	local fightStart = player:getStorageValue(raxias.storage) - secondsToFightAgain
+	if fightStart + secondsToDefeat <= os.time() then
+		expelFromLair(player:getId())
+	end
+	return true
+end
+
+raxiasLairLogin:register()
+
+-- The lair under the isle, where the main map has solid rock.
+local raxiasLair = GlobalEvent("RaxiasLair")
+
+function raxiasLair.onStartup()
+	Game.loadMap(DATA_DIRECTORY .. "/world/quest/the_secret_library/raxias_lair.otbm")
+	return true
+end
+
+raxiasLair:register()
+
+-- The only way off the isle.
+local energyShrine = Action()
+
+function energyShrine.onUse(player, item, fromPosition, target, toPosition, isHotkey)
+	player:teleportTo(Position(32360, 31782, 7))
+	player:getPosition():sendMagicEffect(CONST_ME_ENERGYHIT)
+	return true
+end
+
+energyShrine:id(28703, 28704, 28705, 28706)
+energyShrine:register()

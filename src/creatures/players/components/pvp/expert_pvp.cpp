@@ -825,8 +825,7 @@ ExpertPvpFieldDamageDecision ExpertPvp::evaluateFieldDamage(const ExpertFieldCon
 	}
 
 	// Fire bombs retain the hand used at cast, even if the owner switches modes.
-	if (fieldContext.ownerMode != PVP_MODE_RED_FIST &&
-	    (fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_FULL || fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_MEDIUM || fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_SMALL)) {
+	if (fieldContext.ownerMode != PVP_MODE_RED_FIST && (fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_FULL || fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_MEDIUM || fieldContext.canonicalItemId == ITEM_FIREFIELD_PVP_SMALL)) {
 		decision.handled = true;
 		decision.applyDamage = false;
 		decision.relation = classifyRelation(relationContext).relation;

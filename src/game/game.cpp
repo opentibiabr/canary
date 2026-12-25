@@ -1990,8 +1990,8 @@ ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature
 	    && !toTile->hasFlag(TILESTATE_PROTECTIONZONE) && !toTile->hasFlag(TILESTATE_NOPVPZONE) && !toTile->hasFlag(TILESTATE_PVPZONE)) {
 		const auto eligible = [](const std::shared_ptr<Player> &participant) {
 			return participant && !participant->isAccessPlayer() && !participant->isInGhostMode()
-			    && !participant->hasFlag(PlayerFlags_t::NotGainInFight) && participant->getZoneType() != ZONE_PROTECTION
-			    && participant->getZoneType() != ZONE_NOPVP && participant->getZoneType() != ZONE_PVP;
+				&& !participant->hasFlag(PlayerFlags_t::NotGainInFight) && participant->getZoneType() != ZONE_PROTECTION
+				&& participant->getZoneType() != ZONE_NOPVP && participant->getZoneType() != ZONE_PVP;
 		};
 		const auto contact = [&](const std::shared_ptr<Player> &owner, const std::shared_ptr<Player> &other, PvpMode_t mode) {
 			if (!eligible(owner) || !eligible(other) || owner == other || owner->isPartner(other) || owner->isGuildMate(other)
@@ -2014,8 +2014,7 @@ ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature
 		if (const auto occupants = toTile->getCreatures()) {
 			for (const auto &occupant : *occupants) {
 				const auto other = occupant->getPlayer();
-				if (other && ((other->getSkull() == SKULL_WHITE && contact(player, other, player->getPvpMode()))
-				              || contact(other, player, other->getPvpMode()))) {
+				if (other && ((other->getSkull() == SKULL_WHITE && contact(player, other, player->getPvpMode())) || contact(other, player, other->getPvpMode()))) {
 					return RETURNVALUE_NOTENOUGHROOM;
 				}
 			}

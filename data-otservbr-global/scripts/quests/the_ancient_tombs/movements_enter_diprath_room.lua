@@ -14,9 +14,6 @@ function movements_enter_diprath_room.onStepIn(creature, item, position, fromPos
 	else
 		player:teleportTo(destination)
 		destination:sendMagicEffect(CONST_ME_TELEPORT)
-		if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DiphtrahsTreasure) <= 2 then
-			player:setStorageValue(Storage.Quest.U7_4.TheAncientTombs.DiphtrahsTreasure, 3)
-		end
 	end
 
 	return true

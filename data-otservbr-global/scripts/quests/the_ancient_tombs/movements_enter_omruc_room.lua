@@ -13,9 +13,6 @@ function movements_enter_omruc_room.onStepIn(creature, item, position, fromPosit
 	else
 		player:teleportTo(destination)
 		destination:sendMagicEffect(CONST_ME_TELEPORT)
-		if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.OmrucsTreasure) <= 1 then
-			player:setStorageValue(Storage.Quest.U7_4.TheAncientTombs.OmrucsTreasure, 2)
-		end
 	end
 
 	return true

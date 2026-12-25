@@ -15,6 +15,9 @@ function enterThalasTeleport.onStepIn(creature, item, position, fromPosition)
 	local destination = Position(33367, 32805, 14)
 	player:teleportTo(Position(33367, 32805, 14))
 	destination:sendMagicEffect(CONST_ME_TELEPORT)
+	if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.ThalasTreasure) < 1 then
+		player:setStorageValue(Storage.Quest.U7_4.TheAncientTombs.ThalasTreasure, 1)
+	end
 	return true
 end
 

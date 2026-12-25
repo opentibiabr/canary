@@ -7,8 +7,7 @@ function enterDiprathTeleport.onStepIn(creature, item, position, fromPosition)
 	end
 
 	local destination = Position(33083, 32568, 14)
-	-- The count starts at -1, so all eleven levers make 10
-	if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DiprathSwitchesGlobalStorage) < 10 then
+	if Game.getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DiprathSwitchesGlobalStorage) < 11 then
 		player:teleportTo(fromPosition, true)
 		fromPosition:sendMagicEffect(CONST_ME_TELEPORT)
 	else

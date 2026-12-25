@@ -4,16 +4,13 @@ local config = {
 	[12123] = Storage.Quest.U7_4.TheAncientTombs.AshmunrahSwitchesGlobalStorage,
 }
 
-local function resetScript(position, storage, playerId)
+local function resetScript(position, storage)
 	local item = Tile(position):getItemById(2773)
 	if item then
 		item:transform(2772)
 	end
 
-	local player = Player(playerId)
-	if player then
-		player:setStorageValue(storage, player:getStorageValue(storage) - 1)
-	end
+	Game.setStorageValue(storage, Game.getStorageValue(storage) - 1)
 end
 
 local theAncientActiveTeleport = Action()
@@ -27,9 +24,9 @@ function theAncientActiveTeleport.onUse(player, item, fromPosition, target, toPo
 		return false
 	end
 
-	player:setStorageValue(storage, player:getStorageValue(storage) + 1)
+	Game.setStorageValue(storage, Game.getStorageValue(storage) + 1)
 	item:transform(2773)
-	addEvent(resetScript, 20 * 60 * 1000, toPosition, storage, player:getId())
+	addEvent(resetScript, 20 * 60 * 1000, toPosition, storage)
 	return true
 end
 

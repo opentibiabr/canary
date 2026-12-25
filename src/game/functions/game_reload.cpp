@@ -26,6 +26,10 @@
 #include "lua/scripts/scripts.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 
+#ifdef FEATURE_EXTENSIONS
+	#include "extensions/extensions.hpp"
+#endif
+
 GameReload::GameReload() = default;
 GameReload::~GameReload() = default;
 
@@ -199,8 +203,13 @@ bool GameReload::reloadScripts() {
 	const bool monstersLoaded = reloadMonsters();
 	const bool npcsLoaded = reloadNpcs();
 	const bool itemsLoaded = reloadItems();
+	bool extensionsLoaded = true;
+#ifdef FEATURE_EXTENSIONS
+	// After the registries above are rebuilt, as at startup, so what an extension script registers is kept.
+	extensionsLoaded = g_extensions().loadScripts(true);
+#endif
 	const bool worldLoaded = g_game().worldLayers().behaviors().load();
-	const bool loaded = coreLibrariesLoaded && datapackScriptsLoaded && coreScriptsLoaded && monstersLoaded && npcsLoaded && itemsLoaded && worldLoaded;
+	const bool loaded = coreLibrariesLoaded && datapackScriptsLoaded && coreScriptsLoaded && monstersLoaded && npcsLoaded && itemsLoaded && extensionsLoaded && worldLoaded;
 	logReloadStatus("Scripts", loaded);
 	return loaded;
 }

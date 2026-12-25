@@ -8,7 +8,7 @@ function movements_enter_diprath_room.onStepIn(creature, item, position, fromPos
 
 	local destination = Position(33092, 32590, 15)
 
-	if Game.getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DiprathSwitchesGlobalStorage) < 7 and player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.Diprath_sign8) ~= 1 then
+	if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.Diprath_sign8) ~= 1 then
 		player:teleportTo(fromPosition, true)
 		fromPosition:sendMagicEffect(CONST_ME_TELEPORT)
 	else

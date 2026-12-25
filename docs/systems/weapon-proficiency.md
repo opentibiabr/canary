@@ -62,7 +62,7 @@ Validation:
 - unknown/invalid proficiency IDs are ignored and logged
 - item keeps previous valid value (or zero if none is valid)
 
-Weapon stats in `items.xml` are the values without any perk. A stat that a weapon's proficiency tree grants must not also be part of its `items.xml` value, or the player gets it twice.
+Weapon stats in `items.xml` are the values without any perk. Leave out the amount the weapon's proficiency tree adds, or the player gets it twice: a weapon with 3% life leech and a 3% life leech perk has 3% here, not 6%.
 
 ## 4. Startup and runtime flow
 

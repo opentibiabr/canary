@@ -455,6 +455,7 @@ bool Weapon::calculateSkillFormula(const std::shared_ptr<Player> &player, int32_
 
 	std::shared_ptr<Item> item = nullptr;
 	attackValue = tool->getAttack();
+	attackValue += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::ATTACK_DAMAGE);
 	if (tool->getWeaponType() == WEAPON_AMMO) {
 		item = player->getWeapon(true);
 		if (item) {

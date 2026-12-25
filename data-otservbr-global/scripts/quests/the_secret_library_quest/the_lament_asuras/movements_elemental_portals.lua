@@ -127,6 +127,7 @@ function movements_asura_elemental_portals.onStepIn(creature, item, position, fr
 						startBattle(player:getId(), k.toPosition, k.bossName, k.bossPos)
 						addEvent(expelPlayerFromRoom, secondsToDefeat * 1000, player:getId(), k.fromPos, k.toPos, k.exit)
 						player:setStorageValue(k.storage, os.time() + secondsToFightAgain)
+						k.fighter = player:getGuid()
 					else
 						player:sendCancelMessage("You are still exhausted from your last battle.")
 						player:teleportTo(fromPosition, true)
@@ -159,14 +160,15 @@ end
 movements_asura_elemental_portals:aid(4914, 4915)
 movements_asura_elemental_portals:register()
 
--- The timer of a fight finds only a player who is online when it runs out.
+-- The timer of a fight finds only a player who is online when it runs out. Who logged out in a room and comes back
+-- after that, or while another player fights there, is sent out.
 local asuraRoomLogin = CreatureEvent("AsuraRoomLogin")
 
 function asuraRoomLogin.onLogin(player)
 	for _, k in pairs(entrances) do
 		if k.storage then
 			local fightStart = player:getStorageValue(k.storage) - secondsToFightAgain
-			if fightStart + secondsToDefeat <= os.time() then
+			if k.fighter ~= player:getGuid() or fightStart + secondsToDefeat <= os.time() then
 				expelPlayerFromRoom(player:getId(), k.fromPos, k.toPos, k.exit)
 			end
 		end

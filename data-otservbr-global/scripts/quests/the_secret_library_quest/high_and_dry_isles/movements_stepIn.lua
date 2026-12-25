@@ -93,6 +93,7 @@ function movements_isle_stepIn.onStepIn(creature, item, position, fromPosition)
 			if player:getStorageValue(raxias.storage) < os.time() then
 				startBattle(player:getId(), raxias.toPosition, raxias.bossName, raxias.bossPos)
 				player:setStorageValue(raxias.storage, os.time() + secondsToFightAgain)
+				raxias.fighter = player:getGuid()
 				addEvent(expelFromLair, secondsToDefeat * 1000, player:getId())
 			else
 				player:sendCancelMessage("You are still exhausted from your last battle.")
@@ -110,12 +111,13 @@ end
 movements_isle_stepIn:aid(4935)
 movements_isle_stepIn:register()
 
--- The timer of a fight finds only a player who is online when it runs out.
+-- The timer of a fight finds only a player who is online when it runs out. Who logged out in the lair and comes back
+-- after that, or while another player fights there, is sent out.
 local raxiasLairLogin = CreatureEvent("RaxiasLairLogin")
 
 function raxiasLairLogin.onLogin(player)
 	local fightStart = player:getStorageValue(raxias.storage) - secondsToFightAgain
-	if fightStart + secondsToDefeat <= os.time() then
+	if raxias.fighter ~= player:getGuid() or fightStart + secondsToDefeat <= os.time() then
 		expelFromLair(player:getId())
 	end
 	return true

@@ -381,16 +381,17 @@ void IOLoginDataLoad::loadPlayerSkill(const std::shared_ptr<Player> &player, con
 	}
 }
 
-void IOLoginDataLoad::loadPlayerKills(const std::shared_ptr<Player> &player, DBResult_ptr result) {
-	if (!result || !player) {
-		g_logger().warn("[{}] - Player or Result nullptr", __FUNCTION__);
-		return;
+bool IOLoginDataLoad::loadPlayerKills(const std::shared_ptr<Player> &player) {
+	if (!player) {
+		return false;
 	}
 
+	player->killHistoryLoaded = false;
+	bool querySucceeded = false;
 	Database &db = Database::getInstance();
 	std::ostringstream query;
 	query << "SELECT `player_id`, `time`, `target`, `unavenged`, `weight` FROM `player_kills` WHERE `player_id` = " << player->getGUID();
-	if ((result = db.storeQuery(query.str()))) {
+	if (auto result = db.storeQuery(query.str(), querySucceeded)) {
 		int64_t lastKillTime = 0;
 		const int64_t fragTime = g_configManager().getNumber(FRAG_TIME);
 		do {
@@ -402,6 +403,8 @@ void IOLoginDataLoad::loadPlayerKills(const std::shared_ptr<Player> &player, DBR
 		} while (result->next());
 		player->updateLastKillTimeCache(lastKillTime);
 	}
+	player->killHistoryLoaded = querySucceeded;
+	return querySucceeded;
 }
 
 void IOLoginDataLoad::loadPlayerGuild(const std::shared_ptr<Player> &player, DBResult_ptr result) {

@@ -1770,6 +1770,7 @@ private:
 	int64_t loginProtectionTime = 0;
 	uint64_t asyncOngoingTasks = 0;
 
+	bool killHistoryLoaded = false;
 	std::vector<Kill> unjustifiedKills;
 
 	std::shared_ptr<BedItem> bedItem = nullptr;

@@ -121,13 +121,18 @@ namespace {
 
 		const auto owner = g_game().getPlayerByGUID(fieldContext.ownerGuid);
 		const auto victim = getExpertPvpActorPlayer(creature);
-		if (!decision.applyDamage || !owner || !victim || owner == victim || Combat::isProtected(owner, victim)
-		    || Combat::canDoCombat(owner, creature, true) != RETURNVALUE_NOERROR) {
+		if (!decision.applyDamage || !victim || victim->getGUID() == fieldContext.ownerGuid) {
 			return true;
 		}
 
-		const auto combatDecision = ExpertPvp::evaluateCombatAction(fieldContext.ownerMode, ExpertPvpActionKind::FieldDamage, relation.facts);
-		ExpertPvp::applyCombatSideEffects(combatDecision, relation.facts);
+		// Offline owners use the cast snapshot without live combat side effects.
+		if (owner) {
+			if (Combat::isProtected(owner, victim) || Combat::canDoCombat(owner, creature, true) != RETURNVALUE_NOERROR) {
+				return true;
+			}
+			const auto combatDecision = ExpertPvp::evaluateCombatAction(fieldContext.ownerMode, ExpertPvpActionKind::FieldDamage, relation.facts);
+			ExpertPvp::applyCombatSideEffects(combatDecision, relation.facts);
+		}
 
 		if (decision.setConditionOwner) {
 			condition->setParam(CONDITION_PARAM_OWNER, decision.conditionOwnerGuid);

@@ -588,9 +588,6 @@ void Creature::onDeath() {
 	const auto &thisMonster = getMonster();
 	const bool expertDeath = thisPlayer && ExpertPvp::isEnabled() && getZoneType() != ZONE_PVP;
 	std::unordered_set<std::shared_ptr<Player>> participants;
-	if (expertDeath) {
-		thisPlayer->collectExpertAggressors(participants);
-	}
 	std::shared_ptr<Creature> lastHitCreatureMaster;
 	if (lastHitCreature && thisPlayer) {
 		/**
@@ -645,7 +642,9 @@ void Creature::onDeath() {
 					if (party && party->getLeader() && party->isSharedExperienceActive() && party->isSharedExperienceEnabled()) {
 						attacker = party->getLeader();
 						killers.insert(party->getLeader());
-						mostDamageCreature = attacker;
+						if (!expertDeath) {
+							mostDamageCreature = attacker;
+						}
 
 						for (const auto &partyMember : party->getMembers()) {
 							killers.insert(partyMember);
@@ -677,6 +676,7 @@ void Creature::onDeath() {
 			participants.insert(finalPlayer);
 		}
 		participants.erase(thisPlayer);
+		thisPlayer->collectExpertAggressors(participants);
 		const double weight = ExpertPvp::fragWeight(participants.size());
 		for (const auto &participant : participants) {
 			const bool unjustified = participant->onKilledPlayerFrag(thisPlayer, participant == finalPlayer, true, weight);
@@ -708,7 +708,10 @@ void Creature::onDeath() {
 	 */
 	if (mostDamageCreature && (mostDamageCreature != lastHitCreature || thisMonster) && mostDamageCreature != lastHitCreatureMaster) {
 		if (lastHitCreature != mostDamageCreatureMaster && (lastHitCreatureMaster == nullptr || mostDamageCreatureMaster != lastHitCreatureMaster)) {
-			mostDamageUnjustified = mostDamageCreature->deprecatedOnKilledCreature(thisCreature, false);
+			const bool legacyUnjustified = mostDamageCreature->deprecatedOnKilledCreature(thisCreature, false);
+			if (!expertDeath) {
+				mostDamageUnjustified = legacyUnjustified;
+			}
 		}
 	}
 

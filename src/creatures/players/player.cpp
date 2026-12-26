@@ -6621,6 +6621,11 @@ void Player::noteExpertAggressor(uint32_t attackerGuid) {
 }
 
 void Player::collectExpertAggressors(std::unordered_set<std::shared_ptr<Player>> &participants) {
+	// Contact alone must not turn a monster kill into a PvP death.
+	if (participants.empty()) {
+		expertAggressors.clear();
+		return;
+	}
 	const auto now = OTSYS_TIME();
 	for (const auto &[id, expiry] : expertAggressors) {
 		if (expiry >= now) {
@@ -6656,7 +6661,7 @@ bool Player::onKilledPlayerFrag(const std::shared_ptr<Player> &target, bool last
 				addUnjustifiedDead(target, weight);
 			}
 
-			if (lastHit && hasCondition(CONDITION_INFIGHT)) {
+			if (lastHit && hasCondition(CONDITION_INFIGHT) && (!participant || !isInWar(target))) {
 				pzLocked = true;
 				const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(WHITE_SKULL_TIME), 0);
 				addCondition(condition);
@@ -7297,8 +7302,11 @@ void Player::removeAttacked(const std::shared_ptr<Player> &attacked) {
 	}
 
 	retaliatedSet.erase(attacked->guid);
-	(void)attacked->attackerSet.erase(guid);
+	const bool removed = attacked->attackerSet.erase(guid) != 0;
 	if (ExpertPvp::isEnabled()) {
+		if (removed) {
+			attacked->sendOpenPvpSituations();
+		}
 		ExpertPvp::refreshVisibleSituationMarks(static_self_cast<Player>(), attacked);
 	}
 }
@@ -7307,7 +7315,9 @@ void Player::clearAttacked() {
 	const bool shouldRefreshExpertMarks = ExpertPvp::isEnabled() && !attackedSet.empty();
 	for (const auto attackedGuid : attackedSet) {
 		if (const auto &attacked = g_game().getPlayerByGUID(attackedGuid)) {
-			(void)attacked->attackerSet.erase(guid);
+			if (attacked->attackerSet.erase(guid) != 0 && shouldRefreshExpertMarks) {
+				attacked->sendOpenPvpSituations();
+			}
 		}
 	}
 	attackedSet.clear();
@@ -7346,12 +7356,18 @@ void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked, double 
 		}
 	}
 
+	const auto reachesThreshold = [&](int multiplier) {
+		constexpr double tolerance = 1e-9;
+		return dayKills + tolerance >= multiplier * g_configManager().getNumber(DAY_KILLS_TO_RED)
+		       || weekKills + tolerance >= multiplier * g_configManager().getNumber(WEEK_KILLS_TO_RED)
+		       || monthKills + tolerance >= multiplier * g_configManager().getNumber(MONTH_KILLS_TO_RED);
+	};
 	if (getSkull() != SKULL_BLACK) {
-		if (dayKills >= 2 * g_configManager().getNumber(DAY_KILLS_TO_RED) || weekKills >= 2 * g_configManager().getNumber(WEEK_KILLS_TO_RED) || monthKills >= 2 * g_configManager().getNumber(MONTH_KILLS_TO_RED)) {
+		if (reachesThreshold(2)) {
 			setSkull(SKULL_BLACK);
 			// start black skull time
 			skullTicks = static_cast<int64_t>(g_configManager().getNumber(BLACK_SKULL_DURATION)) * 24 * 60 * 60;
-		} else if (dayKills >= g_configManager().getNumber(DAY_KILLS_TO_RED) || weekKills >= g_configManager().getNumber(WEEK_KILLS_TO_RED) || monthKills >= g_configManager().getNumber(MONTH_KILLS_TO_RED)) {
+		} else if (reachesThreshold(1)) {
 			setSkull(SKULL_RED);
 			// reset red skull time
 			skullTicks = static_cast<int64_t>(g_configManager().getNumber(RED_SKULL_DURATION)) * 24 * 60 * 60;

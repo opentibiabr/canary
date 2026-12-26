@@ -445,8 +445,8 @@ bool IOLoginDataSave::savePlayerSpells(const std::shared_ptr<Player> &player) {
 }
 
 bool IOLoginDataSave::savePlayerKills(const std::shared_ptr<Player> &player) {
-	if (!player) {
-		g_logger().warn("[IOLoginData::savePlayer] - Player nullptr: {}", __FUNCTION__);
+	if (!player || !player->killHistoryLoaded) {
+		g_logger().error("Refusing to overwrite unread player kill history");
 		return false;
 	}
 

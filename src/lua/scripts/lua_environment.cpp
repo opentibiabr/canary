@@ -8,6 +8,7 @@
  */
 
 #include "lua/scripts/lua_environment.hpp"
+#include "config/configmanager.hpp"
 
 #include "declarations.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
@@ -48,10 +49,26 @@ lua_State* LuaEnvironment::getLuaState() {
 
 bool LuaEnvironment::initState() {
 	luaState = luaL_newstate();
+	shellAccessApplied = false;
 	Lua::load(luaState);
+	applyShellAccessSetting();
 	runningEventId = EVENT_ID_USER;
 
 	return true;
+}
+
+void LuaEnvironment::applyShellAccessSetting() {
+	// The state can be created before config.lua is read (Game's members at startup);
+	// CanaryServer::loadModules() calls this again once the setting is known.
+	if (shellAccessApplied || !luaState || !g_configManager().isLoaded()) {
+		return;
+	}
+	shellAccessApplied = true;
+	if (g_configManager().getBoolean(ALLOW_LUA_SHELL_ACCESS)) {
+		g_logger().warn("Lua scripts can start programs and load native code; set allowLuaShellAccess = false in config.lua to stop that");
+	} else {
+		Lua::closeShellAccess(luaState);
+	}
 }
 
 bool LuaEnvironment::reInitState() {

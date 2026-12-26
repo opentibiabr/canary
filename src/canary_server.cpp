@@ -527,6 +527,7 @@ void CanaryServer::loadModules() {
 	if (!g_luaEnvironment().getLuaState()) {
 		g_luaEnvironment().initState();
 	}
+	g_luaEnvironment().applyShellAccessSetting();
 
 	logger.info("Loading modules and scripts...");
 	const auto startupLoadTelemetry = g_configManager().getBoolean(LUA_STARTUP_LOAD_TELEMETRY);

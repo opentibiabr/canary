@@ -128,7 +128,10 @@ bool IOLoginData::loadPlayer(const std::shared_ptr<Player> &player, const DBResu
 		IOLoginDataLoad::loadPlayerSkill(player, result);
 
 		// kills load
-		IOLoginDataLoad::loadPlayerKills(player, result);
+		if (!IOLoginDataLoad::loadPlayerKills(player)) {
+			g_logger().error("Failed to load kill history for player {}", player->getGUID());
+			return false;
+		}
 
 		// guild load
 		IOLoginDataLoad::loadPlayerGuild(player, result);

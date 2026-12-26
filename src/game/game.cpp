@@ -1983,6 +1983,52 @@ ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature
 	if (!toTile) {
 		return RETURNVALUE_NOTPOSSIBLE;
 	}
+	// Only intentional steps can open a situation. Tile queries also run for pushes and pathfinding.
+	if (player && ExpertPvp::isEnabled() && currentPos.z == destPos.z && toTile->getGround()
+	    && !(flags & (FLAG_IGNOREBLOCKITEM | FLAG_IGNOREBLOCKCREATURE | FLAG_PATHFINDING))
+	    && !player->hasCondition(CONDITION_ROOTED) && !player->hasCondition(CONDITION_FEARED)
+	    && !toTile->hasFlag(TILESTATE_PROTECTIONZONE) && !toTile->hasFlag(TILESTATE_NOPVPZONE) && !toTile->hasFlag(TILESTATE_PVPZONE)) {
+		const auto eligible = [](const std::shared_ptr<Player> &participant) {
+			return participant && !participant->isAccessPlayer() && !participant->isInGhostMode()
+				&& !participant->hasFlag(PlayerFlags_t::NotGainInFight) && participant->getZoneType() != ZONE_PROTECTION
+				&& participant->getZoneType() != ZONE_NOPVP && participant->getZoneType() != ZONE_PVP;
+		};
+		const auto contact = [&](const std::shared_ptr<Player> &owner, const std::shared_ptr<Player> &other, PvpMode_t mode) {
+			if (!eligible(owner) || !eligible(other) || owner == other || owner->isPartner(other) || owner->isGuildMate(other)
+			    || (mode != PVP_MODE_RED_FIST && !(mode == PVP_MODE_YELLOW_HAND && other->getSkull() == SKULL_WHITE))
+			    || owner->hasFlag(PlayerFlags_t::CannotAttackPlayer) || owner->hasFlag(PlayerFlags_t::CannotUseCombat)
+			    || !other->isAttackable() || Combat::isProtected(owner, other)) {
+				return false;
+			}
+			auto facts = ExpertPvp::classifyRelation(owner, other).facts;
+			facts.explicitTarget = false;
+			const auto decision = ExpertPvp::evaluateCombatAction(mode, ExpertPvpActionKind::DirectAttack, facts);
+			if (!decision.allowed || !decision.startsFight) {
+				return false;
+			}
+			if (mode == PVP_MODE_YELLOW_HAND || (!facts.directTarget && !facts.directAttacker)) {
+				ExpertPvp::applyCombatSideEffects(decision, facts);
+			}
+			return true;
+		};
+		if (const auto occupants = toTile->getCreatures()) {
+			for (const auto &occupant : *occupants) {
+				const auto other = occupant->getPlayer();
+				if (other && ((other->getSkull() == SKULL_WHITE && contact(player, other, player->getPvpMode())) || contact(other, player, other->getPvpMode()))) {
+					return RETURNVALUE_NOTENOUGHROOM;
+				}
+			}
+		}
+		if (const auto items = toTile->getItemList()) {
+			for (const auto &item : *items) {
+				const auto field = ExpertPvp::getFieldContext(item);
+				if (field && (field.canonicalItemId == ITEM_MAGICWALL || field.canonicalItemId == ITEM_WILDGROWTH)
+				    && contact(getPlayerByGUID(field.ownerGuid), player, field.ownerMode)) {
+					return RETURNVALUE_NOTENOUGHROOM;
+				}
+			}
+		}
+	}
 	return internalMoveCreature(creature, toTile, flags);
 }
 
@@ -7078,7 +7124,7 @@ void Game::playerSetAttackedCreature(uint32_t playerId, uint32_t creatureId) {
 		return;
 	}
 
-	ReturnValue ret = Combat::canTargetCreature(player, attackCreature);
+	ReturnValue ret = Combat::canTargetCreature(player, attackCreature, true);
 	if (ret != RETURNVALUE_NOERROR) {
 		player->sendCancelMessage(ret);
 		player->sendCancelTarget();

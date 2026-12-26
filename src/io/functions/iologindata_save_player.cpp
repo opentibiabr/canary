@@ -445,8 +445,8 @@ bool IOLoginDataSave::savePlayerSpells(const std::shared_ptr<Player> &player) {
 }
 
 bool IOLoginDataSave::savePlayerKills(const std::shared_ptr<Player> &player) {
-	if (!player) {
-		g_logger().warn("[IOLoginData::savePlayer] - Player nullptr: {}", __FUNCTION__);
+	if (!player || !player->killHistoryLoaded) {
+		g_logger().error("Refusing to overwrite unread player kill history");
 		return false;
 	}
 
@@ -457,13 +457,13 @@ bool IOLoginDataSave::savePlayerKills(const std::shared_ptr<Player> &player) {
 		return false;
 	}
 
-	DBInsert killsQuery("INSERT INTO `player_kills` (`player_id`, `target`, `time`, `unavenged`) VALUES");
+	DBInsert killsQuery("INSERT INTO `player_kills` (`player_id`, `target`, `time`, `unavenged`, `weight`) VALUES");
 	fmt::memory_buffer rowBuffer;
 	rowBuffer.reserve(80);
 	auto rowOutput = std::back_inserter(rowBuffer);
 	for (const auto &kill : player->unjustifiedKills) {
 		rowBuffer.clear();
-		rowOutput = fmt::format_to(rowOutput, "{},{},{},{}", playerGuid, kill.target, kill.time, kill.unavenged);
+		rowOutput = fmt::format_to(rowOutput, "{},{},{},{},{}", playerGuid, kill.target, kill.time, kill.unavenged, kill.weight);
 		if (!killsQuery.addRow(std::string_view(rowBuffer.data(), rowBuffer.size()))) {
 			return false;
 		}

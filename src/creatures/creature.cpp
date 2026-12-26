@@ -8,6 +8,7 @@
  */
 
 #include "creatures/creature.hpp"
+#include "creatures/players/components/pvp/expert_pvp.hpp"
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/condition.hpp"
@@ -585,13 +586,17 @@ void Creature::onDeath() {
 	const auto &thisCreature = getCreature();
 	const auto &thisMaster = getMaster();
 	const auto &thisMonster = getMonster();
+	const bool expertDeath = thisPlayer && ExpertPvp::isEnabled() && getZoneType() != ZONE_PVP;
+	std::unordered_set<std::shared_ptr<Player>> participants;
 	std::shared_ptr<Creature> lastHitCreatureMaster;
 	if (lastHitCreature && thisPlayer) {
 		/**
 		 * @deprecated -- This is here to trigger the deprecated onKill events in lua
 		 */
 		lastHitCreature->deprecatedOnKilledCreature(thisCreature, true);
-		lastHitUnjustified = lastHitCreature->onKilledPlayer(thisPlayer, true);
+		if (!expertDeath) {
+			lastHitUnjustified = lastHitCreature->onKilledPlayer(thisPlayer, true);
+		}
 		lastHitCreatureMaster = lastHitCreature->getMaster();
 		if (getZoneType() == ZONE_PVP) {
 			setDropLoot(false);
@@ -631,10 +636,15 @@ void Creature::onDeath() {
 				if (const auto &attackerPlayer = attackerMaster->getPlayer()) {
 					const auto &party = attackerPlayer->getParty();
 					killers.insert(attackerPlayer);
+					if (expertDeath && timeNow - ticks <= inFightTicks) {
+						participants.insert(attackerPlayer);
+					}
 					if (party && party->getLeader() && party->isSharedExperienceActive() && party->isSharedExperienceEnabled()) {
 						attacker = party->getLeader();
 						killers.insert(party->getLeader());
-						mostDamageCreature = attacker;
+						if (!expertDeath) {
+							mostDamageCreature = attacker;
+						}
 
 						for (const auto &partyMember : party->getMembers()) {
 							killers.insert(partyMember);
@@ -659,12 +669,33 @@ void Creature::onDeath() {
 	const auto &mostDamageCreatureMaster = mostDamageCreature ? mostDamageCreature->getMaster() : nullptr;
 	mostDamageCreature = mostDamageCreatureMaster ? mostDamageCreatureMaster : mostDamageCreature;
 
+	if (expertDeath) {
+		const auto finalActor = lastHitCreatureMaster ? lastHitCreatureMaster : lastHitCreature;
+		const auto finalPlayer = finalActor ? finalActor->getPlayer() : nullptr;
+		if (finalPlayer) {
+			participants.insert(finalPlayer);
+		}
+		participants.erase(thisPlayer);
+		thisPlayer->collectExpertAggressors(participants);
+		const double weight = ExpertPvp::fragWeight(participants.size());
+		for (const auto &participant : participants) {
+			const bool unjustified = participant->onKilledPlayerFrag(thisPlayer, participant == finalPlayer, true, weight);
+			if (participant == finalPlayer) {
+				lastHitUnjustified = unjustified;
+			}
+			if (participant == mostDamageCreature) {
+				mostDamageUnjustified = unjustified;
+			}
+			killers.insert(participant);
+		}
+	}
+
 	for (const auto &killer : killers) {
 		if (thisMonster) {
 			killer->onKilledMonster(thisMonster);
 		} else if (thisPlayer) {
 			bool isResponsible = mostDamageCreature == killer || (mostDamageCreatureMaster && mostDamageCreatureMaster == killer);
-			if (isResponsible && !lastHitUnjustified) {
+			if (!expertDeath && isResponsible && !lastHitUnjustified) {
 				killer->onKilledPlayer(thisPlayer, false);
 			}
 
@@ -677,7 +708,10 @@ void Creature::onDeath() {
 	 */
 	if (mostDamageCreature && (mostDamageCreature != lastHitCreature || thisMonster) && mostDamageCreature != lastHitCreatureMaster) {
 		if (lastHitCreature != mostDamageCreatureMaster && (lastHitCreatureMaster == nullptr || mostDamageCreatureMaster != lastHitCreatureMaster)) {
-			mostDamageUnjustified = mostDamageCreature->deprecatedOnKilledCreature(thisCreature, false);
+			const bool legacyUnjustified = mostDamageCreature->deprecatedOnKilledCreature(thisCreature, false);
+			if (!expertDeath) {
+				mostDamageUnjustified = legacyUnjustified;
+			}
 		}
 	}
 

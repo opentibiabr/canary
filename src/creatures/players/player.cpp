@@ -6242,11 +6242,15 @@ void Player::setSecureMode(bool mode) {
 }
 
 void Player::setPvpMode(PvpMode_t mode) {
+	if (ExpertPvp::isEnabled() && mode == PVP_MODE_RED_FIST && getSkull() == SKULL_BLACK) {
+		return;
+	}
 	(void)m_pvpPlayer.setMode(mode);
 }
 
 PvpMode_t Player::getPvpMode() const {
-	return m_pvpPlayer.getMode();
+	const auto mode = m_pvpPlayer.getMode();
+	return mode == PVP_MODE_RED_FIST && getSkull() == SKULL_BLACK && ExpertPvp::isEnabled() ? PVP_MODE_DOVE : mode;
 }
 
 Faction_t Player::getFaction() const {
@@ -6610,13 +6614,40 @@ void Player::onTargetCreatureGainHealth(const std::shared_ptr<Creature> &target,
 	}
 }
 
+void Player::noteExpertAggressor(uint32_t attackerGuid) {
+	const auto now = OTSYS_TIME();
+	std::erase_if(expertAggressors, [now](const auto &entry) { return entry.second < now; });
+	expertAggressors[attackerGuid] = now + g_configManager().getNumber(PZ_LOCKED);
+}
+
+void Player::collectExpertAggressors(std::unordered_set<std::shared_ptr<Player>> &participants) {
+	// Contact alone must not turn a monster kill into a PvP death.
+	if (participants.empty()) {
+		expertAggressors.clear();
+		return;
+	}
+	const auto now = OTSYS_TIME();
+	for (const auto &[id, expiry] : expertAggressors) {
+		if (expiry >= now) {
+			if (const auto attacker = g_game().getPlayerByGUID(id)) {
+				participants.insert(attacker);
+			}
+		}
+	}
+	expertAggressors.clear();
+}
+
 bool Player::onKilledPlayer(const std::shared_ptr<Player> &target, bool lastHit) {
+	return onKilledPlayerFrag(target, lastHit, false, 1.0);
+}
+
+bool Player::onKilledPlayerFrag(const std::shared_ptr<Player> &target, bool lastHit, bool participant, double weight) {
 	bool unjustified = false;
 	if (target->getZoneType() == ZONE_PVP) {
 		target->setDropLoot(false);
 		target->setSkillLoss(false);
 	} else if (!hasFlag(PlayerFlags_t::NotGainInFight) && !isPartner(target)) {
-		if (!Combat::isInPvpZone(getPlayer(), target) && hasAttacked(target) && !target->hasAttacked(getPlayer()) && !isGuildMate(target) && target != getPlayer()) {
+		if (!Combat::isInPvpZone(getPlayer(), target) && (participant || hasAttacked(target)) && !target->hasAttacked(getPlayer()) && !isGuildMate(target) && target != getPlayer()) {
 			if (target->hasKilled(getPlayer())) {
 				for (auto &kill : target->unjustifiedKills) {
 					if (kill.target == getGUID() && kill.unavenged) {
@@ -6627,10 +6658,10 @@ bool Player::onKilledPlayer(const std::shared_ptr<Player> &target, bool lastHit)
 				}
 			} else if (target->getSkull() == SKULL_NONE && !isInWar(target)) {
 				unjustified = true;
-				addUnjustifiedDead(target);
+				addUnjustifiedDead(target, weight);
 			}
 
-			if (lastHit && hasCondition(CONDITION_INFIGHT)) {
+			if (lastHit && hasCondition(CONDITION_INFIGHT) && (!participant || !isInWar(target))) {
 				pzLocked = true;
 				const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(WHITE_SKULL_TIME), 0);
 				addCondition(condition);
@@ -7144,6 +7175,9 @@ Skulls_t Player::getSkullClient(const std::shared_ptr<Creature> &creature) {
 	}
 
 	const auto &player = creature->getPlayer();
+	if (ExpertPvp::isEnabled() && player && player.get() != this && player->getSkull() == SKULL_WHITE && player->hasKilled(getPlayer())) {
+		return SKULL_ORANGE;
+	}
 	if (player && player->getSkull() == SKULL_NONE) {
 		if (player.get() == this) {
 			if (std::ranges::any_of(unjustifiedKills, [&](const auto &kill) {
@@ -7230,6 +7264,10 @@ bool Player::hasAttacked(const std::shared_ptr<Player> &attacked) const {
 	return attackedSet.contains(attacked->guid);
 }
 
+bool Player::initiatedAttackAgainst(const std::shared_ptr<Player> &attacked) const {
+	return hasAttacked(attacked) && !retaliatedSet.contains(attacked->guid);
+}
+
 const phmap::flat_hash_set<uint32_t> &Player::getAttackedPlayerGuids() const {
 	return attackedSet;
 }
@@ -7246,6 +7284,10 @@ void Player::addAttacked(const std::shared_ptr<Player> &attacked) {
 	const auto [iterator, inserted] = attackedSet.emplace(attacked->guid);
 	(void)iterator;
 	if (inserted) {
+		// Record who started the exchange once, even if both players keep hitting back.
+		if (ExpertPvp::isEnabled() && attacked->attackedSet.contains(guid)) {
+			retaliatedSet.emplace(attacked->guid);
+		}
 		(void)attacked->attackerSet.emplace(guid);
 	}
 }
@@ -7259,8 +7301,12 @@ void Player::removeAttacked(const std::shared_ptr<Player> &attacked) {
 		return;
 	}
 
-	(void)attacked->attackerSet.erase(guid);
+	retaliatedSet.erase(attacked->guid);
+	const bool removed = attacked->attackerSet.erase(guid) != 0;
 	if (ExpertPvp::isEnabled()) {
+		if (removed) {
+			attacked->sendOpenPvpSituations();
+		}
 		ExpertPvp::refreshVisibleSituationMarks(static_self_cast<Player>(), attacked);
 	}
 }
@@ -7269,16 +7315,19 @@ void Player::clearAttacked() {
 	const bool shouldRefreshExpertMarks = ExpertPvp::isEnabled() && !attackedSet.empty();
 	for (const auto attackedGuid : attackedSet) {
 		if (const auto &attacked = g_game().getPlayerByGUID(attackedGuid)) {
-			(void)attacked->attackerSet.erase(guid);
+			if (attacked->attackerSet.erase(guid) != 0 && shouldRefreshExpertMarks) {
+				attacked->sendOpenPvpSituations();
+			}
 		}
 	}
 	attackedSet.clear();
+	retaliatedSet.clear();
 	if (shouldRefreshExpertMarks) {
 		ExpertPvp::refreshAllVisibleSituationMarks();
 	}
 }
 
-void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked) {
+void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked, double weight) {
 	if (hasFlag(PlayerFlags_t::NotGainInFight) || attacked == getPlayer() || g_game().getWorldType() == WORLD_TYPE_PVP_ENFORCED) {
 		return;
 	}
@@ -7286,32 +7335,39 @@ void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked) {
 	sendTextMessage(MESSAGE_EVENT_ADVANCE, "Warning! The murder of " + attacked->getName() + " was not justified.");
 
 	const auto killTime = time(nullptr);
-	unjustifiedKills.emplace_back(attacked->getGUID(), killTime, true);
+	unjustifiedKills.emplace_back(attacked->getGUID(), killTime, true, weight);
 	updateLastKillTimeCache(killTime);
 
-	uint8_t dayKills = 0;
-	uint8_t weekKills = 0;
-	uint8_t monthKills = 0;
+	double dayKills = 0;
+	double weekKills = 0;
+	double monthKills = 0;
 
+	const bool expert = ExpertPvp::isEnabled();
 	for (const auto &kill : unjustifiedKills) {
 		const auto diff = time(nullptr) - kill.time;
-		if (diff <= 4 * 60 * 60) {
-			dayKills += 1;
+		if (diff <= (expert ? 24 : 4) * 60 * 60) {
+			dayKills += expert ? kill.weight : 1.0;
 		}
 		if (diff <= 7 * 24 * 60 * 60) {
-			weekKills += 1;
+			weekKills += expert ? kill.weight : 1.0;
 		}
 		if (diff <= 30 * 24 * 60 * 60) {
-			monthKills += 1;
+			monthKills += expert ? kill.weight : 1.0;
 		}
 	}
 
+	const auto reachesThreshold = [&](int multiplier) {
+		constexpr double tolerance = 1e-9;
+		return dayKills + tolerance >= multiplier * g_configManager().getNumber(DAY_KILLS_TO_RED)
+		       || weekKills + tolerance >= multiplier * g_configManager().getNumber(WEEK_KILLS_TO_RED)
+		       || monthKills + tolerance >= multiplier * g_configManager().getNumber(MONTH_KILLS_TO_RED);
+	};
 	if (getSkull() != SKULL_BLACK) {
-		if (dayKills >= 2 * g_configManager().getNumber(DAY_KILLS_TO_RED) || weekKills >= 2 * g_configManager().getNumber(WEEK_KILLS_TO_RED) || monthKills >= 2 * g_configManager().getNumber(MONTH_KILLS_TO_RED)) {
+		if (reachesThreshold(2)) {
 			setSkull(SKULL_BLACK);
 			// start black skull time
 			skullTicks = static_cast<int64_t>(g_configManager().getNumber(BLACK_SKULL_DURATION)) * 24 * 60 * 60;
-		} else if (dayKills >= g_configManager().getNumber(DAY_KILLS_TO_RED) || weekKills >= g_configManager().getNumber(WEEK_KILLS_TO_RED) || monthKills >= g_configManager().getNumber(MONTH_KILLS_TO_RED)) {
+		} else if (reachesThreshold(1)) {
 			setSkull(SKULL_RED);
 			// reset red skull time
 			skullTicks = static_cast<int64_t>(g_configManager().getNumber(RED_SKULL_DURATION)) * 24 * 60 * 60;
@@ -7894,16 +7950,17 @@ void Player::sendUnjustifiedPoints() const {
 		double weekKills = 0;
 		double monthKills = 0;
 
+		const bool expert = ExpertPvp::isEnabled();
 		for (const auto &kill : unjustifiedKills) {
 			const auto diff = time(nullptr) - kill.time;
 			if (diff <= 24 * 60 * 60) {
-				dayKills += 1;
+				dayKills += expert ? kill.weight : 1.0;
 			}
 			if (diff <= 7 * 24 * 60 * 60) {
-				weekKills += 1;
+				weekKills += expert ? kill.weight : 1.0;
 			}
 			if (diff <= 30 * 24 * 60 * 60) {
-				monthKills += 1;
+				monthKills += expert ? kill.weight : 1.0;
 			}
 		}
 
@@ -7929,7 +7986,15 @@ void Player::sendUnjustifiedPoints() const {
 
 void Player::sendOpenPvpSituations() {
 	if (client) {
-		client->sendOpenPvpSituations(static_cast<uint8_t>(std::min(attackedSet.size(), static_cast<size_t>(std::numeric_limits<uint8_t>::max()))));
+		auto count = attackedSet.size();
+		if (ExpertPvp::isEnabled()) {
+			for (const auto guid : attackerSet) {
+				if (!attackedSet.contains(guid)) {
+					++count;
+				}
+			}
+		}
+		client->sendOpenPvpSituations(static_cast<uint8_t>(std::min(count, static_cast<size_t>(std::numeric_limits<uint8_t>::max()))));
 	}
 }
 

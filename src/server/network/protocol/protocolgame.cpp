@@ -1187,6 +1187,7 @@ void ProtocolGame::onRecvFirstMessage(NetworkMessage &msg) {
 
 	auto operatingSystem = static_cast<OperatingSystem_t>(msg.get<uint16_t>());
 	version = msg.get<uint16_t>(); // Protocol version
+	clientVersion = version; // Early rejections precede the optional client version field.
 	g_logger().trace("Protocol version: {}", version);
 
 	const auto* gameLoginLayout = ProtocolProfileRegistry::resolveGameLoginLayout(version);
@@ -1222,8 +1223,6 @@ void ProtocolGame::onRecvFirstMessage(NetworkMessage &msg) {
 
 	if (gameLoginLayout->hasClientVersionU32) {
 		clientVersion = static_cast<int32_t>(msg.get<uint32_t>());
-	} else {
-		clientVersion = version;
 	}
 
 	if (gameLoginLayout->hasClientVersionString) {

@@ -4,4 +4,5 @@ target_sources(
             player_storage_test.cpp
             weapon_proficiency_lifecycle_test.cpp
             weapon_proficiency_test.cpp
+            wheel_gem_spell_bonus_test.cpp
 )

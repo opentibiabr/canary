@@ -122,6 +122,21 @@ src/
 └── lib/
 ```
 
+### Organizing a System
+
+Apply these rules to new systems, and to existing ones when they are
+reorganized:
+
+* Each system has its own folder inside the subsystem that owns it.
+* Files are small and named after what they do. The folder already gives the
+  context, so file names do not repeat it unless the name would be ambiguous.
+* Each system has its own tests, under `tests/unit/`, in a folder that mirrors
+  its source path.
+* Add a short document only for what the code cannot show, such as a storage
+  format or a lifecycle rule.
+* Reorganize one system at a time. Add tests for the current behavior first,
+  move the code without changing it, and only then redesign it.
+
 ---
 
 # Game Engine
@@ -264,12 +279,29 @@ Combat Calculation
   ↓
 Damage Modifiers
   ↓
-Condition Processing
-  ↓
 Health Update
   ↓
 Client Notification
+  ↓
+Condition Application
 ```
+
+## Conditions
+
+A condition is a timed state on a creature, such as poison, haste or a spell
+cooldown. The base class and its types are in
+`src/creatures/combat/condition.hpp`.
+
+* `Condition::createCondition` picks the class for each `ConditionType_t`.
+* Combat applies conditions after the health update. Items, tiles and Lua
+  scripts can also add them.
+* `startCondition` runs when the creature receives the condition. If it already
+  has one with the same type, id and sub id, `addCondition` refreshes that one.
+* `executeCondition` runs on each creature think. When it returns `false`, the
+  condition is removed and `endCondition` undoes its effect.
+* Persistent conditions are saved in `players.conditions` as a sequence of
+  `ConditionAttr_t` identifiers and values. Existing identifiers, value sizes
+  and enum values must not change, or saved characters will not load correctly.
 
 ---
 

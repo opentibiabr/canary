@@ -47,6 +47,52 @@ void Lua::load(lua_State* L) {
 	WorldFunctions::init(L);
 }
 
+namespace {
+	void removeField(lua_State* L, const char* library, const char* name) {
+		lua_getglobal(L, library);
+		if (lua_istable(L, -1)) {
+			lua_pushnil(L);
+			lua_setfield(L, -2, name);
+		}
+		lua_pop(L, 1);
+	}
+}
+
+void Lua::closeShellAccess(lua_State* L) {
+	removeField(L, "os", "execute");
+	removeField(L, "os", "exit");
+	removeField(L, "io", "popen");
+	removeField(L, "package", "loadlib");
+
+	lua_getglobal(L, "package");
+	if (lua_istable(L, -1)) {
+		lua_pushliteral(L, "");
+		lua_setfield(L, -2, "cpath");
+		// Scripts could set cpath again, so drop the C and all-in-one searchers (entries 3 and 4,
+		// package.searchers in Lua 5.2+, package.loaders in 5.1/LuaJIT); preload and Lua files stay.
+		for (const char* searchers : { "searchers", "loaders" }) {
+			lua_getfield(L, -1, searchers);
+			if (lua_istable(L, -1) && lua_objlen(L, -1) == 4) {
+				lua_pushnil(L);
+				lua_rawseti(L, -2, 4);
+				lua_pushnil(L);
+				lua_rawseti(L, -2, 3);
+			}
+			lua_pop(L, 1);
+		}
+		// LuaJIT registers ffi in package.preload; ffi.C would reach every C function.
+		for (const char* registry : { "preload", "loaded" }) {
+			lua_getfield(L, -1, registry);
+			if (lua_istable(L, -1)) {
+				lua_pushnil(L);
+				lua_setfield(L, -2, "ffi");
+			}
+			lua_pop(L, 1);
+		}
+	}
+	lua_pop(L, 1);
+}
+
 std::string Lua::getErrorDesc(ErrorCode_t code) {
 	switch (code) {
 		case LUA_ERROR_PLAYER_NOT_FOUND:

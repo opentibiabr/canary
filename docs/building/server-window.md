@@ -105,9 +105,13 @@ The code is in `src/gui/`. The rest of the server only installs the log sink
   dependency, and Direct3D falls back to software rendering (WARP) on servers
   without a graphics driver.
 
-Linux is not supported yet: CMake rejects `FEATURE_GUI` there. Only
-`WindowBackend` is specific to the platform, so support needs another
-implementation of that class.
+Linux is not supported yet: CMake rejects `FEATURE_GUI` there. Support needs:
+
+- another implementation of `WindowBackend` (window, graphics and system language)
+  and of `ConsoleTakeover`, whose sources end in `_win32.cpp`;
+- another way to read `--no-gui` in `server_gui.cpp`, which uses the arguments kept
+  by the Windows runtime, and another folder for the preferences in `settings.cpp`;
+- the libraries and sources of that platform in `src/gui/CMakeLists.txt`.
 
 ## License
 

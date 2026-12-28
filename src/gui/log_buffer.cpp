@@ -14,6 +14,8 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <utility>
+
+	#include <fmt/format.h>
 #endif
 
 namespace gui {

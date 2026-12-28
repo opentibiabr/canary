@@ -17,6 +17,20 @@
 
 #include <imgui.h>
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <cctype>
+	#include <string>
+	#include <string_view>
+	#include <utility>
+
+	#include <fmt/format.h>
+	#include <magic_enum/magic_enum.hpp>
+	#ifdef _WIN32
+		#include <Windows.h>
+	#endif
+#endif
+
 namespace gui {
 	namespace {
 		constexpr size_t LogHistoryCapacity = 10000;

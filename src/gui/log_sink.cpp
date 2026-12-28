@@ -21,6 +21,8 @@
 	#include <string>
 	#include <string_view>
 	#include <utility>
+
+	#include <fmt/format.h>
 #endif
 
 namespace gui {

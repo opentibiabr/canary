@@ -67,7 +67,7 @@ npcConfig.shop = {
 	{ itemName = "honey flower", clientId = 2984, buy = 5 },
 	{ itemName = "lyre", clientId = 2949, buy = 120 },
 	{ itemName = "orange star", clientId = 3673, buy = 50 },
-	{ itemName = "potter flower", clientId = 2985, buy = 5 },
+	{ itemName = "potted flower", clientId = 2985, buy = 5 },
 	{ itemName = "present", clientId = 2856, buy = 10 },
 	{ itemName = "red rose", clientId = 3658, buy = 11 },
 	{ itemName = "ruby necklace", clientId = 3016, buy = 3560 },

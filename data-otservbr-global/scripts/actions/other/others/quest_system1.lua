@@ -42,7 +42,30 @@ local function copyContainerItem(originalContainer, newContainer)
 	end
 end
 
-local hotaQuest = { 50950, 50951, 50952, 50953, 50954, 50955 }
+-- The sarcophagus behind each pharaoh completes that pharaoh's mission of The Ancient Tombs
+local ancientTombsMissions = {
+	[50949] = { storage = Storage.Quest.U7_4.TheAncientTombs.OmrucsTreasure, value = 2 },
+	[50950] = { storage = Storage.Quest.U7_4.TheAncientTombs.ThalasTreasure, value = 2 },
+	[50951] = { storage = Storage.Quest.U7_4.TheAncientTombs.DiphtrahsTreasure, value = 3 },
+	[50952] = { storage = Storage.Quest.U7_4.TheAncientTombs.MahrdisTreasure, value = 2 },
+	[50953] = { storage = Storage.Quest.U7_4.TheAncientTombs.VashresamunsTreasure, value = 3 },
+	[50954] = { storage = Storage.Quest.U7_4.TheAncientTombs.MorguthisTreasure, value = 2 },
+	[50955] = { storage = Storage.Quest.U7_4.TheAncientTombs.RahemosTreasure, value = 2 },
+}
+
+local function completeTombMission(player, sarcophagusUid)
+	local mission = ancientTombsMissions[sarcophagusUid]
+	if not mission then
+		return
+	end
+
+	if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart) ~= 1 then
+		player:setStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart, 1)
+	end
+	if player:getStorageValue(mission.storage) < mission.value then
+		player:setStorageValue(mission.storage, mission.value)
+	end
+end
 
 local questSystem1 = Action()
 
@@ -60,6 +83,8 @@ function questSystem1.onUse(player, item, fromPosition, target, toPosition, isHo
 	end
 
 	if player:getStorageValue(storage) > 0 and player:getGroup():getId() < GROUP_TYPE_GAMEMASTER then
+		-- Whoever took the part before the quest log had the missions
+		completeTombMission(player, item.uid)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The " .. ItemType(item.itemid):getName() .. " is empty.")
 		return true
 	end
@@ -170,11 +195,7 @@ function questSystem1.onUse(player, item, fromPosition, target, toPosition, isHo
 		end
 	end
 
-	if table.contains(hotaQuest, item.uid) then
-		if player:getStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart) ~= 1 then
-			player:setStorageValue(Storage.Quest.U7_4.TheAncientTombs.DefaultStart, 1)
-		end
-	end
+	completeTombMission(player, item.uid)
 
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have found " .. result .. ".")
 	player:setStorageValue(storage, 1)

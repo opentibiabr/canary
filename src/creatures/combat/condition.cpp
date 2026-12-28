@@ -2317,53 +2317,11 @@ bool ConditionFeared::getFleePath(const std::shared_ptr<Creature> &creature, con
 
 			futurePos = pos; // Reset position to be the same as creature
 
-			switch (m_directionsVector[fleeIndx]) {
-				case DIRECTION_NORTH:
-					futurePos.y += wsize;
-					g_logger().debug("[{}] Trying to flee to NORTH to {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
-					break;
-
-				case DIRECTION_NORTHEAST:
-					futurePos.x += wsize;
-					futurePos.y -= wsize;
-					g_logger().debug("[{}] Trying to flee to NORTHEAST to {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
-					break;
-
-				case DIRECTION_EAST:
-					futurePos.x -= wsize;
-					g_logger().debug("[{}] Trying to flee to EAST to {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
-					break;
-
-				case DIRECTION_SOUTHEAST:
-					futurePos.x -= wsize;
-					futurePos.y += wsize;
-					g_logger().debug("[{}] Trying to flee to SOUTHEAST to {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
-					break;
-
-				case DIRECTION_SOUTH:
-					futurePos.y += wsize;
-					g_logger().debug("[{}] Trying to flee to SOUTH to {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
-					break;
-
-				case DIRECTION_SOUTHWEST:
-					futurePos.x += wsize;
-					futurePos.y += wsize;
-					g_logger().debug("[{}] Trying to flee to SOUTHWEST to {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
-					break;
-
-				case DIRECTION_WEST:
-					futurePos.x += wsize;
-					g_logger().debug("[{}] Trying to flee to WEST to {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
-					break;
-
-				case DIRECTION_NORTHWEST:
-					futurePos.x += wsize;
-					futurePos.y -= wsize;
-					g_logger().debug("[{}] Trying to flee to NORTHWEST to {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
-					break;
-				case DIRECTION_NONE:
-					break;
-			}
+			// The path leads to the tile farthest from futurePos, so it lies wsize tiles opposite the way fled.
+			const Position step = getNextPosition(m_directionsVector[fleeIndx], pos);
+			futurePos.x += (pos.x - step.x) * wsize;
+			futurePos.y += (pos.y - step.y) * wsize;
+			g_logger().debug("[{}] Trying to flee away from {} [{}]", __FUNCTION__, futurePos.toString(), wsize);
 
 			found = creature->getPathTo(futurePos, dirList, 0, 30);
 			found_size = std::distance(dirList.begin(), dirList.end());

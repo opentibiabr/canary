@@ -10,6 +10,7 @@
 #include "gui/server_window.hpp"
 
 #include "core.hpp"
+#include "gui/local_time.hpp"
 #include "gui/log_sink.hpp"
 #include "gui/shared_state.hpp"
 #include "gui/window_backend.hpp"
@@ -55,14 +56,8 @@ namespace gui {
 		}
 
 		std::string formatTime(std::chrono::system_clock::time_point time) {
-			const auto seconds = std::chrono::system_clock::to_time_t(time);
-			std::tm local {};
-#ifdef _WIN32
-			localtime_s(&local, &seconds);
-#else
-			localtime_r(&seconds, &local);
-#endif
-			return fmt::format("{:02}:{:02}:{:02}", local.tm_hour, local.tm_min, local.tm_sec);
+			const auto local = toLocalTime(time);
+			return local ? fmt::format("{:02}:{:02}:{:02}", local->tm_hour, local->tm_min, local->tm_sec) : std::string("--:--:--");
 		}
 
 		std::string reloadName(Reload_t type) {

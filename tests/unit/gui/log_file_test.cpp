@@ -12,6 +12,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <optional>
 #include <iterator>
 #include <string>
 #include <thread>
@@ -38,6 +41,16 @@ namespace {
 		}
 		static gui::LogEntry makeEntry(std::string text, gui::LogLevel level = gui::LogLevel::Info) {
 			return { std::chrono::system_clock::now(), level, std::move(text) };
+		}
+
+		static void setTimeZone(const char* zone) {
+#ifdef _WIN32
+			ASSERT_EQ(0, _putenv_s("TZ", zone ? zone : ""));
+			_tzset();
+#else
+			ASSERT_EQ(0, zone ? setenv("TZ", zone, 1) : unsetenv("TZ"));
+			tzset();
+#endif
 		}
 
 		std::filesystem::path directory;
@@ -97,3 +110,21 @@ TEST_F(GuiLogFileTest, KeepsLinesWholeWhenSeveralThreadsWrite) {
 	}
 	EXPECT_EQ(400, complete);
 }
+
+TEST_F(GuiLogFileTest, WritesTheLocalDateAcrossTheDayBoundary) {
+	const char* previous = std::getenv("TZ");
+	const std::optional<std::string> saved = previous ? std::optional<std::string>(previous) : std::nullopt;
+	setTimeZone("XYZ3");
+	// 2026-01-01 01:02:03.045 UTC is still the previous year three hours to the west.
+	const std::chrono::system_clock::time_point time { std::chrono::milliseconds(1767229323045) };
+	gui::LogFile(path, 1000).write({ time, gui::LogLevel::Info, "boundary" });
+	setTimeZone(saved ? saved->c_str() : nullptr);
+	EXPECT_EQ("[2025-12-31 22:02:03.045] [info] boundary\n", read(path));
+}
+
+#ifdef _WIN32
+TEST_F(GuiLogFileTest, KeepsTheEntryWhenTheTimeCannotBeConverted) {
+	gui::LogFile(path, 1000).write({ std::chrono::system_clock::time_point::max(), gui::LogLevel::Info, "kept" });
+	EXPECT_EQ("[unknown time] [info] kept\n", read(path));
+}
+#endif

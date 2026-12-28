@@ -9,11 +9,11 @@
 
 #include "gui/log_file.hpp"
 
+#include "gui/local_time.hpp"
 #include "gui/text_encoding.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
-	#include <ctime>
 	#include <utility>
 
 	#include <fmt/format.h>
@@ -21,17 +21,6 @@
 
 namespace gui {
 	namespace {
-		std::tm toLocalTime(std::chrono::system_clock::time_point time) {
-			const auto seconds = std::chrono::system_clock::to_time_t(time);
-			std::tm local {};
-#ifdef _WIN32
-			localtime_s(&local, &seconds);
-#else
-			localtime_r(&seconds, &local);
-#endif
-			return local;
-		}
-
 		const char* nameOf(LogLevel level) {
 			static constexpr std::array<const char*, static_cast<size_t>(LogLevel::Last)> names { "debug", "info", "warning", "error", "critical" };
 			return names[static_cast<size_t>(level)];
@@ -39,8 +28,11 @@ namespace gui {
 
 		void archive(const std::filesystem::path &path) {
 			const auto now = toLocalTime(std::chrono::system_clock::now());
+			if (!now) {
+				return;
+			}
 			auto target = path;
-			target.replace_filename(fmt::format("{}-{:04}-{:02}-{:02}_{:02}-{:02}-{:02}{}", path.stem().string(), now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min, now.tm_sec, path.extension().string()));
+			target.replace_filename(fmt::format("{}-{:04}-{:02}-{:02}_{:02}-{:02}-{:02}{}", path.stem().string(), now->tm_year + 1900, now->tm_mon + 1, now->tm_mday, now->tm_hour, now->tm_min, now->tm_sec, path.extension().string()));
 			// If another program holds the file, it just keeps growing until the next start.
 			std::error_code error;
 			if (!std::filesystem::exists(target, error)) {
@@ -66,9 +58,12 @@ namespace gui {
 			return;
 		}
 
-		const auto time = toLocalTime(entry.time);
-		const auto milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(entry.time.time_since_epoch()).count() % 1000;
-		const auto line = fmt::format("[{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}] [{}] {}\n", time.tm_year + 1900, time.tm_mon + 1, time.tm_mday, time.tm_hour, time.tm_min, time.tm_sec, milliseconds, nameOf(entry.level), toUtf8(entry.text));
+		std::string date = "unknown time";
+		if (const auto time = toLocalTime(entry.time)) {
+			const auto milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(entry.time.time_since_epoch()).count() % 1000;
+			date = fmt::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}", time->tm_year + 1900, time->tm_mon + 1, time->tm_mday, time->tm_hour, time->tm_min, time->tm_sec, milliseconds);
+		}
+		const auto line = fmt::format("[{}] [{}] {}\n", date, nameOf(entry.level), toUtf8(entry.text));
 
 		std::scoped_lock lock(mutex);
 		// A full disk must not silence the log for good once there is space again.

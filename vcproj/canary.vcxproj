@@ -685,6 +685,7 @@
   </ItemDefinitionGroup>
   <ItemGroup Condition="'$(FEATURE_GUI)'=='true'">
     <ClInclude Include="..\src\gui\console_takeover.hpp" />
+    <ClInclude Include="..\src\gui\local_time.hpp" />
     <ClInclude Include="..\src\gui\log_buffer.hpp" />
     <ClInclude Include="..\src\gui\log_file.hpp" />
     <ClInclude Include="..\src\gui\log_sink.hpp" />

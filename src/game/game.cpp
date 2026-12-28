@@ -9444,7 +9444,8 @@ void Game::applyManaLeech(
 	int64_t manaSkill = static_cast<int64_t>(attackerPlayer->getSkillLevel(SKILL_MANA_LEECH_AMOUNT)) + damage.manaLeech;
 
 	// Void charm rune
-	const bool isAutoAttack = damage.origin == ORIGIN_MELEE || damage.origin == ORIGIN_RANGED || damage.origin == ORIGIN_FIST;
+	// Health change events clear damage.origin, so the source of the hit is in originalOrigin.
+	const bool isAutoAttack = damage.originalOrigin == ORIGIN_MELEE || damage.originalOrigin == ORIGIN_RANGED || damage.originalOrigin == ORIGIN_FIST;
 	const bool canApplyOffensiveCharm = !isAutoAttack || target == attackerPlayer->getAttackedCreature();
 	if (!damage.suppressCharms && canApplyOffensiveCharm && targetMonster && attackerPlayer->parseRacebyCharm(CHARM_VOID) == targetMonster->getRaceId()) {
 		if (const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_VOID)) {
@@ -9474,7 +9475,8 @@ void Game::applyLifeLeech(
 ) const {
 	int64_t lifeSkill = static_cast<int64_t>(attackerPlayer->getSkillLevel(SKILL_LIFE_LEECH_AMOUNT)) + damage.lifeLeech;
 
-	const bool isAutoAttack = damage.origin == ORIGIN_MELEE || damage.origin == ORIGIN_RANGED || damage.origin == ORIGIN_FIST;
+	// Health change events clear damage.origin, so the source of the hit is in originalOrigin.
+	const bool isAutoAttack = damage.originalOrigin == ORIGIN_MELEE || damage.originalOrigin == ORIGIN_RANGED || damage.originalOrigin == ORIGIN_FIST;
 	const bool canApplyOffensiveCharm = !isAutoAttack || target == attackerPlayer->getAttackedCreature();
 	if (!damage.suppressCharms && canApplyOffensiveCharm && targetMonster && attackerPlayer->parseRacebyCharm(CHARM_VAMP) == targetMonster->getRaceId()) {
 		if (const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_VAMP)) {

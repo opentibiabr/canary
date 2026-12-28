@@ -26,6 +26,13 @@ end
 local game = read("src/game/game.cpp")
 assert(game:find("targetMonster->setLastHitSuppressCharms(damage.suppressCharms)", 1, true))
 assert(game:find("!damage.suppressCharms && canApplyOffensiveCharm && targetMonster", 1, true))
+-- Health change events clear damage.origin before the final pass, so leech charms must read the retained origin.
+for _, name in ipairs({ "applyManaLeech", "applyLifeLeech" }) do
+	local leechStart = assert(game:find("void Game::" .. name, 1, true), name)
+	local leech = game:sub(leechStart, assert(game:find("\n}", leechStart, true)))
+	assert(leech:find("damage.originalOrigin == ORIGIN_RANGED", 1, true), name .. " uses the retained origin")
+	assert(not leech:find("damage.origin ==", 1, true), name .. " does not use the cleared origin")
+end
 local monster = read("src/creatures/monsters/monster.cpp")
 assert(monster:find("!getLastHitSuppressCharms() && activeCharm == CHARM_CARNAGE", 1, true))
 print("PASS: AoE target snapshot, per-target suppression, critical/leech and Carnage source contracts")

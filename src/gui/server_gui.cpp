@@ -26,6 +26,7 @@ namespace gui {
 	namespace {
 		constexpr uint32_t ActionInterval = 250;
 		constexpr int64_t SnapshotInterval = 1000;
+		constexpr int64_t ShutdownRetryInterval = 5000;
 		constexpr std::string_view DisableArgument = "--no-gui";
 
 		bool isDisabledByArgument() {
@@ -75,14 +76,18 @@ namespace gui {
 		void scheduleUpdates(const std::shared_ptr<SharedState> &state) {
 			g_dispatcher().cycleEvent(
 				ActionInterval,
-				[weakState = std::weak_ptr<SharedState>(state), nextSnapshot = int64_t { 0 }]() mutable {
+				[weakState = std::weak_ptr<SharedState>(state), nextSnapshot = int64_t { 0 }, nextShutdown = int64_t { 0 }]() mutable {
 					const auto state = weakState.lock();
 					if (!state) {
 						return;
 					}
 
+					const auto now = OTSYS_TIME();
 					auto actions = state->actions.drain();
 					while (!actions.empty() && g_dispatcher().addEvent([action = actions.front()] { executeAction(action); }, "ServerGui::executeAction")) {
+						if (actions.front().type == ActionType::Shutdown) {
+							nextShutdown = now + ShutdownRetryInterval;
+						}
 						actions.pop_front();
 					}
 					if (!actions.empty()) {
@@ -90,7 +95,12 @@ namespace gui {
 						state->actions.restore(std::move(actions));
 					}
 
-					const auto now = OTSYS_TIME();
+					// The signal of a shutdown is lost if the dispatcher is full when it arrives, and the window only asks once.
+					if (nextShutdown != 0 && now >= nextShutdown && g_game().getGameState() != GAME_STATE_SHUTDOWN) {
+						nextShutdown = now + ShutdownRetryInterval;
+						executeAction({ .type = ActionType::Shutdown });
+					}
+
 					if (now >= nextSnapshot) {
 						nextSnapshot = now + SnapshotInterval;
 						state->snapshots.publish(captureSnapshot());

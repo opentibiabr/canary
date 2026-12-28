@@ -11,7 +11,6 @@
 
 #include "config/configmanager.hpp"
 #include "game/game.hpp"
-#include "game/scheduling/dispatcher.hpp"
 #include "game/scheduling/save_manager.hpp"
 #include "gui/text_encoding.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
@@ -27,8 +26,6 @@
 
 namespace gui {
 	namespace {
-		constexpr uint32_t ShutdownRetryInterval = 5000;
-
 		bool isServerRunning() {
 			const auto gameState = g_game().getGameState();
 			return gameState == GAME_STATE_NORMAL || gameState == GAME_STATE_CLOSED || gameState == GAME_STATE_MAINTAIN;
@@ -74,20 +71,6 @@ namespace gui {
 			GameReload::init(reloadType);
 			lua_gc(g_luaEnvironment().getLuaState(), LUA_GCCOLLECT, 0);
 		}
-
-		/**
-		 * Takes the Ctrl+C path. The signal waits in the io_service when the main thread
-		 * has not reached ServiceManager::run() yet; setting the game state directly at
-		 * that moment would stop a manager that then starts and never ends.
-		 */
-		void requestShutdown() {
-			if (!isServerRunning()) {
-				return;
-			}
-			std::raise(SIGTERM);
-			// The signal is lost if the dispatcher is full when it arrives, and the window only asks once.
-			g_dispatcher().scheduleEvent(ShutdownRetryInterval, requestShutdown, "ServerGui::requestShutdown", DispatcherLane::Maintenance);
-		}
 	}
 
 	void ActionQueue::push(Action action) {
@@ -132,8 +115,11 @@ namespace gui {
 				g_game().broadcastMessage(utf8ToLatin1(action.text), MESSAGE_GAME_HIGHLIGHT);
 				break;
 			case ActionType::Shutdown:
+				// Takes the Ctrl+C path. The signal waits in the io_service when the main thread
+				// has not reached ServiceManager::run() yet; setting the game state directly at
+				// that moment would stop a manager that then starts and never ends.
 				g_logger().info("[Server window] Shutting down the server");
-				requestShutdown();
+				std::raise(SIGTERM);
 				break;
 		}
 	}

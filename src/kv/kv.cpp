@@ -39,6 +39,7 @@ void KVStore::set(const std::string &key, const ValueWrapper &value) {
 }
 
 void KVStore::setLocked(const std::string &key, const ValueWrapper &value) {
+	missing_.erase(key);
 	auto it = store_.find(key);
 	if (it != store_.end()) {
 		it->second.first = value;
@@ -70,8 +71,10 @@ void KVStore::setLocked(const std::string &key, const ValueWrapper &value) {
 std::optional<ValueWrapper> KVStore::get(const std::string &key, bool forceLoad /*= false*/) {
 	logger.trace("KVStore::get({})", key);
 
+	uint64_t generationBefore = 0;
 	{
 		std::scoped_lock lock(mutex_);
+		generationBefore = missingGeneration_;
 		if (!forceLoad) {
 			auto it = store_.find(key);
 			if (it != store_.end()) {
@@ -83,16 +86,29 @@ std::optional<ValueWrapper> KVStore::get(const std::string &key, bool forceLoad 
 				lruQueue_.splice(lruQueue_.begin(), lruQueue_, lruIt);
 				return value;
 			}
+			if (missing_.contains(key)) {
+				return std::nullopt;
+			}
 		}
 	}
 
-	auto value = load(key);
+	bool missing = false;
+	auto value = load(key, missing);
 	if (value) {
 		{
 			std::scoped_lock lock(mutex_);
 			setLocked(key, *value);
 		}
 		processEvictions();
+	} else if (missing) {
+		std::scoped_lock lock(mutex_);
+		if (missing_.size() >= MAX_SIZE) {
+			missing_.clear();
+		}
+		// Another thread may have set the key since it was looked up, and it may even have left memory again.
+		if (!store_.contains(key) && missingGeneration_ == generationBefore) {
+			missing_.insert(key);
+		}
 	}
 	return value;
 }
@@ -110,9 +126,14 @@ std::unordered_set<std::string> KVStore::keys(const std::string &prefix /*= ""*/
 		}
 	}
 
-	for (const auto &key : loadPrefix(prefix)) {
+	const auto storedKeys = loadPrefix(prefix);
+	std::scoped_lock lock(mutex_);
+	for (const auto &key : storedKeys) {
+		// A key that is listed must also be found, even if it was added to the storage from outside.
+		missing_.erase(prefix + key);
 		keys.insert(key);
 	}
+	++missingGeneration_;
 
 	return keys;
 }
@@ -137,6 +158,14 @@ void KVStore::processEvictions() {
 	}
 
 	for (const auto &[key, value] : evictions) {
-		save(key, value);
+		saveRemoved(key, value);
 	}
+}
+
+void KVStore::saveRemoved(const std::string &key, const ValueWrapper &value) {
+	save(key, value);
+
+	std::scoped_lock lock(mutex_);
+	missing_.erase(key);
+	++missingGeneration_;
 }

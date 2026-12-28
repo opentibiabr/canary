@@ -347,7 +347,7 @@ int CanaryServer::run() {
 	if (loaderStatus == LoaderStatus::FAILED || !serviceManager.is_running()) {
 		logger.error("No services running. The server is NOT online!");
 #ifdef FEATURE_GUI
-		const bool closedInWindow = isatty(STDIN_FILENO) && serverGui.waitForClose();
+		const bool closedInWindow = serverGui.waitForClose();
 #else
 		constexpr bool closedInWindow = false;
 #endif

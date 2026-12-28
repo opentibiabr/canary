@@ -49,6 +49,7 @@
 #include "lua/modules/modules.hpp"
 #include "server/network/connection/connection.hpp"
 #include "server/network/message/outputmessage.hpp"
+#include "server/network/protocol/market_payload.hpp"
 #include "server/network/protocol/protocol_port_utils.hpp"
 #include "server/network/protocol/transport_codec.hpp"
 #include "utils/tools.hpp"
@@ -4425,7 +4426,7 @@ void ProtocolGame::parseMarketBrowse(NetworkMessage &msg) {
 		if (Item::items[itemId].upgradeClassification > 0) {
 			tier = msg.get<uint8_t>();
 		}
-		player->sendMarketEnter(player->getLastDepotId());
+		player->sendMarketEnter();
 		g_game().playerBrowseMarket(player->getID(), itemId, tier);
 	} else {
 		g_game().playerBrowseMarket(player->getID(), browseId, 0);
@@ -6735,7 +6736,7 @@ void ProtocolGame::sendSaleItemList(const std::vector<ShopBlock> &shopVector, co
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::sendMarketEnter(uint32_t depotId) {
+void ProtocolGame::sendMarketEnter() {
 	if (!player) {
 		return;
 	}
@@ -6754,45 +6755,45 @@ void ProtocolGame::sendMarketEnter(uint32_t depotId) {
 
 	msg.addByte(static_cast<uint8_t>(std::min<uint32_t>(IOMarket::getPlayerOfferCount(player->getGUID()), std::numeric_limits<uint8_t>::max())));
 
-	std::shared_ptr<DepotLocker> depotLocker = player->getDepotLocker(depotId);
+	const auto &depotLocker = player->getActiveDepotLocker();
 	if (!depotLocker) {
 		msg.add<uint16_t>(0x00);
 		writeToOutputBuffer(msg);
 		return;
 	}
 
-	player->setInMarket(true);
-
 	// Only use here locker items, itemVector is for use of Game::createMarketOffer
 	auto [itemVector, lockerItems] = player->requestLockerItems(depotLocker, true);
-	auto totalItemsCountPosition = msg.getBufferPosition();
-	msg.skipBytes(2); // Total items count
+	MarketPayload::LockerWriter lockerWriter(msg);
+	if (!lockerWriter.valid()) {
+		g_logger().warn("[{}] Market locker header does not fit in one network message", __FUNCTION__);
+		return;
+	}
+	player->setInMarket(true);
 
-	const uint16_t entriesLimit = std::numeric_limits<uint16_t>::max();
-	uint16_t entriesSent = 0;
 	bool limitReached = false;
 	for (const auto &[itemId, tierAndCountMap] : lockerItems) {
 		for (const auto &[tier, count] : tierAndCountMap) {
-			if (entriesSent >= entriesLimit) {
+			const bool hasTier = !oldProtocol && Item::items[itemId].upgradeClassification > 0;
+			const auto result = lockerWriter.add({
+				.itemId = itemId,
+				.tier = tier,
+				.amount = count,
+				.hasTier = hasTier,
+			});
+			if (result != MarketPayload::AddLockerResult::Added) {
 				limitReached = true;
 				break;
 			}
-			msg.add<uint16_t>(itemId);
-			if (!oldProtocol && Item::items[itemId].upgradeClassification > 0) {
-				msg.addByte(tier);
-			}
-			msg.add<uint16_t>(static_cast<uint16_t>(count));
-			++entriesSent;
 		}
 		if (limitReached) {
 			break;
 		}
 	}
-
-	auto endPosition = msg.getBufferPosition();
-	msg.setBufferPosition(totalItemsCountPosition);
-	msg.add<uint16_t>(entriesSent);
-	msg.setBufferPosition(endPosition);
+	lockerWriter.finish();
+	if (limitReached) {
+		g_logger().warn("[{}] Market locker snapshot reached the wire boundary after {} complete records; truncating safely", __FUNCTION__, lockerWriter.count());
+	}
 
 	writeToOutputBuffer(msg);
 
@@ -7289,55 +7290,45 @@ void ProtocolGame::sendOpenForge() {
 
 	auto transferTotalCount = donorTierItemMap.size();
 	msg.addByte(transferTotalCount);
-	if (transferTotalCount > 0) {
-		for (const auto &[itemId, tierAndCountMap] : donorTierItemMap) {
-			// Let's access the itemType to check the item's (donator of tier) classification level
-			// Must be the same as the item that will receive the tier
-			const ItemType &donorType = Item::items[itemId];
-			auto donorSlotPosition = donorType.slotPosition;
-			if ((donorSlotPosition & SLOTP_TWO_HAND) != 0) {
-				donorSlotPosition = SLOTP_HAND;
+	for (const auto &[itemId, tierAndCountMap] : donorTierItemMap) {
+		// Let's access the itemType to check the item's (donator of tier) classification level
+		// Must be the same as the item that will receive the tier
+		const ItemType &donorType = Item::items[itemId];
+
+		// Total count of item (donator of tier)
+		auto donorTierTotalItemsCount = tierAndCountMap.size();
+		msg.add<uint16_t>(donorTierTotalItemsCount);
+		for (const auto &[donorItemTier, donorItemCount] : tierAndCountMap) {
+			msg.add<uint16_t>(itemId);
+			msg.addByte(donorItemTier);
+			msg.add<uint16_t>(donorItemCount);
+		}
+
+		uint16_t receiveTierTotalItemCount = 0;
+		for (const auto &[iteratorItemId, unusedTierAndCountMap] : receiveTierItemMap) {
+			// Let's access the itemType to check the item's (receiver of tier) classification level
+			const ItemType &receiveType = Item::items[iteratorItemId];
+			if (donorType.upgradeClassification == receiveType.upgradeClassification) {
+				receiveTierTotalItemCount++;
+			}
+		}
+
+		// Total count of item (receiver of tier)
+		msg.add<uint16_t>(receiveTierTotalItemCount);
+		if (receiveTierTotalItemCount == 0) {
+			continue;
+		}
+
+		for (const auto &[receiveItemId, receiveTierAndCountMap] : receiveTierItemMap) {
+			// Let's access the itemType to check the item's (receiver of tier) classification level
+			const ItemType &receiveType = Item::items[receiveItemId];
+			if (donorType.upgradeClassification != receiveType.upgradeClassification) {
+				continue;
 			}
 
-			// Total count of item (donator of tier)
-			auto donorTierTotalItemsCount = tierAndCountMap.size();
-			msg.add<uint16_t>(donorTierTotalItemsCount);
-			for (const auto &[donorItemTier, donorItemCount] : tierAndCountMap) {
-				msg.add<uint16_t>(itemId);
-				msg.addByte(donorItemTier);
-				msg.add<uint16_t>(donorItemCount);
-			}
-
-			uint16_t receiveTierTotalItemCount = 0;
-			for (const auto &[iteratorItemId, unusedTierAndCountMap] : receiveTierItemMap) {
-				// Let's access the itemType to check the item's (receiver of tier) classification level
-				const ItemType &receiveType = Item::items[iteratorItemId];
-				auto receiveSlotPosition = receiveType.slotPosition;
-				if ((receiveSlotPosition & SLOTP_TWO_HAND) != 0) {
-					receiveSlotPosition = SLOTP_HAND;
-				}
-				if (donorType.upgradeClassification == receiveType.upgradeClassification && donorSlotPosition == receiveSlotPosition) {
-					receiveTierTotalItemCount++;
-				}
-			}
-
-			// Total count of item (receiver of tier)
-			msg.add<uint16_t>(receiveTierTotalItemCount);
-			if (receiveTierTotalItemCount > 0) {
-				for (const auto &[receiveItemId, receiveTierAndCountMap] : receiveTierItemMap) {
-					// Let's access the itemType to check the item's (receiver of tier) classification level
-					const ItemType &receiveType = Item::items[receiveItemId];
-					auto receiveSlotPosition = receiveType.slotPosition;
-					if ((receiveSlotPosition & SLOTP_TWO_HAND) != 0) {
-						receiveSlotPosition = SLOTP_HAND;
-					}
-					if (donorType.upgradeClassification == receiveType.upgradeClassification && donorSlotPosition == receiveSlotPosition) {
-						for (const auto &[receiveItemTier, receiveItemCount] : receiveTierAndCountMap) {
-							msg.add<uint16_t>(receiveItemId);
-							msg.add<uint16_t>(receiveItemCount);
-						}
-					}
-				}
+			for (const auto &[receiveItemTier, receiveItemCount] : receiveTierAndCountMap) {
+				msg.add<uint16_t>(receiveItemId);
+				msg.add<uint16_t>(receiveItemCount);
 			}
 		}
 	}
@@ -10027,8 +10018,9 @@ void ProtocolGame::AddPlayerSkills(NetworkMessage &msg) {
 	// Imbuements
 	msg.addDouble(player->getSkillLevel(SKILL_LIFE_LEECH_AMOUNT) / 10000.); // Life Leech
 	msg.addDouble(player->getSkillLevel(SKILL_MANA_LEECH_AMOUNT) / 10000.); // Mana Leech
-	msg.addDouble(player->getSkillLevel(SKILL_CRITICAL_HIT_CHANCE) / 10000.); // Crit Chance
-	msg.addDouble(player->getSkillLevel(SKILL_CRITICAL_HIT_DAMAGE) / 10000.); // Crit Extra Damage
+	const double totalCriticalChance = player->getBaseCritical().chance + (player->getSkillLevel(SKILL_CRITICAL_HIT_CHANCE) / 10000.0);
+	msg.addDouble(std::min(totalCriticalChance, 1.0)); // Total Critical Hit Chance
+	msg.addDouble(player->getBaseCritical().damage + (player->getSkillLevel(SKILL_CRITICAL_HIT_DAMAGE) / 10000.0)); // Total Critical Extra Damage
 	msg.addDouble(getForgeSkillStat(CONST_SLOT_LEFT)); // Onslaught
 
 	msg.add<uint16_t>(player->getDefense(true));
@@ -11732,6 +11724,39 @@ void ProtocolGame::sendDisableLoginMusic() {
 	msg.addByte(0x01);
 	msg.add<uint16_t>(0x00);
 	writeToOutputBuffer(msg);
+}
+
+namespace {
+	/**
+	 * @brief Map a gameplay skill to the ID used by event 0x75/0x05.
+	 * @return The event ID, or zero if the skill has no advance banner.
+	 */
+	constexpr uint8_t getSkillAdvanceEventId(skills_t skill) {
+		switch (skill) {
+			case SKILL_MAGLEVEL:
+				return 1;
+			case SKILL_SWORD:
+				return 2;
+			case SKILL_CLUB:
+				return 3;
+			case SKILL_AXE:
+				return 4;
+			case SKILL_FIST:
+				return 5;
+			case SKILL_DISTANCE:
+				return 6;
+			case SKILL_SHIELD:
+				return 7;
+			case SKILL_FISHING:
+				return 8;
+			default:
+				return 0;
+		}
+	}
+}
+
+void ProtocolGame::sendSkillAdvance(skills_t skill, uint16_t skillLevel) {
+	sendTakeScreenshot(SCREENSHOT_TYPE_SKILLUP, getSkillAdvanceEventId(skill), skillLevel);
 }
 
 void ProtocolGame::sendTakeScreenshot(Screenshot_t screenshotType, uint8_t skillId, uint16_t skillLevel, const std::string &achievementName, uint16_t raceId, uint8_t bestiaryStep) {

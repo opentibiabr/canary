@@ -91,18 +91,9 @@ stoneKeyword:addChildKeyword({ "yes" }, StdModule.say, { npcHandler = npcHandler
 stoneKeyword:addChildKeyword({ "" }, StdModule.say, { npcHandler = npcHandler, text = "No problem.", reset = true })
 
 -- Healing
-local function addHealKeyword(text, condition, effect)
-	keywordHandler:addKeyword({ "heal" }, StdModule.say, { npcHandler = npcHandler, text = text }, function(player)
-		return player:getCondition(condition) ~= nil
-	end, function(player)
-		player:removeCondition(condition)
-		player:getPosition():sendMagicEffect(effect)
-	end)
-end
-
-addHealKeyword("You are burning. Let me quench those flames.", CONDITION_FIRE, CONST_ME_MAGIC_GREEN)
-addHealKeyword("You are poisoned. Let me soothe your pain.", CONDITION_POISON, CONST_ME_MAGIC_RED)
-addHealKeyword("You are electrified, my child. Let me help you to stop trembling.", CONDITION_ENERGY, CONST_ME_MAGIC_GREEN)
+registerHealKeyword(keywordHandler, npcHandler, "You are burning. Let me quench those flames.", CONDITION_FIRE, CONST_ME_MAGIC_GREEN, nil)
+registerHealKeyword(keywordHandler, npcHandler, "You are poisoned. Let me soothe your pain.", CONDITION_POISON, CONST_ME_MAGIC_RED, nil)
+registerHealKeyword(keywordHandler, npcHandler, "You are electrified, my child. Let me help you to stop trembling.", CONDITION_ENERGY, CONST_ME_MAGIC_GREEN, nil)
 
 keywordHandler:addKeyword({ "heal" }, StdModule.say, { npcHandler = npcHandler, text = "You are hurt, my child. I will heal your wounds." }, function(player)
 	return player:getHealth() < 40
@@ -155,6 +146,11 @@ npcHandler:addModule(FocusModule:new(), npcConfig.name, true, true, true)
 
 npcConfig.shop = {
 	{ itemName = "arrow", clientId = 3447, buy = 3 },
+	{ itemName = "shatterstorm arrow", clientId = 53168, buy = 45 },
+	{ itemName = "firestorm arrow", clientId = 53169, buy = 75 },
+	{ itemName = "terrastorm arrow", clientId = 53170, buy = 75 },
+	{ itemName = "froststorm arrow", clientId = 53171, buy = 75 },
+	{ itemName = "thunderstorm arrow", clientId = 53172, buy = 75 },
 	{ itemName = "axe", clientId = 3274, buy = 20, sell = 7 },
 	{ itemName = "battle axe", clientId = 3266, buy = 235, sell = 80 },
 	{ itemName = "battle hammer", clientId = 3305, buy = 350, sell = 120 },

@@ -401,6 +401,7 @@ sftp-config.json
 # Binaries
 canary
 canary.old
+/backups/executables/
 
 # VCPKG
 .tools/
@@ -412,6 +413,14 @@ vcpkg_installed
 # DB Backups
 database_backup
 cache/lua-bytecode/
+
+# Local World publication history and per-installation migration receipts
+*.world.json.lock
+*.world.json.pending
+*.world.json.revision
+*.world.json.transactions/
+**/world/migrations/.recovery/
+**/world/migrations/*.receipt.json
 
 # CLION
 cmake-build-*

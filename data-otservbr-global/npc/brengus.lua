@@ -52,6 +52,11 @@ npcHandler:addModule(FocusModule:new(), npcConfig.name, true, true, true)
 
 npcConfig.shop = {
 	{ itemName = "arrow", clientId = 3447, buy = 3 },
+	{ itemName = "shatterstorm arrow", clientId = 53168, buy = 45 },
+	{ itemName = "firestorm arrow", clientId = 53169, buy = 75 },
+	{ itemName = "terrastorm arrow", clientId = 53170, buy = 75 },
+	{ itemName = "froststorm arrow", clientId = 53171, buy = 75 },
+	{ itemName = "thunderstorm arrow", clientId = 53172, buy = 75 },
 	{ itemName = "axe", clientId = 3274, buy = 20, sell = 7 },
 	{ itemName = "banana sash", clientId = 11511, sell = 55 },
 	{ itemName = "banana staff", clientId = 3348, sell = 1000 },

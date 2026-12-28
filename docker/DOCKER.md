@@ -7,7 +7,7 @@ The quickstart currently starts:
 
 - MariaDB
 - Canary server from the published runtime image
-- MyAAC from the `slawkens/myaac` `develop` branch
+- MyAAC from the `slawkens/myaac` `2.x` branch
 - `opentibiabr/login-server` for the client login webservice
 - Test accounts and characters, when enabled
 
@@ -252,12 +252,30 @@ When `CANARY_TEST_ACCOUNTS=true`, the container imports:
 The default test account password is `test`.
 For a first login, use account `@test1` with password `test`.
 
+### Custom `config.lua`
+
+Do not bind-mount a file over `/canary/config.lua`. The entrypoint rewrites it
+on every start with `mv`, which fails on a mounted file with
+`Device or resource busy` and stops the container.
+
+To change settings that have no `CANARY_*` variable, build an image with your
+file and set `CANARY_IMAGE` to it:
+
+```dockerfile
+FROM ghcr.io/opentibiabr/canary:latest
+COPY config.lua /canary/config.lua
+```
+
+Your file replaces the whole `config.lua`, so start from a copy of
+`/canary/config.lua` in the image you build `FROM`. The entrypoint still applies
+the `CANARY_*` values on top of your file.
+
 ### MyAAC
 
 ```env
 MYAAC_HTTP_PORT=8080
 MYAAC_SITE_URL=http://localhost:8080
-MYAAC_REF=develop
+MYAAC_REF=2.x
 MYAAC_ADMIN_ACCOUNT=myaacadmin
 MYAAC_ADMIN_EMAIL=admin@localhost.local
 MYAAC_ADMIN_PASSWORD=admin123
@@ -267,7 +285,7 @@ MYAAC_TIMEZONE=America/Fortaleza
 ```
 
 `MYAAC_REF` is the Git ref used when building the MyAAC image. The default is
-`develop`, which tracks the MyAAC branch compatible with Canary `main`. To test
+`2.x`, which tracks the MyAAC branch compatible with Canary `main`. To test
 a tag or another branch, change `MYAAC_REF` and rebuild:
 
 ```bash
@@ -338,7 +356,7 @@ Use `CANARY_IMAGE` only when testing another published or locally loaded Canary
 runtime image. The default quickstart should stay on the official image.
 
 The MyAAC image is built locally from `slawkens/myaac` because the quickstart
-tracks `MYAAC_REF=develop` by default. This build installs PHP dependencies with
+tracks `MYAAC_REF=2.x` by default. This build installs PHP dependencies with
 Composer, but it does not compile Canary.
 
 ## CI Coverage

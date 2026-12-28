@@ -21,6 +21,7 @@
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "io/iobestiary.hpp"
+#include "kv/kv.hpp"
 #include "io/ioprey.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "items/weapons/weapons.hpp"
@@ -912,6 +913,12 @@ void Combat::CombatHealthFunc(const std::shared_ptr<Creature> &caster, const std
 		CombatDispelFunc(caster, target, params, nullptr);
 
 		if (!targetMonster || !attackerPlayer) {
+			return;
+		}
+
+		// Auto-attacks (e.g. AoE ammunition) only trigger charms on the main target
+		if ((damage.originalOrigin == ORIGIN_RANGED || damage.originalOrigin == ORIGIN_MELEE || damage.originalOrigin == ORIGIN_FIST)
+		    && target != attackerPlayer->getAttackedCreature()) {
 			return;
 		}
 
@@ -1870,7 +1877,7 @@ void Combat::setRuneSpellName(const std::string &value) {
 	runeSpellName = value;
 }
 
-std::vector<std::pair<Position, std::vector<uint32_t>>> Combat::pickChainTargets(const std::shared_ptr<Creature> &caster, const CombatParams &params, uint8_t chainDistance, uint8_t maxTargets, bool backtracking, bool aggressive, const std::shared_ptr<Creature> &initialTarget /* = nullptr */) {
+std::vector<std::pair<Position, std::vector<uint32_t>>> Combat::pickChainTargets(const std::shared_ptr<Creature> &caster, const CombatParams &params, uint8_t chainDistance, uint8_t maxTargets, bool aggressive, bool backtracking, const std::shared_ptr<Creature> &initialTarget /* = nullptr */) {
 	Benchmark bm_pickChain;
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
 	if (!caster) {

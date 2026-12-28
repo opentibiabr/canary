@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ImportGroup Label="PropertySheets" />
-  <!-- Optional machine-local overrides, ignored by git. -->
-  <Import Project="local.props" Condition="Exists('local.props')" />
   <PropertyGroup Label="Features">
-    <!-- Server window (Dear ImGui). Set to true here, in local.props, or with /p:FEATURE_GUI=true. -->
+    <!-- Server window (Dear ImGui). Release-GUI is the Release configuration with it. -->
+    <FEATURE_GUI Condition="'$(FEATURE_GUI)' == '' and '$(Configuration)' == 'Release-GUI'">true</FEATURE_GUI>
     <FEATURE_GUI Condition="'$(FEATURE_GUI)' == ''">false</FEATURE_GUI>
   </PropertyGroup>
   <PropertyGroup Label="UserMacros">
@@ -46,7 +45,7 @@
     <CANARY_RUNTIME_LIBRARY>MultiThreadedDLL</CANARY_RUNTIME_LIBRARY>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+  <PropertyGroup Condition="$(Configuration.StartsWith('Release')) and '$(Platform)' == 'x64'">
     <CANARY_COMMON_LIBDEPS>
       $(CANARY_COMMON_LIBDEPS_BASE);
       mariadbclient.lib;

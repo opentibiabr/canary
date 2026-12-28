@@ -27,27 +27,24 @@ has, for example `"-DVCPKG_MANIFEST_FEATURES=tests;gui"`.
 
 ### Visual Studio Solution
 
-The `FEATURE_GUI` property controls `vcproj/canary.sln`. To keep it on in your
-checkout, create `vcproj/local.props`, which git ignores, and reload the project:
+Open `vcproj/canary.sln`, choose the **Release-GUI** configuration next to
+**Debug** and **Release**, and build. It is Release with the window, and creates
+`canary-sln-gui.exe` in the repository root, next to the `canary-sln.exe` of
+Release.
 
-```xml
-<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <PropertyGroup>
-    <FEATURE_GUI>true</FEATURE_GUI>
-  </PropertyGroup>
-</Project>
-```
-
-Delete the file, or set the property to `false`, to turn it off again. For a
-single command-line build:
+From the command line:
 
 ```bat
-msbuild vcproj\canary.sln /p:Configuration=Release /p:Platform=x64 /p:FEATURE_GUI=true
+msbuild vcproj\canary.sln /p:Configuration=Release-GUI /p:Platform=x64
 ```
 
+The first build installs its dependencies in `vcproj/vcpkg_installed/gui`, apart
+from the other configurations. To debug with the window, pass `/p:FEATURE_GUI=true`
+with the Debug configuration.
+
 If the checkout uses the [shared build cache](../development/shared-build-cache.md),
-run `tools/configure_shared_solution_cache.ps1` again after changing the property:
-the `gui` feature is part of the dependency contract.
+run `tools/configure_shared_solution_cache.ps1` again to include the new
+configuration.
 
 ## Use it
 

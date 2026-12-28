@@ -1187,6 +1187,9 @@ void Player::updateLastAggressiveAction() {
 	lastAggressiveAction = OTSYS_TIME();
 }
 
+/**
+ * @brief Apply online skill tries after script adjustments and notify each level gained.
+ */
 void Player::addSkillAdvance(skills_t skill, uint64_t count) {
 	uint64_t currReqTries = vocation->getReqSkillTries(skill, skills[skill].level);
 	uint64_t nextReqTries = vocation->getReqSkillTries(skill, skills[skill].level + 1);
@@ -1214,7 +1217,7 @@ void Player::addSkillAdvance(skills_t skill, uint64_t count) {
 		if (skill == SKILL_LEVEL) {
 			sendTakeScreenshot(SCREENSHOT_TYPE_LEVELUP);
 		} else {
-			sendTakeScreenshot(SCREENSHOT_TYPE_SKILLUP, static_cast<uint8_t>(getCipbiaSkill(skill)), skills[skill].level);
+			sendSkillAdvance(skill, skills[skill].level);
 		}
 
 		g_creatureEvents().playerAdvance(static_self_cast<Player>(), skill, (skills[skill].level - 1), skills[skill].level);
@@ -1998,6 +2001,8 @@ bool Player::isNearDepotBox() const {
 }
 
 std::shared_ptr<DepotChest> Player::getDepotChest(uint32_t depotId, bool autoCreate) {
+	// Every caller that can reach a depot chest may change it, so the next save must persist the depot.
+	depotStorageAccessed = true;
 	const auto it = depotChests.find(depotId);
 	if (it != depotChests.end()) {
 		return it->second;
@@ -2055,6 +2060,16 @@ std::shared_ptr<DepotLocker> Player::getDepotLocker(uint32_t depotId) {
 	depotLocker->internalAddThing(depotChest);
 	depotLockerMap[depotId] = depotLocker;
 	return depotLocker;
+}
+
+std::shared_ptr<DepotLocker> Player::activateDepotLocker(uint32_t depotId) {
+	if (!client) {
+		activeDepotLocker.reset();
+		return nullptr;
+	}
+
+	activeDepotLocker = getDepotLocker(depotId);
+	return activeDepotLocker;
 }
 
 std::shared_ptr<RewardChest> Player::getRewardChest() {
@@ -2447,12 +2462,12 @@ void Player::sendCloseShop() const {
 	}
 }
 
-void Player::sendMarketEnter(uint32_t depotId) const {
-	if (!client || this->getLastDepotId() == -1 || !depotId) {
+void Player::sendMarketEnter() const {
+	if (!client || !activeDepotLocker) {
 		return;
 	}
 
-	client->sendMarketEnter(depotId);
+	client->sendMarketEnter();
 }
 
 void Player::sendMarketLeave() {
@@ -3553,6 +3568,9 @@ void Player::drainMana(const std::shared_ptr<Creature> &attacker, int32_t manaLo
 	sendStats();
 }
 
+/**
+ * @brief Apply mana spent to magic level progression and notify each level gained.
+ */
 void Player::addManaSpent(uint64_t amount) {
 	if (hasFlag(PlayerFlags_t::NotGainMana)) {
 		return;
@@ -3581,7 +3599,7 @@ void Player::addManaSpent(uint64_t amount) {
 		std::ostringstream ss;
 		ss << "You advanced to magic level " << magLevel << '.';
 		sendTextMessage(MESSAGE_EVENT_ADVANCE, ss.str());
-		sendTakeScreenshot(SCREENSHOT_TYPE_SKILLUP, static_cast<uint8_t>(getCipbiaSkill(SKILL_MAGLEVEL)), magLevel);
+		sendSkillAdvance(SKILL_MAGLEVEL, magLevel);
 
 		g_creatureEvents().playerAdvance(static_self_cast<Player>(), SKILL_MAGLEVEL, magLevel - 1, magLevel);
 
@@ -8129,6 +8147,10 @@ void Player::dismount() {
 	defaultOutfit.lookMount = 0;
 }
 
+/**
+ * @brief Apply offline training tries and report the final level when the skill advances.
+ * @return Whether the skill level or progress changed.
+ */
 bool Player::addOfflineTrainingTries(skills_t skill, uint64_t tries) {
 	if (tries == 0 || skill == SKILL_LEVEL) {
 		return false;
@@ -8177,7 +8199,7 @@ bool Player::addOfflineTrainingTries(skills_t skill, uint64_t tries) {
 			std::ostringstream ss;
 			ss << "You advanced to magic level " << magLevel << '.';
 			sendTextMessage(MESSAGE_EVENT_ADVANCE, ss.str());
-			sendTakeScreenshot(SCREENSHOT_TYPE_SKILLUP, static_cast<uint8_t>(getCipbiaSkill(SKILL_MAGLEVEL)), magLevel);
+			sendSkillAdvance(SKILL_MAGLEVEL, magLevel);
 		}
 
 		uint8_t newPercent;
@@ -8237,7 +8259,7 @@ bool Player::addOfflineTrainingTries(skills_t skill, uint64_t tries) {
 			if (skill == SKILL_LEVEL) {
 				sendTakeScreenshot(SCREENSHOT_TYPE_LEVELUP);
 			} else {
-				sendTakeScreenshot(SCREENSHOT_TYPE_SKILLUP, static_cast<uint8_t>(getCipbiaSkill(skill)), skills[skill].level);
+				sendSkillAdvance(skill, skills[skill].level);
 			}
 		}
 
@@ -8544,8 +8566,17 @@ void Player::receivePing() {
 }
 
 void Player::sendOpenStash(bool isNpc) const {
-	if (client && ((getLastDepotId() != -1) || isNpc)) {
+	if (client && (activeDepotLocker || isNpc)) {
 		client->sendOpenStash();
+	}
+}
+
+/**
+ * @brief Forward a skill advance and its resulting level when a client is attached.
+ */
+void Player::sendSkillAdvance(skills_t skill, uint16_t skillLevel) const {
+	if (client) {
+		client->sendSkillAdvance(skill, skillLevel);
 	}
 }
 
@@ -8795,7 +8826,9 @@ void Player::sendCreatureAppear(const std::shared_ptr<Creature> &creature, const
 	}
 
 	int32_t stackpos = tile->getClientIndexOfCreature(static_self_cast<Player>(), creature);
-	if (stackpos < 0 || stackpos >= 10) {
+	// The player's own appear (0x17 + map description) does not use the stackpos. Replacing it with a tile update
+	// when 10+ creatures share the tile (a crowded temple) left the client stuck on "connecting".
+	if (creature != getPlayer() && (stackpos < 0 || stackpos >= 10)) {
 		sendUpdateTile(tile, pos);
 		return;
 	}
@@ -10341,7 +10374,8 @@ void Player::stowItem(const std::shared_ptr<Item> &item, uint32_t count, bool al
 			return;
 		}
 
-		if (!item->isInsideDepot(true)) {
+		const bool itemIsInsideDepot = item->isInsideDepot(true);
+		if (!itemIsInsideDepot) {
 			// Stow items from player backpack
 			if (const auto &backpack = getBackpack()) {
 				totalItemsToStow += sendStowItems(item, backpack, itemDict, totalItemsToStow, maxItemsToStow);
@@ -10356,11 +10390,10 @@ void Player::stowItem(const std::shared_ptr<Item> &item, uint32_t count, bool al
 		}
 
 		// Stow items from depot locker
-		const auto &depotLocker = getDepotLocker(getLastDepotId());
-		const auto &[itemVector, itemMap] = requestLockerItems(depotLocker);
-		for (const auto &lockerItem : itemVector) {
-			if (lockerItem && item->isInsideDepot(true)) {
-				totalItemsToStow += sendStowItems(item, lockerItem, itemDict, totalItemsToStow, maxItemsToStow);
+		if (const auto &depotLocker = getActiveDepotLocker(); depotLocker && itemIsInsideDepot) {
+			const auto &[itemVector, itemMap] = requestLockerItems(depotLocker);
+			for (const auto &lockerItem : itemVector) {
+				totalItemsToStow += lockerItem ? sendStowItems(item, lockerItem, itemDict, totalItemsToStow, maxItemsToStow) : 0;
 			}
 		}
 	} else if (const auto &container = item->getContainer()) {
@@ -10710,7 +10743,7 @@ void Player::requestDepotItems() {
 	ItemsTierCountList inventoryCache;
 	uint16_t count = 0;
 
-	const auto &depotLocker = getDepotLocker(getLastDepotId());
+	const auto &depotLocker = getActiveDepotLocker();
 	if (!depotLocker) {
 		return;
 	}
@@ -10774,7 +10807,7 @@ void Player::requestDepotSearchItem(uint16_t itemId, uint8_t tier) {
 		stashCount = getStashItemCount(itemId);
 	}
 
-	const auto &depotLocker = getDepotLocker(getLastDepotId());
+	const auto &depotLocker = getActiveDepotLocker();
 	if (!depotLocker) {
 		return;
 	}
@@ -10813,7 +10846,7 @@ void Player::requestDepotSearchItem(uint16_t itemId, uint8_t tier) {
 }
 
 void Player::retrieveAllItemsFromDepotSearch(uint16_t itemId, uint8_t tier, bool isDepot) {
-	const auto &depotLocker = getDepotLocker(getLastDepotId());
+	const auto &depotLocker = getActiveDepotLocker();
 	if (!depotLocker) {
 		return;
 	}
@@ -10922,7 +10955,7 @@ void Player::openContainerFromDepotSearch(const Position &pos) {
 }
 
 std::shared_ptr<Item> Player::getItemFromDepotSearch(uint16_t itemId, const Position &pos) {
-	const auto &depotLocker = getDepotLocker(getLastDepotId());
+	const auto &depotLocker = getActiveDepotLocker();
 	if (!depotLocker) {
 		return nullptr;
 	}

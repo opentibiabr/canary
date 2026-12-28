@@ -76,7 +76,7 @@ npcConfig.shop = {
 	{ itemName = "werebadger claws", clientId = 22051, sell = 160 },
 	{ itemName = "werebadger skull", clientId = 22055, sell = 185 },
 	{ itemName = "werebear fur", clientId = 22057, sell = 185 },
-	{ itemName = "werebear skull", clientId = 22057, sell = 195 },
+	{ itemName = "werebear skull", clientId = 22056, sell = 195 },
 	{ itemName = "wereboar hooves", clientId = 22053, sell = 175 },
 	{ itemName = "wereboar loincloth", clientId = 22087, sell = 1500 },
 	{ itemName = "wereboar tusk", clientId = 22054, sell = 165 },

@@ -157,7 +157,13 @@ bool Items::reload() {
 		}
 	}
 
-	return loaded;
+	if (!loaded) {
+		return false;
+	}
+
+	// The Lua registrations survive clear(), but their ItemTypes are rebuilt from scratch.
+	g_weapons().restoreLuaWeapons(*this);
+	return true;
 }
 
 [[nodiscard]] ItemTypes_t protoItemCategoryToCpp(uint32_t protoCategory) {

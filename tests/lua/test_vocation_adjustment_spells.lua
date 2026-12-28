@@ -292,8 +292,8 @@ end
 -- Wand and rod attacks no longer spend mana. The mana they generate instead is not implemented yet, and until it is
 -- no wand or rod may carry a mana value: the weapon code would require that mana before the attack and count it as
 -- mana spent.
--- Five spellbooks are typed as shields in the item data, so the 60% defense gain of spellbooks is checked by id
--- (former defense 14, 18, 19, 17 and 20, rounded up like the other spellbooks).
+-- Seven spellbooks were typed as shields in the item data, so their type and defense are checked by id. The first five
+-- have the 60% defense gain of spellbooks (former defense 14, 18, 19, 17 and 20, rounded up like the other spellbooks).
 do
 	local file = assert(io.open("data/items/items.xml", "r"))
 	local items = file:read("*a"):lower():gsub("<!%-%-.-%-%->", "")
@@ -310,7 +310,7 @@ do
 		end
 		return values
 	end
-	local spellbookDefense = { ["11691"] = 23, ["22755"] = 29, ["29426"] = 31, ["29431"] = 28, ["40594"] = 32 }
+	local spellbookDefense = { ["11691"] = 23, ["22755"] = 29, ["29426"] = 31, ["29431"] = 28, ["40594"] = 32, ["52355"] = 34, ["52356"] = 34 }
 	local spellbooks = 0
 	local position, wands = 1, 0
 	while true do
@@ -329,13 +329,14 @@ do
 			end
 			if spellbookDefense[id] then
 				spellbooks = spellbooks + 1
+				assert(values.weapontype and values.weapontype.spellbook, "spellbook " .. id .. " type")
 				assert(values.defense and values.defense[tostring(spellbookDefense[id])], "spellbook " .. id .. " defense")
 			end
 			position = closing
 		end
 	end
 	assert(wands >= 70, "wands and rods found: " .. wands)
-	assert(spellbooks == 5, "spellbooks found: " .. spellbooks)
+	assert(spellbooks == 7, "spellbooks found: " .. spellbooks)
 end
 
 -- The probes named after 15.30 run on the client versions 15.30 to 15.32 and on no other.

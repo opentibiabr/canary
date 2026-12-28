@@ -29041,7 +29041,7 @@
 	</item>
 	<item id="11691" article="a" name="snake god's wristguard">
 		<attribute key="description" value="It shows your spells and can also shield against attacks when worn"/>
-		<attribute key="weaponType" value="shield"/>
+		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="magiclevelpoints" value="3"/>
 		<attribute key="defense" value="23"/>
 		<attribute key="weight" value="2800"/>
@@ -45240,7 +45240,7 @@ Awarded by TibiaMisterios.com.br"/>
 		</attribute>
 	</item>
 	<item id="22755" article="a" name="book of lies">
-		<attribute key="weaponType" value="shield"/>
+		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="magiclevelpoints" value="4"/>
 		<attribute key="defense" value="29"/>
 		<attribute key="weight" value="2400"/>
@@ -55575,7 +55575,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		</attribute>
 	</item>
 	<item id="29426" article="a" name="brain in a jar">
-		<attribute key="weaponType" value="shield"/>
+		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="absorbpercentpoison" value="7"/>
 		<attribute key="magiclevelpoints" value="3"/>
 		<attribute key="defense" value="31"/>
@@ -55658,7 +55658,7 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 	</item>
 	<item id="29431" article="a" name="spirit guide">
 		<attribute key="primarytype" value="spellbooks"/>
-		<attribute key="weaponType" value="shield"/>
+		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="absorbpercentenergy" value="6"/>
 		<attribute key="magiclevelpoints" value="4"/>
 		<attribute key="defense" value="28"/>
@@ -74007,7 +74007,7 @@ Granted by TibiaGoals.com"/>
 		</attribute>
 	</item>
 	<item id="40594" article="an" name="alchemist's notepad">
-		<attribute key="weaponType" value="shield"/>
+		<attribute key="weaponType" value="spellbook"/>
 		<attribute key="absorbpercentdeath" value="5"/>
 		<attribute key="magiclevelpoints" value="2"/>
 		<attribute key="firemagiclevelpoints" value="2"/>
@@ -85602,7 +85602,7 @@ Granted by TibiaGoals.com"/>
 	</item>
 	<item id="52355" article="a" name="stag spellbook">
 		<attribute key="primarytype" value="spellbooks" />
-		<attribute key="weaponType" value="shield" />
+		<attribute key="weaponType" value="spellbook" />
 		<attribute key="absorbpercentphysical" value="2" />
 		<attribute key="absorbpercentenergy" value="6" />
 		<attribute key="magiclevelpoints" value="5" />
@@ -85630,7 +85630,7 @@ Granted by TibiaGoals.com"/>
 	</item>
 	<item id="52356" article="a" name="stag scrolls">
 		<attribute key="primarytype" value="spellbooks" />
-		<attribute key="weaponType" value="shield" />
+		<attribute key="weaponType" value="spellbook" />
 		<attribute key="absorbpercentphysical" value="2" />
 		<attribute key="absorbpercentdeath" value="5" />
 		<attribute key="magiclevelpoints" value="5" />

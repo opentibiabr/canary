@@ -9,6 +9,9 @@
 
 #include "gui/window_backend.hpp"
 
+#ifndef NOMINMAX
+	#define NOMINMAX
+#endif
 #include <Windows.h>
 #include <d3d11.h>
 #include <dwmapi.h>

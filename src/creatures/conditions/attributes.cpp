@@ -156,13 +156,16 @@ bool ConditionAttributes::startCondition(std::shared_ptr<Creature> creature) {
 		return false;
 	}
 
-	creature->setUseDefense(!disableDefense);
 	applyEffects(creature);
 
 	return true;
 }
 
 void ConditionAttributes::applyEffects(const std::shared_ptr<Creature> &creature) {
+	if (disableDefense) {
+		creature->setUseDefense(false);
+	}
+
 	updatePercentBuffs(creature);
 	updateBuffs(creature);
 	updatePercentAbsorbs(creature);

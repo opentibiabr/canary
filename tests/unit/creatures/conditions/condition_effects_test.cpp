@@ -132,6 +132,40 @@ TEST_F(ConditionEffectsTest, CharmChanceIsUndoneOnAnyCreature) {
 	EXPECT_EQ(0, monster->getCharmChanceModifier());
 }
 
+TEST_F(ConditionEffectsTest, DefenseStaysDisabledWhenTheConditionIsRefreshed) {
+	const auto monster = createMonster();
+	monster->addDefense(1000);
+	const auto blocks = [&monster] {
+		// A creature can block once for each second.
+		monster->Creature::onThink(1000);
+		int32_t damage = 10;
+		return monster->blockHit(nullptr, COMBAT_PHYSICALDAMAGE, damage, true) == BLOCK_DEFENSE;
+	};
+	const auto disableDefense = [](int32_t ticks) {
+		const auto condition = create(CONDITION_ATTRIBUTES, ticks);
+		condition->setParam(CONDITION_PARAM_DISABLE_DEFENSE, 1);
+		return condition;
+	};
+	ASSERT_TRUE(blocks());
+
+	ASSERT_TRUE(monster->addCondition(disableDefense(5000)));
+	EXPECT_FALSE(blocks());
+	ASSERT_TRUE(monster->addCondition(disableDefense(9000)));
+	EXPECT_FALSE(blocks());
+
+	// Another condition that does not change the defense keeps it disabled.
+	ASSERT_TRUE(monster->addCondition(create(CONDITION_ATTRIBUTES, 5000, 0, 1)));
+	EXPECT_FALSE(blocks());
+
+	// A refresh that no longer disables the defense restores it.
+	ASSERT_TRUE(monster->addCondition(create(CONDITION_ATTRIBUTES, 12000)));
+	EXPECT_TRUE(blocks());
+	ASSERT_TRUE(monster->addCondition(disableDefense(15000)));
+	EXPECT_FALSE(blocks());
+	monster->removeCondition(CONDITION_ATTRIBUTES);
+	EXPECT_TRUE(blocks());
+}
+
 TEST_F(ConditionEffectsTest, AttributesWithDifferentSubIdsAddUp) {
 	const auto base = player->getSkillLevel(SKILL_FISHING);
 	for (const uint32_t subId : { 1, 2 }) {

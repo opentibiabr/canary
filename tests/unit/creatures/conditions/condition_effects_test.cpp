@@ -180,6 +180,15 @@ TEST_F(ConditionEffectsTest, LightDimsUntilTheConditionEnds) {
 	EXPECT_EQ(0, monster->getCreatureLight().level);
 }
 
+TEST_F(ConditionEffectsTest, LightWithoutLevelStarts) {
+	const auto monster = createMonster();
+	const auto condition = create(CONDITION_LIGHT, 6000);
+	ASSERT_TRUE(monster->addCondition(condition));
+	EXPECT_EQ(0, monster->getCreatureLight().level);
+	EXPECT_TRUE(condition->executeCondition(monster, 6000));
+	EXPECT_EQ(0, monster->getCreatureLight().level);
+}
+
 TEST_F(ConditionEffectsTest, RegenerationHealsAfterItsInterval) {
 	const auto monster = createMonster();
 	const auto health = monster->getHealth();

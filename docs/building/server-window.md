@@ -46,7 +46,7 @@ with the Debug configuration.
 
 If the checkout uses the [shared build cache](../development/shared-build-cache.md),
 run `tools/configure_shared_solution_cache.ps1` again to include the new
-configuration.
+configuration. Debug with `/p:FEATURE_GUI=true` does not use that cache.
 
 ## Use it
 

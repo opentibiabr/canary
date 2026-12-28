@@ -615,6 +615,10 @@
          of its own keeps imgui from missing in a checkout that was built without the window. -->
     <VcpkgInstalledDir>$(MSBuildProjectDirectory)\vcpkg_installed\gui</VcpkgInstalledDir>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(FEATURE_GUI)'=='true' and '$(Configuration)'!='Release-GUI'">
+    <!-- The shared cache has one contract per configuration, and only Release-GUI has imgui. -->
+    <CanarySharedVcpkgDisable>true</CanarySharedVcpkgDisable>
+  </PropertyGroup>
   <Import Project="$(MSBuildProjectDirectory)\.canary-shared-cache\SharedVcpkgCache.props"
           Condition="'$(CanarySharedVcpkgDisable)'!='true' and Exists('$(MSBuildProjectDirectory)\.canary-shared-cache\SharedVcpkgCache.props')" />
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">

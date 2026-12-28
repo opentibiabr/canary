@@ -148,3 +148,16 @@ TEST(GuiLogHistoryTest, ClearRemovesEverything) {
 	EXPECT_EQ(0u, history.size());
 	EXPECT_TRUE(history.visible().empty());
 }
+
+TEST(GuiLineAssemblerTest, JoinsPiecesAndKeepsTheUnfinishedLine) {
+	gui::LineAssembler assembler;
+	EXPECT_EQ(Texts {}, assembler.append("hel"));
+	EXPECT_EQ((Texts { "hello", "", "world" }), assembler.append("lo\r\n\nworld\nre"));
+	EXPECT_EQ((Texts { "rest" }), assembler.append("st\n"));
+}
+
+TEST(GuiLineAssemblerTest, RemovesACarriageReturnThatArrivesInAnotherPiece) {
+	gui::LineAssembler assembler;
+	EXPECT_EQ(Texts {}, assembler.append("line\r"));
+	EXPECT_EQ((Texts { "line" }), assembler.append("\n"));
+}

@@ -2,6 +2,7 @@ target_sources(
     canary_ut
     PRIVATE log_buffer_test.cpp
             server_snapshot_test.cpp
+            settings_test.cpp
             text_encoding_test.cpp
 )
 
@@ -12,6 +13,8 @@ if(NOT FEATURE_GUI)
         canary_ut
         PRIVATE ${CMAKE_SOURCE_DIR}/src/gui/log_buffer.cpp
                 ${CMAKE_SOURCE_DIR}/src/gui/server_snapshot.cpp
+                ${CMAKE_SOURCE_DIR}/src/gui/settings.cpp
                 ${CMAKE_SOURCE_DIR}/src/gui/text_encoding.cpp
+                ${CMAKE_SOURCE_DIR}/src/gui/translations.cpp
     )
 endif()

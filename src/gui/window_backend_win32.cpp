@@ -273,6 +273,10 @@ namespace gui {
 
 	WindowBackend::~WindowBackend() = default;
 
+	Language WindowBackend::systemLanguage() {
+		return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_PORTUGUESE ? Language::Portuguese : Language::English;
+	}
+
 	std::string WindowBackend::open(const std::string &title) {
 		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 		enableThreadDpiAwareness();

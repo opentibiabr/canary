@@ -1,0 +1,80 @@
+/**
+ * Canary - A free and open-source MMORPG server emulator
+ * Copyright (©) 2019–present OpenTibiaBR <opentibiabr@outlook.com>
+ * Repository: https://github.com/opentibiabr/canary
+ * License: https://github.com/opentibiabr/canary/blob/main/LICENSE
+ * Contributors: https://github.com/opentibiabr/canary/graphs/contributors
+ * Website: https://docs.opentibiabr.com/
+ */
+
+#include "gui/settings.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <array>
+	#include <cstdlib>
+	#include <fstream>
+	#include <iterator>
+
+	#include <fmt/format.h>
+#endif
+
+namespace gui {
+	Settings parseSettings(std::string_view text) {
+		Settings settings;
+		while (!text.empty()) {
+			const auto end = text.find('\n');
+			auto line = text.substr(0, end);
+			text = end == std::string_view::npos ? std::string_view() : text.substr(end + 1);
+			if (line.ends_with('\r')) {
+				line.remove_suffix(1);
+			}
+
+			if (line == "language=en") {
+				settings.language = Language::English;
+			} else if (line == "language=pt") {
+				settings.language = Language::Portuguese;
+			} else if (line == "askBeforeReload=false") {
+				settings.askBeforeReload = false;
+			} else if (line == "askBeforeClose=false") {
+				settings.askBeforeClose = false;
+			}
+		}
+		return settings;
+	}
+
+	std::string formatSettings(const Settings &settings) {
+		const char* language = "auto";
+		if (settings.language) {
+			language = *settings.language == Language::Portuguese ? "pt" : "en";
+		}
+		return fmt::format("language={}\naskBeforeReload={}\naskBeforeClose={}\n", language, settings.askBeforeReload, settings.askBeforeClose);
+	}
+
+	std::filesystem::path getSettingsPath() {
+#ifdef _WIN32
+		std::array<wchar_t, 32768> directory {};
+		size_t size = 0;
+		if (_wgetenv_s(&size, directory.data(), directory.size(), L"LOCALAPPDATA") == 0 && size > 1) {
+			return std::filesystem::path(directory.data()) / "Canary" / "server-window.ini";
+		}
+#endif
+		return {};
+	}
+
+	Settings loadSettings(const std::filesystem::path &path) {
+		std::ifstream file(path, std::ios::binary);
+		return parseSettings(std::string(std::istreambuf_iterator<char>(file), {}));
+	}
+
+	bool saveSettings(const std::filesystem::path &path, const Settings &settings) {
+		if (path.empty()) {
+			return false;
+		}
+		std::error_code error;
+		std::filesystem::create_directories(path.parent_path(), error);
+		std::ofstream file(path, std::ios::binary | std::ios::trunc);
+		file << formatSettings(settings);
+		file.close();
+		return !file.fail();
+	}
+}

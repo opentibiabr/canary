@@ -11,9 +11,12 @@
 
 #include "gui/log_buffer.hpp"
 #include "gui/server_actions.hpp"
+#include "gui/settings.hpp"
+#include "gui/window_backend.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
+	#include <functional>
 	#include <memory>
 	#include <optional>
 	#include <stop_token>
@@ -35,21 +38,27 @@ namespace gui {
 		ServerWindow(const ServerWindow &) = delete;
 		ServerWindow &operator=(const ServerWindow &) = delete;
 
-		/** Runs until a stop is requested. Returns the reason when the window cannot be opened or is lost, or an empty string. */
-		[[nodiscard]] std::string run(const std::stop_token &stopToken);
+		/** Calls onOpen once the window is open and runs until a stop is requested. Returns the reason when the window cannot be opened or is lost, or an empty string. */
+		[[nodiscard]] std::string run(const std::stop_token &stopToken, const std::function<void()> &onOpen);
 
 	private:
 		struct Confirmation {
-			std::string title;
+			Text title;
 			std::string message;
-			std::string button;
 			Action action;
+			/** Turned off by "Don't ask again". Null when the question cannot be skipped. */
+			bool Settings::* setting;
 		};
 
 		[[nodiscard]] bool receiveUpdates();
 		void handleCloseRequest();
 		void send(Action action);
-		void askConfirmation(std::string title, std::string message, std::string button, Action action);
+		void askConfirmation(Text title, std::string message, Action action, bool Settings::* setting = nullptr);
+		void changeSettings(const Settings &newSettings);
+
+		[[nodiscard]] const char* tr(Text text) const;
+		template <typename... Args>
+		[[nodiscard]] std::string format(Text text, const Args &... args) const;
 
 		void draw();
 		void drawStatus() const;
@@ -57,6 +66,7 @@ namespace gui {
 		void drawReloadMenu();
 		void drawBroadcastPopup();
 		void drawConfirmationPopup();
+		void drawSettingsPopup();
 		void drawLog();
 		void drawLogToolbar();
 		void drawPlayers() const;
@@ -67,12 +77,18 @@ namespace gui {
 		std::shared_ptr<const ServerSnapshot> snapshot;
 		LogHistory history;
 		LogFilter filter;
+		const std::filesystem::path settingsPath;
+		const Language systemLanguage = WindowBackend::systemLanguage();
+		Settings settings;
 		std::array<char, 128> searchText {};
 		std::array<char, 256> broadcastText {};
 		std::optional<Confirmation> confirmation;
 		ImFont* monospaceFont = nullptr;
 		bool openConfirmation = false;
 		bool openBroadcast = false;
+		bool openSettings = false;
+		bool doNotAskAgain = false;
+		bool areSettingsSaved = true;
 		bool shutdownRequested = false;
 		bool followLog = true;
 	};

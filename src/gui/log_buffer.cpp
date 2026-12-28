@@ -64,6 +64,18 @@ namespace gui {
 		discarded.swap(entries);
 	}
 
+	std::vector<std::string> LineAssembler::append(std::string_view piece) {
+		std::vector<std::string> lines;
+		pending += piece;
+		size_t begin = 0;
+		for (size_t end = 0; (end = pending.find('\n', begin)) != std::string::npos; begin = end + 1) {
+			const bool hasCarriageReturn = end > begin && pending[end - 1] == '\r';
+			lines.emplace_back(pending, begin, end - begin - (hasCarriageReturn ? 1 : 0));
+		}
+		pending.erase(0, begin);
+		return lines;
+	}
+
 	bool LogFilter::matches(const LogEntry &entry) const {
 		const auto level = static_cast<size_t>(entry.level);
 		if (level >= levels.size() || !levels[level]) {

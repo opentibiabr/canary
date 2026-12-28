@@ -6,19 +6,23 @@ find_package(
 
 target_sources(
     ${CORE_TARGET_NAME}
-    PRIVATE log_buffer.cpp
+    PRIVATE console_takeover_win32.cpp
+            log_buffer.cpp
             log_sink.cpp
             server_actions.cpp
             server_gui.cpp
             server_snapshot.cpp
             server_window.cpp
+            settings.cpp
             text_encoding.cpp
+            translations.cpp
             window_backend_win32.cpp
 )
 
 # These files include the Win32, Direct3D or Dear ImGui headers, whose macros
 # must not reach the gameplay sources of the same unity file.
 set_source_files_properties(
+    console_takeover_win32.cpp
     server_window.cpp
     window_backend_win32.cpp
     TARGET_DIRECTORY

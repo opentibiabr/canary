@@ -27,4 +27,7 @@ namespace gui {
 	 * the sink is never taken out of the list: closing the buffer disables it.
 	 */
 	void installLogSink();
+
+	/** From now on the sink also writes to the standard output, for a console opened after the logger. */
+	void printLogToStandardOutput();
 }

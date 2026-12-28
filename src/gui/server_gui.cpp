@@ -95,20 +95,23 @@ namespace gui {
 			);
 		}
 
-		void runWindow(const std::stop_token &stopToken, const std::shared_ptr<SharedState> &state) {
+		void runWindow(const std::stop_token &stopToken, const std::shared_ptr<SharedState> &state, ConsoleTakeover &console) {
 			ThreadPool::setCurrentThreadName("canary-gui");
 
 			// Nothing may leave this function: an exception would end the whole server.
 			std::string failure;
 			try {
 				ServerWindow window(state);
-				failure = window.run(stopToken);
+				failure = window.run(stopToken, [&console] { console.take(); });
 			} catch (const std::exception &exception) {
 				failure = exception.what();
 			} catch (...) {
 				failure = "unknown error";
 			}
 
+			if (!failure.empty()) {
+				console.giveBack();
+			}
 			state->logs->close();
 			state->setWindowGone();
 			if (!failure.empty()) {
@@ -118,7 +121,8 @@ namespace gui {
 	}
 
 	ServerGui::ServerGui() :
-		state(std::make_shared<SharedState>(getLogBuffer())) {
+		state(std::make_shared<SharedState>(getLogBuffer())),
+		console(state->logs) {
 		if (isDisabledByArgument()) {
 			state->logs->close();
 			state->setWindowGone();
@@ -126,7 +130,7 @@ namespace gui {
 		}
 
 		scheduleUpdates(state);
-		windowThread = std::jthread([state = state](const std::stop_token &stopToken) { runWindow(stopToken, state); });
+		windowThread = std::jthread([this](const std::stop_token &stopToken) { runWindow(stopToken, state, console); });
 	}
 
 	ServerGui::~ServerGui() {

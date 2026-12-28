@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "gui/translations.hpp"
+
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <chrono>
 	#include <memory>
@@ -30,6 +32,8 @@ namespace gui {
 
 		WindowBackend(const WindowBackend &) = delete;
 		WindowBackend &operator=(const WindowBackend &) = delete;
+
+		[[nodiscard]] static Language systemLanguage();
 
 		/** Returns the reason of the failure, or an empty string when the window is open. */
 		[[nodiscard]] std::string open(const std::string &title);

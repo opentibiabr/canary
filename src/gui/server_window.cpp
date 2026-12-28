@@ -37,18 +37,18 @@ namespace gui {
 		constexpr auto ColorMagenta = rgb(0xE58AE0);
 
 		struct LevelStyle {
-			const char* label;
+			Text label;
 			const char* tag;
 			ImVec4 color;
 		};
 
 		const LevelStyle &styleOf(LogLevel level) {
 			static constexpr std::array<LevelStyle, static_cast<size_t>(LogLevel::Last)> styles { {
-				{ "Debug", "debug", ColorMuted },
-				{ "Info", "info", ColorGreen },
-				{ "Warning", "warning", ColorYellow },
-				{ "Error", "error", ColorRed },
-				{ "Critical", "critical", ColorMagenta },
+				{ Text::Debug, "debug", ColorMuted },
+				{ Text::Info, "info", ColorGreen },
+				{ Text::Warning, "warning", ColorYellow },
+				{ Text::Error, "error", ColorRed },
+				{ Text::Error, "critical", ColorMagenta },
 			} };
 			return styles[static_cast<size_t>(level)];
 		}
@@ -134,9 +134,9 @@ namespace gui {
 			colors[ImGuiCol_PopupBg] = rgb(0x242831);
 			colors[ImGuiCol_Border] = rgb(0x333843);
 			colors[ImGuiCol_TitleBgActive] = rgb(0x2B303A);
-			colors[ImGuiCol_FrameBg] = rgb(0x272C35);
-			colors[ImGuiCol_FrameBgHovered] = rgb(0x313742);
-			colors[ImGuiCol_FrameBgActive] = rgb(0x3A414E);
+			colors[ImGuiCol_FrameBg] = rgb(0x3A414E);
+			colors[ImGuiCol_FrameBgHovered] = rgb(0x465060);
+			colors[ImGuiCol_FrameBgActive] = rgb(0x525D70);
 			colors[ImGuiCol_Button] = rgb(0x303641);
 			colors[ImGuiCol_ButtonHovered] = rgb(0x3D4553);
 			colors[ImGuiCol_ButtonActive] = rgb(0x4A5364);
@@ -185,11 +185,12 @@ namespace gui {
 	}
 
 	ServerWindow::ServerWindow(std::shared_ptr<SharedState> state) :
-		state(std::move(state)), snapshot(this->state->snapshots.latest()), history(LogHistoryCapacity) { }
+		state(std::move(state)), snapshot(this->state->snapshots.latest()), history(LogHistoryCapacity),
+		settingsPath(getSettingsPath()), settings(loadSettings(settingsPath)) { }
 
 	ServerWindow::~ServerWindow() = default;
 
-	std::string ServerWindow::run(const std::stop_token &stopToken) {
+	std::string ServerWindow::run(const std::stop_token &stopToken, const std::function<void()> &onOpen) {
 		const ContextGuard context;
 		auto &io = ImGui::GetIO();
 		// The working directory is the server folder: leave no files there.
@@ -204,6 +205,7 @@ namespace gui {
 		if (auto failure = backend.open(fmt::format("Canary Server {}", SERVER_RELEASE_VERSION)); !failure.empty()) {
 			return failure;
 		}
+		onOpen();
 
 		// Draws only after an event or an update, so an idle window costs almost nothing.
 		int framesToDraw = FramesAfterEvent;
@@ -254,11 +256,8 @@ namespace gui {
 		if (shutdownRequested || snapshot->status == ServerStatus::ShuttingDown) {
 			return;
 		}
-		askConfirmation(
-			"Shut down",
-			fmt::format("Shut the server down?\n\n{} player(s) online will be disconnected.\nThe server is saved before it closes.", snapshot->players),
-			"Shut down", { .type = ActionType::Shutdown }
-		);
+		// No setting skips this one: a slip on the X would disconnect everyone.
+		askConfirmation(Text::ShutDown, format(Text::ShutDownQuestion, snapshot->players), { .type = ActionType::Shutdown });
 	}
 
 	void ServerWindow::send(Action action) {
@@ -270,9 +269,30 @@ namespace gui {
 		state->actions.push(std::move(action));
 	}
 
-	void ServerWindow::askConfirmation(std::string title, std::string message, std::string button, Action action) {
-		confirmation.emplace(std::move(title), std::move(message), std::move(button), std::move(action));
+	void ServerWindow::askConfirmation(Text title, std::string message, Action action, bool Settings::* setting) {
+		if (setting && !(settings.*setting)) {
+			send(std::move(action));
+			return;
+		}
+		confirmation.emplace(title, std::move(message), std::move(action), setting);
+		doNotAskAgain = false;
 		openConfirmation = true;
+	}
+
+	const char* ServerWindow::tr(Text text) const {
+		return translate(settings.language.value_or(systemLanguage), text);
+	}
+
+	template <typename... Args>
+	std::string ServerWindow::format(Text text, const Args &... args) const {
+		return fmt::format(fmt::runtime(tr(text)), args...);
+	}
+
+	void ServerWindow::changeSettings(const Settings &newSettings) {
+		if (settings != newSettings) {
+			settings = newSettings;
+			areSettingsSaved = saveSettings(settingsPath, settings);
+		}
 	}
 
 	bool ServerWindow::isServerRunning() const {
@@ -304,21 +324,22 @@ namespace gui {
 
 		drawBroadcastPopup();
 		drawConfirmationPopup();
+		drawSettingsPopup();
 		ImGui::End();
 	}
 
 	void ServerWindow::drawStatus() const {
-		std::pair<const char*, ImVec4> status { "Starting", ColorYellow };
+		std::pair<const char*, ImVec4> status { tr(Text::Starting), ColorYellow };
 		if (shutdownRequested || snapshot->status == ServerStatus::ShuttingDown) {
-			status = { "Shutting down", ColorYellow };
+			status = { tr(Text::ShuttingDown), ColorYellow };
 		} else if (state->startupFailed) {
-			status = { "Failed to start", ColorRed };
+			status = { tr(Text::FailedToStart), ColorRed };
 		} else if (snapshot->status == ServerStatus::Online) {
-			status = { "Online", ColorGreen };
+			status = { tr(Text::Online), ColorGreen };
 		} else if (snapshot->status == ServerStatus::Closed) {
-			status = { "Closed", ColorRed };
+			status = { tr(Text::Closed), ColorRed };
 		} else if (snapshot->status == ServerStatus::Maintenance) {
-			status = { "Maintenance", ColorYellow };
+			status = { tr(Text::Maintenance), ColorYellow };
 		}
 
 		const float radius = ImGui::GetFontSize() * 0.3F;
@@ -332,9 +353,9 @@ namespace gui {
 			textUnformatted(snapshot->serverName);
 		}
 
-		drawCounter("Uptime", formatUptime(snapshot->uptimeSeconds));
-		drawCounter("Players", fmt::format("{} (record {})", snapshot->players, snapshot->playersRecord));
-		drawCounter("Monsters", std::to_string(snapshot->monsters));
+		drawCounter(tr(Text::Uptime), formatUptime(snapshot->uptimeSeconds));
+		drawCounter(tr(Text::Players), format(Text::PlayersValue, snapshot->players, snapshot->playersRecord));
+		drawCounter(tr(Text::Monsters), std::to_string(snapshot->monsters));
 		drawCounter("NPCs", std::to_string(snapshot->npcs));
 	}
 
@@ -342,31 +363,31 @@ namespace gui {
 		const bool isClosed = snapshot->status != ServerStatus::Online;
 
 		ImGui::BeginDisabled(!isServerRunning());
-		if (ImGui::Button("Save")) {
+		if (ImGui::Button(tr(Text::Save))) {
 			send({ .type = ActionType::Save });
 		}
 		ImGui::SameLine();
 		drawReloadMenu();
 		ImGui::SameLine();
-		if (ImGui::Button("Broadcast...")) {
+		if (ImGui::Button(tr(Text::BroadcastMenu))) {
 			openBroadcast = true;
 		}
 		ImGui::SameLine();
 		if (isClosed) {
-			if (ImGui::Button("Open server")) {
+			if (ImGui::Button(tr(Text::OpenServer))) {
 				send({ .type = ActionType::Open });
 			}
-		} else if (ImGui::Button("Close server")) {
-			askConfirmation(
-				"Close server",
-				fmt::format("Close the server to players?\n\n{} player(s) online will be disconnected, except staff.\nThe server keeps running and can be opened again.", snapshot->players),
-				"Close server", { .type = ActionType::Close }
-			);
+		} else if (ImGui::Button(tr(Text::CloseServer))) {
+			askConfirmation(Text::CloseServer, format(Text::CloseServerQuestion, snapshot->players), { .type = ActionType::Close }, &Settings::askBeforeClose);
 		}
 		ImGui::EndDisabled();
 
-		const char* label = state->startupFailed ? "Exit" : "Shut down";
-		alignRight(buttonWidth(label));
+		const char* label = tr(state->startupFailed ? Text::Exit : Text::ShutDown);
+		alignRight(buttonWidth(tr(Text::Settings)) + ImGui::GetStyle().ItemSpacing.x + buttonWidth(label));
+		if (ImGui::Button(tr(Text::Settings))) {
+			openSettings = true;
+		}
+		ImGui::SameLine();
 		ImGui::BeginDisabled(shutdownRequested || snapshot->status == ServerStatus::ShuttingDown);
 		if (dangerButton(label)) {
 			handleCloseRequest();
@@ -376,12 +397,12 @@ namespace gui {
 
 	void ServerWindow::drawReloadMenu() {
 		ImGui::BeginDisabled(!snapshot->reloadAllowed);
-		if (ImGui::Button("Reload...")) {
+		if (ImGui::Button(tr(Text::ReloadMenu))) {
 			ImGui::OpenPopup("##reload");
 		}
 		ImGui::EndDisabled();
 		if (!snapshot->reloadAllowed && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-			ImGui::SetTooltip("Set allowReload = true in config.lua to use it");
+			ImGui::SetTooltip("%s", tr(Text::ReloadDisabled));
 		}
 
 		if (ImGui::BeginPopup("##reload")) {
@@ -391,11 +412,7 @@ namespace gui {
 				}
 				const auto name = reloadName(type);
 				if (ImGui::Selectable(name.c_str())) {
-					askConfirmation(
-						"Reload",
-						fmt::format("Reload {}?\n\nThe server is saved first and the game stops while it loads.", name),
-						"Reload", { .type = ActionType::Reload, .reloadType = type }
-					);
+					askConfirmation(Text::Reload, format(Text::ReloadQuestion, name), { .type = ActionType::Reload, .reloadType = type }, &Settings::askBeforeReload);
 				}
 			}
 			ImGui::EndPopup();
@@ -404,13 +421,13 @@ namespace gui {
 
 	void ServerWindow::drawBroadcastPopup() {
 		if (std::exchange(openBroadcast, false)) {
-			ImGui::OpenPopup("Broadcast");
+			ImGui::OpenPopup("###broadcast");
 		}
-		if (!beginCenteredPopup("Broadcast")) {
+		if (!beginCenteredPopup(fmt::format("{}###broadcast", tr(Text::Broadcast)).c_str())) {
 			return;
 		}
 
-		ImGui::Text("Message to the %zu player(s) online", snapshot->players);
+		textUnformatted(format(Text::BroadcastMessage, snapshot->players));
 		if (ImGui::IsWindowAppearing()) {
 			ImGui::SetKeyboardFocusHere();
 		}
@@ -420,7 +437,7 @@ namespace gui {
 		const std::string_view text(broadcastText.data());
 		const bool canSend = isServerRunning() && text.find_first_not_of(' ') != std::string_view::npos;
 		ImGui::BeginDisabled(!canSend);
-		const bool pressed = ImGui::Button("Send to all");
+		const bool pressed = ImGui::Button(tr(Text::SendToAll));
 		ImGui::EndDisabled();
 		if (canSend && (submitted || pressed)) {
 			send({ .type = ActionType::Broadcast, .text = std::string(text) });
@@ -428,7 +445,7 @@ namespace gui {
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+		if (ImGui::Button(tr(Text::Cancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::EndPopup();
@@ -438,13 +455,22 @@ namespace gui {
 		if (std::exchange(openConfirmation, false)) {
 			ImGui::OpenPopup("###confirmation");
 		}
-		if (!confirmation || !beginCenteredPopup(fmt::format("{}###confirmation", confirmation->title).c_str())) {
+		if (!confirmation || !beginCenteredPopup(fmt::format("{}###confirmation", tr(confirmation->title)).c_str())) {
 			return;
 		}
 
 		textUnformatted(confirmation->message);
+		if (confirmation->setting) {
+			ImGui::Spacing();
+			ImGui::Checkbox(tr(Text::DoNotAskAgain), &doNotAskAgain);
+		}
 		ImGui::Spacing();
-		if (dangerButton(confirmation->button.c_str())) {
+		if (dangerButton(tr(confirmation->title))) {
+			if (confirmation->setting && doNotAskAgain) {
+				auto newSettings = settings;
+				newSettings.*confirmation->setting = false;
+				changeSettings(newSettings);
+			}
 			send(std::move(confirmation->action));
 			ImGui::CloseCurrentPopup();
 		}
@@ -453,7 +479,50 @@ namespace gui {
 		if (ImGui::IsWindowAppearing()) {
 			ImGui::SetKeyboardFocusHere();
 		}
-		if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+		if (ImGui::Button(tr(Text::Cancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+	}
+
+	void ServerWindow::drawSettingsPopup() {
+		if (std::exchange(openSettings, false)) {
+			ImGui::OpenPopup("###settings");
+		}
+		if (!beginCenteredPopup(fmt::format("{}###settings", tr(Text::Settings)).c_str())) {
+			return;
+		}
+
+		auto newSettings = settings;
+		// Each language goes by its own name, so whoever picked the wrong one finds the way back.
+		constexpr std::array languageNames { "English", "Português" };
+		static_assert(languageNames.size() == static_cast<size_t>(Language::Last));
+		textUnformatted(tr(Text::Language));
+		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0F);
+		if (ImGui::BeginCombo("##language", settings.language ? languageNames[static_cast<size_t>(*settings.language)] : tr(Text::LanguageAutomatic))) {
+			if (ImGui::Selectable(tr(Text::LanguageAutomatic), !settings.language)) {
+				newSettings.language.reset();
+			}
+			for (size_t index = 0; index < languageNames.size(); ++index) {
+				const auto language = static_cast<Language>(index);
+				if (ImGui::Selectable(languageNames[index], settings.language == language)) {
+					newSettings.language = language;
+				}
+			}
+			ImGui::EndCombo();
+		}
+
+		ImGui::Spacing();
+		ImGui::Checkbox(tr(Text::AskBeforeReload), &newSettings.askBeforeReload);
+		ImGui::Checkbox(tr(Text::AskBeforeClose), &newSettings.askBeforeClose);
+		coloredText(ColorMuted, tr(Text::ShutDownAlwaysAsks));
+		changeSettings(newSettings);
+		if (!areSettingsSaved) {
+			coloredText(ColorYellow, tr(Text::SettingsNotSaved));
+		}
+
+		ImGui::Spacing();
+		if (ImGui::Button(tr(Text::Done)) || (ImGui::IsWindowFocused() && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::EndPopup();
@@ -461,7 +530,7 @@ namespace gui {
 
 	void ServerWindow::drawLogToolbar() {
 		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0F);
-		if (ImGui::InputTextWithHint("##search", "Search the log", searchText.data(), searchText.size())) {
+		if (ImGui::InputTextWithHint("##search", tr(Text::SearchLog), searchText.data(), searchText.size())) {
 			filter.search = searchText.data();
 		}
 
@@ -475,16 +544,16 @@ namespace gui {
 			const auto &style = styleOf(static_cast<LogLevel>(level));
 			ImGui::SameLine();
 			ImGui::PushStyleColor(ImGuiCol_Text, filter.levels[level] ? style.color : ColorMuted);
-			ImGui::Checkbox(style.label, &filter.levels[level]);
+			ImGui::Checkbox(tr(style.label), &filter.levels[level]);
 			ImGui::PopStyleColor();
 		}
 		filter.levels[static_cast<size_t>(LogLevel::Critical)] = filter.levels[static_cast<size_t>(LogLevel::Error)];
 		history.setFilter(filter);
 
 		ImGui::SameLine();
-		ImGui::Checkbox("Follow", &followLog);
+		ImGui::Checkbox(tr(Text::Follow), &followLog);
 		ImGui::SameLine();
-		if (ImGui::Button("Copy")) {
+		if (ImGui::Button(tr(Text::Copy))) {
 			std::string text;
 			for (const auto* entry : history.visible()) {
 				text += fmt::format("[{}] [{}] {}\n", formatTime(entry->time), styleOf(entry->level).tag, entry->text);
@@ -492,7 +561,7 @@ namespace gui {
 			ImGui::SetClipboardText(text.c_str());
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("Clear")) {
+		if (ImGui::Button(tr(Text::Clear))) {
 			history.clear();
 		}
 	}
@@ -543,10 +612,10 @@ namespace gui {
 		}
 
 		ImGui::TableSetupScrollFreeze(0, 1);
-		ImGui::TableSetupColumn("Player", ImGuiTableColumnFlags_WidthStretch, 0.32F);
-		ImGui::TableSetupColumn("Level", ImGuiTableColumnFlags_WidthStretch, 0.15F);
-		ImGui::TableSetupColumn("Vocation", ImGuiTableColumnFlags_WidthStretch, 0.27F);
-		ImGui::TableSetupColumn("Position", ImGuiTableColumnFlags_WidthStretch, 0.26F);
+		ImGui::TableSetupColumn(tr(Text::Player), ImGuiTableColumnFlags_WidthStretch, 0.32F);
+		ImGui::TableSetupColumn(tr(Text::Level), ImGuiTableColumnFlags_WidthStretch, 0.15F);
+		ImGui::TableSetupColumn(tr(Text::Vocation), ImGuiTableColumnFlags_WidthStretch, 0.27F);
+		ImGui::TableSetupColumn(tr(Text::Position), ImGuiTableColumnFlags_WidthStretch, 0.26F);
 		ImGui::TableHeadersRow();
 
 		ImGuiListClipper clipper;

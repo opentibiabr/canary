@@ -17,6 +17,7 @@
 	#include <deque>
 	#include <mutex>
 	#include <string>
+	#include <string_view>
 	#include <vector>
 #endif
 
@@ -64,6 +65,16 @@ namespace gui {
 		std::mutex mutex;
 		std::deque<LogEntry> entries;
 		size_t dropped = 0;
+	};
+
+	/** Splits text that arrives in pieces of any size into lines. */
+	class LineAssembler {
+	public:
+		/** Returns the lines that the piece completes. The rest waits for the next piece. */
+		[[nodiscard]] std::vector<std::string> append(std::string_view piece);
+
+	private:
+		std::string pending;
 	};
 
 	struct LogFilter {

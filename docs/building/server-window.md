@@ -59,9 +59,18 @@ the `gui` feature is part of the dependency contract.
 | Close server / Open server | Changes the game state, like `/closeserver` and `/openserver`. Closing disconnects the players, except staff, and saves | Closing only |
 | Shut down | Same path as Ctrl+C: disconnects everyone, saves and ends the process | Yes |
 
+- The window replaces the console that Windows opens for a double click, and its log
+  also shows what scripts write with `print`. Started from a terminal or a script,
+  the server keeps that console open and shows both.
 - The X of the window asks to shut down. It never ends the process by itself.
+- **Don't ask again** skips the question of Reload or Close server from then on.
+  Settings brings it back. Shutting down always asks.
+- **Settings** also changes the language, English or Portuguese, which follows
+  Windows by default. The server log is not translated. The preferences belong to
+  the Windows user and are kept in `%LOCALAPPDATA%\Canary\server-window.ini`.
 - Scrolling up stops following the log; **Follow** or scrolling back down resumes.
-- The window keeps the last 10,000 log lines. The console keeps the full output.
+- The window keeps the last 10,000 log lines. To keep everything, start the server from
+  a terminal and redirect the output to a file.
 - If the server fails to start, the window stays open with the error until it is
   closed.
 - `canary.exe --no-gui` starts without the window. If the window cannot be
@@ -83,6 +92,9 @@ The code is in `src/gui/`. The rest of the server only installs the log sink
 - **The log cannot hold the game back.** The sink copies the message into a
   bounded `LogBuffer`; the window swaps the whole buffer out. When it is full, the
   oldest lines are dropped and counted.
+- **The console is only closed once the window is open.** `ConsoleTakeover` acts when
+  the server is the only process of the console. If the window is lost later, it
+  opens a console again.
 - **Shutdown order.** `CanaryServer::shutdown()` stops the dispatcher and the
   thread pool first. Then `ServerGui` stops and joins the window thread and closes
   the buffer, which disables the sink. The sink stays in the spdlog list because

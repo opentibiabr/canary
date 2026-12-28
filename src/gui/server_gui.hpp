@@ -14,6 +14,8 @@
 	#include <thread>
 #endif
 
+#include "gui/console_takeover.hpp"
+
 namespace gui {
 	struct SharedState;
 
@@ -24,6 +26,8 @@ namespace gui {
 	 * main thread after CanaryServer::shutdown(). The window runs on its own thread
 	 * and only sees copies: snapshots and log lines come in, requests go out. If the
 	 * window cannot be created the server carries on in the console.
+	 *
+	 * See ConsoleTakeover for what happens to the console when it can.
 	 */
 	class ServerGui {
 	public:
@@ -41,6 +45,8 @@ namespace gui {
 
 	private:
 		std::shared_ptr<SharedState> state;
+		// Used by the window thread, so it has to outlive it.
+		ConsoleTakeover console;
 		std::jthread windowThread;
 	};
 }

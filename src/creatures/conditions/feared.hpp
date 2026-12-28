@@ -17,10 +17,9 @@
 
 struct MapCacheFloorCursor;
 
-class ConditionFeared final : public Condition {
+class ConditionFeared final : public CloneableCondition<ConditionFeared> {
 public:
-	ConditionFeared() = default;
-	ConditionFeared(ConditionId_t intiId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId);
+	using CloneableCondition::CloneableCondition;
 
 	bool startCondition(std::shared_ptr<Creature> creature) override;
 	bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) override;
@@ -28,12 +27,9 @@ public:
 	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) override;
 	std::unordered_set<PlayerIcon> getIcons() const override;
 
-	std::shared_ptr<Condition> clone() const override;
-
 	bool setPositionParam(ConditionParam_t param, const Position &pos) override;
 
 private:
-	bool canWalkTo(const std::shared_ptr<Creature> &creature, Position pos, Direction moveDirection) const;
 	bool canWalkTo(const std::shared_ptr<Creature> &creature, Position pos, Direction moveDirection, MapCacheFloorCursor &floorCursor) const;
 	bool getFleeDirection(const std::shared_ptr<Creature> &creature);
 	bool getFleePath(const std::shared_ptr<Creature> &creature, const Position &pos, std::vector<Direction> &dirList);

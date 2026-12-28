@@ -34,7 +34,8 @@ public:
 
 	virtual bool startCondition(std::shared_ptr<Creature> creature);
 	virtual bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval);
-	virtual void endCondition(std::shared_ptr<Creature> creature) = 0;
+	// Undoes the effect. The default is for conditions that have nothing to undo.
+	virtual void endCondition(std::shared_ptr<Creature> creature);
 	virtual void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) = 0;
 	virtual std::unordered_set<PlayerIcon> getIcons() const;
 	ConditionId_t getId() const;
@@ -76,11 +77,22 @@ protected:
 
 	virtual bool updateCondition(const std::shared_ptr<Condition> &addCondition);
 
-private:
+	// Takes the duration of a new condition, unless this one should be kept. Returns false when it is kept.
+	bool refreshDuration(const std::shared_ptr<Condition> &newCondition);
+
 	SoundEffect_t tickSound = SoundEffect_t::SILENCE;
 	SoundEffect_t addSound = SoundEffect_t::SILENCE;
+};
 
-	friend class ConditionDamage;
-	friend class ConditionGeneric;
-	friend class ConditionSerene;
+/**
+ * Implements clone() for the class Derived, which extends Base.
+ */
+template <typename Derived, typename Base = Condition>
+class CloneableCondition : public Base {
+public:
+	using Base::Base;
+
+	std::shared_ptr<Condition> clone() const override {
+		return std::make_shared<Derived>(static_cast<const Derived &>(*this));
+	}
 };

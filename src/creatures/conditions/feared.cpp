@@ -59,11 +59,6 @@ bool ConditionFeared::getRandomDirection(const std::shared_ptr<Creature> &creatu
 	return false;
 }
 
-bool ConditionFeared::canWalkTo(const std::shared_ptr<Creature> &creature, Position pos, Direction moveDirection) const {
-	MapCacheFloorCursor floorCursor;
-	return canWalkTo(creature, pos, moveDirection, floorCursor);
-}
-
 bool ConditionFeared::canWalkTo(const std::shared_ptr<Creature> &creature, Position pos, Direction moveDirection, MapCacheFloorCursor &floorCursor) const {
 	pos = getNextPosition(moveDirection, pos);
 	if (!creature) {
@@ -211,9 +206,6 @@ bool ConditionFeared::setPositionParam(ConditionParam_t param, const Position &p
 	return false;
 }
 
-ConditionFeared::ConditionFeared(ConditionId_t intiId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId) :
-	Condition(intiId, initType, initTicks, initBuff, initSubId) { }
-
 bool ConditionFeared::startCondition(std::shared_ptr<Creature> creature) {
 	g_logger().debug("[ConditionFeared::executeCondition] Condition started for {}", creature->getName());
 	getFleeDirection(creature);
@@ -260,9 +252,7 @@ void ConditionFeared::endCondition(std::shared_ptr<Creature> creature) {
 }
 
 void ConditionFeared::addCondition(std::shared_ptr<Creature>, const std::shared_ptr<Condition> addCondition) {
-	if (updateCondition(addCondition)) {
-		setTicks(addCondition->getTicks());
-	}
+	refreshDuration(addCondition);
 }
 
 std::unordered_set<PlayerIcon> ConditionFeared::getIcons() const {
@@ -270,8 +260,4 @@ std::unordered_set<PlayerIcon> ConditionFeared::getIcons() const {
 
 	icons.insert(PlayerIcon::Feared);
 	return icons;
-}
-
-std::shared_ptr<Condition> ConditionFeared::clone() const {
-	return std::make_shared<ConditionFeared>(*this);
 }

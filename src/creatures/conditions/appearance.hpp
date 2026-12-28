@@ -15,26 +15,21 @@
 	#include <string>
 #endif
 
-class ConditionInvisible final : public ConditionGeneric {
+class ConditionInvisible final : public CloneableCondition<ConditionInvisible, ConditionGeneric> {
 public:
-	ConditionInvisible(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff = false, uint32_t initSubId = 0);
+	using CloneableCondition::CloneableCondition;
 
 	bool startCondition(std::shared_ptr<Creature> creature) override;
 	void endCondition(std::shared_ptr<Creature> creature) override;
-
-	std::shared_ptr<Condition> clone() const override;
 };
 
-class ConditionOutfit final : public Condition {
+class ConditionOutfit final : public CloneableCondition<ConditionOutfit> {
 public:
-	ConditionOutfit(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff = false, uint32_t initSubId = 0);
+	using CloneableCondition::CloneableCondition;
 
 	bool startCondition(std::shared_ptr<Creature> creature) override;
-	bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) override;
 	void endCondition(std::shared_ptr<Creature> creature) override;
 	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) override;
-
-	std::shared_ptr<Condition> clone() const override;
 
 	void setOutfit(const Outfit_t &outfit);
 	void setLazyMonsterOutfit(const std::string &monsterName);
@@ -48,7 +43,7 @@ private:
 	std::string monsterName;
 };
 
-class ConditionLight final : public Condition {
+class ConditionLight final : public CloneableCondition<ConditionLight> {
 public:
 	ConditionLight(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId, uint8_t initLightlevel, uint8_t initLightcolor);
 
@@ -56,8 +51,6 @@ public:
 	bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) override;
 	void endCondition(std::shared_ptr<Creature> creature) override;
 	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> addCondition) override;
-
-	std::shared_ptr<Condition> clone() const override;
 
 	bool setParam(ConditionParam_t param, int32_t value) override;
 

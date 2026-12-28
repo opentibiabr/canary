@@ -9,11 +9,11 @@
 
 #include "creatures/conditions/speed.hpp"
 
+#include "creatures/conditions/attribute_stream.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
 #include "creatures/players/player.hpp"
 #include "enums/player_icons.hpp"
 #include "game/game.hpp"
-#include "io/fileloader.hpp"
 #include "server/network/protocol/protocolgame.hpp"
 #include "utils/tools.hpp"
 
@@ -150,6 +150,21 @@ void ConditionSpeed::getFormulaValues(int32_t var, int32_t &min, int32_t &max) c
 	max = maxa * difference + maxb;
 }
 
+void ConditionSpeed::applyFormula(const std::shared_ptr<Creature> &creature) {
+	if (speedDelta != 0) {
+		return;
+	}
+
+	int32_t min;
+	int32_t max;
+	const auto baseSpeed = creature->getBaseSpeed();
+	getFormulaValues(baseSpeed, min, max);
+	speedDelta = uniform_random(min, max) - baseSpeed;
+	if (conditionType == CONDITION_PARALYZE && speedDelta < 40 - baseSpeed) {
+		speedDelta = 40 - baseSpeed;
+	}
+}
+
 bool ConditionSpeed::setParam(ConditionParam_t param, int32_t value) {
 	Condition::setParam(param, value);
 	if (param == CONDITION_PARAM_OWNER) {
@@ -189,52 +204,29 @@ bool ConditionSpeed::unserializeProp(ConditionAttr_t attr, PropStream &propStrea
 void ConditionSpeed::serialize(PropWriteStream &propWriteStream) {
 	Condition::serialize(propWriteStream);
 
-	propWriteStream.write<uint8_t>(CONDITIONATTR_SPEEDDELTA);
-	propWriteStream.write<int32_t>(speedDelta);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_FORMULA_MINA);
-	propWriteStream.write<float>(mina);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_FORMULA_MINB);
-	propWriteStream.write<float>(minb);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_FORMULA_MAXA);
-	propWriteStream.write<float>(maxa);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_FORMULA_MAXB);
-	propWriteStream.write<float>(maxb);
+	writeAttribute<int32_t>(propWriteStream, CONDITIONATTR_SPEEDDELTA, speedDelta);
+	writeAttribute<float>(propWriteStream, CONDITIONATTR_FORMULA_MINA, mina);
+	writeAttribute<float>(propWriteStream, CONDITIONATTR_FORMULA_MINB, minb);
+	writeAttribute<float>(propWriteStream, CONDITIONATTR_FORMULA_MAXA, maxa);
+	writeAttribute<float>(propWriteStream, CONDITIONATTR_FORMULA_MAXB, maxb);
 
 	if (owner != 0) {
-		propWriteStream.write<uint8_t>(CONDITIONATTR_OWNER);
-		propWriteStream.write<uint32_t>(owner);
+		writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_OWNER, owner);
 	}
 }
 
 ConditionSpeed::ConditionSpeed(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId, int32_t initChangeSpeed) :
-	Condition(initId, initType, initTicks, initBuff, initSubId), speedDelta(initChangeSpeed) { }
+	CloneableCondition(initId, initType, initTicks, initBuff, initSubId), speedDelta(initChangeSpeed) { }
 
 bool ConditionSpeed::startCondition(std::shared_ptr<Creature> creature) {
 	if (!Condition::startCondition(creature)) {
 		return false;
 	}
 
-	if (speedDelta == 0) {
-		int32_t min;
-		int32_t max;
-		auto baseSpeed = creature->getBaseSpeed();
-		getFormulaValues(baseSpeed, min, max);
-		speedDelta = uniform_random(min, max) - baseSpeed;
-		if (conditionType == CONDITION_PARALYZE && speedDelta < 40 - baseSpeed) {
-			speedDelta = 40 - baseSpeed;
-		}
-	}
+	applyFormula(creature);
 
 	g_game().changeSpeed(creature, speedDelta);
 	return true;
-}
-
-bool ConditionSpeed::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
-	return Condition::executeCondition(creature, interval);
 }
 
 void ConditionSpeed::endCondition(std::shared_ptr<Creature> creature) {
@@ -274,17 +266,7 @@ void ConditionSpeed::addCondition(std::shared_ptr<Creature> creature, const std:
 	minb = conditionSpeed->minb;
 	maxb = conditionSpeed->maxb;
 
-	if (speedDelta == 0) {
-		int32_t min;
-		int32_t max;
-		auto baseSpeed = creature->getBaseSpeed();
-		getFormulaValues(baseSpeed, min, max);
-		speedDelta = uniform_random(min, max) - baseSpeed;
-
-		if (conditionType == CONDITION_PARALYZE && speedDelta < 40 - baseSpeed) {
-			speedDelta = 40 - baseSpeed;
-		}
-	}
+	applyFormula(creature);
 
 	int32_t newSpeedChange = (speedDelta - oldSpeedDelta);
 	if (newSpeedChange != 0) {
@@ -307,8 +289,4 @@ std::unordered_set<PlayerIcon> ConditionSpeed::getIcons() const {
 			break;
 	}
 	return icons;
-}
-
-std::shared_ptr<Condition> ConditionSpeed::clone() const {
-	return std::make_shared<ConditionSpeed>(*this);
 }

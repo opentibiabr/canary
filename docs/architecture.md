@@ -303,6 +303,7 @@ cooldown. The code is in `src/creatures/conditions/`:
 | `speed.*`               | Haste, paralysis and its deflection               |
 | `appearance.*`          | Outfit, light and invisibility                    |
 | `cooldowns.*`           | Spell and spell group cooldowns                   |
+| `attribute_stream.hpp`  | Reads and writes one saved attribute              |
 
 Include only the header of the class you use. Code that only needs `Condition`
 includes `condition.hpp`.
@@ -314,6 +315,10 @@ includes `condition.hpp`.
   has one with the same type, id and sub id, `addCondition` refreshes that one.
 * `executeCondition` runs on each creature think. When it returns `false`, the
   condition is removed and `endCondition` undoes its effect.
+* `refreshDuration` holds the common rule for refreshing. `ConditionDamage`,
+  `ConditionSpeed` and `ConditionManaShield` have their own rules.
+* A new class extends `CloneableCondition`, which implements `clone`, and only
+  overrides what it does differently.
 * Persistent conditions are saved in `players.conditions` as a sequence of
   `ConditionAttr_t` identifiers and values. Existing identifiers, value sizes
   and enum values must not change, or saved characters will not load correctly.

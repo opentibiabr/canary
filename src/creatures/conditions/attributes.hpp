@@ -17,12 +17,11 @@
 
 class Player;
 
-class ConditionAttributes final : public ConditionGeneric {
+class ConditionAttributes final : public CloneableCondition<ConditionAttributes, ConditionGeneric> {
 public:
-	ConditionAttributes(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff = false, uint32_t initSubId = 0);
+	using CloneableCondition::CloneableCondition;
 
 	bool startCondition(std::shared_ptr<Creature> creature) final;
-	bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) final;
 	void endCondition(std::shared_ptr<Creature> creature) final;
 	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) final;
 
@@ -31,22 +30,14 @@ public:
 	void setShieldAttackDamageReductionBonus(int32_t value);
 	uint64_t getShieldAttackRevision() const;
 
-	std::shared_ptr<Condition> clone() const override;
-
 	// serialization
 	void serialize(PropWriteStream &propWriteStream) final;
 	bool unserializeProp(ConditionAttr_t attr, PropStream &propStream) final;
 
 private:
-	// Helpers
-	int32_t getAbsorbByIndex(uint8_t index) const;
-	void setAbsorb(uint8_t index, int32_t value);
-	int32_t getAbsorbPercentByIndex(uint8_t index) const;
-	void setAbsorbPercent(uint8_t index, int32_t value);
-	int32_t getIncreaseByIndex(uint8_t index) const;
-	void setIncrease(uint8_t index, int32_t value);
-	int32_t getIncreasePercentById(uint8_t index) const;
-	void setIncreasePercent(uint8_t index, int32_t value);
+	// Value changed by a parameter, or nullptr when the parameter does not belong to the group.
+	int32_t* findAttribute(ConditionParam_t param);
+	int32_t* findNonNegativeAttribute(ConditionParam_t param);
 
 	int32_t skills[SKILL_LAST + 1] = {};
 	int32_t skillsPercent[SKILL_LAST + 1] = {};
@@ -71,6 +62,7 @@ private:
 
 	bool disableDefense = false;
 
+	void applyEffects(const std::shared_ptr<Creature> &creature);
 	void updatePercentStats(const std::shared_ptr<Player> &player);
 	void updateStats(const std::shared_ptr<Player> &player) const;
 	void updatePercentSkills(const std::shared_ptr<Player> &player);

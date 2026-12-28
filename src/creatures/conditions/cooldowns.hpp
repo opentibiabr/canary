@@ -11,22 +11,35 @@
 
 #include "creatures/conditions/generic.hpp"
 
-class ConditionSpellCooldown final : public ConditionGeneric {
+class Player;
+
+/**
+ * Tells the client about a cooldown when it starts and when it is refreshed. The sub id says which cooldown it is.
+ */
+class ConditionCooldown : public ConditionGeneric {
 public:
-	ConditionSpellCooldown(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff = false, uint32_t initSubId = 0);
+	using ConditionGeneric::ConditionGeneric;
 
-	bool startCondition(std::shared_ptr<Creature> creature) override;
-	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) override;
+	bool startCondition(std::shared_ptr<Creature> creature) final;
+	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) final;
 
-	std::shared_ptr<Condition> clone() const override;
+private:
+	void notifyPlayer(const std::shared_ptr<Creature> &creature) const;
+	virtual void sendCooldown(const std::shared_ptr<Player> &player) const = 0;
 };
 
-class ConditionSpellGroupCooldown final : public ConditionGeneric {
+class ConditionSpellCooldown final : public CloneableCondition<ConditionSpellCooldown, ConditionCooldown> {
 public:
-	ConditionSpellGroupCooldown(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff = false, uint32_t initSubId = 0);
+	using CloneableCondition::CloneableCondition;
 
-	bool startCondition(std::shared_ptr<Creature> creature) override;
-	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) override;
+private:
+	void sendCooldown(const std::shared_ptr<Player> &player) const override;
+};
 
-	std::shared_ptr<Condition> clone() const override;
+class ConditionSpellGroupCooldown final : public CloneableCondition<ConditionSpellGroupCooldown, ConditionCooldown> {
+public:
+	using CloneableCondition::CloneableCondition;
+
+private:
+	void sendCooldown(const std::shared_ptr<Player> &player) const override;
 };

@@ -10,10 +10,10 @@
 #include "creatures/conditions/damage.hpp"
 
 #include "creatures/combat/combat.hpp"
+#include "creatures/conditions/attribute_stream.hpp"
 #include "creatures/players/player.hpp"
 #include "enums/player_icons.hpp"
 #include "game/game.hpp"
-#include "io/fileloader.hpp"
 #include "utils/tools.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
@@ -107,25 +107,19 @@ bool ConditionDamage::unserializeProp(ConditionAttr_t attr, PropStream &propStre
 void ConditionDamage::serialize(PropWriteStream &propWriteStream) {
 	Condition::serialize(propWriteStream);
 
-	propWriteStream.write<uint8_t>(CONDITIONATTR_DELAYED);
-	propWriteStream.write<uint8_t>(delayed);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_PERIODDAMAGE);
-	propWriteStream.write<int32_t>(periodDamage);
+	writeAttribute<uint8_t>(propWriteStream, CONDITIONATTR_DELAYED, delayed);
+	writeAttribute<int32_t>(propWriteStream, CONDITIONATTR_PERIODDAMAGE, periodDamage);
 
 	if (owner != 0) {
-		propWriteStream.write<uint8_t>(CONDITIONATTR_OWNER);
-		propWriteStream.write<uint32_t>(owner);
+		writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_OWNER, owner);
 	}
 
 	if (sourceSpellType != SPELL_UNDEFINED) {
-		propWriteStream.write<uint8_t>(CONDITIONATTR_SOURCE_SPELL_TYPE);
-		propWriteStream.write<uint8_t>(static_cast<uint8_t>(sourceSpellType));
+		writeAttribute<uint8_t>(propWriteStream, CONDITIONATTR_SOURCE_SPELL_TYPE, static_cast<uint8_t>(sourceSpellType));
 	}
 
 	for (const IntervalInfo &intervalInfo : damageList) {
-		propWriteStream.write<uint8_t>(CONDITIONATTR_INTERVALDATA);
-		propWriteStream.write<IntervalInfo>(intervalInfo);
+		writeAttribute<IntervalInfo>(propWriteStream, CONDITIONATTR_INTERVALDATA, intervalInfo);
 	}
 }
 
@@ -314,10 +308,6 @@ bool ConditionDamage::doDamage(const std::shared_ptr<Creature> &creature, int32_
 	return g_game().combatChangeHealth(attacker, creature, damage);
 }
 
-void ConditionDamage::endCondition(std::shared_ptr<Creature>) {
-	//
-}
-
 void ConditionDamage::addCondition(std::shared_ptr<Creature> creature, const std::shared_ptr<Condition> addCondition) {
 	if (addCondition->getType() != conditionType) {
 		return;
@@ -422,12 +412,8 @@ std::unordered_set<PlayerIcon> ConditionDamage::getIcons() const {
 	return icons;
 }
 
-std::shared_ptr<Condition> ConditionDamage::clone() const {
-	return std::make_shared<ConditionDamage>(*this);
-}
-
-ConditionDamage::ConditionDamage(ConditionId_t intiId, ConditionType_t initType, bool initBuff, uint32_t initSubId) :
-	Condition(intiId, initType, 0, initBuff, initSubId) { }
+ConditionDamage::ConditionDamage(ConditionId_t initId, ConditionType_t initType, bool initBuff, uint32_t initSubId) :
+	CloneableCondition(initId, initType, 0, initBuff, initSubId) { }
 
 void ConditionDamage::generateDamageList(int32_t amount, int32_t start, std::list<int32_t> &list) {
 	amount = std::abs(amount);

@@ -10,10 +10,10 @@
 #include "creatures/conditions/appearance.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/conditions/attribute_stream.hpp"
 #include "creatures/creature.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "game/game.hpp"
-#include "io/fileloader.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
@@ -22,9 +22,6 @@
 /**
  *  ConditionInvisible
  */
-
-ConditionInvisible::ConditionInvisible(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId) :
-	ConditionGeneric(initId, initType, initTicks, initBuff, initSubId) { }
 
 bool ConditionInvisible::startCondition(std::shared_ptr<Creature> creature) {
 	if (!Condition::startCondition(creature)) {
@@ -39,10 +36,6 @@ void ConditionInvisible::endCondition(std::shared_ptr<Creature> creature) {
 	if (!creature->isInvisible()) {
 		g_game().internalCreatureChangeVisible(creature, true);
 	}
-}
-
-std::shared_ptr<Condition> ConditionInvisible::clone() const {
-	return std::make_shared<ConditionInvisible>(*this);
 }
 
 /**
@@ -67,12 +60,8 @@ bool ConditionOutfit::unserializeProp(ConditionAttr_t attr, PropStream &propStre
 void ConditionOutfit::serialize(PropWriteStream &propWriteStream) {
 	Condition::serialize(propWriteStream);
 
-	propWriteStream.write<uint8_t>(CONDITIONATTR_OUTFIT);
-	propWriteStream.write<Outfit_t>(outfit);
+	writeAttribute<Outfit_t>(propWriteStream, CONDITIONATTR_OUTFIT, outfit);
 }
-
-ConditionOutfit::ConditionOutfit(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId) :
-	Condition(initId, initType, initTicks, initBuff, initSubId) { }
 
 bool ConditionOutfit::startCondition(std::shared_ptr<Creature> creature) {
 	if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) && outfit.lookType != 0 && !g_game().isLookTypeRegistered(outfit.lookType)) {
@@ -98,10 +87,6 @@ bool ConditionOutfit::startCondition(std::shared_ptr<Creature> creature) {
 	return true;
 }
 
-bool ConditionOutfit::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
-	return Condition::executeCondition(creature, interval);
-}
-
 void ConditionOutfit::endCondition(std::shared_ptr<Creature> creature) {
 	g_game().internalCreatureChangeOutfit(creature, creature->getDefaultOutfit());
 }
@@ -112,9 +97,7 @@ void ConditionOutfit::addCondition(std::shared_ptr<Creature> creature, const std
 		return;
 	}
 
-	if (updateCondition(addCondition)) {
-		setTicks(addCondition->getTicks());
-
+	if (refreshDuration(addCondition)) {
 		const auto &conditionOutfit = addCondition->static_self_cast<ConditionOutfit>();
 		if (!conditionOutfit->monsterName.empty() && conditionOutfit->monsterName != monsterName) {
 			const auto &monsterType = g_monsters().getMonsterType(conditionOutfit->monsterName);
@@ -132,16 +115,12 @@ void ConditionOutfit::addCondition(std::shared_ptr<Creature> creature, const std
 	}
 }
 
-std::shared_ptr<Condition> ConditionOutfit::clone() const {
-	return std::make_shared<ConditionOutfit>(*this);
-}
-
 /**
  *  ConditionLight
  */
 
 ConditionLight::ConditionLight(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId, uint8_t initLightlevel, uint8_t initLightcolor) :
-	Condition(initId, initType, initTicks, initBuff, initSubId), lightInfo(initLightlevel, initLightcolor) { }
+	CloneableCondition(initId, initType, initTicks, initBuff, initSubId), lightInfo(initLightlevel, initLightcolor) { }
 
 bool ConditionLight::startCondition(std::shared_ptr<Creature> creature) {
 	if (!Condition::startCondition(creature)) {
@@ -178,9 +157,7 @@ void ConditionLight::endCondition(std::shared_ptr<Creature> creature) {
 }
 
 void ConditionLight::addCondition(std::shared_ptr<Creature> creature, const std::shared_ptr<Condition> condition) {
-	if (updateCondition(condition)) {
-		setTicks(condition->getTicks());
-
+	if (refreshDuration(condition)) {
 		const auto &conditionLight = condition->static_self_cast<ConditionLight>();
 		lightInfo.level = conditionLight->lightInfo.level;
 		lightInfo.color = conditionLight->lightInfo.color;
@@ -189,10 +166,6 @@ void ConditionLight::addCondition(std::shared_ptr<Creature> creature, const std:
 		creature->setCreatureLight(lightInfo);
 		g_game().changeLight(creature);
 	}
-}
-
-std::shared_ptr<Condition> ConditionLight::clone() const {
-	return std::make_shared<ConditionLight>(*this);
 }
 
 bool ConditionLight::setParam(ConditionParam_t param, int32_t value) {
@@ -250,15 +223,8 @@ void ConditionLight::serialize(PropWriteStream &propWriteStream) {
 	// TODO: color and level could be serialized as 8-bit if we can retain backwards
 	// compatibility, but perhaps we should keep it like this in case they increase
 	// in the future...
-	propWriteStream.write<uint8_t>(CONDITIONATTR_LIGHTCOLOR);
-	propWriteStream.write<uint32_t>(lightInfo.color);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_LIGHTLEVEL);
-	propWriteStream.write<uint32_t>(lightInfo.level);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_LIGHTTICKS);
-	propWriteStream.write<uint32_t>(internalLightTicks);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_LIGHTINTERVAL);
-	propWriteStream.write<uint32_t>(lightChangeInterval);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_LIGHTCOLOR, lightInfo.color);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_LIGHTLEVEL, lightInfo.level);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_LIGHTTICKS, internalLightTicks);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_LIGHTINTERVAL, lightChangeInterval);
 }

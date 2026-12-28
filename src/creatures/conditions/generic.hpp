@@ -11,71 +11,24 @@
 
 #include "creatures/conditions/condition.hpp"
 
-class ConditionGeneric : public Condition {
+/**
+ * A state that only lasts for some time. Other systems check whether the creature has it.
+ */
+class ConditionGeneric : public CloneableCondition<ConditionGeneric> {
 public:
-	ConditionGeneric(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff = false, uint32_t initSubId = 0, bool isPersistent = false);
+	using CloneableCondition::CloneableCondition;
 
-	bool startCondition(std::shared_ptr<Creature> creature) override;
-	bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) override;
-	void endCondition(std::shared_ptr<Creature> creature) override;
 	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) override;
 	std::unordered_set<PlayerIcon> getIcons() const override;
-
-	std::shared_ptr<Condition> clone() const override;
 };
 
 /**
- * @class ConditionSerene
- * @brief Special condition used by the Monk vocation to apply a serenity state.
- *
- * Handles visual and gameplay effects related to the serene condition.
+ * Serenity state of the Monk vocation. The client is told when it starts and when it ends.
  */
-class ConditionSerene : public Condition {
+class ConditionSerene final : public CloneableCondition<ConditionSerene, ConditionGeneric> {
 public:
-	/**
-	 * @brief Constructs a new ConditionSerene.
-	 * @param initId The condition ID.
-	 * @param initType The condition type.
-	 * @param initTicks Duration in ticks.
-	 * @param initBuff Whether this condition is a buff.
-	 * @param initSubId Optional sub ID.
-	 * @param isPersistent Whether the condition should persist across sessions.
-	 */
-	ConditionSerene(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff = false, uint32_t initSubId = 0, bool isPersistent = false);
+	using CloneableCondition::CloneableCondition;
 
-	/**
-	 * @brief Starts the serene condition on the creature.
-	 * Sends serenity ON flag to the player.
-	 * @param creature The target creature.
-	 * @return True if condition was started successfully.
-	 */
 	bool startCondition(std::shared_ptr<Creature> creature) override;
-
-	/**
-	 * @brief Executes the serene condition logic each interval.
-	 * @param creature The affected creature.
-	 * @param interval The interval in milliseconds.
-	 * @return True if condition should continue.
-	 */
-	bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) override;
-
-	/**
-	 * @brief Ends the serene condition on the creature.
-	 * Sends serenity OFF flag to the player.
-	 * @param creature The affected creature.
-	 */
 	void endCondition(std::shared_ptr<Creature> creature) override;
-
-	/**
-	 * @brief Adds or refreshes a serene condition on the creature.
-	 * @param creature The affected creature.
-	 * @param condition The new condition to be added.
-	 */
-	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) override;
-
-	/**
-	 * @brief Creates a copy of this serene condition.
-	 * @return A new instance of ConditionSerene.
-	 */
-	std::shared_ptr<Condition> clone() const override;
 };

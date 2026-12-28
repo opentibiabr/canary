@@ -10,41 +10,46 @@
 #include "creatures/conditions/regeneration.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/conditions/attribute_stream.hpp"
 #include "creatures/players/player.hpp"
 #include "enums/player_icons.hpp"
-#include "io/fileloader.hpp"
 #include "kv/kv.hpp"
 #include "map/spectators.hpp"
 #include "server/network/protocol/protocolgame.hpp"
 
+namespace {
+	void sendStats(const std::shared_ptr<Creature> &creature) {
+		if (const auto &player = creature->getPlayer()) {
+			player->sendStats();
+		}
+	}
+
+	void setManaShield(const std::shared_ptr<Creature> &creature, uint32_t value) {
+		creature->setManaShield(value);
+		creature->setMaxManaShield(value);
+		sendStats(creature);
+	}
+} // namespace
+
 /**
  *  ConditionRegeneration
  */
-
-ConditionRegeneration::ConditionRegeneration(ConditionId_t initId, ConditionType_t initType, int32_t iniTicks, bool initBuff, uint32_t initSubId) :
-	ConditionGeneric(initId, initType, iniTicks, initBuff, initSubId) { }
 
 bool ConditionRegeneration::startCondition(std::shared_ptr<Creature> creature) {
 	if (!Condition::startCondition(creature)) {
 		return false;
 	}
 
-	if (const auto &player = creature->getPlayer()) {
-		player->sendStats();
-	}
+	sendStats(creature);
 	return true;
 }
 
 void ConditionRegeneration::endCondition(std::shared_ptr<Creature> creature) {
-	if (const auto &player = creature->getPlayer()) {
-		player->sendStats();
-	}
+	sendStats(creature);
 }
 
 void ConditionRegeneration::addCondition(std::shared_ptr<Creature> creature, const std::shared_ptr<Condition> addCondition) {
-	if (updateCondition(addCondition)) {
-		setTicks(addCondition->getTicks());
-
+	if (refreshDuration(addCondition)) {
 		const auto &conditionRegen = addCondition->static_self_cast<ConditionRegeneration>();
 
 		healthTicks = conditionRegen->healthTicks;
@@ -54,9 +59,7 @@ void ConditionRegeneration::addCondition(std::shared_ptr<Creature> creature, con
 		manaGain = conditionRegen->manaGain;
 	}
 
-	if (const auto &player = creature->getPlayer()) {
-		player->sendStats();
-	}
+	sendStats(creature);
 }
 
 bool ConditionRegeneration::unserializeProp(ConditionAttr_t attr, PropStream &propStream) {
@@ -75,17 +78,10 @@ bool ConditionRegeneration::unserializeProp(ConditionAttr_t attr, PropStream &pr
 void ConditionRegeneration::serialize(PropWriteStream &propWriteStream) {
 	Condition::serialize(propWriteStream);
 
-	propWriteStream.write<uint8_t>(CONDITIONATTR_HEALTHTICKS);
-	propWriteStream.write<uint32_t>(healthTicks);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_HEALTHGAIN);
-	propWriteStream.write<uint32_t>(healthGain);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_MANATICKS);
-	propWriteStream.write<uint32_t>(manaTicks);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_MANAGAIN);
-	propWriteStream.write<uint32_t>(manaGain);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_HEALTHTICKS, healthTicks);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_HEALTHGAIN, healthGain);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_MANATICKS, manaTicks);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_MANAGAIN, manaGain);
 }
 
 bool ConditionRegeneration::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
@@ -100,7 +96,7 @@ bool ConditionRegeneration::executeCondition(const std::shared_ptr<Creature> &cr
 		}
 	}
 	if (creature->getZoneType() != ZONE_PROTECTION || dailyStreak >= DAILY_REWARD_HP_REGENERATION) {
-		if (internalHealthTicks >= getHealthTicks(creature)) {
+		if (internalHealthTicks >= scaleTicks(creature, healthTicks)) {
 			internalHealthTicks = 0;
 
 			int32_t realHealthGain = creature->getHealth();
@@ -136,7 +132,7 @@ bool ConditionRegeneration::executeCondition(const std::shared_ptr<Creature> &cr
 	}
 
 	if (creature->getZoneType() != ZONE_PROTECTION || dailyStreak >= DAILY_REWARD_MP_REGENERATION) {
-		if (internalManaTicks >= getManaTicks(creature)) {
+		if (internalManaTicks >= scaleTicks(creature, manaTicks)) {
 			internalManaTicks = 0;
 			if (creature->getZoneType() == ZONE_PROTECTION && dailyStreak >= DAILY_REWARD_DOUBLE_MP_REGENERATION) {
 				creature->changeMana(manaGain * 2); // Double regen from daily reward
@@ -174,58 +170,30 @@ bool ConditionRegeneration::setParam(ConditionParam_t param, int32_t value) {
 	}
 }
 
-uint32_t ConditionRegeneration::getHealthTicks(const std::shared_ptr<Creature> &creature) const {
-	const auto &player = creature->getPlayer();
-
-	if (player != nullptr && isBuff) {
-		return healthTicks / g_configManager().getFloat(RATE_SPELL_COOLDOWN);
+uint32_t ConditionRegeneration::scaleTicks(const std::shared_ptr<Creature> &creature, uint32_t baseTicks) const {
+	if (isBuff && creature->getPlayer()) {
+		return baseTicks / g_configManager().getFloat(RATE_SPELL_COOLDOWN);
 	}
 
-	return healthTicks;
-}
-
-uint32_t ConditionRegeneration::getManaTicks(const std::shared_ptr<Creature> &creature) const {
-	const auto &player = creature->getPlayer();
-
-	if (player != nullptr && isBuff) {
-		return manaTicks / g_configManager().getFloat(RATE_SPELL_COOLDOWN);
-	}
-
-	return manaTicks;
-}
-
-std::shared_ptr<Condition> ConditionRegeneration::clone() const {
-	return std::make_shared<ConditionRegeneration>(*this);
+	return baseTicks;
 }
 
 /**
  *  ConditionManaShield
  */
 
-ConditionManaShield::ConditionManaShield(ConditionId_t initId, ConditionType_t initType, int32_t iniTicks, bool initBuff, uint32_t initSubId) :
-	Condition(initId, initType, iniTicks, initBuff, initSubId) { }
-
 bool ConditionManaShield::startCondition(std::shared_ptr<Creature> creature) {
 	if (!Condition::startCondition(creature)) {
 		return false;
 	}
 
-	creature->setManaShield(manaShield);
-	creature->setMaxManaShield(manaShield);
-
-	if (const auto &player = creature->getPlayer()) {
-		player->sendStats();
-	}
+	setManaShield(creature, manaShield);
 
 	return true;
 }
 
 void ConditionManaShield::endCondition(std::shared_ptr<Creature> creature) {
-	creature->setManaShield(0);
-	creature->setMaxManaShield(0);
-	if (const auto &player = creature->getPlayer()) {
-		player->sendStats();
-	}
+	setManaShield(creature, 0);
 }
 
 void ConditionManaShield::addCondition(std::shared_ptr<Creature> creature, const std::shared_ptr<Condition> addCondition) {
@@ -235,12 +203,7 @@ void ConditionManaShield::addCondition(std::shared_ptr<Creature> creature, const
 	const std::shared_ptr<ConditionManaShield> &conditionManaShield = addCondition->static_self_cast<ConditionManaShield>();
 
 	manaShield = conditionManaShield->manaShield;
-	creature->setManaShield(manaShield);
-	creature->setMaxManaShield(manaShield);
-
-	if (const auto &player = creature->getPlayer()) {
-		player->sendStats();
-	}
+	setManaShield(creature, manaShield);
 }
 
 bool ConditionManaShield::unserializeProp(ConditionAttr_t attr, PropStream &propStream) {
@@ -253,8 +216,7 @@ bool ConditionManaShield::unserializeProp(ConditionAttr_t attr, PropStream &prop
 void ConditionManaShield::serialize(PropWriteStream &propWriteStream) {
 	Condition::serialize(propWriteStream);
 
-	propWriteStream.write<uint8_t>(CONDITIONATTR_MANASHIELD);
-	propWriteStream.write<uint32_t>(manaShield);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_MANASHIELD, manaShield);
 }
 
 bool ConditionManaShield::setParam(ConditionParam_t param, int32_t value) {
@@ -267,10 +229,6 @@ bool ConditionManaShield::setParam(ConditionParam_t param, int32_t value) {
 		default:
 			return ret;
 	}
-}
-
-std::shared_ptr<Condition> ConditionManaShield::clone() const {
-	return std::make_shared<ConditionManaShield>(*this);
 }
 
 std::unordered_set<PlayerIcon> ConditionManaShield::getIcons() const {
@@ -287,13 +245,8 @@ std::unordered_set<PlayerIcon> ConditionManaShield::getIcons() const {
  *  ConditionSoul
  */
 
-ConditionSoul::ConditionSoul(ConditionId_t initId, ConditionType_t initType, int32_t iniTicks, bool initBuff, uint32_t initSubId) :
-	ConditionGeneric(initId, initType, iniTicks, initBuff, initSubId) { }
-
 void ConditionSoul::addCondition(std::shared_ptr<Creature>, const std::shared_ptr<Condition> addCondition) {
-	if (updateCondition(addCondition)) {
-		setTicks(addCondition->getTicks());
-
+	if (refreshDuration(addCondition)) {
 		const auto &conditionSoul = addCondition->static_self_cast<ConditionSoul>();
 
 		soulTicks = conditionSoul->soulTicks;
@@ -313,11 +266,8 @@ bool ConditionSoul::unserializeProp(ConditionAttr_t attr, PropStream &propStream
 void ConditionSoul::serialize(PropWriteStream &propWriteStream) {
 	Condition::serialize(propWriteStream);
 
-	propWriteStream.write<uint8_t>(CONDITIONATTR_SOULGAIN);
-	propWriteStream.write<uint32_t>(soulGain);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_SOULTICKS);
-	propWriteStream.write<uint32_t>(soulTicks);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_SOULGAIN, soulGain);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_SOULTICKS, soulTicks);
 }
 
 bool ConditionSoul::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
@@ -349,8 +299,4 @@ bool ConditionSoul::setParam(ConditionParam_t param, int32_t value) {
 		default:
 			return ret;
 	}
-}
-
-std::shared_ptr<Condition> ConditionSoul::clone() const {
-	return std::make_shared<ConditionSoul>(*this);
 }

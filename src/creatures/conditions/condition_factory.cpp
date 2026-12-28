@@ -10,6 +10,7 @@
 #include "creatures/conditions/condition.hpp"
 
 #include "creatures/conditions/appearance.hpp"
+#include "creatures/conditions/attribute_stream.hpp"
 #include "creatures/conditions/attributes.hpp"
 #include "creatures/conditions/cooldowns.hpp"
 #include "creatures/conditions/damage.hpp"
@@ -17,7 +18,6 @@
 #include "creatures/conditions/generic.hpp"
 #include "creatures/conditions/regeneration.hpp"
 #include "creatures/conditions/speed.hpp"
-#include "io/fileloader.hpp"
 #include "utils/object_pool.hpp"
 
 std::shared_ptr<ConditionDamage> Condition::createDamageCondition(ConditionId_t id, ConditionType_t type, bool buff /* = false*/, uint32_t subId /* = 0*/) {
@@ -95,13 +95,11 @@ std::shared_ptr<Condition> Condition::createCondition(ConditionId_t id, Conditio
 		case CONDITION_YELLTICKS:
 		case CONDITION_POWERLESS:
 		case CONDITION_PACIFIED:
+		case CONDITION_GOSHNARTAINT:
 			return ObjectPool<ConditionGeneric, 1024>::allocateShared(id, type, ticks, buff, subId);
 
 		case CONDITION_BAKRAGORE:
 			return ObjectPool<ConditionGeneric, 1024>::allocateShared(id, type, ticks, buff, subId, isPersistent);
-
-		case CONDITION_GOSHNARTAINT:
-			return ObjectPool<ConditionGeneric, 1024>::allocateShared(id, type, ticks, buff, subId);
 
 		default:
 			return nullptr;
@@ -109,49 +107,16 @@ std::shared_ptr<Condition> Condition::createCondition(ConditionId_t id, Conditio
 }
 
 std::shared_ptr<Condition> Condition::createCondition(PropStream &propStream) {
-	uint8_t attr;
-	if (!propStream.read<uint8_t>(attr) || attr != CONDITIONATTR_TYPE) {
-		return nullptr;
-	}
-
 	int8_t type;
-	if (!propStream.read<int8_t>(type)) {
-		return nullptr;
-	}
-
-	if (!propStream.read<uint8_t>(attr) || attr != CONDITIONATTR_ID) {
-		return nullptr;
-	}
-
 	uint32_t id;
-	if (!propStream.read<uint32_t>(id)) {
-		return nullptr;
-	}
-
-	if (!propStream.read<uint8_t>(attr) || attr != CONDITIONATTR_TICKS) {
-		return nullptr;
-	}
-
 	uint32_t ticks;
-	if (!propStream.read<uint32_t>(ticks)) {
-		return nullptr;
-	}
-
-	if (!propStream.read<uint8_t>(attr) || attr != CONDITIONATTR_ISBUFF) {
-		return nullptr;
-	}
-
 	uint8_t buff;
-	if (!propStream.read<uint8_t>(buff)) {
-		return nullptr;
-	}
-
-	if (!propStream.read<uint8_t>(attr) || attr != CONDITIONATTR_SUBID) {
-		return nullptr;
-	}
-
 	uint32_t subId;
-	if (!propStream.read<uint32_t>(subId)) {
+	if (!readAttribute<int8_t>(propStream, CONDITIONATTR_TYPE, type)
+	    || !readAttribute<uint32_t>(propStream, CONDITIONATTR_ID, id)
+	    || !readAttribute<uint32_t>(propStream, CONDITIONATTR_TICKS, ticks)
+	    || !readAttribute<uint8_t>(propStream, CONDITIONATTR_ISBUFF, buff)
+	    || !readAttribute<uint32_t>(propStream, CONDITIONATTR_SUBID, subId)) {
 		return nullptr;
 	}
 

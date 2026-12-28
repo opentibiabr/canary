@@ -9,10 +9,10 @@
 
 #include "creatures/conditions/condition.hpp"
 
+#include "creatures/conditions/attribute_stream.hpp"
 #include "creatures/creature.hpp"
 #include "enums/player_icons.hpp"
 #include "game/game.hpp"
-#include "io/fileloader.hpp"
 #include "utils/tools.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
@@ -158,29 +158,14 @@ bool Condition::unserializeProp(ConditionAttr_t attr, PropStream &propStream) {
 }
 
 void Condition::serialize(PropWriteStream &propWriteStream) {
-	propWriteStream.write<uint8_t>(CONDITIONATTR_TYPE);
-	propWriteStream.write<int8_t>(conditionType);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_ID);
-	propWriteStream.write<uint32_t>(id);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_TICKS);
-	propWriteStream.write<uint32_t>(ticks);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_ISBUFF);
-	propWriteStream.write<uint8_t>(isBuff);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_SUBID);
-	propWriteStream.write<uint32_t>(subId);
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_TICKSOUND);
-	propWriteStream.write<uint16_t>(static_cast<uint16_t>(tickSound));
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_ADDSOUND);
-	propWriteStream.write<uint16_t>(static_cast<uint16_t>(addSound));
-
-	propWriteStream.write<uint8_t>(CONDITIONATTR_PERSISTENT);
-	propWriteStream.write<bool>(m_isPersistent);
+	writeAttribute<int8_t>(propWriteStream, CONDITIONATTR_TYPE, conditionType);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_ID, id);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_TICKS, ticks);
+	writeAttribute<uint8_t>(propWriteStream, CONDITIONATTR_ISBUFF, isBuff);
+	writeAttribute<uint32_t>(propWriteStream, CONDITIONATTR_SUBID, subId);
+	writeAttribute<uint16_t>(propWriteStream, CONDITIONATTR_TICKSOUND, static_cast<uint16_t>(tickSound));
+	writeAttribute<uint16_t>(propWriteStream, CONDITIONATTR_ADDSOUND, static_cast<uint16_t>(addSound));
+	writeAttribute<bool>(propWriteStream, CONDITIONATTR_PERSISTENT, m_isPersistent);
 }
 
 void Condition::setTicks(int32_t newTicks) {
@@ -216,6 +201,8 @@ bool Condition::startCondition(std::shared_ptr<Creature>) {
 	}
 	return true;
 }
+
+void Condition::endCondition(std::shared_ptr<Creature>) { }
 
 bool Condition::isPersistent() const {
 	if (m_isPersistent) {
@@ -302,5 +289,14 @@ bool Condition::updateCondition(const std::shared_ptr<Condition> &addCondition) 
 		return false;
 	}
 
+	return true;
+}
+
+bool Condition::refreshDuration(const std::shared_ptr<Condition> &newCondition) {
+	if (!updateCondition(newCondition)) {
+		return false;
+	}
+
+	setTicks(newCondition->getTicks());
 	return true;
 }

@@ -15,20 +15,16 @@
 	#include <list>
 #endif
 
-class ConditionDamage final : public Condition {
+class ConditionDamage final : public CloneableCondition<ConditionDamage> {
 public:
-	ConditionDamage() = default;
-	ConditionDamage(ConditionId_t intiId, ConditionType_t initType, bool initBuff = false, uint32_t initSubId = 0);
+	ConditionDamage(ConditionId_t initId, ConditionType_t initType, bool initBuff = false, uint32_t initSubId = 0);
 
 	static void generateDamageList(int32_t amount, int32_t start, std::list<int32_t> &list);
 
 	bool startCondition(std::shared_ptr<Creature> creature) override;
 	bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) override;
-	void endCondition(std::shared_ptr<Creature> creature) override;
 	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) override;
 	std::unordered_set<PlayerIcon> getIcons() const override;
-
-	std::shared_ptr<Condition> clone() const override;
 
 	bool setParam(ConditionParam_t param, int32_t value) override;
 

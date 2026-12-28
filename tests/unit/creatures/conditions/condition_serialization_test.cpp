@@ -251,6 +251,31 @@ TEST(ConditionSerializationTest, KeepsAbsorbsIncreasesAndBuffs) {
 	EXPECT_EQ(expected, hex(save(loaded)));
 }
 
+TEST(ConditionSerializationTest, SkipsAbsorbsAndIncreasesWithAnUnknownIndex) {
+	for (const uint8_t attribute : { 32, 33 }) {
+		SCOPED_TRACE(attribute);
+		auto stored = header({ .type = 20, .ticks = 10000 });
+		stored.attribute(attribute);
+		stored.add<uint8_t>(14).add<int32_t>(99);
+		stored.add<uint8_t>(255).add<int32_t>(99);
+		for (uint8_t i = 2; i < 14; ++i) {
+			stored.add(i).add<int32_t>(i);
+		}
+
+		std::array<int32_t, 14> values {};
+		for (int32_t i = 2; i < 14; ++i) {
+			values[i] = i;
+		}
+		const std::array<int32_t, 14> none {};
+		const auto isAbsorb = attribute == 32;
+		const auto expected = attributesBytes({ .type = 20, .ticks = 10000 }, {}, {}, {}, isAbsorb ? values : none, isAbsorb ? none : values, 0, 0);
+
+		const auto loaded = load(stored.end().data());
+		ASSERT_TRUE(loaded);
+		EXPECT_EQ(hex(expected.data()), hex(save(loaded)));
+	}
+}
+
 TEST(ConditionSerializationTest, KeepsTheOutfit) {
 	const auto condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_OUTFIT, 30000)->static_self_cast<ConditionOutfit>();
 	Outfit_t outfit;

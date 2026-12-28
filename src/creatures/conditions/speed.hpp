@@ -11,17 +11,14 @@
 
 #include "creatures/conditions/condition.hpp"
 
-class ConditionSpeed final : public Condition {
+class ConditionSpeed final : public CloneableCondition<ConditionSpeed> {
 public:
 	ConditionSpeed(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId, int32_t initChangeSpeed);
 
 	bool startCondition(std::shared_ptr<Creature> creature) override;
-	bool executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) override;
 	void endCondition(std::shared_ptr<Creature> creature) override;
 	void addCondition(std::shared_ptr<Creature> creature, std::shared_ptr<Condition> condition) override;
 	std::unordered_set<PlayerIcon> getIcons() const override;
-
-	std::shared_ptr<Condition> clone() const override;
 
 	bool setParam(ConditionParam_t param, int32_t value) override;
 
@@ -33,6 +30,8 @@ public:
 
 private:
 	void getFormulaValues(int32_t var, int32_t &min, int32_t &max) const;
+	// Calculates the change from the formula when no fixed value was given.
+	void applyFormula(const std::shared_ptr<Creature> &creature);
 
 	int32_t speedDelta;
 

@@ -9,30 +9,55 @@
 
 #include "creatures/conditions/attributes.hpp"
 
+#include "creatures/conditions/attribute_stream.hpp"
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"
-#include "io/fileloader.hpp"
 #include "utils/tools.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <cmath>
 	#include <span>
-	#include <stdexcept>
 #endif
 
-/**
- *  ConditionAttributes
- */
+namespace {
+	using CombatValues = std::array<int32_t, COMBAT_COUNT>;
+
+	// Each value is saved with its index. Values with an unknown index are skipped.
+	bool readCombatValues(PropStream &propStream, CombatValues &values) {
+		for (size_t i = 0; i < values.size(); ++i) {
+			uint8_t index;
+			int32_t value;
+			if (!propStream.read<uint8_t>(index) || !propStream.read<int32_t>(value)) {
+				return false;
+			}
+
+			if (index >= values.size()) {
+				g_logger().error("[{}] Combat index {} is out of range", __FUNCTION__, index);
+				continue;
+			}
+
+			values[index] = value;
+		}
+
+		return true;
+	}
+
+	void writeCombatValues(PropWriteStream &propWriteStream, ConditionAttr_t attribute, const CombatValues &values) {
+		propWriteStream.write<uint8_t>(attribute);
+		for (size_t i = 0; i < values.size(); ++i) {
+			propWriteStream.write<uint8_t>(static_cast<uint8_t>(i));
+			propWriteStream.write<int32_t>(values[i]);
+		}
+	}
+} // namespace
 
 void ConditionAttributes::addCondition(std::shared_ptr<Creature> creature, const std::shared_ptr<Condition> addCondition) {
 	if (!creature) {
 		return;
 	}
 
-	if (updateCondition(addCondition)) {
-		setTicks(addCondition->getTicks());
-
+	if (refreshDuration(addCondition)) {
 		const std::shared_ptr<ConditionAttributes> &conditionAttrs = addCondition->static_self_cast<ConditionAttributes>();
 		// Remove the old condition
 		endCondition(creature);
@@ -52,22 +77,9 @@ void ConditionAttributes::addCondition(std::shared_ptr<Creature> creature, const
 		charmChanceModifier = conditionAttrs->charmChanceModifier;
 		shieldAttackDamageReductionBonus = conditionAttrs->shieldAttackDamageReductionBonus;
 		++shieldAttackRevision;
-
-		updatePercentBuffs(creature);
-		updateBuffs(creature);
-		updatePercentAbsorbs(creature);
-		updateAbsorbs(creature);
-		updatePercentIncreases(creature);
-		updateIncreases(creature);
-		updateCharmChanceModifier(creature);
 		disableDefense = conditionAttrs->disableDefense;
 
-		if (const auto &player = creature->getPlayer()) {
-			updatePercentSkills(player);
-			updateSkills(player);
-			updatePercentStats(player);
-			updateStats(player);
-		}
+		applyEffects(creature);
 	}
 	if (drainBodyStage > 0) {
 		creature->setWheelOfDestinyDrainBodyDebuff(drainBodyStage);
@@ -82,29 +94,9 @@ bool ConditionAttributes::unserializeProp(ConditionAttr_t attr, PropStream &prop
 	} else if (attr == CONDITIONATTR_BUFFS) {
 		return propStream.read<int32_t>(buffs[currentBuff++]);
 	} else if (attr == CONDITIONATTR_ABSORBS) {
-		for (int32_t i = 0; i < CombatType_t::COMBAT_COUNT; ++i) {
-			uint8_t index;
-			int32_t value;
-			if (!propStream.read<uint8_t>(index) || !propStream.read<int32_t>(value)) {
-				return false;
-			}
-
-			setAbsorb(index, value);
-		}
-
-		return true;
+		return readCombatValues(propStream, absorbs);
 	} else if (attr == CONDITIONATTR_INCREASES) {
-		for (int32_t i = 0; i < CombatType_t::COMBAT_COUNT; ++i) {
-			uint8_t index;
-			int32_t value;
-			if (!propStream.read<uint8_t>(index) || !propStream.read<int32_t>(value)) {
-				return false;
-			}
-
-			setIncrease(index, value);
-		}
-
-		return true;
+		return readCombatValues(propStream, increases);
 	} else if (attr == CONDITIONATTR_CHARM_CHANCE_MODIFIER) {
 		return propStream.read<int8_t>(charmChanceModifier);
 	} else if (attr == CONDITIONATTR_SHIELD_ATTACK_DAMAGE_REDUCTION_BONUS) {
@@ -123,50 +115,25 @@ void ConditionAttributes::serialize(PropWriteStream &propWriteStream) {
 	Condition::serialize(propWriteStream);
 
 	for (int32_t i = SKILL_FIRST; i <= SKILL_LAST; ++i) {
-		propWriteStream.write<uint8_t>(CONDITIONATTR_SKILLS);
-		propWriteStream.write<int32_t>(skills[i]);
+		writeAttribute<int32_t>(propWriteStream, CONDITIONATTR_SKILLS, skills[i]);
 	}
 
 	for (int32_t i = STAT_FIRST; i <= STAT_LAST; ++i) {
-		propWriteStream.write<uint8_t>(CONDITIONATTR_STATS);
-		propWriteStream.write<int32_t>(stats[i]);
+		writeAttribute<int32_t>(propWriteStream, CONDITIONATTR_STATS, stats[i]);
 	}
 
 	for (int32_t i = BUFF_FIRST; i <= BUFF_LAST; ++i) {
-		propWriteStream.write<uint8_t>(CONDITIONATTR_BUFFS);
-		propWriteStream.write<int32_t>(buffs[i]);
+		writeAttribute<int32_t>(propWriteStream, CONDITIONATTR_BUFFS, buffs[i]);
 	}
 
-	// Save attribute absorbs
-	propWriteStream.write<uint8_t>(CONDITIONATTR_ABSORBS);
-	for (int32_t i = 0; i < CombatType_t::COMBAT_COUNT; ++i) {
-		// Save index
-		propWriteStream.write<uint8_t>(i);
-		// Save percent
-		propWriteStream.write<int32_t>(getAbsorbByIndex(i));
-	}
-
-	// Save attribute increases
-	propWriteStream.write<uint8_t>(CONDITIONATTR_INCREASES);
-	for (int32_t i = 0; i < CombatType_t::COMBAT_COUNT; ++i) {
-		// Save index
-		propWriteStream.write<uint8_t>(i);
-		// Save percent
-		propWriteStream.write<int32_t>(getIncreaseByIndex(i));
-	}
-
-	// Save charm percent
-	propWriteStream.write<uint8_t>(CONDITIONATTR_CHARM_CHANCE_MODIFIER);
-	propWriteStream.write<int8_t>(charmChanceModifier);
+	writeCombatValues(propWriteStream, CONDITIONATTR_ABSORBS, absorbs);
+	writeCombatValues(propWriteStream, CONDITIONATTR_INCREASES, increases);
+	writeAttribute<int8_t>(propWriteStream, CONDITIONATTR_CHARM_CHANCE_MODIFIER, charmChanceModifier);
 
 	if (shieldAttackDamageReductionBonus != 0) {
-		propWriteStream.write<uint8_t>(CONDITIONATTR_SHIELD_ATTACK_DAMAGE_REDUCTION_BONUS);
-		propWriteStream.write<uint8_t>(shieldAttackDamageReductionBonus);
+		writeAttribute<uint8_t>(propWriteStream, CONDITIONATTR_SHIELD_ATTACK_DAMAGE_REDUCTION_BONUS, shieldAttackDamageReductionBonus);
 	}
 }
-
-ConditionAttributes::ConditionAttributes(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId) :
-	ConditionGeneric(initId, initType, initTicks, initBuff, initSubId) { }
 
 bool ConditionAttributes::startCondition(std::shared_ptr<Creature> creature) {
 	if (!Condition::startCondition(creature)) {
@@ -174,9 +141,14 @@ bool ConditionAttributes::startCondition(std::shared_ptr<Creature> creature) {
 	}
 
 	creature->setUseDefense(!disableDefense);
+	applyEffects(creature);
+
+	return true;
+}
+
+void ConditionAttributes::applyEffects(const std::shared_ptr<Creature> &creature) {
 	updatePercentBuffs(creature);
 	updateBuffs(creature);
-	// 12.72 mechanics
 	updatePercentAbsorbs(creature);
 	updateAbsorbs(creature);
 	updatePercentIncreases(creature);
@@ -188,8 +160,6 @@ bool ConditionAttributes::startCondition(std::shared_ptr<Creature> creature) {
 		updatePercentStats(player);
 		updateStats(player);
 	}
-
-	return true;
 }
 
 void ConditionAttributes::updatePercentStats(const std::shared_ptr<Player> &player) {
@@ -263,17 +233,17 @@ void ConditionAttributes::updateSkills(const std::shared_ptr<Player> &player) co
 
 void ConditionAttributes::updatePercentAbsorbs(const std::shared_ptr<Creature> &creature) {
 	for (uint8_t i = 0; i < COMBAT_COUNT; i++) {
-		auto value = getAbsorbPercentByIndex(i);
+		auto value = absorbsPercent[i];
 		if (value == 0) {
 			continue;
 		}
-		setAbsorb(i, std::round((100 - creature->getAbsorbPercent(indexToCombatType(i))) * value / 100.f));
+		absorbs[i] = std::round((100 - creature->getAbsorbPercent(indexToCombatType(i))) * value / 100.f);
 	}
 }
 
 void ConditionAttributes::updateAbsorbs(const std::shared_ptr<Creature> &creature) const {
 	for (uint8_t i = 0; i < COMBAT_COUNT; i++) {
-		auto value = getAbsorbByIndex(i);
+		auto value = absorbs[i];
 		if (value == 0) {
 			continue;
 		}
@@ -284,17 +254,17 @@ void ConditionAttributes::updateAbsorbs(const std::shared_ptr<Creature> &creatur
 
 void ConditionAttributes::updatePercentIncreases(const std::shared_ptr<Creature> &creature) {
 	for (uint8_t i = 0; i < COMBAT_COUNT; i++) {
-		auto increasePercentValue = getIncreasePercentById(i);
+		auto increasePercentValue = increasesPercent[i];
 		if (increasePercentValue == 0) {
 			continue;
 		}
-		setIncrease(i, std::round((100 - creature->getIncreasePercent(indexToCombatType(i))) * increasePercentValue / 100.f));
+		increases[i] = std::round((100 - creature->getIncreasePercent(indexToCombatType(i))) * increasePercentValue / 100.f);
 	}
 }
 
 void ConditionAttributes::updateIncreases(const std::shared_ptr<Creature> &creature) const {
 	for (uint8_t i = 0; i < COMBAT_COUNT; i++) {
-		auto increaseValue = getIncreaseByIndex(i);
+		auto increaseValue = increases[i];
 		if (increaseValue == 0) {
 			continue;
 		}
@@ -328,10 +298,6 @@ void ConditionAttributes::updateBuffs(const std::shared_ptr<Creature> &creature)
 	if (creature->getMonster() && needUpdate) {
 		g_game().updateCreatureIcon(creature);
 	}
-}
-
-bool ConditionAttributes::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
-	return ConditionGeneric::executeCondition(creature, interval);
 }
 
 void ConditionAttributes::endCondition(std::shared_ptr<Creature> creature) {
@@ -370,11 +336,11 @@ void ConditionAttributes::endCondition(std::shared_ptr<Creature> creature) {
 		}
 	}
 	for (uint8_t i = 0; i < COMBAT_COUNT; i++) {
-		auto value = getAbsorbByIndex(i);
+		auto value = absorbs[i];
 		if (value) {
 			creature->setAbsorbPercent(indexToCombatType(i), -value);
 		}
-		auto increaseValue = getIncreaseByIndex(i);
+		auto increaseValue = increases[i];
 		if (increaseValue > 0) {
 			creature->setIncreasePercent(indexToCombatType(i), -increaseValue);
 		}
@@ -389,306 +355,163 @@ void ConditionAttributes::endCondition(std::shared_ptr<Creature> creature) {
 	}
 }
 
-bool ConditionAttributes::setParam(ConditionParam_t param, int32_t value) {
-	bool ret = ConditionGeneric::setParam(param, value);
-
+int32_t* ConditionAttributes::findAttribute(ConditionParam_t param) {
 	switch (param) {
-		case CONDITION_PARAM_SKILL_MELEE: {
-			skills[SKILL_CLUB] = value;
-			skills[SKILL_AXE] = value;
-			skills[SKILL_SWORD] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_MELEEPERCENT: {
-			skillsPercent[SKILL_CLUB] = value;
-			skillsPercent[SKILL_AXE] = value;
-			skillsPercent[SKILL_SWORD] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_FIST: {
-			skills[SKILL_FIST] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_FISTPERCENT: {
-			skillsPercent[SKILL_FIST] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_CLUB: {
-			skills[SKILL_CLUB] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_CLUBPERCENT: {
-			skillsPercent[SKILL_CLUB] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_SWORD: {
-			skills[SKILL_SWORD] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_SWORDPERCENT: {
-			skillsPercent[SKILL_SWORD] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_AXE: {
-			skills[SKILL_AXE] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_AXEPERCENT: {
-			skillsPercent[SKILL_AXE] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_DISTANCE: {
-			skills[SKILL_DISTANCE] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_DISTANCEPERCENT: {
-			skillsPercent[SKILL_DISTANCE] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_SHIELD: {
-			skills[SKILL_SHIELD] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_SHIELDPERCENT: {
-			skillsPercent[SKILL_SHIELD] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_FISHING: {
-			skills[SKILL_FISHING] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_FISHINGPERCENT: {
-			skillsPercent[SKILL_FISHING] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_CRITICAL_HIT_CHANCE: {
-			skills[SKILL_CRITICAL_HIT_CHANCE] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_CRITICAL_HIT_DAMAGE: {
-			skills[SKILL_CRITICAL_HIT_DAMAGE] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_LIFE_LEECH_CHANCE: {
-			skills[SKILL_LIFE_LEECH_CHANCE] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_LIFE_LEECH_AMOUNT: {
-			skills[SKILL_LIFE_LEECH_AMOUNT] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_MANA_LEECH_CHANCE: {
-			skills[SKILL_MANA_LEECH_CHANCE] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_SKILL_MANA_LEECH_AMOUNT: {
-			skills[SKILL_MANA_LEECH_AMOUNT] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_STAT_MAXHITPOINTS: {
-			stats[STAT_MAXHITPOINTS] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_STAT_MAXMANAPOINTS: {
-			stats[STAT_MAXMANAPOINTS] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_STAT_MAGICPOINTS: {
-			stats[STAT_MAGICPOINTS] = value;
-			return true;
-		}
-
-		case CONDITION_PARAM_STAT_MAXHITPOINTSPERCENT: {
-			statsPercent[STAT_MAXHITPOINTS] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_STAT_MAXMANAPOINTSPERCENT: {
-			statsPercent[STAT_MAXMANAPOINTS] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_STAT_MAGICPOINTSPERCENT: {
-			statsPercent[STAT_MAGICPOINTS] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_DISABLE_DEFENSE: {
-			disableDefense = (value != 0);
-			return true;
-		}
-
-		case CONDITION_PARAM_STAT_CAPACITYPERCENT: {
-			statsPercent[STAT_CAPACITY] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_BUFF_HARMONYBONUS: {
-			buffsPercent[BUFF_HARMONYBONUS] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_BUFF_HEALINGDEALT: {
-			buffsPercent[BUFF_HEALINGDEALT] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_BUFF_HEALINGRECEIVED: {
-			buffsPercent[BUFF_HEALINGRECEIVED] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_BUFF_AUTOATTACKDEALT: {
-			buffsPercent[BUFF_AUTOATTACKDEALT] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_BUFF_DAMAGEDEALT: {
-			buffsPercent[BUFF_DAMAGEDEALT] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_BUFF_DAMAGERECEIVED: {
-			buffsPercent[BUFF_DAMAGERECEIVED] = std::max<int32_t>(0, value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_PHYSICALPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_PHYSICALDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_FIREPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_FIREDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_ENERGYPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_ENERGYDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_ICEPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_ICEDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_EARTHPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_EARTHDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_DEATHPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_DEATHDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_HOLYPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_HOLYDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_LIFEDRAINPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_LIFEDRAIN), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_MANADRAINPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_MANADRAIN), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_ABSORB_DROWNPERCENT: {
-			setAbsorbPercent(combatTypeToIndex(COMBAT_DROWNDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_PHYSICALPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_PHYSICALDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_FIREPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_FIREDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_ENERGYPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_ENERGYDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_ICEPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_ICEDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_EARTHPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_EARTHDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_DEATHPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_DEATHDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_HOLYPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_HOLYDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_LIFEDRAINPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_LIFEDRAIN), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_MANADRAINPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_MANADRAIN), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_INCREASE_DROWNPERCENT: {
-			setIncreasePercent(combatTypeToIndex(COMBAT_DROWNDAMAGE), value);
-			return true;
-		}
-
-		case CONDITION_PARAM_CHARM_CHANCE_MODIFIER: {
-			charmChanceModifier = static_cast<int8_t>(value);
-			return true;
-		}
-
+		case CONDITION_PARAM_SKILL_FIST:
+			return &skills[SKILL_FIST];
+		case CONDITION_PARAM_SKILL_FISTPERCENT:
+			return &skillsPercent[SKILL_FIST];
+		case CONDITION_PARAM_SKILL_CLUB:
+			return &skills[SKILL_CLUB];
+		case CONDITION_PARAM_SKILL_CLUBPERCENT:
+			return &skillsPercent[SKILL_CLUB];
+		case CONDITION_PARAM_SKILL_SWORD:
+			return &skills[SKILL_SWORD];
+		case CONDITION_PARAM_SKILL_SWORDPERCENT:
+			return &skillsPercent[SKILL_SWORD];
+		case CONDITION_PARAM_SKILL_AXE:
+			return &skills[SKILL_AXE];
+		case CONDITION_PARAM_SKILL_AXEPERCENT:
+			return &skillsPercent[SKILL_AXE];
+		case CONDITION_PARAM_SKILL_DISTANCE:
+			return &skills[SKILL_DISTANCE];
+		case CONDITION_PARAM_SKILL_DISTANCEPERCENT:
+			return &skillsPercent[SKILL_DISTANCE];
+		case CONDITION_PARAM_SKILL_SHIELD:
+			return &skills[SKILL_SHIELD];
+		case CONDITION_PARAM_SKILL_SHIELDPERCENT:
+			return &skillsPercent[SKILL_SHIELD];
+		case CONDITION_PARAM_SKILL_FISHING:
+			return &skills[SKILL_FISHING];
+		case CONDITION_PARAM_SKILL_FISHINGPERCENT:
+			return &skillsPercent[SKILL_FISHING];
+		case CONDITION_PARAM_SKILL_CRITICAL_HIT_CHANCE:
+			return &skills[SKILL_CRITICAL_HIT_CHANCE];
+		case CONDITION_PARAM_SKILL_CRITICAL_HIT_DAMAGE:
+			return &skills[SKILL_CRITICAL_HIT_DAMAGE];
+		case CONDITION_PARAM_SKILL_LIFE_LEECH_CHANCE:
+			return &skills[SKILL_LIFE_LEECH_CHANCE];
+		case CONDITION_PARAM_SKILL_LIFE_LEECH_AMOUNT:
+			return &skills[SKILL_LIFE_LEECH_AMOUNT];
+		case CONDITION_PARAM_SKILL_MANA_LEECH_CHANCE:
+			return &skills[SKILL_MANA_LEECH_CHANCE];
+		case CONDITION_PARAM_SKILL_MANA_LEECH_AMOUNT:
+			return &skills[SKILL_MANA_LEECH_AMOUNT];
+		case CONDITION_PARAM_STAT_MAXHITPOINTS:
+			return &stats[STAT_MAXHITPOINTS];
+		case CONDITION_PARAM_STAT_MAXMANAPOINTS:
+			return &stats[STAT_MAXMANAPOINTS];
+		case CONDITION_PARAM_STAT_MAGICPOINTS:
+			return &stats[STAT_MAGICPOINTS];
+		case CONDITION_PARAM_ABSORB_PHYSICALPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_PHYSICALDAMAGE)];
+		case CONDITION_PARAM_ABSORB_FIREPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_FIREDAMAGE)];
+		case CONDITION_PARAM_ABSORB_ENERGYPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_ENERGYDAMAGE)];
+		case CONDITION_PARAM_ABSORB_ICEPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_ICEDAMAGE)];
+		case CONDITION_PARAM_ABSORB_EARTHPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_EARTHDAMAGE)];
+		case CONDITION_PARAM_ABSORB_DEATHPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_DEATHDAMAGE)];
+		case CONDITION_PARAM_ABSORB_HOLYPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_HOLYDAMAGE)];
+		case CONDITION_PARAM_ABSORB_LIFEDRAINPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_LIFEDRAIN)];
+		case CONDITION_PARAM_ABSORB_MANADRAINPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_MANADRAIN)];
+		case CONDITION_PARAM_ABSORB_DROWNPERCENT:
+			return &absorbsPercent[combatTypeToIndex(COMBAT_DROWNDAMAGE)];
+		case CONDITION_PARAM_INCREASE_PHYSICALPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_PHYSICALDAMAGE)];
+		case CONDITION_PARAM_INCREASE_FIREPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_FIREDAMAGE)];
+		case CONDITION_PARAM_INCREASE_ENERGYPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_ENERGYDAMAGE)];
+		case CONDITION_PARAM_INCREASE_ICEPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_ICEDAMAGE)];
+		case CONDITION_PARAM_INCREASE_EARTHPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_EARTHDAMAGE)];
+		case CONDITION_PARAM_INCREASE_DEATHPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_DEATHDAMAGE)];
+		case CONDITION_PARAM_INCREASE_HOLYPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_HOLYDAMAGE)];
+		case CONDITION_PARAM_INCREASE_LIFEDRAINPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_LIFEDRAIN)];
+		case CONDITION_PARAM_INCREASE_MANADRAINPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_MANADRAIN)];
+		case CONDITION_PARAM_INCREASE_DROWNPERCENT:
+			return &increasesPercent[combatTypeToIndex(COMBAT_DROWNDAMAGE)];
 		default:
-			return ret;
+			return nullptr;
 	}
 }
 
-std::shared_ptr<Condition> ConditionAttributes::clone() const {
-	return std::make_shared<ConditionAttributes>(*this);
+int32_t* ConditionAttributes::findNonNegativeAttribute(ConditionParam_t param) {
+	switch (param) {
+		case CONDITION_PARAM_STAT_MAXHITPOINTSPERCENT:
+			return &statsPercent[STAT_MAXHITPOINTS];
+		case CONDITION_PARAM_STAT_MAXMANAPOINTSPERCENT:
+			return &statsPercent[STAT_MAXMANAPOINTS];
+		case CONDITION_PARAM_STAT_MAGICPOINTSPERCENT:
+			return &statsPercent[STAT_MAGICPOINTS];
+		case CONDITION_PARAM_STAT_CAPACITYPERCENT:
+			return &statsPercent[STAT_CAPACITY];
+		case CONDITION_PARAM_BUFF_HARMONYBONUS:
+			return &buffsPercent[BUFF_HARMONYBONUS];
+		case CONDITION_PARAM_BUFF_HEALINGDEALT:
+			return &buffsPercent[BUFF_HEALINGDEALT];
+		case CONDITION_PARAM_BUFF_HEALINGRECEIVED:
+			return &buffsPercent[BUFF_HEALINGRECEIVED];
+		case CONDITION_PARAM_BUFF_AUTOATTACKDEALT:
+			return &buffsPercent[BUFF_AUTOATTACKDEALT];
+		case CONDITION_PARAM_BUFF_DAMAGEDEALT:
+			return &buffsPercent[BUFF_DAMAGEDEALT];
+		case CONDITION_PARAM_BUFF_DAMAGERECEIVED:
+			return &buffsPercent[BUFF_DAMAGERECEIVED];
+		default:
+			return nullptr;
+	}
+}
+
+bool ConditionAttributes::setParam(ConditionParam_t param, int32_t value) {
+	const bool isCommonParam = ConditionGeneric::setParam(param, value);
+
+	if (auto* attribute = findAttribute(param)) {
+		*attribute = value;
+		return true;
+	}
+
+	if (auto* attribute = findNonNegativeAttribute(param)) {
+		*attribute = std::max<int32_t>(0, value);
+		return true;
+	}
+
+	switch (param) {
+		case CONDITION_PARAM_SKILL_MELEE:
+			skills[SKILL_CLUB] = value;
+			skills[SKILL_AXE] = value;
+			skills[SKILL_SWORD] = value;
+			return true;
+
+		case CONDITION_PARAM_SKILL_MELEEPERCENT:
+			skillsPercent[SKILL_CLUB] = value;
+			skillsPercent[SKILL_AXE] = value;
+			skillsPercent[SKILL_SWORD] = value;
+			return true;
+
+		case CONDITION_PARAM_DISABLE_DEFENSE:
+			disableDefense = (value != 0);
+			return true;
+
+		case CONDITION_PARAM_CHARM_CHANCE_MODIFIER:
+			charmChanceModifier = static_cast<int8_t>(value);
+			return true;
+
+		default:
+			return isCommonParam;
+	}
 }
 
 uint8_t ConditionAttributes::getShieldAttackDamageReductionBonus() const {
@@ -702,72 +525,4 @@ void ConditionAttributes::setShieldAttackDamageReductionBonus(int32_t value) {
 
 uint64_t ConditionAttributes::getShieldAttackRevision() const {
 	return shieldAttackRevision;
-}
-
-int32_t ConditionAttributes::getAbsorbByIndex(uint8_t index) const {
-	try {
-		return absorbs.at(index);
-	} catch (const std::out_of_range &e) {
-		g_logger().error("Index {} is out of range in getAbsorbsValue: {}", index, e.what());
-	}
-	return 0;
-}
-
-void ConditionAttributes::setAbsorb(uint8_t index, int32_t value) {
-	try {
-		absorbs.at(index) = value;
-	} catch (const std::out_of_range &e) {
-		g_logger().error("Index {} is out of range in setAbsorb: {}", index, e.what());
-	}
-}
-
-int32_t ConditionAttributes::getAbsorbPercentByIndex(uint8_t index) const {
-	try {
-		return absorbsPercent.at(index);
-	} catch (const std::out_of_range &e) {
-		g_logger().error("Index {} is out of range in getAbsorbPercentByIndex: {}", index, e.what());
-	}
-	return 0;
-}
-
-void ConditionAttributes::setAbsorbPercent(uint8_t index, int32_t value) {
-	try {
-		absorbsPercent.at(index) = value;
-	} catch (const std::out_of_range &e) {
-		g_logger().error("Index {} is out of range in setAbsorbPercent: {}", index, e.what());
-	}
-}
-
-int32_t ConditionAttributes::getIncreaseByIndex(uint8_t index) const {
-	try {
-		return increases.at(index);
-	} catch (const std::out_of_range &e) {
-		g_logger().error("Index {} is out of range in getIncreaseByIndex: {}", index, e.what());
-	}
-	return 0;
-}
-
-void ConditionAttributes::setIncrease(uint8_t index, int32_t value) {
-	try {
-		increases.at(index) = value;
-	} catch (const std::out_of_range &e) {
-		g_logger().error("Index {} is out of range in setIncrease: {}", index, e.what());
-	}
-}
-
-int32_t ConditionAttributes::getIncreasePercentById(uint8_t index) const {
-	try {
-		return increasesPercent.at(index);
-	} catch (const std::out_of_range &e) {
-		g_logger().error("Index {} is out of range in getIncreasePercentById: {}", index, e.what());
-	}
-	return 0;
-}
-
-void ConditionAttributes::setIncreasePercent(uint8_t index, int32_t value) {
-	try {
-		increasesPercent.at(index) = value;
-	} catch (const std::out_of_range &e) {
-		g_logger().error("Index {} is out of range in setIncreasePercent: {}", index, e.what());
-	}
 }

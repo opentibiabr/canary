@@ -32,6 +32,7 @@
     <ClInclude Include="..\src\creatures\combat\combat.hpp" />
     <ClInclude Include="..\src\creatures\combat\spells.hpp" />
     <ClInclude Include="..\src\creatures\conditions\appearance.hpp" />
+    <ClInclude Include="..\src\creatures\conditions\attribute_stream.hpp" />
     <ClInclude Include="..\src\creatures\conditions\attributes.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition.hpp" />
     <ClInclude Include="..\src\creatures\conditions\cooldowns.hpp" />

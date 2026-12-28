@@ -17,8 +17,24 @@ regression validation.
 - Tibia 11.00 carries the verified hand-mode byte. Current 15.25 has a verified
   three-byte Set Tactics packet, so it defaults to Dove and does not expose the
   hand selector.
-- Frag sharing, `player_kills.weight`, debug commands, caster-only wild-growth
-  cutting, and the top-stack product decision remain out of scope.
+- Frag sharing and caster-only wild-growth cutting were added after the initial
+  phases. See [Frag Weights](#frag-weights).
+- Debug commands and the top-stack product decision remain out of scope.
+
+## Frag Weights
+
+Everyone who took part in a fight receives the frag when the victim dies. With
+more than five participants, each one receives `5 / participants` of a frag.
+Only `expert-pvp` uses the weight; the other world types count whole frags.
+
+Migration 61 adds `player_kills.weight` with a default of 1, so existing frags
+keep their full value. It is required on every world type. If the column is
+missing the server does not start, and a player whose frags cannot be read
+cannot log in, so the stored history is never overwritten.
+
+Back up the database before upgrading. An older server deletes and saves the
+frags again without the weight, which turns partial frags into whole ones. To
+go back, restore the backup instead of using the upgraded database.
 
 ## Ground Rules
 

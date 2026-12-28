@@ -500,8 +500,9 @@ Remaining decisions:
 - Whether a rune-cast wild growth can be cut only by its caster.
 - Whether the "top player in stack" rule belongs in this port: a player below
   another player cannot initiate aggressive PvP or aggressive area spells.
-- Whether Open PvP 2014 unfair-frag share and `player_kills.weight` are in scope.
-  Recommended answer for the first port: keep it out of scope.
+- Open PvP 2014 unfair-frag share and `player_kills.weight` were left out of the
+  first port and added later. See
+  [Frag Weights](expert-pvp-implementation-roadmap.md#frag-weights).
 
 Recommended default for upstream-safe work: keep `retro-pvp` and legacy `pvp`
 behavior unchanged while Expert behavior is limited to `worldType =
@@ -826,8 +827,8 @@ Minimum scenarios to cover:
   still get the blocking/damaging behavior.
 - Rune-cast wild growth can only be cut by its caster if that contract is
   selected.
-- Frag-share `player_kills.weight` remains unchanged and out of scope unless a
-  separate PR explicitly implements Open PvP 2014 unfair-frag rules.
+- With more than five participants, each one receives a partial frag in
+  `expert-pvp`, while the other world types still count whole frags.
 
 ## How To Test In Game
 

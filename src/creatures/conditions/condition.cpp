@@ -170,7 +170,7 @@ void Condition::serialize(PropWriteStream &propWriteStream) {
 
 void Condition::setTicks(int32_t newTicks) {
 	ticks = newTicks;
-	endTime = ticks + OTSYS_TIME();
+	endTime = ticks == -1 ? std::numeric_limits<int64_t>::max() : ticks + OTSYS_TIME();
 }
 
 bool Condition::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
@@ -196,8 +196,8 @@ Condition::Condition(ConditionId_t initId, ConditionType_t initType, int32_t ini
 	subId(initSubId), ticks(initTicks), conditionType(initType), id(initId), isBuff(initBuff), m_isPersistent(isPersistent) { }
 
 bool Condition::startCondition(std::shared_ptr<Creature>) {
-	if (ticks > 0) {
-		endTime = ticks + OTSYS_TIME();
+	if (ticks > 0 || ticks == -1) {
+		setTicks(ticks);
 	}
 	return true;
 }

@@ -121,6 +121,30 @@ TEST_F(ConditionLifecycleTest, RefreshKeepsTheLongestDuration) {
 	}
 }
 
+TEST_F(ConditionLifecycleTest, PermanentConditionHasNoEndTime) {
+	constexpr auto noEnd = std::numeric_limits<int64_t>::max();
+	for (const auto type : refreshableTypes) {
+		SCOPED_TRACE(static_cast<int>(type));
+		const auto refreshed = create(type, 0);
+		refreshed->setTicks(5000);
+		refreshed->addCondition(nullptr, create(type, -1));
+		EXPECT_EQ(noEnd, refreshed->getEndTime());
+
+		// A permanent condition is not replaced by one that ends now.
+		refreshed->addCondition(nullptr, create(type, 0));
+		EXPECT_EQ(-1, refreshed->getTicks());
+	}
+
+	// Scripts create the condition first and set the duration later.
+	const auto condition = create(CONDITION_DRUNK, 0);
+	condition->setParam(CONDITION_PARAM_TICKS, -1);
+	ASSERT_TRUE(condition->startCondition(nullptr));
+	EXPECT_EQ(noEnd, condition->getEndTime());
+
+	condition->setTicks(1000);
+	EXPECT_EQ(OTSYS_TIME() + 1000, condition->getEndTime());
+}
+
 TEST_F(ConditionLifecycleTest, RefreshIgnoresAnotherType) {
 	for (const auto type : { CONDITION_DRUNK, CONDITION_SERENE, CONDITION_FEARED, CONDITION_SPELLCOOLDOWN }) {
 		SCOPED_TRACE(static_cast<int>(type));

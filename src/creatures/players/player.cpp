@@ -1788,6 +1788,8 @@ void Player::updateSupplyTracker(const std::shared_ptr<Item> &item) {
 	if (m_party) {
 		m_party->addPlayerSupply(getPlayer(), item);
 	}
+
+	g_callbacks().executeCallback(EventCallback_t::playerOnRemoveCount, getPlayer(), item);
 }
 
 void Player::updateImpactTracker(CombatType_t type, int32_t amount) const {
@@ -8415,6 +8417,24 @@ void Player::sendTutorial(uint8_t tutorialId) const {
 	}
 }
 
+void Player::sendCyclopediaRaidMarker(const Position &position, bool active) const {
+	if (client) {
+		client->sendCyclopediaRaidMarker(position, active);
+	}
+}
+
+void Player::sendCyclopediaDiscovery() const {
+	if (client) {
+		client->sendCyclopediaDiscovery();
+	}
+}
+
+void Player::sendCyclopediaMapDonations() const {
+	if (client) {
+		client->sendCyclopediaMapDonations();
+	}
+}
+
 void Player::sendAddMarker(const Position &pos, uint8_t markType, const std::string &desc) const {
 	if (client) {
 		client->sendAddMarker(pos, markType, desc);
@@ -8648,6 +8668,7 @@ void Player::updateSerenityState() {
 
 void Player::onThink(uint32_t interval) {
 	Creature::onThink(interval);
+	cyclopedia().sendDiscoveryEffects();
 
 	sendPing();
 
@@ -8824,7 +8845,9 @@ void Player::sendCreatureAppear(const std::shared_ptr<Creature> &creature, const
 	}
 
 	int32_t stackpos = tile->getClientIndexOfCreature(static_self_cast<Player>(), creature);
-	if (stackpos < 0 || stackpos >= 10) {
+	// The player's own appear (0x17 + map description) does not use the stackpos. Replacing it with a tile update
+	// when 10+ creatures share the tile (a crowded temple) left the client stuck on "connecting".
+	if (creature != getPlayer() && (stackpos < 0 || stackpos >= 10)) {
 		sendUpdateTile(tile, pos);
 		return;
 	}

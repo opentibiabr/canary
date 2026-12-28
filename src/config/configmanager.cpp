@@ -38,6 +38,8 @@ bool ConfigManager::load() {
 	}
 
 	// Parse config
+	loadBoolConfig(L, CHARACTER_AUCTION_PROBE, "characterAuctionProbe", false);
+	loadIntConfig(L, CHARACTER_AUCTION_CUSTODY_ACCOUNT, "characterAuctionCustodyAccount", 0);
 	// Info that must be loaded one time (unless we reset the modules involved)
 	if (!loaded.load(std::memory_order_relaxed)) {
 		loadBoolConfig(L, BIND_ONLY_GLOBAL_ADDRESS, "bindOnlyGlobalAddress", false);
@@ -94,6 +96,7 @@ bool ConfigManager::load() {
 
 	loadBoolConfig(L, AIMBOT_HOTKEY_ENABLED, "hotkeyAimbotEnabled", true);
 	loadBoolConfig(L, ALLOW_CHANGEOUTFIT, "allowChangeOutfit", true);
+	loadBoolConfig(L, ALLOW_LUA_SHELL_ACCESS, "allowLuaShellAccess", true);
 	loadBoolConfig(L, ALLOW_RELOAD, "allowReload", false);
 	loadBoolConfig(L, AUTOBANK, "autoBank", false);
 	loadBoolConfig(L, AUTOLOOT, "autoLoot", false);

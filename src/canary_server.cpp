@@ -21,6 +21,7 @@
 #include "declarations.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
+#include "game/scheduling/save_manager.hpp"
 #include "game/scheduling/events_scheduler.hpp"
 #include "game/scheduling/monster_compute_service.hpp"
 #include "game/zones/zone.hpp"
@@ -161,6 +162,7 @@ int CanaryServer::generateLuaApiDocsOnly() {
 		g_monsterComputeService().shutdown();
 		g_dispatcher().shutdown();
 		g_threadPool().shutdown();
+		g_saveManager().clearAuctionTransfers();
 	};
 
 	try {
@@ -552,6 +554,7 @@ void CanaryServer::loadModules() {
 	if (!g_luaEnvironment().getLuaState()) {
 		g_luaEnvironment().initState();
 	}
+	g_luaEnvironment().applyShellAccessSetting();
 #ifdef FEATURE_EXTENSIONS
 	try {
 		g_extensions().runLuaInit(g_luaEnvironment().getLuaState());
@@ -684,6 +687,7 @@ void CanaryServer::shutdown() {
 	g_dispatcher().shutdown();
 	g_metrics().shutdown();
 	g_threadPool().shutdown();
+	g_saveManager().clearAuctionTransfers();
 
 	// Cached snapshots own creatures and must release them while gameplay services are still alive.
 	Spectators::clearCache();

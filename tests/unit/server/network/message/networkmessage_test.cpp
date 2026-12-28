@@ -146,3 +146,20 @@ TEST(NetworkMessageTest, UnreadBytesExcludeModernTransportEnvelope) {
 	msg.setBufferPosition(NetworkMessage::INITIAL_BUFFER_POSITION + 2);
 	EXPECT_EQ(0, msg.getUnreadBytes());
 }
+
+TEST(NetworkMessageTest, LoginErrorReasonDependsOnClientVersion) {
+	for (const auto version : { 1522, 1523, 1525 }) {
+		for (const bool legacy : { false, true }) {
+			NetworkMessage msg;
+			msg.addLoginError("x", version, legacy);
+			const bool reason = !legacy && version != 1522;
+			ASSERT_EQ(msg.getLength(), reason ? 5 : 4);
+			msg.setBufferPosition(NetworkMessage::INITIAL_BUFFER_POSITION);
+			EXPECT_EQ(msg.getByte(), 0x14);
+			EXPECT_EQ(msg.getString(), "x");
+			if (reason) {
+				EXPECT_EQ(msg.getByte(), 0);
+			}
+		}
+	}
+}

@@ -20,6 +20,7 @@
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npc.hpp"
+#include "creatures/npcs/npcs.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/grouping/team_finder.hpp"
 #include "creatures/players/highscore_category.hpp"
@@ -793,6 +794,16 @@ Game &Game::getInstance() {
 	return inject<Game>();
 }
 
+void Game::registerNpcGlobalPrices() const {
+	// The loaded types first: a type whose last NPC left the world keeps its
+	// prices. Then the NPCs in the world, whose type may be an older copy that a
+	// /reload npcs replaced in the registry.
+	g_npcs().registerGlobalPrices();
+	for (const auto &npc : npcs) {
+		npc->registerGlobalPrices();
+	}
+}
+
 void Game::resetMonsters() const {
 	for (const auto &monster : getMonsters()) {
 		monster->clearTargetList();
@@ -886,6 +897,9 @@ void Game::loadBoostedCreature() {
 }
 
 void Game::start(ServiceManager* manager) {
+	if (!cyclopediaDonations.load()) {
+		g_logger().warn("Cyclopedia donation state could not be restored; requests will retry loading.");
+	}
 	// Game client protocols
 	const auto modernGamePort = protocol_port_utils::getModernGamePort();
 	manager->add<ProtocolGame>(modernGamePort);
@@ -1632,6 +1646,7 @@ bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogo
 	creature->getParent()->postRemoveNotification(creature, nullptr, 0);
 	afterCreatureZoneChange(creature, fromZones, {});
 
+	raids.removeMapMarker(creature->getID());
 	creature->removeList();
 	creature->setRemoved();
 
@@ -1939,7 +1954,7 @@ void Game::playerMoveCreature(const std::shared_ptr<Player> &player, const std::
 	}
 }
 
-ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature, Direction direction, uint32_t flags /*= 0*/) {
+ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature, Direction direction, uint32_t flags /*= 0*/, bool ordinaryMovement /*= false*/) {
 	if (!creature) {
 		return RETURNVALUE_NOTPOSSIBLE;
 	}
@@ -1990,10 +2005,10 @@ ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature
 	if (!toTile) {
 		return RETURNVALUE_NOTPOSSIBLE;
 	}
-	return internalMoveCreature(creature, toTile, flags);
+	return internalMoveCreature(creature, toTile, flags, ordinaryMovement);
 }
 
-ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Tile> &toTile, uint32_t flags /*= 0*/) {
+ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Tile> &toTile, uint32_t flags /*= 0*/, bool ordinaryMovement /*= false*/) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
 	if (creature->hasCondition(CONDITION_ROOTED)) {
 		return RETURNVALUE_NOTPOSSIBLE;
@@ -2012,7 +2027,7 @@ ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature
 		}
 	}
 
-	map.moveCreature(creature, toTile);
+	map.moveCreature(creature, toTile, false, ordinaryMovement);
 	if (creature->getParent() != toTile) {
 		return RETURNVALUE_NOERROR;
 	}
@@ -2029,7 +2044,7 @@ ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature
 			break;
 		}
 
-		map.moveCreature(creature, subCylinder);
+		map.moveCreature(creature, subCylinder, false, ordinaryMovement);
 
 		if (creature->getParent() != subCylinder) {
 			// could happen if a script move the creature

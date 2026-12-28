@@ -337,6 +337,11 @@ teleportSummons = false
 -- This script forces a reload in the entire server, this means that everything that is stored in memory might stop to work properly and/or completely, this script should be used in test environments only
 allowReload = false
 
+-- NOTE: false removes os.execute, os.exit, io.popen, package.loadlib, native modules (package.cpath) and the LuaJIT ffi library from the scripts
+-- NOTE: scripts can then no longer start other programs or load native code; they can still read and write files with io.open
+-- NOTE: a config without this key keeps them (true); restart the server after changing it
+allowLuaShellAccess = false
+
 -- Stamina in Trainers
 staminaTrainer = false
 staminaTrainerDelay = 5
@@ -691,3 +696,9 @@ OTCRFeatures = {
     disableFeature = {
     }
 }
+
+-- Enable the experimental official 15.25 Character Bazaar UI (requires MyAAC Bazaar schema).
+characterAuctionProbe = false
+
+-- External website custody account (0 accepts only the original seller as holder).
+characterAuctionCustodyAccount = 0

@@ -143,14 +143,7 @@ int WeaponFunctions::luaWeaponRegister(lua_State* L) {
 
 		const uint16_t id = weapon->getID();
 		ItemType &it = Item::items.getItemType(id);
-		it.weaponType = weapon->weaponType;
-
-		if (weapon->getWieldInfo() != 0) {
-			it.wieldInfo = weapon->getWieldInfo();
-			it.vocationString = weapon->getVocationString();
-			it.minReqLevel = weapon->getReqLevel();
-			it.minReqMagicLevel = weapon->getReqMagLv();
-		}
+		weapon->applyRequirements(it);
 
 		weapon->configureWeapon(it);
 		Lua::pushBoolean(L, g_weapons().registerLuaEvent(weapon));

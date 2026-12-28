@@ -52,7 +52,12 @@ public:
 
 	void collectGarbage() const;
 
+	// Applies allowLuaShellAccess once per state, as soon as config.lua is loaded.
+	void applyShellAccessSetting();
+
 private:
+	bool shellAccessApplied = false;
+
 	void executeTimerEvent(uint32_t eventIndex);
 
 	std::unordered_map<uint32_t, LuaTimerEventDesc> timerEvents;

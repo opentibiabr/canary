@@ -810,11 +810,19 @@ int GlobalFunctions::luaFsCreateDirectories(lua_State* L) {
 	// "unsafe" characters needed -- any path std::filesystem accepts is valid here.
 	const std::string path = Lua::getString(L, 1);
 
-	std::error_code errorCode;
-	std::filesystem::create_directories(path, errorCode);
-	if (errorCode) {
+	// The error_code overload does not cover the conversion from std::string to
+	// std::filesystem::path, which can throw (invalid bytes on Windows).
+	try {
+		std::error_code errorCode;
+		std::filesystem::create_directories(std::filesystem::path(path), errorCode);
+		if (errorCode) {
+			Lua::pushBoolean(L, false);
+			Lua::pushString(L, errorCode.message());
+			return 2;
+		}
+	} catch (const std::exception &exception) {
 		Lua::pushBoolean(L, false);
-		Lua::pushString(L, errorCode.message());
+		Lua::pushString(L, exception.what());
 		return 2;
 	}
 

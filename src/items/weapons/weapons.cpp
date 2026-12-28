@@ -367,14 +367,10 @@ void Weapon::onUsedWeapon(const std::shared_ptr<Player> &player, const std::shar
 	const uint32_t manaCost = getManaCost(player);
 	if (manaCost != 0) {
 		player->addManaSpent(manaCost);
-		if (weaponType == WEAPON_WAND) {
-			player->changeMana(static_cast<int32_t>(manaCost));
-		} else {
-			player->changeMana(-static_cast<int32_t>(manaCost));
+		player->changeMana(-static_cast<int32_t>(manaCost));
 
-			if (g_configManager().getBoolean(REFUND_BEGINNING_WEAPON_MANA) && (item->getName() == "wand of vortex" || item->getName() == "snakebite rod")) {
-				player->changeMana(static_cast<int32_t>(manaCost));
-			}
+		if (g_configManager().getBoolean(REFUND_BEGINNING_WEAPON_MANA) && (item->getName() == "wand of vortex" || item->getName() == "snakebite rod")) {
+			player->changeMana(static_cast<int32_t>(manaCost));
 		}
 	}
 

@@ -133,8 +133,6 @@ void Dispatcher::init() {
 	threadPool.detach_task([this, dispatcherStarted]() mutable {
 		ThreadPool::setCurrentThreadName("canary-dispatch");
 
-		std::unique_lock asyncLock(dummyMutex);
-
 		dispatcherStarted->set_value();
 
 		while (!threadPool.isStopped() && !shuttingDown.load(std::memory_order_acquire)) {
@@ -155,6 +153,7 @@ void Dispatcher::init() {
 			logRuntimeTelemetry();
 
 			if (!hasPendingTasks) {
+				std::unique_lock asyncLock(dummyMutex);
 				const auto idleStartedAt = telemetryEnabled ? policy.now() : Task::Clock::time_point {};
 				signalSchedule.wait_for(asyncLock, timeUntilNextScheduledTask(), [this] {
 					return hasPendingTasks.load(std::memory_order_acquire) || shuttingDown.load(std::memory_order_acquire) || threadPool.isStopped();

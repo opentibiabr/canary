@@ -38,6 +38,8 @@ local exits = {
 	[4] = { position = Position(32886, 32772, 9), toPosition = Position(32860, 32799, 11) },
 	[5] = { position = Position(32881, 32829, 11), toPosition = Position(32809, 32765, 10) },
 }
+local secondsToDefeat = 10 * 60
+local secondsToFightAgain = 20 * 60 * 60
 local defaultMessage = "You have ten minutes to kill and loot this monster, else you will lose that chance and will be kicked out."
 local purplePosition = Position(32808, 32765, 10)
 local quest = Storage.Quest.U11_80.TheSecretLibrary.Asuras.Questline
@@ -116,15 +118,16 @@ function movements_asura_elemental_portals.onStepIn(creature, item, position, fr
 		end
 		for _, k in pairs(entrances) do
 			if position == k.position then
-				if isPlayerInRoom(k.fromPos, k.toPos) then
-					return true
-				end
-				clearBossRoom(k.fromPos, k.toPos, k.exit)
 				if k.storage then
+					if isPlayerInRoom(k.fromPos, k.toPos) then
+						return true
+					end
+					clearBossRoom(k.fromPos, k.toPos, k.exit)
 					if player:getStorageValue(k.storage) < os.time() then
 						startBattle(player:getId(), k.toPosition, k.bossName, k.bossPos)
-						addEvent(expelPlayerFromRoom, 6000000, player:getId(), k.fromPos, k.toPos, k.exit)
-						player:setStorageValue(k.storage, os.time() + (20 * 3600))
+						addEvent(expelPlayerFromRoom, secondsToDefeat * 1000, player:getId(), k.fromPos, k.toPos, k.exit)
+						player:setStorageValue(k.storage, os.time() + secondsToFightAgain)
+						k.fighter = player:getGuid()
 					else
 						player:sendCancelMessage("You are still exhausted from your last battle.")
 						player:teleportTo(fromPosition, true)
@@ -136,7 +139,7 @@ function movements_asura_elemental_portals.onStepIn(creature, item, position, fr
 			end
 		end
 	elseif item.actionid == 4914 then
-		if position == hiddenMap1 or hiddenMap2 then
+		if position == hiddenMap1 or position == hiddenMap2 then
 			if player:getStorageValue(quest) == 5 then
 				player:addItem(28908, 1)
 				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You have discovered an old writing desk that contains an ancient map.")
@@ -156,3 +159,21 @@ end
 
 movements_asura_elemental_portals:aid(4914, 4915)
 movements_asura_elemental_portals:register()
+
+-- The timer of a fight finds only a player who is online when it runs out. Who logged out in a room and comes back
+-- after that, or while another player fights there, is sent out.
+local asuraRoomLogin = CreatureEvent("AsuraRoomLogin")
+
+function asuraRoomLogin.onLogin(player)
+	for _, k in pairs(entrances) do
+		if k.storage then
+			local fightStart = player:getStorageValue(k.storage) - secondsToFightAgain
+			if k.fighter ~= player:getGuid() or fightStart + secondsToDefeat <= os.time() then
+				expelPlayerFromRoom(player:getId(), k.fromPos, k.toPos, k.exit)
+			end
+		end
+	end
+	return true
+end
+
+asuraRoomLogin:register()

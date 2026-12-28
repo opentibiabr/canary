@@ -66,7 +66,7 @@ npcConfig.shop = {
 	{ itemName = "focus cape", clientId = 8043, sell = 6000 },
 	{ itemName = "jade hat", clientId = 10451, sell = 9000 },
 	{ itemName = "magicians robe", clientId = 7991, buy = 450 },
-	{ itemName = "spellweavers rob", clientId = 10438, sell = 12000 },
+	{ itemName = "spellweaver's robe", clientId = 10438, sell = 12000 },
 	{ itemName = "spirit cloak", clientId = 8042, buy = 1000, sell = 350 },
 	{ itemName = "zaoan robe", clientId = 10439, sell = 12000 },
 }

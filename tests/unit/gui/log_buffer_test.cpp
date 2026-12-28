@@ -117,7 +117,7 @@ TEST(GuiLogHistoryTest, ReportsDroppedEntries) {
 	gui::LogHistory history(10);
 	history.append(makeBatch({ makeEntry("a") }, 7));
 
-	EXPECT_EQ((Texts { "(7 older log lines were not shown)", "a" }), visibleTexts(history));
+	EXPECT_EQ((Texts { "(7 older log entries were not shown)", "a" }), visibleTexts(history));
 }
 
 TEST(GuiLogHistoryTest, FiltersByLevelAndByTextIgnoringCase) {

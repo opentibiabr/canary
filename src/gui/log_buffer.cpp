@@ -101,7 +101,7 @@ namespace gui {
 		}
 
 		if (batch.dropped > 0) {
-			entries.emplace_back(batch.entries.front().time, LogLevel::Warning, fmt::format("({} older log lines were not shown)", batch.dropped));
+			entries.emplace_back(batch.entries.front().time, LogLevel::Warning, fmt::format("({} older log entries were not shown)", batch.dropped));
 		}
 
 		for (auto &entry : batch.entries) {

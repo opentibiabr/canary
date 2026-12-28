@@ -242,6 +242,11 @@ function createHirelingType(HirelingName)
 		},
 		["distance"] = {
 			{ itemName = "arrow", clientId = 3447, buy = 2 },
+			{ itemName = "shatterstorm arrow", clientId = 53168, buy = 45 },
+			{ itemName = "firestorm arrow", clientId = 53169, buy = 75 },
+			{ itemName = "terrastorm arrow", clientId = 53170, buy = 75 },
+			{ itemName = "froststorm arrow", clientId = 53171, buy = 75 },
+			{ itemName = "thunderstorm arrow", clientId = 53172, buy = 75 },
 			{ itemName = "bolt", clientId = 3446, buy = 4 },
 			{ itemName = "bow", clientId = 3350, buy = 400, sell = 100 },
 			{ itemName = "crossbow", clientId = 3349, buy = 500, sell = 120 },

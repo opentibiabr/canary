@@ -2526,6 +2526,10 @@ void ValueCallback::getMinMaxValues(const std::shared_ptr<Player> &player, Comba
 			float attackFactor = 0;
 			if (weapon) {
 				shouldCalculateSecondaryDamage = weapon->calculateSkillFormula(player, attackSkill, attackValue, attackFactor, elementAttack, damage, useCharges);
+			} else if (!tool && player->getPlayerVocationEnum() == VOCATION_MONK_CIP) {
+				// An unarmed monk still fights with the fist skill and the default attack value.
+				attackSkill = player->getSkillLevel(SKILL_FIST);
+				attackFactor = player->getAttackFactor();
 			}
 
 			lua_pushnumber(L, attackSkill);

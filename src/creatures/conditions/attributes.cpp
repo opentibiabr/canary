@@ -319,13 +319,13 @@ void ConditionAttributes::endCondition(std::shared_ptr<Creature> creature) {
 			}
 		}
 
-		player->setCharmChanceModifier(player->getCharmChanceModifier() - charmChanceModifier);
-
 		if (needUpdate) {
 			player->sendStats();
 			player->sendSkills();
 		}
 	}
+	creature->setCharmChanceModifier(creature->getCharmChanceModifier() - charmChanceModifier);
+
 	const bool isCripplingStanceDebuff = subId == static_cast<uint32_t>(AttrSubId_t::ExposedWeakness)
 		|| subId == static_cast<uint32_t>(AttrSubId_t::SappedStrength);
 	bool needUpdateIcons = isCripplingStanceDebuff && !creature->hasCondition(CONDITION_ATTRIBUTES, getSubId());

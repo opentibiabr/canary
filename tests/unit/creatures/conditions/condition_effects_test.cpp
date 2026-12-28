@@ -121,6 +121,17 @@ TEST_F(ConditionEffectsTest, NegativeIncreaseIsUndone) {
 	EXPECT_EQ(0, player->getIncreasePercent(COMBAT_ICEDAMAGE));
 }
 
+TEST_F(ConditionEffectsTest, CharmChanceIsUndoneOnAnyCreature) {
+	const auto monster = createMonster();
+	const auto condition = create(CONDITION_ATTRIBUTES, 5000);
+	condition->setParam(CONDITION_PARAM_CHARM_CHANCE_MODIFIER, 5);
+	ASSERT_TRUE(monster->addCondition(condition));
+	EXPECT_EQ(5, monster->getCharmChanceModifier());
+
+	monster->removeCondition(CONDITION_ATTRIBUTES);
+	EXPECT_EQ(0, monster->getCharmChanceModifier());
+}
+
 TEST_F(ConditionEffectsTest, AttributesWithDifferentSubIdsAddUp) {
 	const auto base = player->getSkillLevel(SKILL_FISHING);
 	for (const uint32_t subId : { 1, 2 }) {

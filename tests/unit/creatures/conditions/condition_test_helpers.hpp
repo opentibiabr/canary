@@ -9,7 +9,10 @@
 
 #pragma once
 
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/appearance.hpp"
+#include "creatures/conditions/attributes.hpp"
+#include "creatures/conditions/damage.hpp"
+#include "creatures/conditions/speed.hpp"
 #include "io/fileloader.hpp"
 #include "utils/tools.hpp"
 

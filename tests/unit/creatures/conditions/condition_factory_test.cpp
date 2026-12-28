@@ -7,7 +7,13 @@
  * Website: https://docs.opentibiabr.com/
  */
 
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/appearance.hpp"
+#include "creatures/conditions/attributes.hpp"
+#include "creatures/conditions/cooldowns.hpp"
+#include "creatures/conditions/damage.hpp"
+#include "creatures/conditions/feared.hpp"
+#include "creatures/conditions/regeneration.hpp"
+#include "creatures/conditions/speed.hpp"
 
 #include "enums/player_icons.hpp"
 

@@ -289,8 +289,23 @@ Condition Application
 ## Conditions
 
 A condition is a timed state on a creature, such as poison, haste or a spell
-cooldown. The base class and its types are in
-`src/creatures/combat/condition.hpp`.
+cooldown. The code is in `src/creatures/conditions/`:
+
+| File                    | Contents                                          |
+| ----------------------- | ------------------------------------------------- |
+| `condition.*`           | Base class: duration, storage and common rules    |
+| `condition_factory.cpp` | Chooses the class for each `ConditionType_t`      |
+| `generic.*`             | States without an effect of their own, serenity   |
+| `attributes.*`          | Skills, stats, absorbs, increases and buffs       |
+| `damage.*`              | Damage over time                                  |
+| `feared.*`              | Fear and the escape path                          |
+| `regeneration.*`        | Health, mana and soul regeneration, mana shield   |
+| `speed.*`               | Haste, paralysis and its deflection               |
+| `appearance.*`          | Outfit, light and invisibility                    |
+| `cooldowns.*`           | Spell and spell group cooldowns                   |
+
+Include only the header of the class you use. Code that only needs `Condition`
+includes `condition.hpp`.
 
 * `Condition::createCondition` picks the class for each `ConditionType_t`.
 * Combat applies conditions after the health update. Items, tiles and Lua

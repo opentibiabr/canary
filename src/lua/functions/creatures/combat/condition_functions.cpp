@@ -9,7 +9,9 @@
 
 #include "lua/functions/creatures/combat/condition_functions.hpp"
 
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/appearance.hpp"
+#include "creatures/conditions/damage.hpp"
+#include "creatures/conditions/speed.hpp"
 #include "enums/player_icons.hpp"
 #include "game/game.hpp"
 #include "lua/functions/lua_functions_loader.hpp"

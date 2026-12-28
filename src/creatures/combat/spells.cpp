@@ -11,7 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/components/pvp/expert_pvp.hpp"
 #include "creatures/players/components/wheel/wheel_definitions.hpp"

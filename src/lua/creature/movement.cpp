@@ -13,7 +13,7 @@
 
 #include "lib/di/container.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"
 #include "lua/callbacks/events_callbacks.hpp"

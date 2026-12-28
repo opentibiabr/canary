@@ -14,7 +14,7 @@
 #include "creatures/monsters/monster.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "config/configmanager.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "enums/player_wheel.hpp"

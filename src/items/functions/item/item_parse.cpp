@@ -10,6 +10,7 @@
 #include "items/functions/item/item_parse.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/conditions/damage.hpp"
 #include "creatures/players/components/weapon_proficiency.hpp"
 #include "items/weapons/weapons.hpp"
 #include "lua/creature/movement.hpp"

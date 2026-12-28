@@ -420,6 +420,7 @@ void Monster::onRemoveCreature(const std::shared_ptr<Creature> &creature, bool i
 
 	if (creature.get() == this) {
 		if (const auto &spawn = spawnMonster.lock()) {
+			spawn->removeMonster(static_self_cast<Monster>());
 			spawn->startSpawnMonsterCheck();
 		}
 

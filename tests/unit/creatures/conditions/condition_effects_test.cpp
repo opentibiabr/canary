@@ -166,6 +166,26 @@ TEST_F(ConditionEffectsTest, DefenseStaysDisabledWhenTheConditionIsRefreshed) {
 	EXPECT_TRUE(blocks());
 }
 
+TEST_F(ConditionEffectsTest, DrainBodyStageIsLimited) {
+	uint32_t subId = 0;
+	for (const auto &[value, expected] : std::vector<std::pair<int32_t, uint8_t>> { { 3, 3 }, { 255, 255 }, { 300, 255 } }) {
+		SCOPED_TRACE(value);
+		const auto condition = create(CONDITION_ATTRIBUTES, 5000, 0, ++subId);
+		condition->setParam(CONDITION_PARAM_DRAIN_BODY, value);
+		ASSERT_TRUE(player->addCondition(condition));
+		// The debuff is only applied when the condition is refreshed.
+		ASSERT_TRUE(player->addCondition(create(CONDITION_ATTRIBUTES, 9000, 0, subId)));
+		EXPECT_EQ(expected, player->getWheelOfDestinyDrainBodyDebuff());
+	}
+
+	const auto negative = create(CONDITION_ATTRIBUTES, 5000, 0, ++subId);
+	negative->setParam(CONDITION_PARAM_DRAIN_BODY, -1);
+	player->setWheelOfDestinyDrainBodyDebuff(0);
+	ASSERT_TRUE(player->addCondition(negative));
+	ASSERT_TRUE(player->addCondition(create(CONDITION_ATTRIBUTES, 9000, 0, subId)));
+	EXPECT_EQ(0, player->getWheelOfDestinyDrainBodyDebuff());
+}
+
 TEST_F(ConditionEffectsTest, AttributesWithDifferentSubIdsAddUp) {
 	const auto base = player->getSkillLevel(SKILL_FISHING);
 	for (const uint32_t subId : { 1, 2 }) {

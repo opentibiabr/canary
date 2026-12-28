@@ -35,7 +35,7 @@ bool Condition::setParam(ConditionParam_t param, int32_t value) {
 			owner = static_cast<uint32_t>(value);
 			return true;
 		case CONDITION_PARAM_DRAIN_BODY: {
-			drainBodyStage = std::min(static_cast<uint8_t>(value), std::numeric_limits<uint8_t>::max());
+			drainBodyStage = static_cast<uint8_t>(std::clamp<int32_t>(value, 0, std::numeric_limits<uint8_t>::max()));
 			return true;
 		}
 

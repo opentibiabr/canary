@@ -341,7 +341,7 @@ void ConditionAttributes::endCondition(std::shared_ptr<Creature> creature) {
 			creature->setAbsorbPercent(indexToCombatType(i), -value);
 		}
 		auto increaseValue = increases[i];
-		if (increaseValue > 0) {
+		if (increaseValue != 0) {
 			creature->setIncreasePercent(indexToCombatType(i), -increaseValue);
 		}
 	}

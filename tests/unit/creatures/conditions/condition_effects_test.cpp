@@ -106,6 +106,21 @@ TEST_F(ConditionEffectsTest, AttributesAreAppliedReplacedAndRemoved) {
 	EXPECT_EQ(0, player->getAbsorbPercent(COMBAT_FIREDAMAGE));
 }
 
+TEST_F(ConditionEffectsTest, NegativeIncreaseIsUndone) {
+	const auto first = create(CONDITION_ATTRIBUTES, 5000);
+	first->setParam(CONDITION_PARAM_INCREASE_ICEPERCENT, -20);
+	ASSERT_TRUE(player->addCondition(first));
+	EXPECT_EQ(-20, player->getIncreasePercent(COMBAT_ICEDAMAGE));
+
+	const auto second = create(CONDITION_ATTRIBUTES, 9000);
+	second->setParam(CONDITION_PARAM_INCREASE_ICEPERCENT, -10);
+	ASSERT_TRUE(player->addCondition(second));
+	EXPECT_EQ(-10, player->getIncreasePercent(COMBAT_ICEDAMAGE));
+
+	player->removeCondition(CONDITION_ATTRIBUTES);
+	EXPECT_EQ(0, player->getIncreasePercent(COMBAT_ICEDAMAGE));
+}
+
 TEST_F(ConditionEffectsTest, AttributesWithDifferentSubIdsAddUp) {
 	const auto base = player->getSkillLevel(SKILL_FISHING);
 	for (const uint32_t subId : { 1, 2 }) {

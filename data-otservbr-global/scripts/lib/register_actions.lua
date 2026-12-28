@@ -5,7 +5,7 @@ local itemsGrinder = {
 }
 local holes = { 593, 606, 608, 867, 21341 }
 local jungleGrass = { 3696, 3702, 17153 }
-local wildGrowth = { 2130, 3635, 30224 }
+local wildGrowth = { 2130, 3635, 30224, ITEM_WILDGROWTH_SAFE }
 local fruits = { 3584, 3585, 3586, 3587, 3588, 3589, 3590, 3591, 3592, 3593, 3595, 3596, 5096, 8011, 8012, 8013 }
 local lava = {
 	Position(32808, 32336, 11),
@@ -843,6 +843,11 @@ function onUseMachete(player, item, fromPosition, target, toPosition, isHotkey)
 	end
 
 	if table.contains(wildGrowth, target.itemid) then
+		local owner = tonumber(target:getCustomAttribute("expertPvpOwnerGuid"))
+		if IsExpertPVP() and owner and owner ~= 0 and owner ~= player:getGuid() then
+			player:sendCancelMessage(RETURNVALUE_NOTPOSSIBLE)
+			return true
+		end
 		toPosition:sendMagicEffect(CONST_ME_POFF)
 		target:remove()
 		return true

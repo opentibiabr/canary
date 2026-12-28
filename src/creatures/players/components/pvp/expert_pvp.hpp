@@ -12,6 +12,7 @@
 #include "creatures/players/components/pvp/expert_pvp_definitions.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <cstddef>
 	#include <memory>
 	#include <string_view>
 #endif
@@ -23,6 +24,10 @@ enum CreatureMark_t : uint8_t;
 
 class ExpertPvp {
 public:
+	static constexpr double fragWeight(std::size_t participants) {
+		return participants <= 5 ? 1.0 : 5.0 / static_cast<double>(participants);
+	}
+
 	ExpertPvp() = delete;
 
 	[[nodiscard]] static bool isEnabled();

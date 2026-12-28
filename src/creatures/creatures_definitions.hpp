@@ -1616,9 +1616,10 @@ struct Kill {
 	uint32_t target;
 	time_t time;
 	bool unavenged;
+	double weight;
 
-	Kill(uint32_t _target, time_t _time, bool _unavenged) :
-		target(_target), time(_time), unavenged(_unavenged) { }
+	Kill(uint32_t _target, time_t _time, bool _unavenged, double _weight = 1.0) :
+		target(_target), time(_time), unavenged(_unavenged), weight(_weight) { }
 };
 
 struct IntervalInfo {

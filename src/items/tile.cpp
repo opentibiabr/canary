@@ -61,9 +61,6 @@ namespace {
 					handledExpertField = true;
 					handledItem = true;
 					if (!decision.canStep) {
-						if (!hasBitSet(FLAG_PATHFINDING, tileFlags)) {
-							ExpertPvp::applyFieldStepSideEffects(decision, relation.facts);
-						}
 						ret = RETURNVALUE_NOTENOUGHROOM;
 						return true;
 					}

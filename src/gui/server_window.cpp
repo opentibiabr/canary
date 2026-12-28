@@ -27,6 +27,9 @@
 	#include <fmt/format.h>
 	#include <magic_enum/magic_enum.hpp>
 	#ifdef _WIN32
+		#ifndef NOMINMAX
+			#define NOMINMAX
+		#endif
 		#include <Windows.h>
 	#endif
 #endif
@@ -105,6 +108,18 @@ namespace gui {
 			const bool pressed = ImGui::Button(label, size);
 			ImGui::PopStyleColor(3);
 			return pressed;
+		}
+
+		float checkboxWidth(const char* label) {
+			return ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(label).x;
+		}
+
+		/** Keeps the next item in this line if it fits, or lets it start another one. */
+		void sameLineIfFits(float width) {
+			const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+			if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= right) {
+				ImGui::SameLine();
+			}
 		}
 
 		/** Places the next item so that it ends at the right edge. */
@@ -552,7 +567,7 @@ namespace gui {
 		// Critical follows Error: they are the same question for who reads the log.
 		for (auto level = static_cast<size_t>(firstLevel); level <= static_cast<size_t>(LogLevel::Error); ++level) {
 			const auto &style = styleOf(static_cast<LogLevel>(level));
-			ImGui::SameLine();
+			sameLineIfFits(checkboxWidth(tr(style.label)));
 			ImGui::PushStyleColor(ImGuiCol_Text, filter.levels[level] ? style.color : ColorMuted);
 			ImGui::Checkbox(tr(style.label), &filter.levels[level]);
 			ImGui::PopStyleColor();
@@ -560,9 +575,9 @@ namespace gui {
 		filter.levels[static_cast<size_t>(LogLevel::Critical)] = filter.levels[static_cast<size_t>(LogLevel::Error)];
 		history.setFilter(filter);
 
-		ImGui::SameLine();
+		sameLineIfFits(checkboxWidth(tr(Text::Follow)));
 		ImGui::Checkbox(tr(Text::Follow), &followLog);
-		ImGui::SameLine();
+		sameLineIfFits(buttonWidth(tr(Text::Copy)));
 		if (ImGui::Button(tr(Text::Copy))) {
 			std::string text;
 			for (const auto* entry : history.visible()) {
@@ -570,11 +585,11 @@ namespace gui {
 			}
 			ImGui::SetClipboardText(text.c_str());
 		}
-		ImGui::SameLine();
+		sameLineIfFits(buttonWidth(tr(Text::Clear)));
 		if (ImGui::Button(tr(Text::Clear))) {
 			history.clear();
 		}
-		ImGui::SameLine();
+		sameLineIfFits(buttonWidth(tr(Text::OpenLogFile)));
 		ImGui::BeginDisabled(logFilePath.empty());
 		if (ImGui::Button(tr(Text::OpenLogFile))) {
 			WindowBackend::openFile(logFilePath);
@@ -586,11 +601,13 @@ namespace gui {
 		if (ImGui::BeginChild("##log", ImGui::GetContentRegionAvail(), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_HorizontalScrollbar)) {
 			// Scrolling up, by wheel or scroll bar, pauses the log. Going back to the end resumes it.
 			const bool isAtEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
-			const bool isDragging = ImGui::IsWindowFocused() && ImGui::IsMouseDragging(ImGuiMouseButton_Left);
+			// Holding the bar or clicking its track, which moves the log without a drag.
+			const float scrollBarLeft = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - ImGui::GetStyle().ScrollbarSize;
+			const bool isUsingScrollBar = ImGui::IsWindowFocused() && ImGui::IsMouseDown(ImGuiMouseButton_Left) && ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left].x >= scrollBarLeft;
 			const float wheel = ImGui::IsWindowHovered() ? ImGui::GetIO().MouseWheel : 0.0F;
-			if (wheel > 0.0F || (isDragging && !isAtEnd)) {
+			if (wheel > 0.0F || (isUsingScrollBar && !isAtEnd)) {
 				followLog = false;
-			} else if (isAtEnd && (wheel < 0.0F || isDragging)) {
+			} else if (isAtEnd && (wheel < 0.0F || isUsingScrollBar)) {
 				followLog = true;
 			}
 

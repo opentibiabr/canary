@@ -32,31 +32,33 @@ namespace gui {
 		}
 
 		/** The hirelings are only kept by the scripts, which save them with a function of their own. */
-		void saveHirelings() {
+		bool saveHirelings() {
 			lua_State* L = g_luaEnvironment().getLuaState();
 			lua_getglobal(L, "SaveHirelings");
 			if (!lua_isfunction(L, -1)) {
 				lua_pop(L, 1);
-				return;
+				return true;
 			}
 			if (!Lua::reserveScriptEnv()) {
 				lua_pop(L, 1);
 				g_logger().error("[Server window] Could not save the hirelings: too many nested script calls");
-				return;
+				return false;
 			}
 			// The error handler of protectedCall needs it.
 			Lua::getScriptEnv()->setScriptId(EVENT_ID_USER, &g_luaEnvironment());
-			if (Lua::protectedCall(L, 0, 0) != 0) {
+			const bool saved = Lua::protectedCall(L, 0, 0) == 0;
+			if (!saved) {
 				g_logger().error("[Server window] Could not save the hirelings: {}", Lua::popString(L));
 			}
 			Lua::resetScriptEnv();
+			return saved;
 		}
 
 		/** Same sequence as the /save and /reload talkactions. */
-		void saveServer() {
+		bool saveServer() {
 			g_globalEvents().save();
 			g_saveManager().scheduleAll();
-			saveHirelings();
+			return saveHirelings();
 		}
 
 		void reload(Reload_t reloadType) {
@@ -67,7 +69,11 @@ namespace gui {
 
 			// Same sequence as the /reload talkaction.
 			g_logger().info("[Server window] Reloading {}...", magic_enum::enum_name(reloadType));
-			saveServer();
+			if (!saveServer()) {
+				// A reload replaces the hirelings with the ones in the database.
+				g_logger().error("[Server window] Reload cancelled: the hirelings were not saved");
+				return;
+			}
 			GameReload::init(reloadType);
 			lua_gc(g_luaEnvironment().getLuaState(), LUA_GCCOLLECT, 0);
 		}
@@ -98,7 +104,7 @@ namespace gui {
 		switch (action.type) {
 			case ActionType::Save:
 				g_logger().info("[Server window] Saving the server...");
-				saveServer();
+				(void)saveServer();
 				break;
 			case ActionType::Reload:
 				reload(action.reloadType);

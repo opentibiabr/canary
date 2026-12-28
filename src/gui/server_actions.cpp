@@ -28,7 +28,7 @@ namespace gui {
 	namespace {
 		bool isServerRunning() {
 			const auto gameState = g_game().getGameState();
-			return gameState == GAME_STATE_NORMAL || gameState == GAME_STATE_CLOSED || gameState == GAME_STATE_MAINTAIN;
+			return gameState == GAME_STATE_NORMAL || gameState == GAME_STATE_CLOSED || gameState == GAME_STATE_CLOSING || gameState == GAME_STATE_MAINTAIN;
 		}
 
 		/** The hirelings are only kept by the scripts, which save them with a function of their own. */

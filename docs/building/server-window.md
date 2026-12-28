@@ -88,8 +88,8 @@ The same window in Portuguese:
 
 ![Server window in Portuguese](images/server-window-portuguese.png)
 
-`Save` does what `SIGUSR1` does on Linux. It does not run `SaveHirelings()`, which
-the `/save` talkaction calls on its own; hirelings are saved on shutdown.
+`Save` does what the `/save` talkaction does, hirelings included. `Reload` saves
+the same way first, like `/reload`.
 
 ## Design
 

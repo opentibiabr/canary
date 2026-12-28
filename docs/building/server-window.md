@@ -5,6 +5,8 @@ status and the online players, and offers the usual maintenance actions. It is
 off by default: without it the build has no extra dependency and the server
 behaves exactly as before.
 
+![Server window with the log and the online players](images/server-window.png)
+
 ## Enable it
 
 ### CMake
@@ -75,6 +77,14 @@ configuration.
   closed.
 - `canary.exe --no-gui` starts without the window. If the window cannot be
   created, the server logs a warning and carries on in the console.
+
+| Reload question | Settings |
+| --- | --- |
+| ![Question before a reload, with the option not to ask again](images/server-window-reload.png) | ![Settings with the list of languages](images/server-window-settings.png) |
+
+The same window in Portuguese:
+
+![Server window in Portuguese](images/server-window-portuguese.png)
 
 `Save` does what `SIGUSR1` does on Linux. It does not run `SaveHirelings()`, which
 the `/save` talkaction calls on its own; hirelings are saved on shutdown.

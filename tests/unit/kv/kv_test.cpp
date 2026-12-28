@@ -11,6 +11,15 @@
 #include "utils/tools.hpp"
 #include "injection_fixture.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <functional>
+	#include <map>
+	#include <optional>
+	#include <string>
+	#include <utility>
+	#include <vector>
+#endif
+
 class KVTest : public ::testing::Test {
 public:
 	InjectionFixture &fixture() {
@@ -156,4 +165,136 @@ TEST_F(KVTest, KeysSkipDeletedEntries) {
 	auto keys = kv.keys();
 	EXPECT_FALSE(keys.contains("key1"));
 	EXPECT_TRUE(keys.contains("key2"));
+}
+
+namespace {
+	// A storage outside the server's memory, which counts how often it is asked and may fail to answer.
+	class StorageKV final : public KVStore {
+	public:
+		using KVStore::forgetMissing;
+		using KVStore::KVStore;
+
+		std::map<std::string, ValueWrapper> rows;
+		bool answers = true;
+		int queries = 0;
+		// What another thread does after the storage was asked but before the answer arrives.
+		std::function<void()> duringLoad;
+		// What another thread does before the storage has written a value.
+		std::function<void()> duringSave;
+
+	protected:
+		std::vector<std::string> loadPrefix(const std::string &prefix) override {
+			std::vector<std::string> suffixes;
+			for (const auto &[key, value] : rows) {
+				if (key.starts_with(prefix)) {
+					suffixes.push_back(key.substr(prefix.size()));
+				}
+			}
+			return suffixes;
+		}
+		std::optional<ValueWrapper> load(const std::string &key, bool &missing) override {
+			++queries;
+			const auto row = rows.find(key);
+			missing = answers && row == rows.end();
+			const auto answer = answers && row != rows.end() ? std::optional(row->second) : std::nullopt;
+			if (duringLoad) {
+				std::exchange(duringLoad, nullptr)();
+			}
+			return answer;
+		}
+		bool save(const std::string &key, const ValueWrapper &value) override {
+			if (duringSave) {
+				std::exchange(duringSave, nullptr)();
+			}
+			rows.insert_or_assign(key, value);
+			return true;
+		}
+	};
+}
+
+TEST(KVStorageTest, AsksOnceForAMissingKey) {
+	StorageKV kv(g_logger());
+	EXPECT_FALSE(kv.get("missing").has_value());
+	EXPECT_FALSE(kv.get("missing").has_value());
+	EXPECT_EQ(1, kv.queries);
+
+	kv.set("missing", 42);
+	ASSERT_TRUE(kv.get("missing").has_value());
+	EXPECT_EQ(42, kv.get("missing")->get<int>());
+}
+
+TEST(KVStorageTest, AsksAgainAfterTheStorageFailedToAnswer) {
+	StorageKV kv(g_logger());
+	kv.rows.emplace("key", 42);
+	kv.answers = false;
+	EXPECT_FALSE(kv.get("key").has_value());
+
+	kv.answers = true;
+	EXPECT_TRUE(kv.get("key").has_value());
+}
+
+TEST(KVStorageTest, FindsAKeyAddedToTheStorageFromOutside) {
+	StorageKV kv(g_logger());
+	EXPECT_FALSE(kv.get("forced").has_value());
+	EXPECT_FALSE(kv.get("saved").has_value());
+	kv.rows.emplace("forced", 1);
+	kv.rows.emplace("saved", 2);
+
+	EXPECT_TRUE(kv.get("forced", true).has_value());
+	kv.forgetMissing();
+	EXPECT_TRUE(kv.get("saved").has_value());
+}
+
+TEST(KVStorageTest, FindsAKeyWrittenWhileItWasLookedUp) {
+	StorageKV kv(g_logger());
+	kv.duringLoad = [&kv] {
+		kv.set("key", 42);
+		kv.flush();
+	};
+	EXPECT_FALSE(kv.get("key").has_value());
+
+	EXPECT_TRUE(kv.get("key").has_value());
+}
+
+TEST(KVStorageTest, FindsAKeyLookedUpWhileItWasWritten) {
+	StorageKV kv(g_logger());
+	kv.set("key", 42);
+	kv.duringSave = [&kv] {
+		EXPECT_FALSE(kv.get("key").has_value());
+	};
+	kv.flush();
+
+	EXPECT_TRUE(kv.get("key").has_value());
+}
+
+TEST(KVStorageTest, FindsAKeyAddedFromOutsideWhileItWasLookedUp) {
+	StorageKV kv(g_logger());
+	kv.duringLoad = [&kv] {
+		kv.rows.emplace("key", 42);
+		kv.forgetMissing();
+	};
+	EXPECT_FALSE(kv.get("key").has_value());
+
+	EXPECT_TRUE(kv.get("key").has_value());
+}
+
+TEST(KVStorageTest, FindsEveryListedKey) {
+	StorageKV kv(g_logger());
+	EXPECT_FALSE(kv.get("scope.key").has_value());
+	kv.rows.emplace("scope.key", 42);
+
+	EXPECT_TRUE(kv.keys("scope.").contains("key"));
+	EXPECT_TRUE(kv.get("scope.key").has_value());
+}
+
+TEST(KVStorageTest, KeepsAFlushedValueWhenTheStoreFillsUp) {
+	StorageKV kv(g_logger());
+	kv.set("flushed", 42);
+	kv.flush();
+	for (size_t key = 0; key <= KVStore::MAX_SIZE; ++key) {
+		kv.set(std::to_string(key), 1);
+	}
+
+	ASSERT_TRUE(kv.get("flushed").has_value());
+	EXPECT_EQ(42, kv.get("flushed")->get<int>());
 }

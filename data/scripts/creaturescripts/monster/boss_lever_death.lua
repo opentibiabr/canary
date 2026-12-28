@@ -24,7 +24,9 @@ function onBossDeath.onDeath(creature)
 	end
 
 	if bossLever.timeAfterKill > 0 then
-		zone:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The " .. name .. " has been defeated. You have " .. bossLever.timeAfterKill .. " seconds to leave the room.")
+		-- names that already start with "The" (The Nightmare Beast, The Pale Worm...) must not become "The The ..."
+		local article = name:lower():sub(1, 4) == "the " and "" or "The "
+		zone:sendTextMessage(MESSAGE_EVENT_ADVANCE, article .. name .. " has been defeated. You have " .. bossLever.timeAfterKill .. " seconds to leave the room.")
 		bossLever.timeoutEvent = addEvent(function(zn)
 			zn:refresh()
 			zn:removePlayers()

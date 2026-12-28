@@ -162,6 +162,10 @@ bool SpawnsMonster::isInZone(const Position &centerPos, int32_t radius, const Po
 	return ((pos.getX() >= centerPos.getX() - radius) && (pos.getX() <= centerPos.getX() + radius) && (pos.getY() >= centerPos.getY() - radius) && (pos.getY() <= centerPos.getY() + radius));
 }
 
+uint32_t SpawnMonster::getInterval() const {
+	return g_game().cyclopediaDonations.hasActive() ? std::max<uint32_t>(1, interval / 2) : interval;
+}
+
 void SpawnMonster::startSpawnMonsterCheck() {
 	if (checkSpawnMonsterEvent == 0) {
 		const std::weak_ptr<SpawnMonster> weakSelf = static_self_cast<SpawnMonster>();
@@ -277,7 +281,7 @@ void SpawnMonster::checkSpawnMonster() {
 	cleanup();
 
 	for (auto &[spawnMonsterId, sb] : spawnMonsterMap) {
-		if (spawnedMonsterMap.contains(spawnMonsterId)) {
+		if (sb.countingDown || spawnedMonsterMap.contains(spawnMonsterId)) {
 			continue;
 		}
 
@@ -289,28 +293,23 @@ void SpawnMonster::checkSpawnMonster() {
 			sb.lastSpawn = OTSYS_TIME();
 			continue;
 		}
-		if (OTSYS_TIME() < sb.lastSpawn + sb.interval) {
+		const auto effectiveInterval = g_game().cyclopediaDonations.improved(sb.pos)
+			? std::min(sb.interval, std::max<uint32_t>(MONSTER_MINSPAWN_INTERVAL, sb.interval / 2))
+			: sb.interval;
+		if (OTSYS_TIME() < sb.lastSpawn + effectiveInterval) {
 			continue;
 		}
 
 		if (mType->info.isBlockable) {
 			spawnMonster(spawnMonsterId, sb, mType);
 		} else {
+			// A short check interval can expire again before the teleport effects finish.
 			scheduleSpawn(spawnMonsterId, mType, 3 * NONBLOCKABLE_SPAWN_MONSTER_INTERVAL, false, spawnGeneration);
 		}
 	}
 
 	if (spawnedMonsterMap.size() < spawnMonsterMap.size()) {
-		const std::weak_ptr<SpawnMonster> weakSelf = static_self_cast<SpawnMonster>();
-		checkSpawnMonsterEvent = g_dispatcher().scheduleEvent(
-			getInterval(),
-			[weakSelf] {
-				if (const auto self = weakSelf.lock()) {
-					self->checkSpawnMonster();
-				}
-			},
-			"SpawnMonster::checkSpawnMonster", DispatcherLane::Maintenance
-		);
+		startSpawnMonsterCheck();
 	}
 }
 
@@ -326,11 +325,12 @@ void SpawnMonster::scheduleSpawn(uint32_t spawnMonsterId, const std::shared_ptr<
 	spawnBlock_t &sb = spawnIt->second;
 
 	if (interval <= 0) {
+		sb.countingDown = false;
 		spawnMonster(spawnMonsterId, sb, mType, startup);
 	} else {
 		g_game().addMagicEffect(sb.pos, CONST_ME_TELEPORT);
 		const std::weak_ptr<SpawnMonster> weakSelf = static_self_cast<SpawnMonster>();
-		g_dispatcher().scheduleEvent(
+		const auto eventId = g_dispatcher().scheduleEvent(
 			NONBLOCKABLE_SPAWN_MONSTER_INTERVAL,
 			[weakSelf, spawnMonsterId, mType, interval, startup, generation] {
 				if (const auto self = weakSelf.lock()) {
@@ -339,6 +339,7 @@ void SpawnMonster::scheduleSpawn(uint32_t spawnMonsterId, const std::shared_ptr<
 			},
 			"SpawnMonster::scheduleSpawn", DispatcherLane::Maintenance
 		);
+		sb.countingDown = eventId != 0;
 	}
 }
 
@@ -427,15 +428,18 @@ bool SpawnMonster::addMonster(const std::string &name, const Position &pos, Dire
 	return true;
 }
 
+// Waiting for cleanup() to notice a removal adds up to a full check interval to the respawn delay.
 void SpawnMonster::removeMonster(const std::shared_ptr<Monster> &monster) {
-	uint32_t spawnMonsterId = 0;
-	for (const auto &[id, m] : spawnedMonsterMap) {
-		if (m == monster) {
-			spawnMonsterId = id;
-			break;
-		}
+	const auto it = std::ranges::find_if(spawnedMonsterMap, [&monster](const auto &entry) {
+		return entry.second == monster;
+	});
+	if (it == spawnedMonsterMap.end()) {
+		return;
 	}
-	spawnedMonsterMap.erase(spawnMonsterId);
+	if (const auto spawnIt = spawnMonsterMap.find(it->first); spawnIt != spawnMonsterMap.end()) {
+		spawnIt->second.lastSpawn = OTSYS_TIME();
+	}
+	spawnedMonsterMap.erase(it);
 }
 
 void SpawnMonster::removeMonsters() {
@@ -447,6 +451,7 @@ void SpawnMonster::removeMonsters() {
 void SpawnMonster::setMonsterVariant(const std::string &variant) {
 	++spawnGeneration;
 	for (auto &[monsterId, monsterInfo] : spawnMonsterMap) {
+		monsterInfo.countingDown = false;
 		if (monsterId == 0) {
 			continue;
 		}

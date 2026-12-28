@@ -68,13 +68,10 @@ local MAGIC_LEVEL_CAP = 20
 
 -- How far the minimum and the maximum move for each point of flat value. A script that adds the flat value once to
 -- both ends moves both one to one and needs no entry. A number stands for both ends, a pair for the minimum and the
--- maximum. "grades" holds one entry for each Wheel of Destiny grade of the spell, "targets" one for the caster and one
--- for another player in the area.
+-- maximum. "targets" holds one entry for the caster and one for another player in the area.
 local FLAT_GAIN = {
 	-- The minimum is fixed at zero, so only the maximum carries the flat value.
 	["data/scripts/runes/explosion.lua"] = { 0, 1 },
-	-- The whole range, flat value included, is multiplied by 1.3, 1.6 or 2 for the grades one to three of the spell.
-	["data/scripts/spells/attack/divine_grenade.lua"] = { grades = { [0] = 1, 1.3, 1.6, 2 } },
 	-- Both ends are multiplied by 1.1 after the flat value is added.
 	["data/scripts/spells/attack/lesser_front_sweep.lua"] = 1.1,
 	-- The caster gets the plain range. The others get 90% to 110% of a sum that holds the flat value once.
@@ -110,7 +107,7 @@ local function strict(stub, what)
 	})
 end
 
-local function newPlayer(wheelGrade)
+local function newPlayer()
 	local player = { flat = FLAT, flatReads = 0 }
 	-- Flat damage and healing of the player, the value every listed formula has to take its level part from.
 	function player:calculateFlatDamageHealing()
@@ -129,11 +126,6 @@ local function newPlayer(wheelGrade)
 	function player:getEffectiveSkillLevel(skill)
 		assert(skill == "SKILL_DISTANCE", "unexpected skill " .. tostring(skill))
 		return DISTANCE_SKILL
-	end
-	-- Wheel of Destiny grade of a spell, read by Divine Grenade.
-	function player:upgradeSpellsWOD(name)
-		assert(name == "Divine Grenade", "unexpected spell " .. tostring(name))
-		return wheelGrade
 	end
 	-- Mass healing skips wild monsters and their summons. The caster is also one of its targets and is neither.
 	function player:getMaster()
@@ -208,8 +200,6 @@ local function loadScript(path)
 	env.doTargetCombatHealth = function(_, _, combatType, min, max)
 		script.heals[#script.heals + 1] = { min, max, combatType }
 	end
-	-- Compared with the number the player returns as the grade of a spell.
-	env.WHEEL_GRADE_NONE = 0
 	setmetatable(env, {
 		__index = function(_, key)
 			local value = _G[key]
@@ -254,12 +244,9 @@ local function range(script, callback, player, level, target, magicLevel)
 	return min, max, combatType
 end
 
--- Gain of the minimum and of the maximum for one grade and one target of a script.
-local function flatGain(path, grade, targetIndex)
+-- Gain of the minimum and of the maximum for one target of a script.
+local function flatGain(path, targetIndex)
 	local gain = FLAT_GAIN[path] or 1
-	if type(gain) == "table" and gain.grades then
-		gain = gain.grades[grade]
-	end
 	if type(gain) == "table" and gain.targets then
 		gain = gain.targets[targetIndex]
 	end
@@ -274,41 +261,36 @@ local function absoluteAverage(min, max)
 end
 
 local function checkFlatScript(script)
-	local entry = FLAT_GAIN[script.path]
-	local grades = type(entry) == "table" and entry.grades or { [0] = true }
-
 	for _, callback in ipairs(script.callbacks) do
-		for grade in pairs(grades) do
-			local player = newPlayer(grade)
-			-- Formula callbacks have no target. Mass healing is checked on the caster and on another player, because a
-			-- script may heal the two with different formulas.
-			local targets = { player }
-			if callback.kind == "CALLBACK_PARAM_TARGETCREATURE" then
-				targets[2] = newAlly()
+		local player = newPlayer()
+		-- Formula callbacks have no target. Mass healing is checked on the caster and on another player, because a
+		-- script may heal the two with different formulas.
+		local targets = { player }
+		if callback.kind == "CALLBACK_PARAM_TARGETCREATURE" then
+			targets[2] = newAlly()
+		end
+
+		for index, target in ipairs(targets) do
+			local label = ("%s %s (target %d)"):format(script.path, callback.name, index)
+			local min, max, combatType = range(script, callback, player, LOW_LEVEL, target)
+			assert(math.abs(min) <= math.abs(max), label .. ": the minimum is larger than the maximum")
+
+			-- Skill and target callbacks get no level argument: they could only read it from the player, whose stub
+			-- has no level to give.
+			if callback.kind == "CALLBACK_PARAM_LEVELMAGICVALUE" then
+				local highMin, highMax = range(script, callback, player, HIGH_LEVEL, target)
+				near(highMin, min, label .. ": the minimum follows the level argument")
+				near(highMax, max, label .. ": the maximum follows the level argument")
 			end
 
-			for index, target in ipairs(targets) do
-				local label = ("%s %s (grade %d, target %d)"):format(script.path, callback.name, grade, index)
-				local min, max, combatType = range(script, callback, player, LOW_LEVEL, target)
-				assert(math.abs(min) <= math.abs(max), label .. ": the minimum is larger than the maximum")
-
-				-- Skill and target callbacks get no level argument: they could only read it from the player, whose stub
-				-- has no level to give.
-				if callback.kind == "CALLBACK_PARAM_LEVELMAGICVALUE" then
-					local highMin, highMax = range(script, callback, player, HIGH_LEVEL, target)
-					near(highMin, min, label .. ": the minimum follows the level argument")
-					near(highMax, max, label .. ": the maximum follows the level argument")
-				end
-
-				player.flat = FLAT + FLAT_STEP
-				local raisedMin, raisedMax = range(script, callback, player, LOW_LEVEL, target)
-				player.flat = FLAT
-				-- Healing is a positive range and damage a negative one, so more flat value moves them opposite ways.
-				local direction = combatType == "COMBAT_HEALING" and 1 or -1
-				local minGain, maxGain = flatGain(script.path, grade, index)
-				near(direction * (raisedMin - min), FLAT_STEP * minGain, label .. ": gain of the minimum for " .. FLAT_STEP .. " more flat value")
-				near(direction * (raisedMax - max), FLAT_STEP * maxGain, label .. ": gain of the maximum for " .. FLAT_STEP .. " more flat value")
-			end
+			player.flat = FLAT + FLAT_STEP
+			local raisedMin, raisedMax = range(script, callback, player, LOW_LEVEL, target)
+			player.flat = FLAT
+			-- Healing is a positive range and damage a negative one, so more flat value moves them opposite ways.
+			local direction = combatType == "COMBAT_HEALING" and 1 or -1
+			local minGain, maxGain = flatGain(script.path, index)
+			near(direction * (raisedMin - min), FLAT_STEP * minGain, label .. ": gain of the minimum for " .. FLAT_STEP .. " more flat value")
+			near(direction * (raisedMax - max), FLAT_STEP * maxGain, label .. ": gain of the maximum for " .. FLAT_STEP .. " more flat value")
 		end
 	end
 end
@@ -318,7 +300,7 @@ local function checkLevelCappedScript(script)
 		local label = script.path .. " " .. tostring(callback.name)
 		assert(callback.kind == "CALLBACK_PARAM_LEVELMAGICVALUE", label .. ": expected a level and magic level formula")
 
-		local player = newPlayer(0)
+		local player = newPlayer()
 		local min, max = range(script, callback, player, LEVEL_CAP)
 		local highMin, highMax = range(script, callback, player, HIGH_LEVEL)
 		near(highMin, min, label .. ": the minimum grows above the level cap")

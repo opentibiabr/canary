@@ -20,6 +20,10 @@
 #include "enums/weapon_proficiency.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <map>
+	#include <set>
+	#include <utility>
+	#include <vector>
 	#include <optional>
 	#include <string>
 #endif
@@ -183,7 +187,7 @@ private:
 	ProtocolGame_ptr getThis() {
 		return std::static_pointer_cast<ProtocolGame>(shared_from_this());
 	}
-	void connect(const std::string &playerName, OperatingSystem_t operatingSystem);
+	void connect(const std::string &playerName, OperatingSystem_t operatingSystem, uint32_t accountId);
 	void disconnectClient(const std::string &message) const;
 	void writeToOutputBuffer(NetworkMessage &msg);
 	[[nodiscard]] bool shouldSuppressPreLoginPacket() const;
@@ -250,6 +254,7 @@ private:
 	void parseSetVocation(NetworkMessage &msg);
 	void parseStartOfflineTraining(NetworkMessage &msg);
 	void parseContainerAction(NetworkMessage &msg);
+	void parseCharacterTradeConfigurationAction(NetworkMessage &msg);
 	void parseJoinAggression(NetworkMessage &msg);
 	void parseEditGuildMessage(NetworkMessage &msg);
 	void parseGetTextForReport(NetworkMessage &msg);
@@ -441,6 +446,13 @@ private:
 	void sendTutorial(uint8_t tutorialId);
 	void sendAddMarker(const Position &pos, uint8_t markType, const std::string &desc);
 
+	void sendCyclopediaRaidMarker(const Position &position, bool active);
+
+	void sendCyclopediaMapDiscoveryData(uint16_t currentAreaId = 0);
+	void sendCyclopediaDiscovery();
+	void sendCyclopediaMapCurrentArea(uint16_t areaId);
+	void sendCyclopediaMapDonations();
+	void sendCyclopediaMapSetDiscoveryArea(uint16_t areaId, uint8_t numberOfPointsToDiscover = 1);
 	void sendCyclopediaCharacterNoData(CyclopediaCharacterInfoType_t characterInfoType, uint8_t errorCode);
 	void sendCyclopediaCharacterBaseInformation();
 	void sendCyclopediaCharacterGeneralStats();
@@ -692,6 +704,19 @@ private:
 
 	bool debugAssertSent = false;
 	bool acceptPackets = false;
+
+	uint64_t cyclopediaDonationNextRequest = 0;
+	bool characterAuctionProbeSent = false;
+	uint64_t characterAuctionProbeNextSend = 0;
+	uint64_t characterAuctionCatalogExpires = 0;
+	uint32_t characterAuctionMinimumEnd = 0;
+	uint32_t characterAuctionMaximumEnd = 0;
+	std::set<ItemsTierKey> characterAuctionCatalogItems;
+	std::set<uint16_t> characterAuctionCatalogArguments;
+	std::map<uint16_t, std::string> characterAuctionArgumentLabels;
+	std::vector<uint8_t> characterAuctionValidatedRequest;
+	void sendCharacterAuctionProbe();
+	std::vector<std::pair<std::string, bool>> getCharacterAuctionEligibility() const;
 
 	bool loggedIn = false;
 	bool suppressPreLoginPackets = false;

@@ -7,17 +7,8 @@ function onGetFormulaValues(player, level, maglevel)
 	local min = player:calculateFlatDamageHealing() + (maglevel * 4)
 	local max = player:calculateFlatDamageHealing() + (maglevel * 6)
 
-	local grade = player:upgradeSpellsWOD("Divine Grenade")
-
-	local multiplier = 1.0
-	if grade ~= WHEEL_GRADE_NONE then
-		local multiplierByGrade = { 1.3, 1.6, 2.0 }
-		multiplier = multiplierByGrade[grade]
-	end
-
-	min = min * multiplier
-	max = max * multiplier
-
+	-- The Wheel of Destiny revelation stage bonus (+30/60/100%) is applied once, in
+	-- Game::applyWheelOfDestinyEffectsToDamage through PlayerWheel::checkDivineGrenade.
 	return -min, -max
 end
 

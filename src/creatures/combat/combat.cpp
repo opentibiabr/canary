@@ -1796,7 +1796,7 @@ void Combat::CombatBeamMasteryFunc(const std::shared_ptr<Creature> &caster, cons
 						}
 					}
 
-					if (!params.aggressive || (caster != creature && Combat::canDoCombat(caster, creature, params.aggressive) == RETURNVALUE_NOERROR)) {
+					if (!params.aggressive || (caster != creature && canDoCombatWithExpertPvp(caster, creature, params.aggressive, ExpertPvpActionKind::AreaSpell))) {
 						targets.emplace_back(creature);
 					}
 				}
@@ -1869,12 +1869,15 @@ void Combat::CombatBeamMasteryFunc(const std::shared_ptr<Creature> &caster, cons
 						}
 					}
 
-					if (!params.aggressive || (caster != creature && Combat::canDoCombat(caster, creature, params.aggressive) == RETURNVALUE_NOERROR)) {
+					if (!params.aggressive || (caster != creature && canDoCombatWithExpertPvp(caster, creature, params.aggressive, ExpertPvpActionKind::AreaSpell))) {
 						const auto damageIt = resolvedDamages.find(creature.get());
 						if (damageIt == resolvedDamages.end() || !processedTargets.emplace(creature.get()).second) {
 							continue;
 						}
 
+						if (params.aggressive) {
+							applyExpertPvpCombatSideEffects(ExpertPvpActionKind::AreaSpell, caster, creature);
+						}
 						if (func) {
 							CombatDamage creatureDamage = damageIt->second;
 

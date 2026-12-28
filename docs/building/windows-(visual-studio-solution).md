@@ -59,3 +59,5 @@ git clone --depth 1 https://github.com/opentibiabr/canary.git
 - To start compiling go to the menu Build and choose Build Solution.
 
 ---
+
+To build with the optional server window, see [Server window](server-window.md).

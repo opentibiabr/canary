@@ -59,3 +59,5 @@ git clone --depth 1 https://github.com/opentibiabr/canary.git
 - After the cmake cache is successfully generated, you can compile the server by going to the menu **Build** and choose **Build All**.
 
 ---
+
+To build with the optional server window, see [Server window](server-window.md).

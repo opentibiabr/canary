@@ -1,0 +1,104 @@
+# Server window (optional, Windows)
+
+Canary can open a small window next to the console. It shows the log, the server
+status and the online players, and offers the usual maintenance actions. It is
+off by default: without it the build has no extra dependency and the server
+behaves exactly as before.
+
+## Enable it
+
+### CMake
+
+Use the preset, which turns on `FEATURE_GUI` and the `gui` vcpkg feature:
+
+```bat
+cmake --preset windows-release-gui
+cmake --build --preset windows-release-gui --target canary
+```
+
+With another Windows preset, pass both options:
+
+```bat
+cmake --preset windows-release -DFEATURE_GUI=ON -DVCPKG_MANIFEST_FEATURES=gui
+```
+
+`VCPKG_MANIFEST_FEATURES` replaces the value of the preset. Keep what it already
+has, for example `"-DVCPKG_MANIFEST_FEATURES=tests;gui"`.
+
+### Visual Studio Solution
+
+The `FEATURE_GUI` property controls `vcproj/canary.sln`. To keep it on in your
+checkout, create `vcproj/local.props`, which git ignores, and reload the project:
+
+```xml
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <FEATURE_GUI>true</FEATURE_GUI>
+  </PropertyGroup>
+</Project>
+```
+
+Delete the file, or set the property to `false`, to turn it off again. For a
+single command-line build:
+
+```bat
+msbuild vcproj\canary.sln /p:Configuration=Release /p:Platform=x64 /p:FEATURE_GUI=true
+```
+
+If the checkout uses the [shared build cache](../development/shared-build-cache.md),
+run `tools/configure_shared_solution_cache.ps1` again after changing the property:
+the `gui` feature is part of the dependency contract.
+
+## Use it
+
+| Action | What it does | Asks first |
+| --- | --- | --- |
+| Save | Runs the `onSave` global events and saves the server | No |
+| Reload... | Saves, then reloads the chosen type, like `/reload`. Needs `allowReload = true` in `config.lua` | Yes |
+| Broadcast... | Sends a message to every online player | The message box |
+| Close server / Open server | Changes the game state, like `/closeserver` and `/openserver`. Closing disconnects the players, except staff, and saves | Closing only |
+| Shut down | Same path as Ctrl+C: disconnects everyone, saves and ends the process | Yes |
+
+- The X of the window asks to shut down. It never ends the process by itself.
+- Scrolling up stops following the log; **Follow** or scrolling back down resumes.
+- The window keeps the last 10,000 log lines. The console keeps the full output.
+- If the server fails to start, the window stays open with the error until it is
+  closed.
+- `canary.exe --no-gui` starts without the window. If the window cannot be
+  created, the server logs a warning and carries on in the console.
+
+`Save` does what `SIGUSR1` does on Linux. It does not run `SaveHirelings()`, which
+the `/save` talkaction calls on its own; hirelings are saved on shutdown.
+
+## Design
+
+The code is in `src/gui/`. The rest of the server only installs the log sink
+(`LogWithSpdLog`) and creates the window (`CanaryServer::run`).
+
+- **The window thread never touches the game.** The dispatcher publishes an
+  immutable `ServerSnapshot` once per second. Requests wait in an `ActionQueue`
+  that the dispatcher empties every 250 ms and runs as normal dispatcher events.
+  The window thread must not call `Dispatcher::addEvent`, which only has queues
+  for the main thread and the thread pool.
+- **The log cannot hold the game back.** The sink copies the message into a
+  bounded `LogBuffer`; the window swaps the whole buffer out. When it is full, the
+  oldest lines are dropped and counted.
+- **Shutdown order.** `CanaryServer::shutdown()` stops the dispatcher and the
+  thread pool first. Then `ServerGui` stops and joins the window thread and closes
+  the buffer, which disables the sink. The sink stays in the spdlog list because
+  that list cannot be changed safely while other threads log.
+- **Win32 and Direct3D 11.** Both are part of Windows, so Dear ImGui is the only
+  dependency, and Direct3D falls back to software rendering (WARP) on servers
+  without a graphics driver.
+
+Linux is not supported yet: CMake rejects `FEATURE_GUI` there. Only
+`WindowBackend` is specific to the platform, so support needs another
+implementation of that class.
+
+## License
+
+[Dear ImGui](https://github.com/ocornut/imgui) is distributed under the MIT
+license, which is compatible with the GPL-2.0 license of Canary. vcpkg downloads
+it, so the repository has no copy of its code. Whoever distributes a binary built
+with the window must include its license text, which vcpkg installs as
+`share/imgui/copyright` inside the triplet directory.

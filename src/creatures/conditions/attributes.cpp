@@ -43,6 +43,22 @@ namespace {
 		return true;
 	}
 
+	// The values are saved in order. Values after the last expected one are skipped.
+	bool readNextValue(PropStream &propStream, std::span<int32_t> values, int32_t &current) {
+		int32_t value;
+		if (!propStream.read<int32_t>(value)) {
+			return false;
+		}
+
+		if (static_cast<size_t>(current) >= values.size()) {
+			g_logger().error("[{}] More than {} values were saved", __FUNCTION__, values.size());
+			return true;
+		}
+
+		values[current++] = value;
+		return true;
+	}
+
 	void writeCombatValues(PropWriteStream &propWriteStream, ConditionAttr_t attribute, const CombatValues &values) {
 		propWriteStream.write<uint8_t>(attribute);
 		for (size_t i = 0; i < values.size(); ++i) {
@@ -88,11 +104,11 @@ void ConditionAttributes::addCondition(std::shared_ptr<Creature> creature, const
 
 bool ConditionAttributes::unserializeProp(ConditionAttr_t attr, PropStream &propStream) {
 	if (attr == CONDITIONATTR_SKILLS) {
-		return propStream.read<int32_t>(skills[currentSkill++]);
+		return readNextValue(propStream, skills, currentSkill);
 	} else if (attr == CONDITIONATTR_STATS) {
-		return propStream.read<int32_t>(stats[currentStat++]);
+		return readNextValue(propStream, stats, currentStat);
 	} else if (attr == CONDITIONATTR_BUFFS) {
-		return propStream.read<int32_t>(buffs[currentBuff++]);
+		return readNextValue(propStream, buffs, currentBuff);
 	} else if (attr == CONDITIONATTR_ABSORBS) {
 		return readCombatValues(propStream, absorbs);
 	} else if (attr == CONDITIONATTR_INCREASES) {

@@ -276,6 +276,46 @@ TEST(ConditionSerializationTest, SkipsAbsorbsAndIncreasesWithAnUnknownIndex) {
 	}
 }
 
+TEST(ConditionSerializationTest, SkipsMoreAttributesThanExpected) {
+	constexpr Header values { .type = 20, .ticks = 10000 };
+	constexpr uint8_t skill = 22;
+	constexpr uint8_t stat = 23;
+	constexpr uint8_t buff = 24;
+	const auto expectLoaded = [](const Bytes &expected, Bytes stored) {
+		const auto loaded = load(stored.end().data());
+		ASSERT_TRUE(loaded);
+		EXPECT_EQ(hex(expected.data()), hex(save(loaded)));
+	};
+	const auto repeat = [](Bytes &bytes, uint8_t attribute, size_t count, int32_t value) {
+		for (size_t i = 0; i < count; ++i) {
+			bytes.attribute(attribute).add(value);
+		}
+	};
+
+	std::array<int32_t, 13> skills {};
+	skills.fill(7);
+	auto stored = header(values);
+	repeat(stored, skill, skills.size(), 7);
+	repeat(stored, skill, 14, 99);
+	expectLoaded(attributesBytes(values, skills, {}, {}, {}, {}, 0, 0), stored);
+
+	std::array<int32_t, 5> stats {};
+	stats.fill(7);
+	stored = header(values);
+	repeat(stored, stat, stats.size(), 7);
+	repeat(stored, stat, 13, 99);
+	expectLoaded(attributesBytes(values, {}, stats, {}, {}, {}, 0, 0), stored);
+
+	// The skill saved after the extra buff keeps its place.
+	std::array<int32_t, 7> buffs {};
+	buffs.fill(7);
+	stored = header(values);
+	repeat(stored, buff, buffs.size(), 7);
+	repeat(stored, buff, 1, 5);
+	repeat(stored, skill, 1, 8);
+	expectLoaded(attributesBytes(values, { 8 }, {}, buffs, {}, {}, 0, 0), stored);
+}
+
 TEST(ConditionSerializationTest, KeepsTheOutfit) {
 	const auto condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_OUTFIT, 30000)->static_self_cast<ConditionOutfit>();
 	Outfit_t outfit;

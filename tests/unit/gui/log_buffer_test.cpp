@@ -156,6 +156,14 @@ TEST(GuiLineAssemblerTest, JoinsPiecesAndKeepsTheUnfinishedLine) {
 	EXPECT_EQ((Texts { "rest" }), assembler.append("st\n"));
 }
 
+TEST(GuiLineAssemblerTest, FinishReturnsTheUnfinishedLineOnce) {
+	gui::LineAssembler assembler;
+	EXPECT_EQ((Texts { "line" }), assembler.append("line\nunfin"));
+	EXPECT_EQ(Texts {}, assembler.append("ished"));
+	EXPECT_EQ("unfinished", assembler.finish());
+	EXPECT_EQ("", assembler.finish());
+}
+
 TEST(GuiLineAssemblerTest, RemovesACarriageReturnThatArrivesInAnotherPiece) {
 	gui::LineAssembler assembler;
 	EXPECT_EQ(Texts {}, assembler.append("line\r"));

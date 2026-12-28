@@ -72,6 +72,8 @@ namespace gui {
 	public:
 		/** Returns the lines that the piece completes. The rest waits for the next piece. */
 		[[nodiscard]] std::vector<std::string> append(std::string_view piece);
+		/** Returns the text that never got its line break, empty if there is none. */
+		[[nodiscard]] std::string finish();
 
 	private:
 		std::string pending;

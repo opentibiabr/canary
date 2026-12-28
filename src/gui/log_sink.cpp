@@ -97,7 +97,10 @@ namespace gui {
 	void installLogSink() {
 		const auto &file = getLogFile();
 		if (!file->isOpen()) {
-			getLogBuffer()->push({ std::chrono::system_clock::now(), LogLevel::Warning, fmt::format("The log is not being saved: {} cannot be written", LogFilePath) });
+			auto warning = fmt::format("The log is not being saved: {} cannot be written", LogFilePath);
+			// The sink of the window is not installed yet, so this one only reaches the console.
+			spdlog::default_logger()->warn(warning);
+			getLogBuffer()->push({ std::chrono::system_clock::now(), LogLevel::Warning, std::move(warning) });
 		}
 		spdlog::default_logger()->sinks().emplace_back(std::make_shared<LogBufferSink>(getLogBuffer(), file));
 	}

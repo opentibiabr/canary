@@ -41,12 +41,14 @@ namespace gui {
 			return GetConsoleProcessList(processes.data(), static_cast<DWORD>(processes.size())) == 1 && isConsole(StandardOutput) && isConsole(StandardError);
 		}
 
-		void redirect(int descriptor, const char* path, int flags) {
+		bool redirect(int descriptor, const char* path, int flags) {
 			int file = -1;
-			if (_sopen_s(&file, path, flags | _O_NOINHERIT, _SH_DENYNO, 0) == 0) {
-				(void)_dup2(file, descriptor);
-				_close(file);
+			if (_sopen_s(&file, path, flags | _O_NOINHERIT, _SH_DENYNO, 0) != 0) {
+				return false;
 			}
+			const bool redirected = _dup2(file, descriptor) == 0;
+			_close(file);
+			return redirected;
 		}
 
 		void setOutputBuffering() {
@@ -70,6 +72,9 @@ namespace gui {
 					logPrintedLine(std::move(line));
 				}
 			}
+			if (auto rest = assembler.finish(); !rest.empty()) {
+				logPrintedLine(std::move(rest));
+			}
 			_close(descriptor);
 		}
 	}
@@ -77,8 +82,11 @@ namespace gui {
 	ConsoleTakeover::~ConsoleTakeover() {
 		if (taken) {
 			// Closes the last writers of the pipe, which ends the reader.
-			redirect(StandardOutput, "NUL", _O_WRONLY);
-			redirect(StandardError, "NUL", _O_WRONLY);
+			(void)_dup2(discard, StandardOutput);
+			(void)_dup2(discard, StandardError);
+		}
+		if (discard != -1) {
+			_close(discard);
 		}
 	}
 
@@ -87,6 +95,9 @@ namespace gui {
 			return;
 		}
 
+		if (discard == -1 && _sopen_s(&discard, "NUL", _O_WRONLY | _O_NOINHERIT, _SH_DENYNO, 0) != 0) {
+			return;
+		}
 		std::array<int, 2> pipe {};
 		if (_pipe(pipe.data(), 64 * 1024, _O_BINARY | _O_NOINHERIT) != 0) {
 			return;
@@ -98,7 +109,7 @@ namespace gui {
 		_close(pipe[1]);
 		setOutputBuffering();
 
-		redirect(StandardInput, "NUL", _O_RDONLY);
+		(void)redirect(StandardInput, "NUL", _O_RDONLY);
 		FreeConsole();
 		taken = true;
 	}
@@ -109,10 +120,14 @@ namespace gui {
 		}
 
 		const bool hasConsole = AllocConsole() != 0;
-		redirect(StandardOutput, hasConsole ? "CONOUT$" : "NUL", _O_WRONLY);
-		redirect(StandardError, hasConsole ? "CONOUT$" : "NUL", _O_WRONLY);
+		for (const int descriptor : { StandardOutput, StandardError }) {
+			// Neither may stay on the pipe: its reader only ends when the last writer is gone.
+			if (!hasConsole || !redirect(descriptor, "CONOUT$", _O_WRONLY)) {
+				(void)_dup2(discard, descriptor);
+			}
+		}
 		if (hasConsole) {
-			redirect(StandardInput, "CONIN$", _O_RDONLY);
+			(void)redirect(StandardInput, "CONIN$", _O_RDONLY);
 			// A new console drops the handler that the runtime installed for the first one,
 			// and without it Ctrl+C or the X would end the process before it saves.
 			SetConsoleCtrlHandler(raiseConsoleSignal, TRUE);

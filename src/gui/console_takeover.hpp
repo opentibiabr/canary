@@ -38,6 +38,8 @@ namespace gui {
 
 	private:
 		std::jthread reader;
+		// Open on NUL since the start, so that releasing the pipe never needs a new descriptor.
+		int discard = -1;
 		bool taken = false;
 	};
 }

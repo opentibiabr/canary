@@ -68,14 +68,20 @@ namespace gui {
 
 	std::vector<std::string> LineAssembler::append(std::string_view piece) {
 		std::vector<std::string> lines;
+		// What was already waiting has no line break, so only the new piece is searched.
+		size_t searchFrom = pending.size();
 		pending += piece;
 		size_t begin = 0;
-		for (size_t end = 0; (end = pending.find('\n', begin)) != std::string::npos; begin = end + 1) {
+		for (size_t end = 0; (end = pending.find('\n', searchFrom)) != std::string::npos; begin = searchFrom = end + 1) {
 			const bool hasCarriageReturn = end > begin && pending[end - 1] == '\r';
 			lines.emplace_back(pending, begin, end - begin - (hasCarriageReturn ? 1 : 0));
 		}
 		pending.erase(0, begin);
 		return lines;
+	}
+
+	std::string LineAssembler::finish() {
+		return std::exchange(pending, {});
 	}
 
 	bool LogFilter::matches(const LogEntry &entry) const {

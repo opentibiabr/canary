@@ -23,6 +23,7 @@ class Player;
 class Creature;
 class Item;
 class ItemType;
+class Items;
 class Vocation;
 class Tile;
 
@@ -49,6 +50,7 @@ public:
 
 	bool registerLuaEvent(const WeaponShared_ptr &event, bool fromXML = false);
 	void clear(bool isFromXML = false);
+	void restoreLuaWeapons(Items &items) const;
 
 private:
 	std::map<uint32_t, WeaponShared_ptr> weapons;
@@ -59,6 +61,7 @@ constexpr auto g_weapons = Weapons::getInstance;
 class Weapon {
 public:
 	Weapon();
+	void applyRequirements(ItemType &it) const;
 	virtual void configureWeapon(const ItemType &it);
 	virtual bool interruptSwing() const {
 		return false;

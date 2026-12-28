@@ -1049,6 +1049,8 @@ public:
 	[[nodiscard]] const std::unordered_set<uint16_t> &getAimAtTargetSpells() const;
 	[[nodiscard]] uint32_t beginInstantSpellCast(uint32_t originalTargetId = 0);
 	[[nodiscard]] std::optional<uint32_t> consumeHomingMissileRoll(uint32_t castToken);
+	// Injured party member with the lowest health on the screen of the player, or nullptr.
+	[[nodiscard]] std::shared_ptr<Player> getHarmonyHealAlly() const;
 
 	// inventory
 	void sendDepotItems(const ItemsTierCountList &itemMap, uint16_t count) const;
@@ -1713,10 +1715,9 @@ private:
 	double_t getHarmonyBonus();
 
 	/**
-	 * @brief Heals the player or a nearby party member using Harmony charges.
+	 * @brief Heals the player and a nearby party member using Harmony charges.
 	 *
-	 * This function attempts to find the party member with the lowest health within the player's screen range
-	 * and applies a Harmony heal to them. If no valid party member is found, the healing is applied to the player themselves.
+	 * The heal always goes to the player and also to the ally chosen by getHarmonyHealAlly, if there is one.
 	 *
 	 * @param charges The number of Harmony charges to apply. Defaults to 1.
 	 */

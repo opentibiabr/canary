@@ -125,3 +125,29 @@ TEST_F(PartyTest, GuidingPresenceSharesFullMantraWithoutGivingTheHolderItsOwnBuf
 
 	party->disband();
 }
+
+TEST_F(PartyTest, HarmonyHealsTheInjuredAllyWithTheLowestHealth) {
+	auto party = std::make_shared<Party>();
+	auto monk = std::make_shared<Player>();
+	auto healthy = std::make_shared<Player>();
+	auto injured = std::make_shared<Player>();
+	auto lowest = std::make_shared<Player>();
+
+	party->m_leader = monk;
+	party->memberList = { healthy, injured, lowest };
+	for (const auto &player : { monk, healthy, injured, lowest }) {
+		player->setParty(party);
+	}
+
+	// The monk is healed on its own and never counts as the ally. Members at full health do not need the heal.
+	monk->changeHealth(-900, false);
+	EXPECT_EQ(nullptr, monk->getHarmonyHealAlly());
+
+	injured->changeHealth(-100, false);
+	EXPECT_EQ(injured, monk->getHarmonyHealAlly());
+
+	lowest->changeHealth(-500, false);
+	EXPECT_EQ(lowest, monk->getHarmonyHealAlly());
+
+	party->disband();
+}

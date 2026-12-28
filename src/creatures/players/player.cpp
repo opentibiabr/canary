@@ -13857,10 +13857,7 @@ std::optional<uint32_t> Player::consumeHomingMissileRoll(uint32_t castToken) {
 	return originalTargetId;
 }
 
-void Player::healFromHarmony(uint8_t charges /* = 1 */) {
-	// Monk Adjustments (Tibia news, 01/09/2026): the Virtue heals the monk and its most injured visible party
-	// member, instead of only the most injured of the two.
-	auto thisPlayer = getPlayer();
+std::shared_ptr<Player> Player::getHarmonyHealAlly() const {
 	std::shared_ptr<Player> targetPlayer = nullptr;
 
 	// Check if the player is in a party
@@ -13880,15 +13877,27 @@ void Player::healFromHarmony(uint8_t charges /* = 1 */) {
 				continue;
 			}
 
-			// Select the most injured visible party member
+			// A member with a small health pool must not take the heal from an injured one
+			if (partyMember->getHealth() >= partyMember->getMaxHealth()) {
+				continue;
+			}
+
+			// Select the injured visible party member with the lowest health
 			if (!targetPlayer || partyMember->getHealth() < targetPlayer->getHealth()) {
 				targetPlayer = partyMember;
 			}
 		}
 	}
 
+	return targetPlayer;
+}
+
+void Player::healFromHarmony(uint8_t charges /* = 1 */) {
+	// Monk Adjustments (Tibia news, 01/09/2026): the Virtue heals the monk and its lowest health visible party
+	// member, instead of only the lowest of the two.
+	const auto thisPlayer = getPlayer();
 	Combat::harmonyHeal(thisPlayer, thisPlayer, charges);
-	if (targetPlayer) {
+	if (const auto targetPlayer = getHarmonyHealAlly()) {
 		Combat::harmonyHeal(thisPlayer, targetPlayer, charges);
 	}
 }

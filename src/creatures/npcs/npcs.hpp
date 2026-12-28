@@ -90,6 +90,19 @@ public:
 	NpcInfo info;
 
 	void loadShop(const std::shared_ptr<NpcType> &npcType, ShopBlock shopBlock);
+	// The gold shops of NPC types that are in the world set the global item
+	// prices (ItemType buy/sell price, highest and lowest buy price). A type that
+	// is only loaded or constructed (test NPCs, inactive events, an NPC whose
+	// placement failed) sets nothing. Once a type is in the world its prices follow
+	// its shop and currency: a shop block added on reload or a switch to gold
+	// registers too. Registration only raises the highest prices and lowers the
+	// lowest one, so running it again is harmless, and it never undoes a price: a
+	// cheaper shop block on reload, a switch from gold to another currency or the
+	// last NPC of the type leaving the world keep what was registered.
+	void onPlacedInWorld();
+	void setCurrency(uint16_t currencyId);
+	void registerGlobalPrices() const;
+	bool placedInWorld = false;
 
 	bool loadCallback(LuaScriptInterface* scriptInterface);
 	bool canSpawn(const Position &pos) const;
@@ -105,6 +118,10 @@ public:
 	static Npcs &getInstance();
 
 	std::shared_ptr<NpcType> getNpcType(const std::string &name, bool create = false);
+
+	// Registers again the prices of every loaded type that has been in the world
+	// (NpcType::registerGlobalPrices), including types with no NPC left in it.
+	void registerGlobalPrices() const;
 
 	// Reset npcs informations on reload
 	bool load(bool loadLibs = true, bool loadNpcs = true, bool reloading = false) const;

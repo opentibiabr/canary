@@ -1,0 +1,2 @@
+-- ext-example configuration. Copy this file to config.lua (in this folder) to change it.
+greeting = "Hello from ext-example"

@@ -81,8 +81,13 @@ namespace gui {
 						return;
 					}
 
-					for (auto &action : state->actions.drain()) {
-						g_dispatcher().addEvent([action = std::move(action)] { executeAction(action); }, "ServerGui::executeAction");
+					auto actions = state->actions.drain();
+					while (!actions.empty() && g_dispatcher().addEvent([action = actions.front()] { executeAction(action); }, "ServerGui::executeAction")) {
+						actions.pop_front();
+					}
+					if (!actions.empty()) {
+						// The dispatcher is full: the next cycle tries again, in the same order.
+						state->actions.restore(std::move(actions));
 					}
 
 					const auto now = OTSYS_TIME();

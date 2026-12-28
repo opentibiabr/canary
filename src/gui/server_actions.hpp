@@ -9,14 +9,15 @@
 
 #pragma once
 
-#include "game/functions/game_reload.hpp"
-
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <cstdint>
+	#include <deque>
 	#include <mutex>
 	#include <string>
-	#include <vector>
 #endif
+
+// Uses uint8_t without including it.
+#include "game/functions/game_reload.hpp"
 
 namespace gui {
 	enum class ActionType : uint8_t {
@@ -45,11 +46,13 @@ namespace gui {
 	class ActionQueue {
 	public:
 		void push(Action action);
-		[[nodiscard]] std::vector<Action> drain();
+		[[nodiscard]] std::deque<Action> drain();
+		/** Puts back what could not run yet, ahead of what arrived in the meantime. */
+		void restore(std::deque<Action> pending);
 
 	private:
 		std::mutex mutex;
-		std::vector<Action> actions;
+		std::deque<Action> actions;
 	};
 
 	/** Dispatcher thread only. */

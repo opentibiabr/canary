@@ -13,10 +13,16 @@
 #include "game/game.hpp"
 #include "game/scheduling/save_manager.hpp"
 #include "gui/text_encoding.hpp"
+#include "lua/functions/lua_functions_loader.hpp"
 #include "lua/global/globalevent.hpp"
 #include "lua/scripts/lua_environment.hpp"
 
 #include <csignal>
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <iterator>
+	#include <utility>
+#endif
 
 namespace gui {
 	namespace {
@@ -25,9 +31,24 @@ namespace gui {
 			return gameState == GAME_STATE_NORMAL || gameState == GAME_STATE_CLOSED || gameState == GAME_STATE_MAINTAIN;
 		}
 
+		/** The hirelings are only kept by the scripts, which save them with a function of their own. */
+		void saveHirelings() {
+			lua_State* L = g_luaEnvironment().getLuaState();
+			lua_getglobal(L, "SaveHirelings");
+			if (!lua_isfunction(L, -1)) {
+				lua_pop(L, 1);
+				return;
+			}
+			if (Lua::protectedCall(L, 0, 0) != 0) {
+				g_logger().error("[Server window] Could not save the hirelings: {}", Lua::popString(L));
+			}
+		}
+
+		/** Same sequence as the /save and /reload talkactions. */
 		void saveServer() {
 			g_globalEvents().save();
 			g_saveManager().scheduleAll();
+			saveHirelings();
 		}
 
 		void reload(Reload_t reloadType) {
@@ -49,9 +70,15 @@ namespace gui {
 		actions.emplace_back(std::move(action));
 	}
 
-	std::vector<Action> ActionQueue::drain() {
+	std::deque<Action> ActionQueue::drain() {
 		std::scoped_lock lock(mutex);
 		return std::exchange(actions, {});
+	}
+
+	void ActionQueue::restore(std::deque<Action> pending) {
+		std::scoped_lock lock(mutex);
+		pending.insert(pending.end(), std::make_move_iterator(actions.begin()), std::make_move_iterator(actions.end()));
+		actions = std::move(pending);
 	}
 
 	void executeAction(const Action &action) {

@@ -24,7 +24,7 @@ namespace {
 	class GuiLogFileTest : public ::testing::Test {
 	protected:
 		void SetUp() override {
-			directory = std::filesystem::temp_directory_path() / ("canary-log-file-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+			directory = std::filesystem::path(TESTS_BINARY_DIR) / ("canary-log-file-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 			path = directory / "logs" / "canary.log";
 		}
 		void TearDown() override {

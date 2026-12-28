@@ -15,6 +15,7 @@
 #include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/vocations/vocation.hpp"
+#include "game/game.hpp"
 #include "items/tile.hpp"
 
 using namespace condition_test;
@@ -363,6 +364,28 @@ TEST_F(ConditionEffectsTest, UnknownMonsterOutfitDoesNotStart) {
 	const auto condition = create(CONDITION_OUTFIT, 5000)->static_self_cast<ConditionOutfit>();
 	condition->setLazyMonsterOutfit("missing condition monster");
 	EXPECT_FALSE(createMonster()->addCondition(condition));
+}
+
+TEST_F(ConditionEffectsTest, RefreshBlocksAnUnregisteredOutfit) {
+	constexpr uint16_t unregisteredLookType = 65000;
+	ASSERT_TRUE(g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS));
+	ASSERT_FALSE(g_game().isLookTypeRegistered(unregisteredLookType));
+
+	const auto monster = createMonster();
+	Outfit_t outfit;
+	outfit.lookTypeEx = 3031;
+	const auto condition = create(CONDITION_OUTFIT, 5000)->static_self_cast<ConditionOutfit>();
+	condition->setOutfit(outfit);
+	ASSERT_TRUE(monster->addCondition(condition));
+
+	Outfit_t unregistered;
+	unregistered.lookType = unregisteredLookType;
+	const auto refresh = create(CONDITION_OUTFIT, 9000)->static_self_cast<ConditionOutfit>();
+	refresh->setOutfit(unregistered);
+	monster->addCondition(refresh);
+	EXPECT_EQ(3031, monster->getCurrentOutfit().lookTypeEx);
+	EXPECT_EQ(0, monster->getCurrentOutfit().lookType);
+	EXPECT_EQ(5000, condition->getTicks());
 }
 
 TEST_F(ConditionEffectsTest, InvisibleLastsWhileTheConditionExists) {

@@ -92,19 +92,24 @@ void ConditionOutfit::endCondition(std::shared_ptr<Creature> creature) {
 }
 
 void ConditionOutfit::addCondition(std::shared_ptr<Creature> creature, const std::shared_ptr<Condition> addCondition) {
-	if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) && outfit.lookType != 0 && !g_game().isLookTypeRegistered(outfit.lookType)) {
-		g_logger().warn("[ConditionOutfit::addCondition] An unregistered creature looktype type with id '{}' was blocked to prevent client crash.", outfit.lookType);
+	if (conditionType != addCondition->getType()) {
+		return;
+	}
+
+	const auto &conditionOutfit = addCondition->static_self_cast<ConditionOutfit>();
+	const auto newLookType = conditionOutfit->outfit.lookType;
+	if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) && newLookType != 0 && !g_game().isLookTypeRegistered(newLookType)) {
+		g_logger().warn("[ConditionOutfit::addCondition] An unregistered creature looktype type with id '{}' was blocked to prevent client crash.", newLookType);
 		return;
 	}
 
 	if (refreshDuration(addCondition)) {
-		const auto &conditionOutfit = addCondition->static_self_cast<ConditionOutfit>();
 		if (!conditionOutfit->monsterName.empty() && conditionOutfit->monsterName != monsterName) {
 			const auto &monsterType = g_monsters().getMonsterType(conditionOutfit->monsterName);
 			if (monsterType) {
 				setOutfit(monsterType->info.outfit);
 			} else {
-				g_logger().error("[ConditionOutfit::addCondition] - Monster {} does not exist", monsterName);
+				g_logger().error("[ConditionOutfit::addCondition] - Monster {} does not exist", conditionOutfit->monsterName);
 				return;
 			}
 		} else if (conditionOutfit->outfit.lookType != 0 || conditionOutfit->outfit.lookTypeEx != 0) {

@@ -1,6 +1,9 @@
 # ext-example
 
-A minimal extension, built only with `-DFEATURE_EXTENSIONS=ON`.
+A minimal extension. It is left out of a build by default, also with
+`-DFEATURE_EXTENSIONS=ON`, because its talkaction is open to every player. To
+compile it, add `-DEXTENSIONS_DISABLED=` (empty), as the preset
+`linux-debug-extensions` does.
 
 It counts the logins and the experience gained since the server started, through
 two typed event subscriptions (`playerOnLoginComplete`, `playerOnGainExperience`),

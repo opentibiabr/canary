@@ -17,8 +17,14 @@ extensions/
     README.md
 ```
 
-Every folder that has a `src/` directory is an extension. Its folder name is its
-name, and it must define one entry point:
+Every folder that has a `src/` directory is an extension and is compiled in,
+unless it is named in the CMake variable `EXTENSIONS_DISABLED` (semicolon
+separated). The default is `ext-example`, so the example and its player command
+`!extexample` do not reach a production server. Setting the variable replaces the
+default: `-DEXTENSIONS_DISABLED=` compiles everything,
+`"-DEXTENSIONS_DISABLED=ext-example;ext-other"` leaves out two.
+
+The folder name is the extension's name, and it must define one entry point:
 
 ```cpp
 #include "extensions/extensions.hpp"
@@ -41,7 +47,7 @@ static initialisers.
 To add an extension: create the folder, add `src/<something>.cpp` with the entry
 point, and build again: the folder list is globbed with `CONFIGURE_DEPENDS`, so
 the build re-runs CMake by itself. The configure log prints
-`Extensions: <names>`.
+`Extensions: <names>` and the names that were left out.
 
 Extension scripts are loaded from `extensions/<name>/data/scripts` relative to the
 server's working directory, so a deployment must ship the `extensions/` folder

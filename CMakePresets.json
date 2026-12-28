@@ -235,9 +235,10 @@
       "name": "linux-debug-extensions",
       "inherits": "linux-debug",
       "displayName": "Linux - Debug + Extensions",
-      "description": "Linux Debug Build with tests and the extensions under extensions/",
+      "description": "Linux Debug Build with tests and the extensions under extensions/, ext-example included",
       "cacheVariables": {
-        "FEATURE_EXTENSIONS": "ON"
+        "FEATURE_EXTENSIONS": "ON",
+        "EXTENSIONS_DISABLED": ""
       }
     },
     {

@@ -2,7 +2,13 @@
 # compiled into the core target, and a generated loader calls its entry point
 # AddExtension_<name>(ExtensionContext &) at startup ('-' in the folder name
 # becomes '_'). Only processed when FEATURE_EXTENSIONS is ON (see
-# src/CMakeLists.txt).
+# src/CMakeLists.txt). Folders named in EXTENSIONS_DISABLED are left out.
+
+set(EXTENSIONS_DISABLED
+    "ext-example"
+    CACHE STRING
+          "Extension folders that are not compiled (semicolon separated)"
+)
 
 set(EXTENSIONS_DECLARATIONS
     ""
@@ -14,6 +20,9 @@ set(EXTENSIONS_NAMES
     ""
 )
 set(EXTENSIONS_SYMBOLS
+    ""
+)
+set(EXTENSIONS_SKIPPED
     ""
 )
 
@@ -30,6 +39,18 @@ foreach(
     EXTENSION_FOLDER IN
     LISTS EXTENSION_FOLDERS
 )
+    if(EXTENSION_FOLDER
+       IN_LIST
+       EXTENSIONS_DISABLED
+    )
+        list(
+            APPEND
+            EXTENSIONS_SKIPPED
+            ${EXTENSION_FOLDER}
+        )
+        continue()
+    endif()
+
     set(EXTENSION_PATH
         ${CMAKE_CURRENT_SOURCE_DIR}/${EXTENSION_FOLDER}
     )
@@ -166,5 +187,16 @@ if(EXTENSIONS_NAMES)
     )
     message(STATUS "Extensions: ${EXTENSIONS_LIST}")
 else()
-    message(STATUS "Extensions: none found under extensions/")
+    message(STATUS "Extensions: none")
+endif()
+if(EXTENSIONS_SKIPPED)
+    string(
+        JOIN
+        ", "
+        EXTENSIONS_LIST
+        ${EXTENSIONS_SKIPPED}
+    )
+    message(
+        STATUS "Extensions left out (EXTENSIONS_DISABLED): ${EXTENSIONS_LIST}"
+    )
 endif()

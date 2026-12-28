@@ -39,7 +39,12 @@ extensions/<name>/extension.cmake          extra build settings, optional
 
 With `-DFEATURE_EXTENSIONS=ON` (presets `linux-release-extensions`,
 `windows-release-extensions`, `linux-debug-extensions`), every folder under
-`extensions/` that has a `src/` directory is an extension. CMake generates
+`extensions/` that has a `src/` directory is an extension and is compiled in,
+unless `EXTENSIONS_DISABLED` names it. That CMake cache variable is a semicolon
+separated list of folder names; it defaults to `ext-example`, and
+`linux-debug-extensions` sets it to an empty value so that CI compiles the
+example. An extension that is left out has no entry point call and its scripts
+are not loaded. CMake generates
 `ExtensionsLoader.cpp`, which calls `AddExtension_<name>(ExtensionContext &)` for every
 extension in alphabetical order (`-` in the folder name becomes `_`; two folders
 that map to the same entry point, such as `mod-a` and `mod_a`, stop the
@@ -226,7 +231,8 @@ cmake --preset linux-debug-extensions && cmake --build --preset linux-debug-exte
 ctest --test-dir build/linux-debug-extensions -R "Extensions|NativeEventSubscribers"
 ```
 
-Runtime validation with `ext-example`:
+Runtime validation with `ext-example` (compiled by `linux-debug-extensions`, or
+with `-DEXTENSIONS_DISABLED=`):
 
 - the log shows `[extensions] loaded: ext-example` and `[ext-example] started`;
 - `!extexample` answers, and still answers after `/reload scripts` and

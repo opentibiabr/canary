@@ -52,15 +52,17 @@ namespace {
 
 	bool settleCharacterBazaarAtServerSave() {
 		// Existing listings remain protected and settle even when new publication is disabled.
-		if (!g_database().storeQuery("SHOW TABLES LIKE 'myaac\\_charbazaar'")) {
-			return true;
+		bool querySucceeded = false;
+		if (!g_database().storeQuery("SHOW TABLES LIKE 'myaac\\_charbazaar'", querySucceeded)) {
+			return querySucceeded;
 		}
-		const auto pending = g_database().storeQuery(fmt::format(
+		const auto pendingQuery = fmt::format(
 			"SELECT `id`, `player_id` FROM `myaac_charbazaar` WHERE `status` = {} ORDER BY `id` ASC",
 			CHARACTER_BAZAAR_PROCESSING
-		));
+		);
+		const auto pending = g_database().storeQuery(pendingQuery, querySucceeded);
 		if (!pending) {
-			return true;
+			return querySucceeded;
 		}
 
 		uint32_t settled = 0;
@@ -75,14 +77,16 @@ namespace {
 			}
 			const bool committed = DBTransaction::executeWithinTransactionRollbackOnFailure([auctionId] {
 				auto &db = g_database();
-				const auto auction = db.storeQuery(fmt::format(
+				bool auctionQuerySucceeded = false;
+				const auto auctionQuery = fmt::format(
 					"SELECT `player_id`, `world_id`, `account_old`, `account_new`, `price`, `bid_account`, `bid_price`, `is_sold`, "
 					"`offer_type`, `currency`, COALESCE(`commission_percent`, 12) AS `commission_percent` "
 					"FROM `myaac_charbazaar` WHERE `id` = {} AND `status` = {} FOR UPDATE",
 					auctionId, CHARACTER_BAZAAR_PROCESSING
-				));
+				);
+				const auto auction = db.storeQuery(auctionQuery, auctionQuerySucceeded);
 				if (!auction) {
-					return true;
+					return auctionQuerySucceeded;
 				}
 
 				const uint32_t playerId = auction->getNumber<uint32_t>("player_id");

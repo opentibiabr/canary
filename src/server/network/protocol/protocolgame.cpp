@@ -3684,6 +3684,12 @@ void ProtocolGame::parseCharacterTradeConfigurationAction(NetworkMessage &msg) {
 			g_logger().info("[CharacterAuction:v14] world={} character_id={} action={} price={} end_time={} items={} arguments={} valid={} published={} auction_id={}", 0, player->getGUID(), action, price, endTime, selectedItems, selectedArguments, validationError.empty(), auctionPublished, publishedAuctionId);
 			writeToOutputBuffer(response);
 			if (auctionPublished) {
+				// The connection closes on logout, so send the auction id now.
+				if (auto &pendingOutput = getCurrentBuffer()) {
+					send(std::move(pendingOutput));
+				}
+				// A forced logout skips the logout events that clear the session state.
+				g_creatureEvents().playerLogout(player);
 				logout(false, true);
 				return;
 			}

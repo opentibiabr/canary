@@ -52,6 +52,9 @@ function Raid:tryStart(force)
 	if not force and not self:canStart() then
 		return false
 	end
+	if self.currentStage ~= Encounter.unstarted then
+		return false
+	end
 	logger.info("Starting raid {}", self.name)
 	self.raidMapPosition = nil
 	self.kv:set("last-occurrence", os.time())

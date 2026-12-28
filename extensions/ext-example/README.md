@@ -5,10 +5,14 @@ A minimal extension. It is left out of a build by default, also with
 compile it, add `-DEXTENSIONS_DISABLED=` (empty), as the preset
 `linux-debug-extensions` does.
 
-It counts the logins and the experience gained since the server started, through
-two typed event subscriptions (`playerOnLoginComplete`, `playerOnGainExperience`),
-exposes the counters to Lua as `ExtExample.getStats()` and ships the talkaction
-`!extexample`.
+It counts the logins and the experience before bonuses since the server started,
+through two typed event subscriptions (`playerOnLoginComplete`,
+`playerOnGainExperience`), exposes the counters to Lua as `ExtExample.getStats()`
+and ships the talkaction `!extexample`.
+
+The experience counter is not what the players received: `playerOnGainExperience`
+runs before the XP boost, stamina, low level, base rate, hazard and animus
+mastery bonuses are applied.
 
 | Piece | Where |
 |---|---|

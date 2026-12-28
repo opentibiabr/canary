@@ -29,7 +29,7 @@ namespace {
 	// Extension-owned state. Every callback below runs on the dispatcher thread.
 	struct Stats {
 		uint64_t logins = 0;
-		uint64_t experience = 0;
+		uint64_t experience = 0; // before bonuses, see the playerOnGainExperience subscriber
 		std::string greeting = kDefaultGreeting;
 	};
 	Stats stats;
@@ -81,7 +81,9 @@ void AddExtension_ext_example(ExtensionContext &context) {
 		return true;
 	});
 
-	// exp is a reference: a subscriber could change it; this one only reads it.
+	// exp is the experience before the bonuses (XP boost, stamina, base rate, hazard, ...), not the amount the
+	// player receives. It is a reference: a subscriber could change it, and so the input of those bonuses; this
+	// one only reads it.
 	context.subscribe<EventCallback_t::playerOnGainExperience>([](const std::shared_ptr<Player> &, const std::shared_ptr<Creature> &, uint64_t &exp, uint64_t &) {
 		stats.experience += exp;
 		return true;

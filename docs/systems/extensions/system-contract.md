@@ -107,6 +107,13 @@ subscribers) while the event is being dispatched, the running dispatch calls no
 further subscriber and the list is released when the outermost dispatch of
 that event returns; the running subscriber is never destroyed under itself.
 
+`playerOnGainExperience` runs at the start of `Player::addExperience`. Its `exp`
+is the value before the bonuses, not the experience the player receives:
+`Player:onGainExperience` in `data/events/scripts/player.lua` (XP boost, stamina,
+low level bonus, base rate and others) and then the hazard and animus mastery
+bonuses are applied after it. A subscriber that changes `exp` changes the input
+of those bonuses. No event carries the final value yet.
+
 Only call sites that use the typed form (`executeCallback<E>(args...)`) reach
 C++ subscribers. Old-style call sites (`executeCallback(E, args...)`) run the
 Lua callbacks only.
@@ -237,7 +244,8 @@ with `-DEXTENSIONS_DISABLED=`):
 - the log shows `[extensions] loaded: ext-example` and `[ext-example] started`;
 - `!extexample` answers, and still answers after `/reload scripts` and
   `/reload all`, with the counters kept;
-- logging in and gaining experience move the counters;
+- logging in and gaining experience move the counters (the experience counter by
+  the amount before bonuses);
 - a clean shutdown logs `[ext-example] stopped: ...` before the players are
   saved.
 

@@ -1,5 +1,9 @@
 # Extensions
 
+> **Experimental.** Extensions are a proof of concept and not a stable API:
+> events and signatures can change between versions, and an extension then has
+> to be adapted and rebuilt.
+
 An extension is a folder under `extensions/` that is compiled into the server
 when CMake is configured with `-DFEATURE_EXTENSIONS=ON` (presets
 `linux-release-extensions`, `windows-release-extensions`). The option is OFF by

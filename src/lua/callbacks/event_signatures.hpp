@@ -56,6 +56,9 @@ struct EventSignature;
 	}
 
 CANARY_EVENT(playerOnLoginComplete, Cold, const std::shared_ptr<Player> &);
+// (player, target, exp, rawExp). exp is the value before the bonuses, not what the player receives: Player:onGainExperience
+// (data/events/scripts/player.lua: XP boost, stamina, low level bonus, base rate) and the hazard and animus mastery
+// bonuses are applied after this event, so changing exp here changes their input.
 CANARY_EVENT(playerOnGainExperience, Warm, const std::shared_ptr<Player> &, const std::shared_ptr<Creature> &, uint64_t &, uint64_t &);
 
 #undef CANARY_EVENT

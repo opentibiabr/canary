@@ -77198,11 +77198,11 @@ Granted by TibiaGoals.com"/>
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="20"/>
 	</item>
-	<item id="44752" name="crystallized blood">
+	<item id="44752" name="crystallised blood">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="20"/>
 	</item>
-	<item id="44753" name="herald's insignia ">
+	<item id="44753" name="herald's insignia">
 		<attribute key="primarytype" value="valuables"/>
 		<attribute key="weight" value="20"/>
 	</item>

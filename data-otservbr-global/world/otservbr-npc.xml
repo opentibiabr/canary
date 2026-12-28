@@ -3022,4 +3022,22 @@
 	<npc centerx="33587" centery="32966" centerz="15" radius="1">
 		<npc name="Gnomish Operative (Raiders)" x="0" y="0" z="15" spawntime="60" />
 	</npc>
+	<npc centerx="32057" centery="31898" centerz="4" radius="1">
+		<npc name="Ambassador Manop" x="0" y="0" z="4" spawntime="60" />
+	</npc>
+	<npc centerx="33573" centery="31453" centerz="7" radius="1">
+		<npc name="Bodh The Kan" x="0" y="0" z="7" spawntime="60" />
+	</npc>
+	<npc centerx="33544" centery="31447" centerz="5" radius="1">
+		<npc name="Dahr-Enpa Rahng" x="0" y="0" z="5" spawntime="60" />
+	</npc>
+	<npc centerx="33652" centery="31454" centerz="7" radius="1">
+		<npc name="Dajcho The Monk" x="0" y="0" z="7" spawntime="60" />
+	</npc>
+	<npc centerx="33603" centery="31468" centerz="7" radius="1">
+		<npc name="Enpa-Deia Pema" x="0" y="0" z="7" spawntime="60" />
+	</npc>
+	<npc centerx="33604" centery="31447" centerz="6" radius="1">
+		<npc name="Enpa Rudra" x="0" y="0" z="6" spawntime="60" />
+	</npc>
 </npcs>

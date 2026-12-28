@@ -10,6 +10,7 @@
 #include "gui/log_sink.hpp"
 
 #include "gui/log_buffer.hpp"
+#include "gui/log_file.hpp"
 
 #include <spdlog/sinks/sink.h>
 #include <spdlog/spdlog.h>
@@ -25,6 +26,8 @@
 namespace gui {
 	namespace {
 		constexpr size_t LogBufferCapacity = 5000;
+		constexpr auto LogFilePath = "logs/canary.log";
+		constexpr uintmax_t LogFileArchiveSize = 50 * 1024 * 1024;
 
 		std::atomic_bool printToStandardOutput = false;
 
@@ -45,16 +48,19 @@ namespace gui {
 		}
 
 		/**
-		 * Copies the message into the buffer, which has its own lock. It must never log.
+		 * Copies the message into the buffer and into the file, which have their own locks.
+		 * It must never log.
 		 * It only prints after the window is lost together with the console it replaced.
 		 */
 		class LogBufferSink final : public spdlog::sinks::sink {
 		public:
-			explicit LogBufferSink(std::shared_ptr<LogBuffer> buffer) :
-				buffer(std::move(buffer)) { }
+			LogBufferSink(std::shared_ptr<LogBuffer> buffer, std::shared_ptr<LogFile> file) :
+				buffer(std::move(buffer)), file(std::move(file)) { }
 
 			void log(const spdlog::details::log_msg &message) override {
-				buffer->push({ std::chrono::time_point_cast<std::chrono::system_clock::duration>(message.time), toLogLevel(message.level), std::string(message.payload.data(), message.payload.size()) });
+				LogEntry entry { std::chrono::time_point_cast<std::chrono::system_clock::duration>(message.time), toLogLevel(message.level), std::string(message.payload.data(), message.payload.size()) };
+				file->write(entry);
+				buffer->push(std::move(entry));
 				if (printToStandardOutput.load(std::memory_order_relaxed)) {
 					const auto level = spdlog::level::to_string_view(message.level);
 					const auto line = fmt::format("[{}] {}\n", std::string_view(level.data(), level.size()), std::string_view(message.payload.data(), message.payload.size()));
@@ -67,7 +73,18 @@ namespace gui {
 
 		private:
 			std::shared_ptr<LogBuffer> buffer;
+			std::shared_ptr<LogFile> file;
 		};
+
+		/** Shared with the sink, so it does not depend on the order in which statics are destroyed. */
+		const std::shared_ptr<LogFile> &getLogFile() {
+			static const auto file = [] {
+				std::error_code error;
+				// Absolute, in case something changes the working directory later.
+				return std::make_shared<LogFile>(std::filesystem::absolute(LogFilePath, error), LogFileArchiveSize);
+			}();
+			return file;
+		}
 	}
 
 	const std::shared_ptr<LogBuffer> &getLogBuffer() {
@@ -76,7 +93,22 @@ namespace gui {
 	}
 
 	void installLogSink() {
-		spdlog::default_logger()->sinks().emplace_back(std::make_shared<LogBufferSink>(getLogBuffer()));
+		const auto &file = getLogFile();
+		if (!file->isOpen()) {
+			getLogBuffer()->push({ std::chrono::system_clock::now(), LogLevel::Warning, fmt::format("The log is not being saved: {} cannot be written", LogFilePath) });
+		}
+		spdlog::default_logger()->sinks().emplace_back(std::make_shared<LogBufferSink>(getLogBuffer(), file));
+	}
+
+	void logPrintedLine(std::string line) {
+		LogEntry entry { std::chrono::system_clock::now(), LogLevel::Info, std::move(line) };
+		getLogFile()->write(entry);
+		getLogBuffer()->push(std::move(entry));
+	}
+
+	std::filesystem::path getLogFilePath() {
+		const auto &file = getLogFile();
+		return file->isOpen() ? file->getPath() : std::filesystem::path();
 	}
 
 	void printLogToStandardOutput() {

@@ -69,8 +69,11 @@ the `gui` feature is part of the dependency contract.
   Windows by default. The server log is not translated. The preferences belong to
   the Windows user and are kept in `%LOCALAPPDATA%\Canary\server-window.ini`.
 - Scrolling up stops following the log; **Follow** or scrolling back down resumes.
-- The window keeps the last 10,000 log lines. To keep everything, start the server from
-  a terminal and redirect the output to a file.
+- The window keeps the last 10,000 log lines. The complete log is in `logs/canary.log`,
+  in the server folder, and **Open file** shows it. It continues from one run to the
+  next. A file above 50 MB gets the date in its name when the server starts, and a new
+  one begins. Nothing is deleted, so remove old files when you no longer need them.
+  What scripts `print` is only saved when the window replaced the console.
 - If the server fails to start, the window stays open with the error until it is
   closed.
 - `canary.exe --no-gui` starts without the window. If the window cannot be
@@ -89,9 +92,11 @@ The code is in `src/gui/`. The rest of the server only installs the log sink
   that the dispatcher empties every 250 ms and runs as normal dispatcher events.
   The window thread must not call `Dispatcher::addEvent`, which only has queues
   for the main thread and the thread pool.
-- **The log cannot hold the game back.** The sink copies the message into a
+- **The window cannot hold the game back.** The sink copies the message into a
   bounded `LogBuffer`; the window swaps the whole buffer out. When it is full, the
   oldest lines are dropped and counted.
+- **The file is written right away.** `LogFile` flushes each line on the thread that
+  logs, as the console does, so the last lines before a crash are in the file.
 - **The console is only closed once the window is open.** `ConsoleTakeover` acts when
   the server is the only process of the console. If the window is lost later, it
   opens a console again.

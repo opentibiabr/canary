@@ -77,6 +77,7 @@ namespace gui {
 		std::shared_ptr<const ServerSnapshot> snapshot;
 		LogHistory history;
 		LogFilter filter;
+		const std::filesystem::path logFilePath;
 		const std::filesystem::path settingsPath;
 		const Language systemLanguage = WindowBackend::systemLanguage();
 		Settings settings;

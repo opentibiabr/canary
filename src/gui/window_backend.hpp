@@ -13,6 +13,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <chrono>
+	#include <filesystem>
 	#include <memory>
 	#include <string>
 #endif
@@ -34,6 +35,9 @@ namespace gui {
 		WindowBackend &operator=(const WindowBackend &) = delete;
 
 		[[nodiscard]] static Language systemLanguage();
+
+		/** Shows the file in the program that the operator uses for its type. */
+		static void openFile(const std::filesystem::path &path);
 
 		/** Returns the reason of the failure, or an empty string when the window is open. */
 		[[nodiscard]] std::string open(const std::string &title);

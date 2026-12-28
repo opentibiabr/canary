@@ -57,6 +57,7 @@ namespace gui {
 		Follow,
 		Copy,
 		Clear,
+		OpenLogFile,
 		Player,
 		Level,
 		Vocation,

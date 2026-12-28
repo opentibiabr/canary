@@ -61,21 +61,18 @@ namespace gui {
 			return TRUE;
 		}
 
-		void readOutput(int descriptor, const std::shared_ptr<LogBuffer> &logs) {
+		void readOutput(int descriptor) {
 			LineAssembler assembler;
 			std::array<char, 4096> chunk {};
 			int size = 0;
 			while ((size = _read(descriptor, chunk.data(), static_cast<unsigned int>(chunk.size()))) > 0) {
 				for (auto &line : assembler.append({ chunk.data(), static_cast<size_t>(size) })) {
-					logs->push({ std::chrono::system_clock::now(), LogLevel::Info, std::move(line) });
+					logPrintedLine(std::move(line));
 				}
 			}
 			_close(descriptor);
 		}
 	}
-
-	ConsoleTakeover::ConsoleTakeover(std::shared_ptr<LogBuffer> logs) :
-		logs(std::move(logs)) { }
 
 	ConsoleTakeover::~ConsoleTakeover() {
 		if (taken) {
@@ -95,7 +92,7 @@ namespace gui {
 			return;
 		}
 		// The reader comes first: a full pipe would block whoever prints.
-		reader = std::jthread([descriptor = pipe[0], logs = logs] { readOutput(descriptor, logs); });
+		reader = std::jthread([descriptor = pipe[0]] { readOutput(descriptor); });
 		(void)_dup2(pipe[1], StandardOutput);
 		(void)_dup2(pipe[1], StandardError);
 		_close(pipe[1]);

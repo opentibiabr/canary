@@ -10,6 +10,7 @@
 #include "gui/server_window.hpp"
 
 #include "core.hpp"
+#include "gui/log_sink.hpp"
 #include "gui/shared_state.hpp"
 #include "gui/window_backend.hpp"
 
@@ -186,7 +187,7 @@ namespace gui {
 
 	ServerWindow::ServerWindow(std::shared_ptr<SharedState> state) :
 		state(std::move(state)), snapshot(this->state->snapshots.latest()), history(LogHistoryCapacity),
-		settingsPath(getSettingsPath()), settings(loadSettings(settingsPath)) { }
+		logFilePath(getLogFilePath()), settingsPath(getSettingsPath()), settings(loadSettings(settingsPath)) { }
 
 	ServerWindow::~ServerWindow() = default;
 
@@ -564,6 +565,12 @@ namespace gui {
 		if (ImGui::Button(tr(Text::Clear))) {
 			history.clear();
 		}
+		ImGui::SameLine();
+		ImGui::BeginDisabled(logFilePath.empty());
+		if (ImGui::Button(tr(Text::OpenLogFile))) {
+			WindowBackend::openFile(logFilePath);
+		}
+		ImGui::EndDisabled();
 	}
 
 	void ServerWindow::drawLog() {

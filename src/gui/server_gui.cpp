@@ -121,8 +121,7 @@ namespace gui {
 	}
 
 	ServerGui::ServerGui() :
-		state(std::make_shared<SharedState>(getLogBuffer())),
-		console(state->logs) {
+		state(std::make_shared<SharedState>(getLogBuffer())) {
 		if (isDisabledByArgument()) {
 			state->logs->close();
 			state->setWindowGone();

@@ -686,6 +686,7 @@
   <ItemGroup Condition="'$(FEATURE_GUI)'=='true'">
     <ClInclude Include="..\src\gui\console_takeover.hpp" />
     <ClInclude Include="..\src\gui\log_buffer.hpp" />
+    <ClInclude Include="..\src\gui\log_file.hpp" />
     <ClInclude Include="..\src\gui\log_sink.hpp" />
     <ClInclude Include="..\src\gui\server_actions.hpp" />
     <ClInclude Include="..\src\gui\server_gui.hpp" />
@@ -701,6 +702,7 @@
       <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
     </ClCompile>
     <ClCompile Include="..\src\gui\log_buffer.cpp" />
+    <ClCompile Include="..\src\gui\log_file.cpp" />
     <ClCompile Include="..\src\gui\log_sink.cpp" />
     <ClCompile Include="..\src\gui\server_actions.cpp" />
     <ClCompile Include="..\src\gui\server_gui.cpp" />

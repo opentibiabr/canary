@@ -191,6 +191,7 @@
       dxgi.lib;
       d3dcompiler.lib;
       dwmapi.lib;
+      shell32.lib;
     </GUI_LIBS>
     <CANARY_LIBDEPS>$(CANARY_LIBDEPS);$(GUI_LIBS)</CANARY_LIBDEPS>
     <CANARY_LIBDEPS_D>$(CANARY_LIBDEPS_D);$(GUI_LIBS)</CANARY_LIBDEPS_D>

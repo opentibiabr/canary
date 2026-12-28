@@ -8,6 +8,7 @@ target_sources(
     ${CORE_TARGET_NAME}
     PRIVATE console_takeover_win32.cpp
             log_buffer.cpp
+            log_file.cpp
             log_sink.cpp
             server_actions.cpp
             server_gui.cpp
@@ -42,4 +43,5 @@ target_link_libraries(
            dxgi
            d3dcompiler
            dwmapi
+           shell32
 )

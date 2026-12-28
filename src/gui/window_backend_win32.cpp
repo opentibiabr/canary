@@ -13,6 +13,7 @@
 #include <d3d11.h>
 #include <dwmapi.h>
 #include <dxgi.h>
+#include <shellapi.h>
 #include <wrl/client.h>
 
 #include <imgui.h>
@@ -275,6 +276,10 @@ namespace gui {
 
 	Language WindowBackend::systemLanguage() {
 		return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_PORTUGUESE ? Language::Portuguese : Language::English;
+	}
+
+	void WindowBackend::openFile(const std::filesystem::path &path) {
+		ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 	}
 
 	std::string WindowBackend::open(const std::string &title) {

@@ -57,6 +57,7 @@ namespace gui {
 			{ Text::Follow, { "Follow", "Seguir" } },
 			{ Text::Copy, { "Copy", "Copiar" } },
 			{ Text::Clear, { "Clear", "Limpar" } },
+			{ Text::OpenLogFile, { "Open file", "Abrir arquivo" } },
 			{ Text::Player, { "Player", "Jogador" } },
 			{ Text::Level, { "Level", "Nível" } },
 			{ Text::Vocation, { "Vocation", "Vocação" } },

@@ -171,6 +171,11 @@ option(
     "Enable extensions (extensions/<name>/src compiled into the server)"
     OFF
 )
+option(
+    FEATURE_GUI
+    "Build the optional server window (Windows only)"
+    OFF
+)
 
 # *****************************************************************************
 # Options Code
@@ -217,6 +222,28 @@ if(FEATURE_EXTENSIONS)
     log_option_enabled("extensions")
 else()
     log_option_disabled("extensions")
+endif()
+
+if(FEATURE_GUI)
+    if(NOT WIN32)
+        message(
+            FATAL_ERROR
+                "FEATURE_GUI is only implemented for Windows. Configure with -DFEATURE_GUI=OFF."
+        )
+    endif()
+    if(NOT
+       "gui"
+       IN_LIST
+       VCPKG_MANIFEST_FEATURES
+    )
+        message(
+            FATAL_ERROR
+                "FEATURE_GUI requires the vcpkg manifest feature 'gui'. Use the windows-release-gui preset or configure with -DVCPKG_MANIFEST_FEATURES=gui."
+        )
+    endif()
+    log_option_enabled("gui")
+else()
+    log_option_disabled("gui")
 endif()
 
 # === CCACHE ===

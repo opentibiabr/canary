@@ -1,0 +1,353 @@
+/**
+ * Canary - A free and open-source MMORPG server emulator
+ * Copyright (©) 2019–present OpenTibiaBR <opentibiabr@outlook.com>
+ * Repository: https://github.com/opentibiabr/canary
+ * License: https://github.com/opentibiabr/canary/blob/main/LICENSE
+ * Contributors: https://github.com/opentibiabr/canary/graphs/contributors
+ * Website: https://docs.opentibiabr.com/
+ */
+
+#include "gui/window_backend.hpp"
+
+#include <Windows.h>
+#include <d3d11.h>
+#include <dwmapi.h>
+#include <dxgi.h>
+#include <wrl/client.h>
+
+#include <imgui.h>
+#include <imgui_impl_dx11.h>
+#include <imgui_impl_win32.h>
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <array>
+	#include <utility>
+
+	#include <fmt/format.h>
+#endif
+
+using Microsoft::WRL::ComPtr;
+
+// The Dear ImGui header leaves this declaration to the application.
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
+namespace gui {
+	namespace {
+		constexpr auto WindowClassName = L"CanaryServerWindow";
+		constexpr float InitialWidth = 1180.0F;
+		constexpr float InitialHeight = 720.0F;
+		constexpr float MinimumWidth = 860.0F;
+		constexpr float MinimumHeight = 420.0F;
+		constexpr auto IconResource = L"MAINICON";
+
+		std::wstring toWide(const std::string &text) {
+			const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+			std::wstring wide(static_cast<size_t>(std::max(length, 0)), L'\0');
+			MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), length);
+			return wide;
+		}
+
+		std::string describe(const char* step, HRESULT result) {
+			return fmt::format("{} failed (0x{:08X})", step, static_cast<uint32_t>(result));
+		}
+
+		/** Per-monitor DPI for this thread only, so that the process-wide setting stays as it is. */
+		void enableThreadDpiAwareness() {
+			using SetContextFunction = HANDLE(WINAPI*)(HANDLE);
+			const auto perMonitorV2 = reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4));
+			const auto user32 = GetModuleHandleW(L"user32.dll");
+			// Runtime lookup: Windows older than 10 1607 does not have it.
+			const auto setContext = user32 ? reinterpret_cast<SetContextFunction>(GetProcAddress(user32, "SetThreadDpiAwarenessContext")) : nullptr; // NOSONAR: The Win32 API requires converting FARPROC to the typed function pointer.
+			if (setContext) {
+				setContext(perMonitorV2);
+			}
+		}
+	}
+
+	struct WindowBackend::Impl {
+		HWND window = nullptr;
+		ATOM windowClass = 0;
+		bool win32Ready = false;
+		bool rendererReady = false;
+		bool closeRequested = false;
+		bool occluded = false;
+		bool lost = false;
+		UINT pendingWidth = 0;
+		UINT pendingHeight = 0;
+		float scale = 1.0F;
+
+		ComPtr<ID3D11Device> device;
+		ComPtr<ID3D11DeviceContext> context;
+		ComPtr<IDXGISwapChain> swapChain;
+		ComPtr<ID3D11RenderTargetView> renderTarget;
+
+		~Impl() {
+			destroyRenderer();
+			if (win32Ready) {
+				ImGui_ImplWin32_Shutdown();
+			}
+			if (window) {
+				DestroyWindow(window);
+			}
+			if (windowClass) {
+				UnregisterClassW(WindowClassName, GetModuleHandleW(nullptr));
+			}
+		}
+
+		static LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+			if (message == WM_NCCREATE) {
+				const auto* creation = reinterpret_cast<const CREATESTRUCTW*>(lParam);
+				SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(creation->lpCreateParams));
+				return DefWindowProcW(window, message, wParam, lParam);
+			}
+
+			auto* self = reinterpret_cast<Impl*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+			if (!self) {
+				return DefWindowProcW(window, message, wParam, lParam);
+			}
+			if (self->win32Ready && ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam)) {
+				return TRUE;
+			}
+			return self->handleMessage(window, message, wParam, lParam);
+		}
+
+		LRESULT handleMessage(HWND target, UINT message, WPARAM wParam, LPARAM lParam) {
+			switch (message) {
+				case WM_CLOSE:
+					// The server decides when the window ends, so the default (destroying it) must not run.
+					closeRequested = true;
+					if (IsIconic(target)) {
+						// Closed from the taskbar: the confirmation needs a window that can be seen.
+						ShowWindow(target, SW_RESTORE);
+					}
+					return 0;
+				case WM_SIZE:
+					if (wParam != SIZE_MINIMIZED) {
+						pendingWidth = LOWORD(lParam);
+						pendingHeight = HIWORD(lParam);
+					}
+					return 0;
+				case WM_GETMINMAXINFO: {
+					auto* limits = reinterpret_cast<MINMAXINFO*>(lParam);
+					limits->ptMinTrackSize = { static_cast<LONG>(MinimumWidth * scale), static_cast<LONG>(MinimumHeight * scale) };
+					return 0;
+				}
+				case WM_DPICHANGED: {
+					const auto* suggested = reinterpret_cast<const RECT*>(lParam);
+					scale = static_cast<float>(LOWORD(wParam)) / USER_DEFAULT_SCREEN_DPI;
+					ImGui::GetStyle().FontScaleDpi = scale;
+					SetWindowPos(target, nullptr, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
+					return 0;
+				}
+				case WM_SYSCOMMAND:
+					// Without a menu, Alt would only freeze the window in menu mode.
+					if ((wParam & 0xFFF0) == SC_KEYMENU) {
+						return 0;
+					}
+					break;
+				default:
+					break;
+			}
+			return DefWindowProcW(target, message, wParam, lParam);
+		}
+
+		std::string createWindow(const std::string &title) {
+			const auto instance = GetModuleHandleW(nullptr);
+			WNDCLASSEXW description {};
+			description.cbSize = sizeof(description);
+			description.lpfnWndProc = windowProcedure;
+			description.hInstance = instance;
+			description.hIcon = LoadIconW(instance, IconResource);
+			// IDC_ARROW, whose macro is narrow because the project does not define UNICODE.
+			description.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+			description.lpszClassName = WindowClassName;
+			windowClass = RegisterClassExW(&description);
+			if (!windowClass) {
+				return describe("RegisterClassEx", HRESULT_FROM_WIN32(GetLastError()));
+			}
+
+			const auto monitor = MonitorFromPoint({ 0, 0 }, MONITOR_DEFAULTTOPRIMARY);
+			scale = ImGui_ImplWin32_GetDpiScaleForMonitor(monitor);
+			MONITORINFO monitorInfo {};
+			monitorInfo.cbSize = sizeof(monitorInfo);
+			GetMonitorInfoW(monitor, &monitorInfo);
+			const auto &area = monitorInfo.rcWork;
+			const int width = std::min(static_cast<int>(InitialWidth * scale), static_cast<int>(area.right - area.left));
+			const int height = std::min(static_cast<int>(InitialHeight * scale), static_cast<int>(area.bottom - area.top));
+
+			window = CreateWindowExW(0, WindowClassName, toWide(title).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width, height, nullptr, nullptr, instance, this);
+			if (!window) {
+				return describe("CreateWindowEx", HRESULT_FROM_WIN32(GetLastError()));
+			}
+
+			// Older Windows versions ignore the attribute and keep the light title bar.
+			constexpr DWORD useDarkTitleBar = 20;
+			const BOOL enabled = TRUE;
+			(void)DwmSetWindowAttribute(window, useDarkTitleBar, &enabled, sizeof(enabled));
+			return {};
+		}
+
+		HRESULT createDevice(D3D_DRIVER_TYPE driverType) {
+			DXGI_SWAP_CHAIN_DESC description {};
+			description.BufferCount = 2;
+			description.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+			description.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+			description.OutputWindow = window;
+			description.SampleDesc.Count = 1;
+			description.Windowed = TRUE;
+			description.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+
+			constexpr std::array featureLevels { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0 };
+			return D3D11CreateDeviceAndSwapChain(
+				nullptr, driverType, nullptr, 0, featureLevels.data(), static_cast<UINT>(featureLevels.size()), D3D11_SDK_VERSION,
+				&description, swapChain.ReleaseAndGetAddressOf(), device.ReleaseAndGetAddressOf(), nullptr, context.ReleaseAndGetAddressOf()
+			);
+		}
+
+		HRESULT createRenderTarget() {
+			ComPtr<ID3D11Texture2D> backBuffer;
+			if (const auto result = swapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer)); FAILED(result)) {
+				return result;
+			}
+			return device->CreateRenderTargetView(backBuffer.Get(), nullptr, renderTarget.ReleaseAndGetAddressOf());
+		}
+
+		std::string createRenderer() {
+			// Servers often run without a graphics driver: WARP renders in software and ships with Windows.
+			auto result = createDevice(D3D_DRIVER_TYPE_HARDWARE);
+			if (FAILED(result)) {
+				result = createDevice(D3D_DRIVER_TYPE_WARP);
+			}
+			if (FAILED(result)) {
+				return describe("D3D11CreateDeviceAndSwapChain", result);
+			}
+
+			// DXGI would otherwise take Alt+Enter over and go full screen.
+			ComPtr<IDXGIFactory> factory;
+			if (SUCCEEDED(swapChain->GetParent(IID_PPV_ARGS(&factory)))) {
+				(void)factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
+			}
+
+			if (result = createRenderTarget(); FAILED(result)) {
+				return describe("CreateRenderTargetView", result);
+			}
+			if (!ImGui_ImplDX11_Init(device.Get(), context.Get())) {
+				return "ImGui_ImplDX11_Init failed";
+			}
+			rendererReady = true;
+			return {};
+		}
+
+		void destroyRenderer() {
+			if (std::exchange(rendererReady, false)) {
+				ImGui_ImplDX11_Shutdown();
+			}
+			renderTarget.Reset();
+			swapChain.Reset();
+			context.Reset();
+			device.Reset();
+		}
+
+		/** A driver update or a remote desktop session can take the device away; one new device is worth a try. */
+		void recreateRenderer() {
+			destroyRenderer();
+			lost = !createRenderer().empty();
+		}
+
+		void applyPendingResize() {
+			if (pendingWidth == 0 || pendingHeight == 0) {
+				return;
+			}
+			const auto width = std::exchange(pendingWidth, 0);
+			const auto height = std::exchange(pendingHeight, 0);
+			renderTarget.Reset();
+			if (FAILED(swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0)) || FAILED(createRenderTarget())) {
+				recreateRenderer();
+			}
+		}
+	};
+
+	WindowBackend::WindowBackend() :
+		impl(std::make_unique<Impl>()) { }
+
+	WindowBackend::~WindowBackend() = default;
+
+	std::string WindowBackend::open(const std::string &title) {
+		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+		enableThreadDpiAwareness();
+
+		if (auto failure = impl->createWindow(title); !failure.empty()) {
+			return failure;
+		}
+		ImGui::GetStyle().FontScaleDpi = impl->scale;
+
+		impl->win32Ready = ImGui_ImplWin32_Init(impl->window);
+		if (!impl->win32Ready) {
+			return "ImGui_ImplWin32_Init failed";
+		}
+		if (auto failure = impl->createRenderer(); !failure.empty()) {
+			return failure;
+		}
+
+		ShowWindow(impl->window, SW_SHOWDEFAULT);
+		UpdateWindow(impl->window);
+		return {};
+	}
+
+	bool WindowBackend::processEvents(std::chrono::milliseconds timeout) {
+		MsgWaitForMultipleObjectsEx(0, nullptr, static_cast<DWORD>(timeout.count()), QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+
+		bool handled = false;
+		MSG message;
+		while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+			TranslateMessage(&message);
+			DispatchMessageW(&message);
+			handled = true;
+		}
+		return handled;
+	}
+
+	bool WindowBackend::consumeCloseRequest() {
+		return std::exchange(impl->closeRequested, false);
+	}
+
+	bool WindowBackend::isLost() const {
+		return impl->lost;
+	}
+
+	bool WindowBackend::beginFrame() {
+		if (impl->lost || IsIconic(impl->window)) {
+			return false;
+		}
+		if (impl->occluded && impl->swapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) {
+			return false;
+		}
+		impl->occluded = false;
+
+		impl->applyPendingResize();
+		if (impl->lost) {
+			return false;
+		}
+
+		ImGui_ImplDX11_NewFrame();
+		ImGui_ImplWin32_NewFrame();
+		ImGui::NewFrame();
+		return true;
+	}
+
+	void WindowBackend::endFrame() {
+		ImGui::Render();
+
+		constexpr std::array<float, 4> background { 0.0F, 0.0F, 0.0F, 1.0F };
+		impl->context->OMSetRenderTargets(1, impl->renderTarget.GetAddressOf(), nullptr);
+		impl->context->ClearRenderTargetView(impl->renderTarget.Get(), background.data());
+		ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+
+		const auto result = impl->swapChain->Present(1, 0);
+		impl->occluded = result == DXGI_STATUS_OCCLUDED;
+		if (result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET) {
+			impl->recreateRenderer();
+		}
+	}
+}

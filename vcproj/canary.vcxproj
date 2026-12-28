@@ -585,6 +585,7 @@
     <VcpkgHostTriplet>x64-windows</VcpkgHostTriplet>
     <CanaryVcpkgFeatureFlags>versions</CanaryVcpkgFeatureFlags>
     <CanaryVcpkgManifestFeatures />
+    <CanaryVcpkgManifestFeatures Condition="'$(FEATURE_GUI)'=='true'">gui</CanaryVcpkgManifestFeatures>
     <CanaryVcpkgManifestNoDefaultFeatures />
     <CanaryVcpkgOverlayPorts />
     <CanaryVcpkgOverlayTriplets>$(VcpkgManifestRoot)\cmake\triplets</CanaryVcpkgOverlayTriplets>
@@ -677,6 +678,36 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
     </Link>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(FEATURE_GUI)'=='true'">
+    <ClCompile>
+      <PreprocessorDefinitions>FEATURE_GUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup Condition="'$(FEATURE_GUI)'=='true'">
+    <ClInclude Include="..\src\gui\log_buffer.hpp" />
+    <ClInclude Include="..\src\gui\log_sink.hpp" />
+    <ClInclude Include="..\src\gui\server_actions.hpp" />
+    <ClInclude Include="..\src\gui\server_gui.hpp" />
+    <ClInclude Include="..\src\gui\server_snapshot.hpp" />
+    <ClInclude Include="..\src\gui\server_window.hpp" />
+    <ClInclude Include="..\src\gui\shared_state.hpp" />
+    <ClInclude Include="..\src\gui\text_encoding.hpp" />
+    <ClInclude Include="..\src\gui\window_backend.hpp" />
+    <ClCompile Include="..\src\gui\log_buffer.cpp" />
+    <ClCompile Include="..\src\gui\log_sink.cpp" />
+    <ClCompile Include="..\src\gui\server_actions.cpp" />
+    <ClCompile Include="..\src\gui\server_gui.cpp" />
+    <ClCompile Include="..\src\gui\server_snapshot.cpp" />
+    <ClCompile Include="..\src\gui\server_window.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\src\gui\text_encoding.cpp" />
+    <ClCompile Include="..\src\gui\window_backend_win32.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemGroup>
   <Target Name="EnsureGeneratedDirectoryExists" BeforeTargets="ProtoCompile">
     <MakeDir Directories="generated" />
   </Target>

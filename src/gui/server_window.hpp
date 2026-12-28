@@ -47,13 +47,13 @@ namespace gui {
 			std::string message;
 			Action action;
 			/** Turned off by "Don't ask again". Null when the question cannot be skipped. */
-			bool Settings::* setting;
+			bool Settings::*setting;
 		};
 
 		[[nodiscard]] bool receiveUpdates();
 		void handleCloseRequest();
 		void send(Action action);
-		void askConfirmation(Text title, std::string message, Action action, bool Settings::* setting = nullptr);
+		void askConfirmation(Text title, std::string message, Action action, bool Settings::*setting = nullptr);
 		void changeSettings(const Settings &newSettings);
 
 		[[nodiscard]] const char* tr(Text text) const;

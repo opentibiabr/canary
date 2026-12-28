@@ -265,7 +265,7 @@ namespace gui {
 		state->actions.push(std::move(action));
 	}
 
-	void ServerWindow::askConfirmation(Text title, std::string message, Action action, bool Settings::* setting) {
+	void ServerWindow::askConfirmation(Text title, std::string message, Action action, bool Settings::*setting) {
 		if (setting && !(settings.*setting)) {
 			send(std::move(action));
 			return;

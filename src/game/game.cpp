@@ -2037,6 +2037,10 @@ ReturnValue Game::internalMoveCreature(const std::shared_ptr<Creature> &creature
 		if (const auto occupants = toTile->getCreatures()) {
 			for (const auto &occupant : *occupants) {
 				const auto other = occupant->getPlayer();
+				// Player::canWalkthrough lets players pass through these occupants.
+				if (other && other->getLevel() <= static_cast<uint32_t>(g_configManager().getNumber(PROTECTION_LEVEL))) {
+					continue;
+				}
 				if (other && ((other->getSkull() == SKULL_WHITE && contact(player, other, player->getPvpMode())) || contact(other, player, other->getPvpMode()))) {
 					return RETURNVALUE_NOTENOUGHROOM;
 				}

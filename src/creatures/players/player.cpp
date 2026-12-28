@@ -7361,8 +7361,8 @@ void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked, double 
 	const auto reachesThreshold = [&](int multiplier) {
 		constexpr double tolerance = 1e-9;
 		return dayKills + tolerance >= multiplier * g_configManager().getNumber(DAY_KILLS_TO_RED)
-		       || weekKills + tolerance >= multiplier * g_configManager().getNumber(WEEK_KILLS_TO_RED)
-		       || monthKills + tolerance >= multiplier * g_configManager().getNumber(MONTH_KILLS_TO_RED);
+			|| weekKills + tolerance >= multiplier * g_configManager().getNumber(WEEK_KILLS_TO_RED)
+			|| monthKills + tolerance >= multiplier * g_configManager().getNumber(MONTH_KILLS_TO_RED);
 	};
 	if (getSkull() != SKULL_BLACK) {
 		if (reachesThreshold(2)) {

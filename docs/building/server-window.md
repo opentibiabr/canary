@@ -1,6 +1,6 @@
 # Server window (optional, Windows)
 
-Canary can open a small window next to the console. It shows the log, the server
+Canary can run in a small window instead of a console. It shows the log, the server
 status and the online players, and offers the usual maintenance actions. It is
 off by default: without it the build has no extra dependency and the server
 behaves exactly as before.

@@ -71,7 +71,9 @@ configuration.
 - The window keeps the last 10,000 log lines. The complete log is in `logs/canary.log`,
   in the server folder, and **Open file** shows it. It continues from one run to the
   next. A file above 50 MB gets the date in its name when the server starts, and a new
-  one begins. Nothing is deleted, so remove old files when you no longer need them.
+  one begins. If it cannot be renamed, because another program holds it or that name is
+  taken, it keeps growing until the next start. Nothing is deleted or overwritten, so
+  remove old files when you no longer need them.
   What scripts `print` is only saved when the window replaced the console.
 - If the server fails to start, the window stays open with the error until it is
   closed.

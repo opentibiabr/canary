@@ -33,16 +33,7 @@ bool ConditionFeared::isStuck(const std::shared_ptr<Creature> &creature, Positio
 }
 
 bool ConditionFeared::getRandomDirection(const std::shared_ptr<Creature> &creature, Position pos) {
-	static std::vector<Direction> directions {
-		DIRECTION_NORTH,
-		DIRECTION_NORTHEAST,
-		DIRECTION_EAST,
-		DIRECTION_SOUTHEAST,
-		DIRECTION_SOUTH,
-		DIRECTION_SOUTHWEST,
-		DIRECTION_WEST,
-		DIRECTION_NORTHWEST
-	};
+	auto directions = m_directionsVector;
 
 	std::ranges::shuffle(directions, getRandomGenerator());
 
@@ -52,7 +43,8 @@ bool ConditionFeared::getRandomDirection(const std::shared_ptr<Creature> &creatu
 	});
 
 	if (it != directions.end()) {
-		this->fleeIndx = static_cast<uint8_t>(*it);
+		// fleeIndx is a position in m_directionsVector, which does not follow the order of the Direction enum.
+		this->fleeIndx = static_cast<uint8_t>(std::distance(m_directionsVector.begin(), std::ranges::find(m_directionsVector, *it)));
 		return true;
 	}
 

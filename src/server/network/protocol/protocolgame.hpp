@@ -179,6 +179,9 @@ public:
 		return clientVersionString;
 	}
 
+	// The packets of the Character Bazaar and the Cyclopedia map go only to a client with confirmed layouts.
+	[[nodiscard]] bool supportsBazaarAndCyclopediaMap() const;
+
 	[[nodiscard]] const ProtocolProfile* getProtocolProfile() const {
 		return protocolProfile;
 	}
@@ -452,7 +455,7 @@ private:
 	void sendCyclopediaDiscovery();
 	void sendCyclopediaMapCurrentArea(uint16_t areaId);
 	void sendCyclopediaMapDonations();
-	void sendCyclopediaMapSetDiscoveryArea(uint16_t areaId, uint8_t numberOfPointsToDiscover = 1);
+	void sendCyclopediaMapSetDiscoveryArea(uint16_t areaId);
 	void sendCyclopediaCharacterNoData(CyclopediaCharacterInfoType_t characterInfoType, uint8_t errorCode);
 	void sendCyclopediaCharacterBaseInformation();
 	void sendCyclopediaCharacterGeneralStats();

@@ -56,6 +56,7 @@
 #include "server/network/protocol/creature_icon_payload.hpp"
 #include "server/network/protocol/cyclopedia_combat_stats_payload.hpp"
 #include "server/network/protocol/cyclopedia_consumables.hpp"
+#include "server/network/protocol/cyclopedia_map_payload.hpp"
 #include "server/network/protocol/cyclopedia_store_summary_payload.hpp"
 #include "server/network/protocol/forge_history_payload.hpp"
 #include "server/network/protocol/forge_open_payload.hpp"
@@ -3737,10 +3738,12 @@ std::vector<std::pair<std::string, bool>> ProtocolGame::getCharacterAuctionEligi
 	return conditions;
 }
 
+bool ProtocolGame::supportsBazaarAndCyclopediaMap() const {
+	return !oldProtocol && !isOTC && !isOTCR && CyclopediaMapPayload::isConfirmedClientBuild(clientVersionString);
+}
+
 void ProtocolGame::sendCharacterAuctionProbe() {
-	if (!g_configManager().getBoolean(CHARACTER_AUCTION_PROBE)
-	    || oldProtocol || isOTC || isOTCR || clientVersion != 1525
-	    || clientVersionString != "15.25.0a00a0d67311e057aa8e659a84cdf51db9c08c03") {
+	if (!g_configManager().getBoolean(CHARACTER_AUCTION_PROBE) || !supportsBazaarAndCyclopediaMap()) {
 		return;
 	}
 	const auto nowMs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -3755,6 +3758,7 @@ void ProtocolGame::sendCharacterAuctionProbe() {
 	characterAuctionValidatedRequest.clear();
 
 	// Official 15.25 client.exe: opcode 0x80 -> reader VA 0x1405EAB60.
+	// The 15.32 reader (VA 0x1406087A0) and the 0x76 writer have the same instructions.
 	// Subtype 0: base data, then u8 count of (string, bool) sell conditions.
 	// The v2 live-client test confirmed 1=fulfilled and 0=unfulfilled.
 	// Actions 2/3 are validated against this connection catalog below.
@@ -4146,52 +4150,43 @@ void ProtocolGame::parseInspectPlayer(NetworkMessage &msg) {
 }
 
 void ProtocolGame::parseCyclopediaMapAction(NetworkMessage &msg) {
-	// Clients from 15.30 on send this notification without a payload; only the exact build below has a confirmed layout.
-	if (!player || oldProtocol || isOTC || isOTCR || clientVersion != 1525
-	    || clientVersionString != "15.25.0a00a0d67311e057aa8e659a84cdf51db9c08c03" || msg.getUnreadBytes() < 1) {
+	if (!player || !supportsBazaarAndCyclopediaMap()) {
 		return;
 	}
-	const auto action = msg.getByte(true);
-	if (action == 1) {
-		if (msg.getUnreadBytes() != 6) {
-			player->sendCancelMessage("Invalid donation request.");
-			return;
-		}
-		const auto now = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
-		if (now < cyclopediaDonationNextRequest) {
-			player->sendCancelMessage("Please wait before making another donation.");
-			return;
-		}
-		cyclopediaDonationNextRequest = now + 1000;
-		const auto area = msg.get<uint16_t>();
-		const auto amount = msg.get<uint32_t>();
-		const auto error = g_game().cyclopediaDonations.donate(player, area, amount);
-		if (!error.empty()) {
-			player->sendCancelMessage(error);
-			sendCyclopediaMapDonations();
-		} else {
-			player->sendTextMessage(MESSAGE_EVENT_ADVANCE, fmt::format("Thank you for donating {} gold to the area's next server-save respawn bonus.", amount));
-		}
+
+	const auto request = CyclopediaMapPayload::readAction(msg);
+	if (!request) {
 		return;
 	}
-	if (msg.getUnreadBytes() != 2) {
-		return;
-	}
-	switch (action) {
-		case 0:
-			if (const auto error = player->cyclopedia().startDiscovery(msg.get<uint16_t>()); !error.empty()) {
+
+	using enum CyclopediaMapPayload::Action;
+	switch (request->action) {
+		case ResetViewpoints:
+			if (const auto error = player->cyclopedia().startDiscovery(request->areaId); !error.empty()) {
 				player->sendCancelMessage(error);
 			}
 			sendCyclopediaDiscovery();
 			break;
-		case 1:
-			msg.get<uint16_t>();
-			msg.get<uint32_t>();
+		case DonateArea: {
+			const auto now = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+			if (now < cyclopediaDonationNextRequest) {
+				player->sendCancelMessage("Please wait before making another donation.");
+				return;
+			}
+			cyclopediaDonationNextRequest = now + 1000;
+			const auto error = g_game().cyclopediaDonations.donate(player, request->areaId, request->amount);
+			if (!error.empty()) {
+				player->sendCancelMessage(error);
+				sendCyclopediaMapDonations();
+			} else {
+				player->sendTextMessage(MESSAGE_EVENT_ADVANCE, fmt::format("Thank you for donating {} gold to the area's next server-save respawn bonus.", request->amount));
+			}
 			break;
-		case 2:
-			msg.get<uint16_t>();
-			break;
-		default:
+		}
+		case RetrieveSubareaProgress:
+			if (player->cyclopedia().loadDiscovery()) {
+				sendCyclopediaMapSetDiscoveryArea(request->areaId);
+			}
 			break;
 	}
 }
@@ -5869,8 +5864,7 @@ void ProtocolGame::sendAddMarker(const Position &pos, uint8_t markType, const st
 }
 
 void ProtocolGame::sendCyclopediaRaidMarker(const Position &position, bool active) {
-	if (!player || oldProtocol || isOTC || isOTCR || clientVersion != 1525
-	    || clientVersionString != "15.25.0a00a0d67311e057aa8e659a84cdf51db9c08c03") {
+	if (!player || !supportsBazaarAndCyclopediaMap()) {
 		return;
 	}
 	NetworkMessage msg;
@@ -5910,8 +5904,7 @@ void ProtocolGame::sendCyclopediaMapDiscoveryData(uint16_t currentAreaId) {
 }
 
 void ProtocolGame::sendCyclopediaDiscovery() {
-	if (!player || oldProtocol || isOTC || isOTCR || clientVersion != 1525
-	    || clientVersionString != "15.25.0a00a0d67311e057aa8e659a84cdf51db9c08c03" || !player->cyclopedia().loadDiscovery()) {
+	if (!player || !supportsBazaarAndCyclopediaMap() || !player->cyclopedia().loadDiscovery()) {
 		return;
 	}
 	sendCyclopediaMapDiscoveryData();
@@ -5936,8 +5929,7 @@ void ProtocolGame::sendCyclopediaMapCurrentArea(uint16_t areaId) {
 }
 
 void ProtocolGame::sendCyclopediaMapDonations() {
-	if (!player || oldProtocol || isOTC || isOTCR || clientVersion != 1525
-	    || clientVersionString != "15.25.0a00a0d67311e057aa8e659a84cdf51db9c08c03") {
+	if (!player || !supportsBazaarAndCyclopediaMap()) {
 		return;
 	}
 	auto &donations = g_game().cyclopediaDonations;
@@ -5958,24 +5950,22 @@ void ProtocolGame::sendCyclopediaMapDonations() {
 	writeToOutputBuffer(msg);
 }
 
-void ProtocolGame::sendCyclopediaMapSetDiscoveryArea(uint16_t areaId, uint8_t numberOfPointsToDiscover) {
-	if (!player || oldProtocol) {
+void ProtocolGame::sendCyclopediaMapSetDiscoveryArea(uint16_t areaId) {
+	if (!player || !supportsBazaarAndCyclopediaMap() || !PlayerCyclopedia::isDiscoveryArea(areaId)) {
 		return;
 	}
 
-	NetworkMessage msg;
-	msg.addByte(0xDD);
-	msg.addByte(enumToValue(CyclopediaMapData_t::SetDiscoveryArea));
-	msg.add<uint16_t>(areaId);
-	const auto &points = player->cyclopedia().discoveryPoints();
-	msg.addByte(static_cast<uint8_t>(points.size()));
-	msg.addByte(static_cast<uint8_t>(std::ranges::count_if(points, [](const auto &point) { return point.state != 0; })));
-	for (const auto &point : points) {
+	// Hidden points only count in the total, so their positions stay on the server.
+	std::vector<CyclopediaMapPayload::Viewpoint> viewpoints;
+	for (const auto &point : player->cyclopedia().discoveryPoints(areaId)) {
 		if (point.state != 0) {
-			msg.addPosition(point.position);
-			msg.addByte(point.state - 1);
+			viewpoints.push_back({ point.position, point.state == 2 });
 		}
 	}
+
+	NetworkMessage msg;
+	const bool isExploring = areaId == player->cyclopedia().activeDiscoveryArea();
+	CyclopediaMapPayload::writeDiscoveryArea(msg, areaId, isExploring, PlayerCyclopedia::discoveryPointCount, viewpoints);
 	writeToOutputBuffer(msg);
 }
 

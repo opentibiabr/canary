@@ -257,6 +257,7 @@
     <ClInclude Include="..\src\server\network\protocol\creature_icon_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\cyclopedia_combat_stats_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\cyclopedia_consumables.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\cyclopedia_map_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\cyclopedia_store_summary_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\forge_history_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\forge_open_payload.hpp" />

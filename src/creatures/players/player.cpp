@@ -7978,9 +7978,14 @@ void Player::sendUnjustifiedPoints() const {
 		const uint8_t dayProgress = static_cast<uint8_t>(std::min(dayProgressRaw, 100.0));
 		const uint8_t weekProgress = static_cast<uint8_t>(std::min(weekProgressRaw, 100.0));
 		const uint8_t monthProgress = static_cast<uint8_t>(std::min(monthProgressRaw, 100.0));
-		const uint8_t dayLeft = static_cast<uint8_t>(std::min(dayMax > 0 ? std::max(dayMax - dayKills, 0.0) : 0.0, 255.0));
-		const uint8_t weekLeft = static_cast<uint8_t>(std::min(weekMax > 0 ? std::max(weekMax - weekKills, 0.0) : 0.0, 255.0));
-		const uint8_t monthLeft = static_cast<uint8_t>(std::min(monthMax > 0 ? std::max(monthMax - monthKills, 0.0) : 0.0, 255.0));
+		// Round up, so a fraction of a frag still left is not shown as zero.
+		const auto killsLeft = [](double max, double kills) {
+			constexpr double tolerance = 1e-9;
+			return static_cast<uint8_t>(std::clamp(max > 0 ? std::ceil(max - kills - tolerance) : 0.0, 0.0, 255.0));
+		};
+		const uint8_t dayLeft = killsLeft(dayMax, dayKills);
+		const uint8_t weekLeft = killsLeft(weekMax, weekKills);
+		const uint8_t monthLeft = killsLeft(monthMax, monthKills);
 		const auto info = computeSkullTimeFromLastKill();
 		client->sendUnjustifiedPoints(dayProgress, dayLeft, weekProgress, weekLeft, monthProgress, monthLeft, info.remainingDays);
 	}

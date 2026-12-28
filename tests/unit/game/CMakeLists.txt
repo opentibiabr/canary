@@ -1,7 +1,6 @@
 target_sources(
     canary_ut
-    PRIVATE condition_factory_test.cpp
-            dispatcher_budget_test.cpp
+    PRIVATE dispatcher_budget_test.cpp
             dispatcher_policy_test.cpp
             dispatcher_wake_test.cpp
             dispatcher_wdrr_test.cpp

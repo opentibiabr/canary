@@ -220,6 +220,8 @@ int CanaryServer::run() {
 					loadExtensions(g_extensions());
 				} catch (const std::exception &err) {
 					throw FailedToInitializeCanary(fmt::format("[extensions] an extension entry point threw: {}", err.what()));
+				} catch (...) {
+					throw FailedToInitializeCanary("[extensions] an extension entry point threw an unknown exception");
 				}
 #endif
 				loadModules();
@@ -555,6 +557,8 @@ void CanaryServer::loadModules() {
 		g_extensions().runLuaInit(g_luaEnvironment().getLuaState());
 	} catch (const std::exception &err) {
 		throw FailedToInitializeCanary(fmt::format("[extensions] onLuaInit threw: {}", err.what()));
+	} catch (...) {
+		throw FailedToInitializeCanary("[extensions] onLuaInit threw an unknown exception");
 	}
 #endif
 

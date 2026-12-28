@@ -343,7 +343,7 @@ void PlayerCyclopedia::onDiscoveryMove(bool teleport) {
 		return;
 	}
 	const auto area = currentDiscoveryArea();
-	bool changed = activateDiscovery(area);
+	bool changed = !teleport && activateDiscovery(area);
 	if (!teleport && discoveryActive != 0 && discoveryNow() >= discoveryNextWrite) {
 		auto points = discoveryState.at(discoveryActive);
 		bool progressed = false;

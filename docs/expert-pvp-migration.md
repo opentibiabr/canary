@@ -1,6 +1,6 @@
 # Upgrading and rolling back Expert PvP
 
-Both datapacks require migration 60 even when Expert PvP is disabled.
+Both datapacks require migration 61 even when Expert PvP is disabled.
 Stop all writers and back up the full database before upgrading. Keep the
 matching binary and datapack with the backup. Verify that the backup restores
 on an isolated database before allowing players back online.

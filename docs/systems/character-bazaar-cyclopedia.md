@@ -86,7 +86,7 @@ invalid input (including unknown discovery areas, noncanonical numbers and
 points outside exact masks), and does not overwrite live progress on replay. Nonzero-world
 legacy databases must stay with their matching multiworld server: this upstream
 single-Game migration explicitly refuses those imports. Fresh `schema.sql`
-installs seed the same empty snapshots and migration marker; `db_version` starts at 61.
+installs seed the same empty snapshots and migration marker; `db_version` starts at 62.
 
 Back up the database before upgrading. A migration error leaves the completion
 marker absent and the features unavailable; fix the reported input or database

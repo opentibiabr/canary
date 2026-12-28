@@ -17,8 +17,26 @@ regression validation.
 - Tibia 11.00 carries the verified hand-mode byte. Current 15.25 has a verified
   three-byte Set Tactics packet, so it defaults to Dove and does not expose the
   hand selector.
-- Frag sharing, `player_kills.weight`, debug commands, caster-only wild-growth
-  cutting, and the top-stack product decision remain out of scope.
+- Frag sharing and caster-only wild-growth cutting were added after the initial
+  phases. See [Frag Weights](#frag-weights).
+- Debug commands and the top-stack product decision remain out of scope.
+
+## Frag Weights
+
+In `expert-pvp`, everyone who took part in the fight can receive the frag when
+the victim dies. Whether it is unjustified is checked for each participant. With
+more than five participants, each one receives `5 / participants` of a frag.
+Frags of the last 24 hours count for the daily skull limit, instead of the last
+4 hours. The other world types keep the 4 hours and count whole frags.
+
+Migration 61 adds `player_kills.weight` with a default of 1, so existing frags
+keep their full value. It is required on every world type. If the column is
+missing the server does not start, and a player whose frags cannot be read
+cannot log in, so the stored history is never overwritten.
+
+Back up the database before upgrading. An older server deletes and saves the
+frags again without the weight, which turns partial frags into whole ones. To
+go back, restore the backup instead of using the upgraded database.
 
 ## Ground Rules
 
@@ -32,8 +50,8 @@ regression validation.
   `src/creatures/players/components/pvp/`.
 - Do not apply old Shadowborn or TibiaDuality patches directly.
 - Do not copy old code without adapting it to current Canary contracts.
-- Do not mix frag-share, `player_kills.weight`, related kill-schema migrations,
-  debug talkactions, or unrelated protocol work into the implementation chain.
+- Do not mix debug talkactions or unrelated protocol work into the implementation
+  chain.
 - Separate protocol, player state, combat, walkthrough, field context, field
   visuals, and side effects into different commits or PRs.
 - Update every maintained build entry point when adding C++ source files.
@@ -287,10 +305,12 @@ Rules:
 Implement player-player body blocking from the blocker hand mode and relation,
 not from a blanket active-battle rule:
 
-- Dove blocks only characters that have been aggressive towards the blocker.
-- White Hand blocks only characters that attacked the blocker or the blocker's
-  party/guild members.
-- Yellow Hand blocks skulled non-allies.
+- Every hand blocks war enemies, characters that attacked the blocker and
+  characters the blocker has attacked.
+- Dove blocks nobody else.
+- White Hand also blocks characters that attacked the blocker's party/guild
+  members.
+- Yellow Hand also blocks skulled non-allies.
 - Red Fist generally blocks non-allies and can open PvP pressure when a neutral
   player tries to pass through.
 
@@ -335,14 +355,13 @@ Use cast-time field mode and stable owner identity:
 - field owner mode is captured at cast time;
 - owner cannot walk through their own MW/WG;
 - neutral non-owners outside a PvP situation with the caster see/pass the safe
-  field;
-- players that are only targets of the caster's aggression and have not
-  retaliated still see/pass the safe field, including when the aggressor cast the
-  field in Red Fist;
+  field, unless it was cast with Red Fist;
+- players the caster has attacked see/collide with the blocking field, even if
+  they have not retaliated;
 - players that have attacked the owner, war enemies, and valid blocked targets
   for the cast-time hand mode see/collide with the blocking field;
-- Red Fist field block may apply skull and pz-lock, but should not force fight
-  ticks or a yellow square unless that block is later selected as a real attack.
+- a Red Fist field that blocks a neutral player gives the owner a white skull and
+  pz-lock, and puts both players in fight.
 
 ### `feat(pvp): add expert pvp field context`
 
@@ -448,10 +467,10 @@ Apply final field side effects in one place.
 
 Rules:
 
-- Red Fist field blocking applies skull and pz-lock to the correct owner if
-  selected.
-- Do not force fight ticks or yellow square unless the product decision says a
-  field block is a real attack.
+- Red Fist field blocking applies skull and pz-lock to the owner, and puts both
+  players in fight.
+- Apply them from `Game::internalMoveCreature()`, only for steps the player chose
+  to take. `Tile::queryAdd()` also runs for pushes and pathfinding.
 
 ## Phase 7: Runtime PvP Situations And Marks
 
@@ -500,16 +519,12 @@ Expected files, depending on final storage choice:
 Rules:
 
 - Keep this separate from combat behavior.
-- Do not add frag-share or kill weighting migrations here.
 - Define fallback behavior for missing stored values.
 
-## Explicitly Out Of Scope For The Initial Chain
+## Explicitly Out Of Scope
 
-- Frag-share weighting.
-- `player_kills.weight`.
 - Debug talkactions such as PvP mark testing or reset commands.
-- Wild growth caster-only cutting rule.
-- Top-stack aggressive PvP rule, unless selected before Phase 3.
+- Top-stack aggressive PvP rule.
 - New C++ world-type enum changes; map `expert-pvp` and `retro-pvp` onto the
   existing PvP enum unless a later PR proves a separate enum is required.
 - Broad `WORLD_TYPE_PVP` behavior changes outside `worldType = "expert-pvp"`.

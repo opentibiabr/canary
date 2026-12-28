@@ -132,6 +132,9 @@ namespace {
 			}
 			const auto combatDecision = ExpertPvp::evaluateCombatAction(fieldContext.ownerMode, ExpertPvpActionKind::FieldDamage, relation.facts);
 			ExpertPvp::applyCombatSideEffects(combatDecision, relation.facts);
+		} else if (victim->getLevel() < static_cast<uint32_t>(g_configManager().getNumber(PROTECTION_LEVEL)) || (victim->getVocationId() == VOCATION_NONE && !victim->getVocation()->canCombat())) {
+			// The protection of the victim does not depend on the owner being online.
+			return true;
 		}
 
 		if (decision.setConditionOwner) {

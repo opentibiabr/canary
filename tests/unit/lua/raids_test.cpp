@@ -50,6 +50,22 @@ namespace {
 		di::extension::injector<>* previousTestContainer = nullptr;
 		std::unique_ptr<di::extension::injector<>> injector;
 	};
+
+	// The same as a script that reloads the raids and then starts another one.
+	class ReplaceRaidEvent final : public RaidEvent {
+	public:
+		explicit ReplaceRaidEvent(std::shared_ptr<Raid> newRaid) :
+			m_newRaid(std::move(newRaid)) { }
+
+		bool executeEvent() override {
+			g_game().raids.clear();
+			g_game().raids.setRunning(m_newRaid);
+			return true;
+		}
+
+	private:
+		std::shared_ptr<Raid> m_newRaid;
+	};
 }
 
 // A raid that does not repeat leaves the list when it starts, and then only the running raid keeps it.
@@ -71,4 +87,16 @@ TEST_F(RaidsTest, ReloadStopsTheRunningRaidThatIsNotInTheList) {
 	EXPECT_TRUE(weakRaid.expired());
 	// The scheduled call keeps the event, so it is only released if the call was cancelled.
 	EXPECT_TRUE(event.expired());
+}
+
+TEST_F(RaidsTest, ReplacedRaidDoesNotStopTheNewOne) {
+	auto &raids = g_game().raids;
+	const auto oldRaid = std::make_shared<Raid>("Old", 60, 0, false);
+	const auto newRaid = std::make_shared<Raid>("New", 60, 0, false);
+
+	raids.setRunning(oldRaid);
+	oldRaid->executeRaidEvent(std::make_shared<ReplaceRaidEvent>(newRaid));
+	EXPECT_EQ(raids.getRunning(), newRaid);
+
+	raids.clear();
 }

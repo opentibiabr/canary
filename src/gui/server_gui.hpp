@@ -19,6 +19,9 @@
 namespace gui {
 	struct SharedState;
 
+	/** The server was started with --no-gui. */
+	[[nodiscard]] bool isDisabledByArgument();
+
 	/**
 	 * Optional server window, open for as long as the object lives.
 	 *

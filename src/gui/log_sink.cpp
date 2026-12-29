@@ -11,8 +11,10 @@
 
 #include "gui/log_buffer.hpp"
 #include "gui/log_file.hpp"
+#include "lib/logging/log_with_spd_log.hpp"
 
 #include <spdlog/sinks/sink.h>
+#include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 
 #ifndef USE_PRECOMPILED_HEADERS
@@ -103,6 +105,12 @@ namespace gui {
 			getLogBuffer()->push({ std::chrono::system_clock::now(), LogLevel::Warning, std::move(warning) });
 		}
 		spdlog::default_logger()->sinks().emplace_back(std::make_shared<LogBufferSink>(getLogBuffer(), file));
+	}
+
+	void reconnectConsoleSink() {
+		// spdlog creates the default logger with a console sink, which keeps the handle of that moment.
+		spdlog::default_logger()->sinks().front() = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+		LogWithSpdLog::applyPattern();
 	}
 
 	void logPrintedLine(std::string line) {

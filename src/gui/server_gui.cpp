@@ -29,11 +29,6 @@ namespace gui {
 		constexpr int64_t ShutdownRetryInterval = 5000;
 		constexpr std::string_view DisableArgument = "--no-gui";
 
-		bool isDisabledByArgument() {
-			const std::span<char*> arguments(__argv, static_cast<size_t>(__argc));
-			return std::ranges::any_of(arguments, [](const char* argument) { return argument && DisableArgument == argument; });
-		}
-
 		ServerStatus toServerStatus(GameState_t gameState) {
 			switch (gameState) {
 				case GAME_STATE_NORMAL:
@@ -140,6 +135,11 @@ namespace gui {
 				g_logger().warn("The server window is not available, continuing in the console: {}", failure);
 			}
 		}
+	}
+
+	bool isDisabledByArgument() {
+		const std::span<char*> arguments(__argv, static_cast<size_t>(__argc));
+		return std::ranges::any_of(arguments, [](const char* argument) { return argument && DisableArgument == argument; });
 	}
 
 	ServerGui::ServerGui() :

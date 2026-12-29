@@ -44,6 +44,8 @@ namespace gui {
 		constexpr float InitialHeight = 720.0F;
 		constexpr float MinimumWidth = 860.0F;
 		constexpr float MinimumHeight = 420.0F;
+		/** Dear ImGui measures in one frame what it places in the next. */
+		constexpr int HiddenFrames = 3;
 		constexpr auto IconResource = L"MAINICON";
 
 		std::wstring toWide(const std::string &text) {
@@ -85,6 +87,8 @@ namespace gui {
 		bool closeRequested = false;
 		bool occluded = false;
 		bool lost = false;
+		/** Frames still to draw before the window can be seen. */
+		int hiddenFrames = 0;
 		UINT pendingWidth = 0;
 		UINT pendingHeight = 0;
 		float scale = 1.0F;
@@ -207,18 +211,26 @@ namespace gui {
 			return {};
 		}
 
-		void show(bool isMaximized) const {
+		/** Unlike a hidden window, it has its final size and Windows treats it as open. */
+		void setCloaked(BOOL isCloaked) const {
+			(void)DwmSetWindowAttribute(window, DWMWA_CLOAK, &isCloaked, sizeof(isCloaked));
+		}
+
+		void show(bool isMaximized) {
 			STARTUPINFOW startup {};
 			startup.cb = sizeof(startup);
 			GetStartupInfoW(&startup);
 			const bool isMinimized = (startup.dwFlags & STARTF_USESHOWWINDOW) != 0 && (startup.wShowWindow == SW_SHOWMINIMIZED || startup.wShowWindow == SW_MINIMIZE || startup.wShowWindow == SW_SHOWMINNOACTIVE);
-			// Whoever starts the server can ask for a minimized window. The first call would use that request.
-			ShowWindow(window, SW_SHOWDEFAULT);
-			if (!isMaximized) {
+			if (!isMinimized) {
+				// Without this the window would flash empty until the first frame.
+				hiddenFrames = HiddenFrames;
+				setCloaked(TRUE);
+				ShowWindow(window, isMaximized ? SW_SHOWMAXIMIZED : SW_SHOWDEFAULT);
 				return;
 			}
-			if (!isMinimized) {
-				ShowWindow(window, SW_SHOWMAXIMIZED);
+			// Whoever started the server asked for a minimized window.
+			ShowWindow(window, SW_SHOWDEFAULT);
+			if (!isMaximized) {
 				return;
 			}
 			WINDOWPLACEMENT native {};
@@ -469,7 +481,11 @@ namespace gui {
 		ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
 		const auto result = impl->swapChain->Present(1, 0);
-		impl->occluded = result == DXGI_STATUS_OCCLUDED;
+		// A cloaked window counts as covered, but its frames have to be drawn.
+		impl->occluded = result == DXGI_STATUS_OCCLUDED && impl->hiddenFrames == 0;
+		if (impl->hiddenFrames > 0 && --impl->hiddenFrames == 0) {
+			impl->setCloaked(FALSE);
+		}
 		if (result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET) {
 			impl->recreateRenderer();
 		}

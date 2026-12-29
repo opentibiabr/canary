@@ -30,6 +30,9 @@ namespace gui {
 		constexpr int StandardOutput = 1;
 		constexpr int StandardError = 2;
 
+		/** Written in main, before there are other threads. */
+		bool startedWithoutConsole = false;
+
 		bool isConsole(int descriptor) {
 			DWORD mode = 0;
 			return GetConsoleMode(reinterpret_cast<HANDLE>(_get_osfhandle(descriptor)), &mode) != 0;
@@ -49,6 +52,18 @@ namespace gui {
 			const bool redirected = _dup2(file, descriptor) == 0;
 			_close(file);
 			return redirected;
+		}
+
+		/** Gives the three streams their usual descriptors, which a process without a console does not have. */
+		void openStreams(const char* input, const char* output) {
+			for (const int descriptor : { StandardInput, StandardOutput, StandardError }) {
+				_close(descriptor);
+			}
+			// In this order: each one takes the lowest free descriptor.
+			FILE* stream = nullptr;
+			(void)freopen_s(&stream, input, "r", stdin);
+			(void)freopen_s(&stream, output, "w", stdout);
+			(void)freopen_s(&stream, output, "w", stderr);
 		}
 
 		void setOutputBuffering() {
@@ -79,6 +94,24 @@ namespace gui {
 		}
 	}
 
+	void prepareConsole(bool needsConsole) {
+		std::array<DWORD, 1> processes {};
+		const bool hasConsole = GetConsoleProcessList(processes.data(), static_cast<DWORD>(processes.size())) != 0;
+		// Negative: the runtime found nothing to connect the stream to.
+		if (hasConsole || _fileno(stdout) >= 0 || _fileno(stderr) >= 0) {
+			return;
+		}
+		if (needsConsole && AllocConsole()) {
+			openStreams("CONIN$", "CONOUT$");
+			setOutputBuffering();
+			// Objects created before main already use the logger.
+			reconnectConsoleSink();
+			return;
+		}
+		openStreams("NUL", "NUL");
+		startedWithoutConsole = true;
+	}
+
 	ConsoleTakeover::~ConsoleTakeover() {
 		if (taken) {
 			// Closes the last writers of the pipe, which ends the reader.
@@ -91,7 +124,7 @@ namespace gui {
 	}
 
 	void ConsoleTakeover::take() {
-		if (taken || !ownsConsole()) {
+		if (taken || (!startedWithoutConsole && !ownsConsole())) {
 			return;
 		}
 
@@ -115,7 +148,7 @@ namespace gui {
 	}
 
 	void ConsoleTakeover::giveBack() {
-		if (!std::exchange(taken, false)) {
+		if (!std::exchange(taken, false) && !startedWithoutConsole) {
 			return;
 		}
 
@@ -123,10 +156,11 @@ namespace gui {
 		for (const int descriptor : { StandardOutput, StandardError }) {
 			// Neither may stay on the pipe: its reader only ends when the last writer is gone.
 			if (!hasConsole || !redirect(descriptor, "CONOUT$", _O_WRONLY)) {
-				(void)_dup2(discard, descriptor);
+				(void)redirect(descriptor, "NUL", _O_WRONLY);
 			}
 		}
 		if (hasConsole) {
+			setOutputBuffering();
 			(void)redirect(StandardInput, "CONIN$", _O_RDONLY);
 			// A new console drops the handler that the runtime installed for the first one,
 			// and without it Ctrl+C or the X would end the process before it saves.

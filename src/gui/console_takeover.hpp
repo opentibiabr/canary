@@ -15,6 +15,15 @@
 
 namespace gui {
 	/**
+	 * Completes what cmake/server_window.manifest starts: with it, a double click opens
+	 * the server without a console and without a standard output.
+	 *
+	 * Call it first in main, before anything prints. It does nothing when there is a
+	 * console or an output, as with a terminal, a script or an older Windows.
+	 */
+	void prepareConsole(bool needsConsole);
+
+	/**
 	 * Lets the server window replace the console that Windows opened just for the
 	 * server, for example on a double click.
 	 *
@@ -30,10 +39,10 @@ namespace gui {
 		ConsoleTakeover(const ConsoleTakeover &) = delete;
 		ConsoleTakeover &operator=(const ConsoleTakeover &) = delete;
 
-		/** Closes the console and sends the standard output, such as Lua print, to the log of the window and to its file. */
+		/** Closes the console, if there is one, and sends the standard output, such as Lua print, to the log of the window and to its file. */
 		void take();
 
-		/** Opens a console again when the window is lost, so the server is never left without an interface. */
+		/** Opens a console when the window is lost or never opened, so the server is never left without an interface. */
 		void giveBack();
 
 	private:

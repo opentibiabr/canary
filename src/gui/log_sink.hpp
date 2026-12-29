@@ -31,12 +31,15 @@ namespace gui {
 	 */
 	void installLogSink();
 
+	/** Connects the logger to a console opened after it. Only before a second thread exists, as above. */
+	void reconnectConsoleSink();
+
 	/** Adds text that did not go through the logger, such as Lua print, to the window and to the file. */
 	void logPrintedLine(std::string line);
 
 	/** Absolute path of the complete log, or empty when it cannot be written. */
 	[[nodiscard]] std::filesystem::path getLogFilePath();
 
-	/** From now on the sink also writes to the standard output, for a console opened after the logger. */
+	/** From now on the sink also writes to the standard output, for a console opened while other threads log. */
 	void printLogToStandardOutput();
 }

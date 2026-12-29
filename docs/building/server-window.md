@@ -43,8 +43,9 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
 | Close server / Open server | Changes the game state, like `/closeserver` and `/openserver`. Closing disconnects the players, except staff, and saves | Closing only |
 | Shut down | Same path as Ctrl+C: disconnects everyone, saves and ends the process | Yes |
 
-- The window replaces the console that Windows opens for a double click, and its log
-  also shows what scripts write with `print`. Started from a terminal or a script,
+- A double click opens only the window, and its log also shows what scripts write with
+  `print`. Before Windows 11 24H2 and Windows Server 2025, Windows opens a console
+  first, and the window replaces it. Started from a terminal or a script,
   the server keeps that console open and shows both.
 - For a few seconds after Save, Reload and Broadcast, the place of the server status says
   how it went.
@@ -103,8 +104,11 @@ The code is in `src/gui/`. The rest of the server only installs the log sink
 - **The file is written right away.** `LogFile` flushes each line on the thread that
   logs, as the console does, so the last lines before a crash are in the file.
 - **The console is only closed once the window is open.** `ConsoleTakeover` acts when
-  the server is the only process of the console. If the window is lost later, it
-  opens a console again.
+  the server is the only process of the console. If the window cannot be opened or is
+  lost later, the server opens a console again.
+- **No console on a double click.** `cmake/server_window.manifest` asks Windows for it,
+  so the server is still a console program for terminals and scripts.
+  `prepareConsole` opens a console for `--no-gui`.
 - **Shutdown order.** `CanaryServer::shutdown()` stops the dispatcher and the
   thread pool first. Then `ServerGui` stops and joins the window thread and closes
   the buffer, which disables the sink. The sink stays in the spdlog list because

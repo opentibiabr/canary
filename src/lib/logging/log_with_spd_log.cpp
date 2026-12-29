@@ -18,6 +18,10 @@ LogWithSpdLog::LogWithSpdLog() {
 	gui::installLogSink();
 #endif
 	setLevel("info");
+	applyPattern();
+}
+
+void LogWithSpdLog::applyPattern() {
 	spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v ");
 
 #ifdef DEBUG_LOG

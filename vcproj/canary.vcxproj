@@ -735,6 +735,9 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(FEATURE_GUI)'=='true'">
+    <Manifest>
+      <AdditionalManifestFiles>$(ProjectDir)..\cmake\server_window.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
     <ClCompile>
       <PreprocessorDefinitions>FEATURE_GUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>

@@ -9677,8 +9677,6 @@ bool Game::combatChangeMana(const std::shared_ptr<Creature> &attacker, const std
 			return false;
 		}
 
-		applyVocationStanceDamageModifiers(damage, attacker, target);
-		manaChange = damage.primary.value + damage.secondary.value;
 		auto manaLoss = std::min<int32_t>(target->getMana(), -manaChange);
 		BlockType_t blockType = target->blockHit(attacker, COMBAT_MANADRAIN, manaLoss);
 		if (damage.origin != ORIGIN_CONDITION && Combat::applyMantraAbsorb(targetPlayer, COMBAT_MANADRAIN, manaLoss) && blockType == BLOCK_NONE) {

@@ -13465,11 +13465,6 @@ void ProtocolGame::parseAimAtTarget(NetworkMessage &msg) {
 		return;
 	}
 
-	if (player->isUIExhausted(200)) {
-		player->sendCancelMessage("You need to wait to do this again.");
-		return;
-	}
-
 	const auto entries = SpellTargetConfigPayload::read(msg);
 	if (!entries) {
 		return;
@@ -13478,8 +13473,6 @@ void ProtocolGame::parseAimAtTarget(NetworkMessage &msg) {
 	for (const auto &[spellId, enabled] : *entries) {
 		player->updateAimAtTargetSpells(spellId, enabled);
 	}
-
-	player->updateUIExhausted();
 }
 
 void ProtocolGame::parseExivaRestrictions(NetworkMessage &msg) {

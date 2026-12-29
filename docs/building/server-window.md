@@ -126,4 +126,5 @@ Linux is not supported yet: CMake rejects `FEATURE_GUI` there. Support needs:
 license, which is compatible with the GPL-2.0 license of Canary. vcpkg downloads
 it, so the repository has no copy of its code. Whoever distributes a binary built
 with the window must include its license text, which vcpkg installs as
-`share/imgui/copyright` inside the triplet directory.
+`share/imgui/copyright` inside the triplet directory. The Windows packages of
+the releases have it as `LICENSE-imgui.txt`.

@@ -259,6 +259,11 @@ jobs:
           WORLD_TOOL_PATH: ${{ github.workspace }}/build/windows-release/bin/world-tool.exe
         run: python -m unittest tools.world_migrate.tests.test_world_tool.NativeWorldToolTests -v
 
+      - name: Include the Dear ImGui license (CMake)
+        if: matrix.type == 'CMake'
+        shell: pwsh
+        run: Copy-Item -LiteralPath build/windows-release/vcpkg_installed/x64-windows-static-release/share/imgui/copyright -Destination build/windows-release/bin/LICENSE-imgui.txt -ErrorAction Stop
+
       - name: Upload artifacts (CMake)
         if: matrix.type == 'CMake'
         uses: actions/upload-artifact@v7
@@ -298,6 +303,11 @@ jobs:
               exit 1
             }
           }
+
+      - name: Include the Dear ImGui license (Solution)
+        if: matrix.type == 'Solution'
+        shell: pwsh
+        run: Copy-Item -LiteralPath vcproj/vcpkg_installed/x64-windows/share/imgui/copyright -Destination artifacts/LICENSE-imgui.txt -ErrorAction Stop
 
       - name: Upload artifacts
         if: matrix.type == 'Solution'

@@ -58,10 +58,10 @@ A script can define these functions. All of them are optional.
 
 | Function | When it runs | Answer |
 | --- | --- | --- |
-| `canJoin(player)` | Each time the server asks if the player can use the channel: list, open, close and talk | `false` or `nil` refuses |
+| `canJoin(player)` | Each time the server asks if the player can use the channel: list, open, close, talk, and `player:sendTextMessage` with a channel | `false` or `nil` refuses |
 | `onJoin(player)` | Before the player becomes a member | `false` or `nil` refuses |
 | `onLeave(player)` | After the player left and the others know it | Not used |
-| `onSpeak(player, type, message)` | Before the text is sent, also when the speaker is not a member | `true` sends, a number sends with that class, anything else blocks |
+| `onSpeak(player, type, message)` | Before the text is sent, also when the speaker is not a member | `true` sends, a number or a text with a number sends with that class, anything else blocks |
 
 A function that does not exist accepts. A function that fails refuses.
 
@@ -106,8 +106,9 @@ The code is in `src/creatures/interactions/chat/`:
 A script can open and close channels, or load the file again, while the server is in the middle of an operation. For this
 reason:
 
-- `Chat` does not keep an iterator while a script can run. The logout asks for the next channel after the last key, so it also
-  sees a channel that a script opened in the meantime;
+- `Chat` does not keep an iterator while a script can run. The logout asks for the next channel after the last key, so it stays
+  correct when a script opens or closes channels. A script must not open a channel for a player who is leaving the game: the
+  logout does not go back to a channel that comes before the current one;
 - a channel does not call a script while it goes through its members;
 - `onLeave` runs when the player is already out;
 - the channel is held by a `std::shared_ptr` during the whole operation;

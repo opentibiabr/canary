@@ -49,8 +49,11 @@ namespace conditions {
 			}
 			int64_t sum = 0;
 			int64_t hitCount = 0;
-			for (int64_t value = firstHit, step = 1; value > 0 && hitCount < maximumHits; --value, ++step) {
-				const int64_t goal = step * total / firstHit;
+			// Each value moves the goal one part of the total forward.
+			int64_t scaledGoal = 0;
+			for (int64_t value = firstHit; value > 0; --value) {
+				scaledGoal += total;
+				const int64_t goal = scaledGoal / firstHit;
 				// One more hit helps while the distance to the goal is more than half of the value. So this is
 				// ceil((2 * missing - value) / (2 * value)), and at least 1.
 				const int64_t excess = 2 * (goal - sum) - value;
@@ -62,6 +65,9 @@ namespace conditions {
 				add(static_cast<int32_t>(value), static_cast<int32_t>(count));
 				sum += value * count;
 				hitCount += count;
+				if (hitCount >= maximumHits) {
+					return;
+				}
 			}
 		}
 

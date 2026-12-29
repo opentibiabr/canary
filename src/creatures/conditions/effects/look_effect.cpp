@@ -38,8 +38,7 @@ namespace conditions {
 		}
 	}
 
-	void LookEffect::useMonster(const std::string &name, const Outfit_t &monsterLook) {
-		m_monsterName = name;
+	void LookEffect::useMonsterLook(const Outfit_t &monsterLook) {
 		m_look = monsterLook;
 		m_lookFromMonster = true;
 	}
@@ -73,7 +72,7 @@ namespace conditions {
 			if (!monsterLook) {
 				return false;
 			}
-			useMonster(m_monsterName, *monsterLook);
+			useMonsterLook(*monsterLook);
 		} else {
 			if (!isSafe(m_look)) {
 				return false;
@@ -102,7 +101,8 @@ namespace conditions {
 	void LookEffect::renew(const EffectContext &context, const Condition &, const LookEffect &from) {
 		if (bringsNewMonster(from)) {
 			if (const auto monsterLook = safeMonsterLook(from.m_monsterName)) {
-				useMonster(from.m_monsterName, *monsterLook);
+				m_monsterName = from.m_monsterName;
+				useMonsterLook(*monsterLook);
 			}
 		} else if (from.hasGivenLook()) {
 			useGivenLook(from.m_look);

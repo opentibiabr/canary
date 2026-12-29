@@ -780,7 +780,7 @@ int CreatureFunctions::luaCreatureSetOutfit(lua_State* L) {
 
 int CreatureFunctions::luaCreatureGetCondition(lua_State* L) {
 	// creature:getCondition(conditionType[, conditionId = CONDITIONID_COMBAT[, subId = 0]])
-	return withCreature(L, [L](Creature &creature) {
+	return withCreature(L, [L](const Creature &creature) {
 		if (const auto condition = ConditionPlace(L).findOn(creature)) {
 			Lua::pushSharedUserdata<Condition>(L, condition);
 			return true;

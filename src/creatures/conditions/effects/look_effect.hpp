@@ -75,7 +75,7 @@ namespace conditions {
 		[[nodiscard]] bool bringsNewMonster(const LookEffect &from) const {
 			return !from.m_monsterName.empty() && from.m_monsterName != m_monsterName;
 		}
-		void useMonster(const std::string &name, const Outfit_t &monsterLook);
+		void useMonsterLook(const Outfit_t &monsterLook);
 		void useGivenLook(const Outfit_t &newLook);
 	};
 } // namespace conditions

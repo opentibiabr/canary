@@ -203,21 +203,19 @@ namespace conditions {
 	}
 
 	int32_t ModifierEffect::amountOf(ModifierGroup group, size_t index) const {
-		for (const Modifier &modifier : m_modifiers) {
-			if (modifier.group == group && modifier.index == index) {
-				return modifier.amount;
-			}
-		}
-		return 0;
+		const auto* found = std::ranges::find_if(m_modifiers, [group, index](const Modifier &modifier) {
+			return modifier.group == group && modifier.index == index;
+		});
+		return found != m_modifiers.end() ? found->amount : 0;
 	}
 
 	Modifier &ModifierEffect::at(ModifierGroup group, size_t index) {
 		// The list is short, and most values are set in order, so the search starts at the end.
 		auto* position = m_modifiers.end();
 		for (; position != m_modifiers.begin(); --position) {
-			Modifier &previous = position[-1];
+			const Modifier &previous = position[-1];
 			if (previous.group == group && previous.index == index) {
-				return previous;
+				return position[-1];
 			}
 			if (previous.group < group || (previous.group == group && previous.index < index)) {
 				break;

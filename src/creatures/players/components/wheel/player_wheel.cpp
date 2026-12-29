@@ -3469,7 +3469,7 @@ void PlayerWheel::reduceAllSpellsCooldownTimer(int32_t value) const {
 		if (secondCondition) {
 			if (secondCondition->getTicks() <= value) {
 				m_player.sendSpellGroupCooldown(spellSecondaryGroup, 0);
-				secondCondition->endCondition(m_player.getPlayer());
+				m_player.removeCondition(secondCondition);
 			} else {
 				secondCondition->setTicks(secondCondition->getTicks() - value);
 				m_player.sendSpellGroupCooldown(spellSecondaryGroup, secondCondition->getTicks());
@@ -3479,7 +3479,7 @@ void PlayerWheel::reduceAllSpellsCooldownTimer(int32_t value) const {
 		if (condition) {
 			if (condition->getTicks() <= value) {
 				m_player.sendSpellCooldown(spellId, 0);
-				condition->endCondition(m_player.getPlayer());
+				m_player.removeCondition(condition);
 			} else {
 				condition->setTicks(condition->getTicks() - value);
 				m_player.sendSpellCooldown(spellId, condition->getTicks());

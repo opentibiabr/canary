@@ -17,8 +17,42 @@
 #include "creatures/players/vocations/vocation.hpp"
 #include "game/game.hpp"
 #include "items/tile.hpp"
+#include "lua/callbacks/event_callback.hpp"
+#include "lua/callbacks/events_callbacks.hpp"
+#include "lua/functions/lua_functions_loader.hpp"
+#include "lua/scripts/luascript.hpp"
 
 using namespace condition_test;
+
+namespace {
+	// Stands in for a script of the outfit event: runs an action once, before the outfit changes.
+	struct OnceScriptInterface final : LuaScriptInterface {
+		std::unique_ptr<lua_State, decltype(&lua_close)> state { luaL_newstate(), &lua_close };
+		mutable std::function<void()> action;
+
+		OnceScriptInterface() :
+			LuaScriptInterface("condition-effects-test") { }
+
+		lua_State* getLuaState() override {
+			return state.get();
+		}
+		bool pushFunction(int32_t) const override {
+			return true;
+		}
+		bool callFunction(int) const override {
+			// This state has no metatables, so the reference to the creature is released here.
+			if (auto* creature = static_cast<std::shared_ptr<Creature>*>(lua_touserdata(state.get(), 1))) {
+				creature->reset();
+			}
+			lua_settop(state.get(), 0);
+			if (const auto once = std::exchange(action, nullptr)) {
+				once();
+			}
+			Lua::resetScriptEnv();
+			return true;
+		}
+	};
+} // namespace
 
 /**
  * Checks what the conditions do to a creature that is not connected to a client.
@@ -448,6 +482,39 @@ TEST_F(ConditionEffectsTest, OutfitIsAppliedAndRestored) {
 	const auto other = create(CONDITION_OUTFIT, 9000);
 	other->setLook(outfit);
 	ASSERT_TRUE(monster->addCondition(other));
+	EXPECT_EQ(3035, monster->getCurrentOutfit().lookTypeEx);
+
+	monster->removeCondition(CONDITION_OUTFIT);
+	EXPECT_EQ(0, monster->getCurrentOutfit().lookTypeEx);
+	EXPECT_EQ(original, monster->getCurrentOutfit().lookType);
+}
+
+TEST_F(ConditionEffectsTest, NewerOutfitStaysWhenTheStartAddsAnEqualOne) {
+	const auto monster = createMonster();
+	const auto original = monster->getCurrentOutfit().lookType;
+	const auto createOutfit = [](uint16_t itemId) {
+		Outfit_t outfit;
+		outfit.lookTypeEx = itemId;
+		const auto condition = create(CONDITION_OUTFIT, 5000);
+		condition->setLook(outfit);
+		return condition;
+	};
+	const auto newer = createOutfit(3035);
+
+	OnceScriptInterface script;
+	bool ran = false;
+	script.action = [&] { ran = monster->addCondition(newer); };
+	const auto callback = std::make_shared<EventCallback>("condition-effects-test", false, &script);
+	callback->setType(EventCallback_t::creatureOnChangeOutfit);
+	callback->setScriptId(1);
+	g_callbacks().addCallback(callback);
+	const bool added = monster->addCondition(createOutfit(3031));
+	g_callbacks().clear();
+
+	EXPECT_TRUE(ran);
+	EXPECT_TRUE(added);
+	EXPECT_EQ(1u, monster->getConditionsByType(CONDITION_OUTFIT).size());
+	EXPECT_EQ(newer, monster->getCondition(CONDITION_OUTFIT));
 	EXPECT_EQ(3035, monster->getCurrentOutfit().lookTypeEx);
 
 	monster->removeCondition(CONDITION_OUTFIT);

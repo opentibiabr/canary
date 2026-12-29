@@ -212,7 +212,7 @@ Condition = {}
 ---@return boolean|nil
 function Condition:addDamage(rounds, time, value) end
 
----@return nil|Condition
+---@return Condition|nil
 function Condition:clone() end
 
 ---@return nil
@@ -221,7 +221,7 @@ function Condition.delete() end
 ---@return number|nil
 function Condition:getEndTime() end
 
----@return table|nil
+---@return string[]|nil
 function Condition:getIcons() end
 
 ---@return number|nil
@@ -243,11 +243,27 @@ function Condition:getType() end
 ---@return boolean|nil
 function Condition:setFormula(mina, minb, maxa, maxb) end
 
----@param outfit number
+---@param outfit table|number
+---@param lookType? number
+---@param lookHead? number
+---@param lookBody? number
+---@param lookLegs? number
+---@param lookFeet? number
+---@param lookAddons? number
+---@param lookMount? number
+---@param lookMountHead? number
+---@param lookMountBody? number
+---@param lookMountLegs? number
+---@param lookMountFeet? number
+---@param lookFamiliarsType? number
+---@param lookWing? number
+---@param lookAura? number
+---@param lookEffect? number
+---@param lookShader? number
 ---@return boolean|nil
-function Condition:setOutfit(outfit) end
+function Condition:setOutfit(outfit, lookType, lookHead, lookBody, lookLegs, lookFeet, lookAddons, lookMount, lookMountHead, lookMountBody, lookMountLegs, lookMountFeet, lookFamiliarsType, lookWing, lookAura, lookEffect, lookShader) end
 
----@param key any
+---@param key integer
 ---@param value boolean|number
 ---@return boolean|nil
 function Condition:setParameter(key, value) end

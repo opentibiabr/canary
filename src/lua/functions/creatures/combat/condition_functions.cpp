@@ -11,11 +11,141 @@
 
 #include "creatures/conditions/condition.hpp"
 #include "enums/player_icons.hpp"
-#include "game/game.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 
+namespace {
+	// Every method works on the condition in the first position. The action pushes the one result of the method.
+	// Without a condition the result is nil.
+	template <typename Action>
+	int withCondition(lua_State* L, const Action &action) {
+		if (const auto condition = Lua::getUserdataShared<Condition>(L, 1, "Condition")) {
+			action(*condition);
+		} else {
+			lua_pushnil(L);
+		}
+		return 1;
+	}
+
+	// The setters tell the scripts true when they work, and nil when they do not.
+	void pushDone(lua_State* L, bool done) {
+		if (done) {
+			lua_pushboolean(L, 1);
+		} else {
+			lua_pushnil(L);
+		}
+	}
+
+	template <auto Getter>
+	int conditionNumber(lua_State* L) {
+		return withCondition(L, [L](const Condition &condition) {
+			lua_pushnumber(L, static_cast<lua_Number>((condition.*Getter)()));
+		});
+	}
+
+	int conditionIcons(lua_State* L) {
+		return withCondition(L, [L](const Condition &condition) {
+			const auto icons = condition.getIcons();
+			lua_newtable(L);
+			for (int position = 0; const auto &[icon, name] : magic_enum::enum_entries<PlayerIcon>()) {
+				const auto bit = static_cast<size_t>(icon);
+				if (bit < icons.size() && icons.test(bit)) {
+					lua_pushlstring(L, name.data(), name.size());
+					lua_rawseti(L, -2, ++position);
+				}
+			}
+		});
+	}
+
+	int conditionClone(lua_State* L) {
+		return withCondition(L, [L](const Condition &condition) {
+			Lua::pushSharedUserdata<Condition>(L, condition.clone());
+		});
+	}
+
+	int conditionSetTicks(lua_State* L) {
+		return withCondition(L, [L](Condition &condition) {
+			condition.setDuration(Lua::getNumber<int32_t>(L, 2));
+			pushDone(L, true);
+		});
+	}
+
+	int conditionSetParameter(lua_State* L) {
+		return withCondition(L, [L](Condition &condition) {
+			const auto parameter = Lua::getNumber<ConditionParam_t>(L, 2);
+			const int32_t value = Lua::isBoolean(L, 3) ? static_cast<int32_t>(Lua::getBoolean(L, 3)) : Lua::getNumber<int32_t>(L, 3);
+			condition.setParameter(parameter, value);
+			// A parameter that this type does not use is ignored. It is not an error for the script.
+			pushDone(L, true);
+		});
+	}
+
+	int conditionSetFormula(lua_State* L) {
+		return withCondition(L, [L](Condition &condition) {
+			const auto factor = [L](int position) {
+				return Lua::getNumber<float>(L, position);
+			};
+			pushDone(L, condition.setSpeedFormula(factor(2), factor(3), factor(4), factor(5)));
+		});
+	}
+
+	// Reads an outfit given as separate numbers. The ones that are missing stay 0.
+	Outfit_t readOutfitNumbers(lua_State* L) {
+		Outfit_t outfit;
+		auto read = [L, position = 2](auto &... parts) mutable {
+			((parts = Lua::getNumber<std::remove_reference_t<decltype(parts)>>(L, position++)), ...);
+		};
+		read(outfit.lookTypeEx, outfit.lookType);
+		read(outfit.lookHead, outfit.lookBody, outfit.lookLegs, outfit.lookFeet, outfit.lookAddons);
+		read(outfit.lookMount, outfit.lookMountHead, outfit.lookMountBody, outfit.lookMountLegs, outfit.lookMountFeet);
+		read(outfit.lookFamiliarsType, outfit.lookWing, outfit.lookAura, outfit.lookEffect, outfit.lookShader);
+		return outfit;
+	}
+
+	int conditionSetOutfit(lua_State* L) {
+		return withCondition(L, [L](Condition &condition) {
+			pushDone(L, condition.setLook(Lua::isTable(L, 2) ? Lua::getOutfit(L, 2) : readOutfitNumbers(L)));
+		});
+	}
+
+	int conditionAddDamage(lua_State* L) {
+		return withCondition(L, [L](Condition &condition) {
+			if (!Condition::isDamageType(condition.getType())) {
+				lua_pushnil(L);
+				return;
+			}
+			const auto rounds = Lua::getNumber<int32_t>(L, 2);
+			const auto interval = Lua::getNumber<int32_t>(L, 3);
+			const auto value = Lua::getNumber<int32_t>(L, 4);
+			Lua::pushBoolean(L, condition.addDamage(rounds, interval, value));
+		});
+	}
+
+	int createCondition(lua_State* L) {
+		const auto type = Lua::getNumber<ConditionType_t>(L, 2);
+		if (type == CONDITION_NONE) {
+			Lua::reportErrorFunc("Invalid condition type");
+			// The script receives its last argument back.
+			return 1;
+		}
+
+		const auto id = Lua::getNumber<ConditionId_t>(L, 3, CONDITIONID_COMBAT);
+		const auto subId = Lua::getNumber<uint32_t>(L, 4, 0);
+		const bool persistent = Lua::getBoolean(L, 5, false);
+		if (const auto condition = Condition::create(id, type, 0, 0, false, subId, persistent)) {
+			Lua::pushSharedUserdata<Condition>(L, condition);
+		} else {
+			lua_pushnil(L);
+		}
+		return 1;
+	}
+}
+
 void ConditionFunctions::init(lua_State* L) {
-	Lua::registerSharedClass<Condition>(L, "", ConditionFunctions::luaConditionCreate);
+	/***
+	 * @class Condition
+	 * @overload fun(conditionType: integer, conditionId?: integer, subId?: integer, isPersistent?: boolean): Condition?
+	 */
+	Lua::registerSharedClass<Condition>(L, "", createCondition);
 	Lua::registerMetaMethod(L, "Condition", "__eq", Lua::luaUserdataCompare);
 	/***
 	 * @function Condition.delete
@@ -23,228 +153,92 @@ void ConditionFunctions::init(lua_State* L) {
 	 */
 	Lua::registerMethod(L, "Condition", "delete", Lua::luaSharedPtrGarbageCollection<Condition>);
 
-	Lua::registerMethod(L, "Condition", "getId", ConditionFunctions::luaConditionGetId);
-	Lua::registerMethod(L, "Condition", "getSubId", ConditionFunctions::luaConditionGetSubId);
-	Lua::registerMethod(L, "Condition", "getType", ConditionFunctions::luaConditionGetType);
-	Lua::registerMethod(L, "Condition", "getIcons", ConditionFunctions::luaConditionGetIcons);
-	Lua::registerMethod(L, "Condition", "getEndTime", ConditionFunctions::luaConditionGetEndTime);
+	/***
+	 * @function Condition:getId
+	 * @return number|nil
+	 */
+	Lua::registerMethod(L, "Condition", "getId", conditionNumber<&Condition::getId>);
+	/***
+	 * @function Condition:getSubId
+	 * @return number|nil
+	 */
+	Lua::registerMethod(L, "Condition", "getSubId", conditionNumber<&Condition::getSubId>);
+	/***
+	 * @function Condition:getType
+	 * @return number|nil
+	 */
+	Lua::registerMethod(L, "Condition", "getType", conditionNumber<&Condition::getType>);
+	/***
+	 * @function Condition:getTicks
+	 * @return number|nil
+	 */
+	Lua::registerMethod(L, "Condition", "getTicks", conditionNumber<&Condition::getDuration>);
+	/***
+	 * @function Condition:getEndTime
+	 * @return number|nil
+	 */
+	Lua::registerMethod(L, "Condition", "getEndTime", conditionNumber<&Condition::getEndTime>);
+	/***
+	 * @function Condition:getIcons
+	 * @return string[]|nil
+	 */
+	Lua::registerMethod(L, "Condition", "getIcons", conditionIcons);
+	/***
+	 * @function Condition:clone
+	 * @return Condition|nil
+	 */
+	Lua::registerMethod(L, "Condition", "clone", conditionClone);
 
-	Lua::registerMethod(L, "Condition", "clone", ConditionFunctions::luaConditionClone);
-
-	Lua::registerMethod(L, "Condition", "getTicks", ConditionFunctions::luaConditionGetTicks);
-	Lua::registerMethod(L, "Condition", "setTicks", ConditionFunctions::luaConditionSetTicks);
-
-	Lua::registerMethod(L, "Condition", "setParameter", ConditionFunctions::luaConditionSetParameter);
-	Lua::registerMethod(L, "Condition", "setFormula", ConditionFunctions::luaConditionSetFormula);
-	Lua::registerMethod(L, "Condition", "setOutfit", ConditionFunctions::luaConditionSetOutfit);
-
-	Lua::registerMethod(L, "Condition", "addDamage", ConditionFunctions::luaConditionAddDamage);
-}
-
-/***
- * @class Condition
- * @overload fun(conditionType: integer, conditionId?: integer, subId?: integer, isPersistent?: boolean): Condition?
- */
-int ConditionFunctions::luaConditionCreate(lua_State* L) {
-	// Condition(conditionType, conditionId = CONDITIONID_COMBAT, subid = 0, isPersistent = false)
-	const ConditionType_t conditionType = Lua::getNumber<ConditionType_t>(L, 2);
-	if (conditionType == CONDITION_NONE) {
-		Lua::reportErrorFunc("Invalid condition type");
-		return 1;
-	}
-
-	const auto conditionId = Lua::getNumber<ConditionId_t>(L, 3, CONDITIONID_COMBAT);
-	const auto subId = Lua::getNumber<uint32_t>(L, 4, 0);
-	const bool isPersistent = Lua::getBoolean(L, 5, false);
-
-	const auto &condition = Condition::create(conditionId, conditionType, 0, 0, false, subId, isPersistent);
-	if (condition) {
-		Lua::pushSharedUserdata<Condition>(L, condition);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionGetId(lua_State* L) {
-	// condition:getId()
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition) {
-		lua_pushnumber(L, condition->getId());
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionGetSubId(lua_State* L) {
-	// condition:getSubId()
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition) {
-		lua_pushnumber(L, condition->getSubId());
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionGetType(lua_State* L) {
-	// condition:getType()
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition) {
-		lua_pushnumber(L, condition->getType());
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionGetIcons(lua_State* L) {
-	// condition:getIcons()
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition) {
-		const auto icons = condition->getIcons();
-		lua_newtable(L); // Creates a new table on the Lua stack
-		int index = 1;
-		for (size_t icon = 0; icon < icons.size(); ++icon) {
-			if (icons.test(icon)) {
-				lua_pushstring(L, magic_enum::enum_name(static_cast<PlayerIcon>(icon)).data()); // Converts the enum to a string
-				lua_rawseti(L, -2, index++); // Inserts into the Lua table array
-			}
-		}
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionGetEndTime(lua_State* L) {
-	// condition:getEndTime()
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition) {
-		lua_pushnumber(L, condition->getEndTime());
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionClone(lua_State* L) {
-	// condition:clone()
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition) {
-		Lua::pushSharedUserdata<Condition>(L, condition->clone());
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionGetTicks(lua_State* L) {
-	// condition:getTicks()
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition) {
-		lua_pushnumber(L, condition->getDuration());
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionSetTicks(lua_State* L) {
-	// condition:setTicks(ticks)
-	const int32_t ticks = Lua::getNumber<int32_t>(L, 2);
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition) {
-		condition->setDuration(ticks);
-		Lua::pushBoolean(L, true);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionSetParameter(lua_State* L) {
-	// condition:setParameter(key, value)
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (!condition) {
-		lua_pushnil(L);
-		return 1;
-	}
-
-	const ConditionParam_t key = Lua::getNumber<ConditionParam_t>(L, 2);
-	int32_t value;
-	if (Lua::isBoolean(L, 3)) {
-		value = Lua::getBoolean(L, 3) ? 1 : 0;
-	} else {
-		value = Lua::getNumber<int32_t>(L, 3);
-	}
-	condition->setParameter(key, value);
-	Lua::pushBoolean(L, true);
-	return 1;
-}
-
-int ConditionFunctions::luaConditionSetFormula(lua_State* L) {
-	// condition:setFormula(mina, minb, maxa, maxb)
-	const double maxb = Lua::getNumber<double>(L, 5);
-	const double maxa = Lua::getNumber<double>(L, 4);
-	const double minb = Lua::getNumber<double>(L, 3);
-	const double mina = Lua::getNumber<double>(L, 2);
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition && condition->setSpeedFormula(static_cast<float>(mina), static_cast<float>(minb), static_cast<float>(maxa), static_cast<float>(maxb))) {
-		Lua::pushBoolean(L, true);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionSetOutfit(lua_State* L) {
-	// condition:setOutfit(outfit)
-	// condition:setOutfit(lookTypeEx, lookType, lookHead, lookBody, lookLegs, lookFeet[,
-	// lookAddons[, lookMount[, lookMountHead[, lookMountBody[, lookMountLegs[, lookMountFeet[, lookFamiliarsType]]]]]]])
-	Outfit_t outfit;
-	if (Lua::isTable(L, 2)) {
-		outfit = Lua::getOutfit(L, 2);
-	} else {
-		outfit.lookFamiliarsType = Lua::getNumber<uint16_t>(L, 14, outfit.lookFamiliarsType);
-		outfit.lookMountFeet = Lua::getNumber<uint8_t>(L, 13, outfit.lookMountFeet);
-		outfit.lookMountLegs = Lua::getNumber<uint8_t>(L, 12, outfit.lookMountLegs);
-		outfit.lookMountBody = Lua::getNumber<uint8_t>(L, 11, outfit.lookMountBody);
-		outfit.lookMountHead = Lua::getNumber<uint8_t>(L, 10, outfit.lookMountHead);
-		outfit.lookMount = Lua::getNumber<uint16_t>(L, 9, outfit.lookMount);
-		outfit.lookAddons = Lua::getNumber<uint8_t>(L, 8, outfit.lookAddons);
-		outfit.lookFeet = Lua::getNumber<uint8_t>(L, 7);
-		outfit.lookLegs = Lua::getNumber<uint8_t>(L, 6);
-		outfit.lookBody = Lua::getNumber<uint8_t>(L, 5);
-		outfit.lookHead = Lua::getNumber<uint8_t>(L, 4);
-		outfit.lookType = Lua::getNumber<uint16_t>(L, 3);
-		outfit.lookTypeEx = Lua::getNumber<uint16_t>(L, 2);
-		outfit.lookWing = Lua::getNumber<uint16_t>(L, 15);
-		outfit.lookAura = Lua::getNumber<uint16_t>(L, 16);
-		outfit.lookEffect = Lua::getNumber<uint16_t>(L, 17);
-		outfit.lookShader = Lua::getNumber<uint16_t>(L, 18);
-	}
-
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition && condition->setLook(outfit)) {
-		Lua::pushBoolean(L, true);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
-}
-
-int ConditionFunctions::luaConditionAddDamage(lua_State* L) {
-	// condition:addDamage(rounds, time, value)
-	const int32_t value = Lua::getNumber<int32_t>(L, 4);
-	const int32_t time = Lua::getNumber<int32_t>(L, 3);
-	const int32_t rounds = Lua::getNumber<int32_t>(L, 2);
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
-	if (condition && Condition::isDamageType(condition->getType())) {
-		Lua::pushBoolean(L, condition->addDamage(rounds, time, value));
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+	/***
+	 * @function Condition:setTicks
+	 * @param ticks number
+	 * @return boolean|nil
+	 */
+	Lua::registerMethod(L, "Condition", "setTicks", conditionSetTicks);
+	/***
+	 * @function Condition:setParameter
+	 * @param key integer
+	 * @param value boolean|number
+	 * @return boolean|nil
+	 */
+	Lua::registerMethod(L, "Condition", "setParameter", conditionSetParameter);
+	/***
+	 * @function Condition:setFormula
+	 * @param mina number
+	 * @param minb number
+	 * @param maxa number
+	 * @param maxb number
+	 * @return boolean|nil
+	 */
+	Lua::registerMethod(L, "Condition", "setFormula", conditionSetFormula);
+	/***
+	 * @function Condition:setOutfit
+	 * @param outfit table|number
+	 * @param lookType? number
+	 * @param lookHead? number
+	 * @param lookBody? number
+	 * @param lookLegs? number
+	 * @param lookFeet? number
+	 * @param lookAddons? number
+	 * @param lookMount? number
+	 * @param lookMountHead? number
+	 * @param lookMountBody? number
+	 * @param lookMountLegs? number
+	 * @param lookMountFeet? number
+	 * @param lookFamiliarsType? number
+	 * @param lookWing? number
+	 * @param lookAura? number
+	 * @param lookEffect? number
+	 * @param lookShader? number
+	 * @return boolean|nil
+	 */
+	Lua::registerMethod(L, "Condition", "setOutfit", conditionSetOutfit);
+	/***
+	 * @function Condition:addDamage
+	 * @param rounds number
+	 * @param time number
+	 * @param value number
+	 * @return boolean|nil
+	 */
+	Lua::registerMethod(L, "Condition", "addDamage", conditionAddDamage);
 }

@@ -256,7 +256,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 #### `Condition:clone()`
 
-- Returns: `nil|Condition`
+- Returns: `Condition|nil`
 - Source: `src/lua/functions/creatures/combat/condition_functions.cpp`
 
 #### `Condition.delete()`
@@ -271,7 +271,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 #### `Condition:getIcons()`
 
-- Returns: `table|nil`
+- Returns: `string[]|nil`
 - Source: `src/lua/functions/creatures/combat/condition_functions.cpp`
 
 #### `Condition:getId()`
@@ -299,12 +299,12 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/combat/condition_functions.cpp`
 
-#### `Condition:setOutfit(outfit: number)`
+#### `Condition:setOutfit(outfit: table|number, lookType?: number, lookHead?: number, lookBody?: number, lookLegs?: number, lookFeet?: number, lookAddons?: number, lookMount?: number, lookMountHead?: number, lookMountBody?: number, lookMountLegs?: number, lookMountFeet?: number, lookFamiliarsType?: number, lookWing?: number, lookAura?: number, lookEffect?: number, lookShader?: number)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/combat/condition_functions.cpp`
 
-#### `Condition:setParameter(key: any, value: boolean|number)`
+#### `Condition:setParameter(key: integer, value: boolean|number)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/combat/condition_functions.cpp`

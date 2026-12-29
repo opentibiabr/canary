@@ -61,3 +61,17 @@ INSTANTIATE_TEST_SUITE_P(
 		return fmt::format("Case{}", info.index);
 	}
 );
+
+TEST(GetPrimaryDirectionTest, PrefersHorizontalDirectionOnExactDiagonal) {
+	const Position origin { 100, 100, 7 };
+
+	EXPECT_EQ(DIRECTION_NONE, getPrimaryDirection(origin, origin));
+	EXPECT_EQ(DIRECTION_NORTHEAST, getDirectionTo(origin, Position { 101, 99, 7 }));
+	EXPECT_EQ(DIRECTION_EAST, getPrimaryDirection(origin, Position { 101, 99, 7 }));
+	EXPECT_EQ(DIRECTION_SOUTHEAST, getDirectionTo(origin, Position { 101, 101, 7 }));
+	EXPECT_EQ(DIRECTION_EAST, getPrimaryDirection(origin, Position { 101, 101, 7 }));
+	EXPECT_EQ(DIRECTION_NORTHWEST, getDirectionTo(origin, Position { 99, 99, 7 }));
+	EXPECT_EQ(DIRECTION_WEST, getPrimaryDirection(origin, Position { 99, 99, 7 }));
+	EXPECT_EQ(DIRECTION_SOUTHWEST, getDirectionTo(origin, Position { 99, 101, 7 }));
+	EXPECT_EQ(DIRECTION_WEST, getPrimaryDirection(origin, Position { 99, 101, 7 }));
+}

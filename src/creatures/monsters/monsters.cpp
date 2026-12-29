@@ -74,6 +74,10 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 	sb.maxCombatValue = std::max(spell->minCombatValue, spell->maxCombatValue);
 	sb.soundCastEffect = spell->soundCastEffect;
 	sb.soundImpactEffect = spell->soundImpactEffect;
+	const std::string spellName = asLowerCaseString(spell->name);
+	sb.isMelee = spellName == "melee";
+	sb.isSpellcaster = !sb.isMelee
+		&& (spellName != "combat" || spell->combatType != COMBAT_PHYSICALDAMAGE);
 	sb.spell = g_spells().getSpellByName(spell->name);
 
 	if (sb.spell) {
@@ -102,10 +106,7 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 		combatPtr->setArea(area);
 	}
 
-	if (const std::string spellName = asLowerCaseString(spell->name);
-	    spellName == "melee") {
-		sb.isMelee = true;
-
+	if (spellName == "melee") {
 		if (spell->attack > 0 && spell->skill > 0) {
 			sb.minCombatValue = 0;
 			sb.maxCombatValue = -Weapons::getMaxMeleeDamage(spell->skill, spell->attack);

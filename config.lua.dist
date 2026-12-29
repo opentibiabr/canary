@@ -107,7 +107,8 @@ playerBaseCriticalDamage = 0.1
 -- Weapon Proficiency
 weaponProficiencyMaxLevels = 10
 weaponProficiencyMaxPerksPerLevel = 6
--- NOTE: weaponProficiencyGainMultiplier scales all Weapon Proficiency XP gain.
+-- NOTE: weaponProficiencyGainMultiplier scales normal Weapon Proficiency progression XP.
+-- Fixed-value sources, such as proficiency catalysts, can explicitly bypass this multiplier.
 -- NOTE: 1.0 = normal progression, 2.0 = 2x faster, 0.5 = half speed, 0 = disabled.
 -- NOTE: values below 1.0 reduce XP; values above 1.0 increase XP.
 -- For full documentation see: https://github.com/opentibiabr/canary/blob/main/docs/systems/weapon-proficiency.md
@@ -172,7 +173,8 @@ forgeMaxItemTier = 10
 forgeCostOneSliver = 20
 forgeSliverAmount = 3
 forgeCoreCost = 50
-forgeMaxDust = 225
+-- 15.30 capacity: 100 + upgrades * 20, up to 4600. The legacy 225 value is migrated on load.
+forgeMaxDust = 4600
 forgeFusionDustCost = 100
 forgeConvergenceFusionDustCost = 130
 forgeTransferDustCost = 100

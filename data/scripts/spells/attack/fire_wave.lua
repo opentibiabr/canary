@@ -6,8 +6,8 @@ local area = createCombatArea(AREA_WAVE4, AREADIAGONAL_WAVE4)
 combat:setArea(area)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 1.25) + 4
-	local max = (level / 5) + (maglevel * 2) + 12
+	local min = player:calculateFlatDamageHealing() + (maglevel * 1.25) + 4
+	local max = player:calculateFlatDamageHealing() + (maglevel * 2) + 12
 	return -min, -max
 end
 
@@ -22,6 +22,7 @@ end
 spell:group("attack")
 spell:id(19)
 spell:name("Fire Wave")
+spell:element(COMBAT_FIREDAMAGE)
 spell:words("exevo flam hur")
 spell:castSound(SOUND_EFFECT_TYPE_SPELL_FIRE_WAVE)
 spell:level(18)

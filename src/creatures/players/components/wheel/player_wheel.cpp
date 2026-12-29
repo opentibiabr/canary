@@ -301,6 +301,14 @@ const static std::unordered_map<uint8_t, std::reference_wrapper<const std::vecto
 // To avoid conflict in other files that might use a function with the same name
 // Here are built-in helper functions
 namespace {
+	enum class PassiveAbility_t : uint8_t {
+		GiftOfLife = 1,
+	};
+
+	enum class PassiveAbilityDataType_t : uint8_t {
+		InterruptedCooldown = 0,
+	};
+
 	template <typename SpellType>
 	bool checkSpellArea(const std::array<SpellType, 5> &spellsTable, const std::string &spellName, uint8_t stage) {
 		for (const auto &spellTable : spellsTable) {
@@ -324,6 +332,9 @@ namespace {
 
 	template <typename SpellType>
 	int checkSpellAdditionalTarget(const std::array<SpellType, 5> &spellsTable, std::string_view spellName, uint8_t stage) {
+		if (spellName == "Forked Glacier" || spellName == "Forked Thorns") {
+			spellName = "Forked Spells";
+		}
 		for (const auto &spellTable : spellsTable) {
 			auto size = std::ssize(spellTable.grade);
 			g_logger().debug("spell target stage {}, grade {}", stage, size);
@@ -990,7 +1001,7 @@ int PlayerWheel::getSpellAdditionalDuration(const std::string &spellName) const 
 	return 0;
 }
 
-bool PlayerWheel::handleTwinBurstsCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, int rateCooldown) const {
+bool PlayerWheel::handleTwinBurstsCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, float rateCooldown) const {
 	// Map of spell pairs for Twin Bursts
 	static const std::unordered_map<std::string, std::string> spellPairs = {
 		{ "Terra Burst", "Ice Burst" },
@@ -1010,7 +1021,7 @@ bool PlayerWheel::handleTwinBurstsCooldown(const std::shared_ptr<Player> &player
 	return false;
 }
 
-bool PlayerWheel::handleBeamMasteryCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, int rateCooldown) const {
+bool PlayerWheel::handleBeamMasteryCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, float rateCooldown) const {
 	static const std::unordered_map<std::string, std::string> spellPairs = {
 		{ "Great Death Beam", "Great Energy Beam" },
 		{ "Great Energy Beam", "Great Death Beam" }
@@ -1084,11 +1095,19 @@ std::vector<PlayerWheelGem> PlayerWheel::getActiveGems() const {
 	for (const auto &affinity : magic_enum::enum_values<WheelGemAffinity_t>()) {
 		const auto &gem = m_activeGems[static_cast<uint8_t>(affinity)];
 
-		if (!gem) {
+		if (!gem || gem.affinity != affinity) {
 			continue;
 		}
 
-		activeGems.emplace_back(gem);
+		// Effects come from the current revealed catalog; a stale, deleted or re-rotated snapshot provides nothing.
+		const auto it = std::ranges::find_if(m_revealedGems, [&gem](const auto &revealedGem) {
+			return revealedGem.uuid == gem.uuid;
+		});
+		if (it == m_revealedGems.end() || it->affinity != affinity) {
+			continue;
+		}
+
+		activeGems.emplace_back(*it);
 	}
 	return activeGems;
 }
@@ -1215,6 +1234,13 @@ void PlayerWheel::destroyGem(uint16_t index) {
 		return;
 	}
 
+	if (std::ranges::any_of(m_activeGems, [&gem](const auto &activeGem) {
+			return activeGem.uuid == gem.uuid;
+		})) {
+		m_player.sendCancelMessage("Remove the gem from its vessel and apply your wheel changes first.");
+		return;
+	}
+
 	if (gem.locked) {
 		g_logger().error("[{}] Player {} destroyed locked gem with index {}", std::source_location::current().function_name(), m_player.getName(), index);
 		return;
@@ -1287,6 +1313,13 @@ void PlayerWheel::destroyGem(uint16_t index) {
 void PlayerWheel::switchGemDomain(uint16_t index) {
 	auto &gem = getGem(index);
 	if (!gem) {
+		return;
+	}
+
+	if (std::ranges::any_of(m_activeGems, [&gem](const auto &activeGem) {
+			return activeGem.uuid == gem.uuid;
+		})) {
+		m_player.sendCancelMessage("Remove the gem from its vessel and apply your wheel changes first.");
 		return;
 	}
 
@@ -1569,22 +1602,53 @@ void PlayerWheel::sendOpenWheelWindow(NetworkMessage &msg, uint32_t ownerId) {
 	addGems(msg);
 	addGradeModifiers(msg);
 
-	const auto &voc = m_player.getVocation();
-	if (!voc) {
-		g_logger().error("[{}] Failed to get vocation for player {}", __FUNCTION__, m_player.getName());
+	sendWheelResourceBalance();
+}
+
+std::optional<uint64_t> PlayerWheel::getResourceBalance(Resource_t resourceType) const {
+	if (resourceType == RESOURCE_LESSER_FRAGMENT) {
+		return static_cast<uint64_t>(m_player.getItemTypeCount(ITEM_LESSER_FRAGMENT)) + m_player.getStashItemCount(ITEM_LESSER_FRAGMENT);
+	}
+	if (resourceType == RESOURCE_GREATER_FRAGMENT) {
+		return static_cast<uint64_t>(m_player.getItemTypeCount(ITEM_GREATER_FRAGMENT)) + m_player.getStashItemCount(ITEM_GREATER_FRAGMENT);
+	}
+
+	const auto &vocation = m_player.getVocation();
+	if (!vocation) {
+		return std::nullopt;
+	}
+
+	switch (resourceType) {
+		case RESOURCE_LESSER_GEMS:
+			return m_player.getItemTypeCount(vocation->getWheelGemId(WheelGemQuality_t::Lesser));
+		case RESOURCE_REGULAR_GEMS:
+			return m_player.getItemTypeCount(vocation->getWheelGemId(WheelGemQuality_t::Regular));
+		case RESOURCE_GREATER_GEMS:
+			return m_player.getItemTypeCount(vocation->getWheelGemId(WheelGemQuality_t::Greater));
+		default:
+			return std::nullopt;
+	}
+}
+
+void PlayerWheel::sendWheelResourceBalance() const {
+	if (!m_player.client) {
 		return;
 	}
 
-	const auto totalLesserFragment = m_player.getItemTypeCount(ITEM_LESSER_FRAGMENT) + m_player.getStashItemCount(ITEM_LESSER_FRAGMENT);
-	const auto totalGreaterFragment = m_player.getItemTypeCount(ITEM_GREATER_FRAGMENT) + m_player.getStashItemCount(ITEM_GREATER_FRAGMENT);
-
 	m_player.client->sendResourceBalance(RESOURCE_BANK, m_player.getBankBalance());
 	m_player.client->sendResourceBalance(RESOURCE_INVENTORY_MONEY, m_player.getMoney());
-	m_player.client->sendResourceBalance(RESOURCE_LESSER_GEMS, m_player.getItemTypeCount(voc->getWheelGemId(WheelGemQuality_t::Lesser)));
-	m_player.client->sendResourceBalance(RESOURCE_REGULAR_GEMS, m_player.getItemTypeCount(voc->getWheelGemId(WheelGemQuality_t::Regular)));
-	m_player.client->sendResourceBalance(RESOURCE_GREATER_GEMS, m_player.getItemTypeCount(voc->getWheelGemId(WheelGemQuality_t::Greater)));
-	m_player.client->sendResourceBalance(RESOURCE_LESSER_FRAGMENT, totalLesserFragment);
-	m_player.client->sendResourceBalance(RESOURCE_GREATER_FRAGMENT, totalGreaterFragment);
+	constexpr std::array<Resource_t, 5> wheelResources = {
+		RESOURCE_LESSER_GEMS,
+		RESOURCE_REGULAR_GEMS,
+		RESOURCE_GREATER_GEMS,
+		RESOURCE_LESSER_FRAGMENT,
+		RESOURCE_GREATER_FRAGMENT,
+	};
+	for (const auto resourceType : wheelResources) {
+		if (const auto balance = getResourceBalance(resourceType)) {
+			m_player.client->sendResourceBalance(resourceType, *balance);
+		}
+	}
 }
 
 void PlayerWheel::sendGiftOfLifeCooldown() const {
@@ -1594,16 +1658,12 @@ void PlayerWheel::sendGiftOfLifeCooldown() const {
 
 	NetworkMessage msg;
 	msg.addByte(0x5E);
-	msg.addByte(0x01); // Gift of life ID
-	msg.addByte(0x00); // Cooldown ENUM
+	msg.addByte(static_cast<uint8_t>(PassiveAbility_t::GiftOfLife));
+	msg.addByte(static_cast<uint8_t>(PassiveAbilityDataType_t::InterruptedCooldown));
 	msg.add<uint32_t>(getGiftOfCooldown());
 	msg.add<uint32_t>(getGiftOfLifeTotalCooldown());
-	// Checking if the cooldown if decreasing or it's stopped
-	if (m_player.getZoneType() != ZONE_PROTECTION && m_player.hasCondition(CONDITION_INFIGHT)) {
-		msg.addByte(0x01);
-	} else {
-		msg.addByte(0x00);
-	}
+	const bool cooldownRunning = m_player.getZoneType() != ZONE_PROTECTION && m_player.hasCondition(CONDITION_INFIGHT);
+	msg.addByte(cooldownRunning ? 0x01 : 0x00);
 
 	m_player.client->writeToOutputBuffer(msg);
 }
@@ -2252,12 +2312,12 @@ void PlayerWheel::registerPlayerBonusData() {
 		setSpellInstant("Divine Grenade", false);
 	}
 
-	if (m_playerBonusData.stages.drainBody > 0) {
-		for (int i = 0; i < m_playerBonusData.stages.drainBody; ++i) {
-			setSpellInstant("Drain Body", true);
+	if (m_playerBonusData.stages.lordOfDestruction > 0) {
+		for (int i = 0; i < m_playerBonusData.stages.lordOfDestruction; ++i) {
+			setSpellInstant("Lord of Destruction", true);
 		}
 	} else {
-		setSpellInstant("Drain Body", false);
+		setSpellInstant("Lord of Destruction", false);
 	}
 	if (m_playerBonusData.stages.beamMastery > 0) {
 		m_beamMasterySpells.emplace("Energy Beam");
@@ -2265,15 +2325,6 @@ void PlayerWheel::registerPlayerBonusData() {
 		m_beamMasterySpells.emplace("Great Energy Beam");
 		for (int i = 0; i < m_playerBonusData.stages.beamMastery; ++i) {
 			setSpellInstant("Beam Mastery", true);
-		}
-		WheelSpells::Bonus deathBeamBonus;
-		deathBeamBonus.decrease.cooldown = 2 * 1000;
-		deathBeamBonus.increase.damage = 6;
-		if (m_playerBonusData.stages.beamMastery >= 2) {
-			addSpellBonus("Great Death Beam", deathBeamBonus);
-		}
-		if (m_playerBonusData.stages.beamMastery >= 3) {
-			addSpellBonus("Great Death Beam", deathBeamBonus);
 		}
 	} else {
 		setSpellInstant("Beam Mastery", false);
@@ -2560,8 +2611,8 @@ void PlayerWheel::printPlayerWheelMethodsBonusData(const PlayerWheelMethodsBonus
 	if (bonusData.stages.blessingOfTheGrove > 0) {
 		g_logger().debug("  blessingOfTheGrove: {}", bonusData.stages.blessingOfTheGrove);
 	}
-	if (bonusData.stages.drainBody > 0) {
-		g_logger().debug("  drainBody: {}", bonusData.stages.drainBody);
+	if (bonusData.stages.lordOfDestruction > 0) {
+		g_logger().debug("  lordOfDestruction: {}", bonusData.stages.lordOfDestruction);
 	}
 	if (bonusData.stages.beamMastery > 0) {
 		g_logger().debug("  beamMastery: {}", bonusData.stages.beamMastery);
@@ -2696,6 +2747,12 @@ void PlayerWheel::processActiveGems() {
 		}
 
 		auto count = m_playerBonusData.unlockedVesselResonances[static_cast<uint8_t>(affinity)];
+		// A vessel whose resonance matches the gem quality also grants the flat damage and healing bonus.
+		if (count == static_cast<uint8_t>(quality) + 1) {
+			const int flatBonus = quality == WheelGemQuality_t::Greater ? 2 : 1;
+			m_playerBonusData.stats.damage += flatBonus;
+			m_playerBonusData.stats.healing += flatBonus;
+		}
 		if (count >= 1) {
 			uint8_t grade = getGemGrade(WheelFragmentType_t::Lesser, static_cast<uint8_t>(basicModifier1));
 			std::string modifierName(magic_enum::enum_name(basicModifier1));
@@ -2760,9 +2817,6 @@ void PlayerWheel::applyRedStageBonus(uint8_t stageValue, Vocation_t vocationEnum
 		}
 	} else if (vocationEnum == Vocation_t::VOCATION_SORCERER_CIP) {
 		m_playerBonusData.stages.beamMastery = stageValue;
-		for (uint8_t i = 0; i < stageValue; ++i) {
-			addSpellToVector("Great Death Beam");
-		}
 	} else if (vocationEnum == Vocation_t::VOCATION_PALADIN_CIP) {
 		m_playerBonusData.stages.divineGrenade = stageValue;
 		for (uint8_t i = 0; i < stageValue; ++i) {
@@ -2809,10 +2863,7 @@ void PlayerWheel::applyBlueStageBonus(uint8_t stageValue, Vocation_t vocationEnu
 	if (vocationEnum == Vocation_t::VOCATION_KNIGHT_CIP) {
 		m_playerBonusData.stages.combatMastery = stageValue;
 	} else if (vocationEnum == Vocation_t::VOCATION_SORCERER_CIP) {
-		m_playerBonusData.stages.drainBody = stageValue;
-		for (uint8_t i = 0; i <= stageValue; ++i) {
-			addSpellToVector("Drain_Body_Spells");
-		}
+		m_playerBonusData.stages.lordOfDestruction = stageValue;
 	} else if (vocationEnum == Vocation_t::VOCATION_PALADIN_CIP) {
 		m_playerBonusData.stages.divineEmpowerment = stageValue;
 		for (uint8_t i = 0; i <= stageValue; ++i) {
@@ -3006,8 +3057,8 @@ bool PlayerWheel::checkBallisticMastery() {
 	setOnThinkTimer(WheelOnThink_t::BALLISTIC_MASTERY, OTSYS_TIME() + 2000);
 	bool updateClient = false;
 	constexpr int32_t newCritical = 1000;
-	constexpr uint16_t newHolyBonus = 2; // 2%
-	constexpr uint16_t newPhysicalBonus = 2; // 2%
+	constexpr uint16_t newHolyBonus = 4; // 4%
+	constexpr uint16_t newPhysicalBonus = 4; // 4%
 
 	const auto &item = m_player.getWeapon();
 	if (item && item->getAmmoType() == AMMO_BOLT) {
@@ -3045,72 +3096,69 @@ bool PlayerWheel::checkBallisticMastery() {
 	return updateClient;
 }
 
-bool PlayerWheel::checkCombatMastery() {
-	setOnThinkTimer(WheelOnThink_t::COMBAT_MASTERY, OTSYS_TIME() + 2000);
-	bool updateClient = false;
+int32_t PlayerWheel::getCombatMasteryDamageBonus(const std::shared_ptr<Creature> &target) const {
 	const uint8_t stage = getStage(WheelStage_t::COMBAT_MASTERY);
-
-	const auto &item = m_player.getWeapon();
-	if (item && item->getSlotPosition() & SLOTP_TWO_HAND) {
-		int32_t criticalSkill = 0;
-		if (stage >= 3) {
-			criticalSkill = 1200;
-		} else if (stage >= 2) {
-			criticalSkill = 800;
-		} else if (stage >= 1) {
-			criticalSkill = 400;
-		}
-
-		if (getMajorStat(WheelMajor_t::CRITICAL_DMG_2) != criticalSkill) {
-			setMajorStat(WheelMajor_t::CRITICAL_DMG_2, criticalSkill);
-			updateClient = true;
-		}
-		if (getMajorStat(WheelMajor_t::DEFENSE) != 0) {
-			setMajorStat(WheelMajor_t::DEFENSE, 0);
-			updateClient = true;
-		}
-	} else {
-		if (getMajorStat(WheelMajor_t::CRITICAL_DMG_2) != 0) {
-			setMajorStat(WheelMajor_t::CRITICAL_DMG_2, 0);
-			updateClient = true;
-		}
-		if (getMajorStat(WheelMajor_t::DEFENSE) == 0) {
-			int32_t shieldSkill = 0;
-			if (stage >= 3) {
-				shieldSkill = 30;
-			} else if (stage >= 2) {
-				shieldSkill = 20;
-			} else if (stage >= 1) {
-				shieldSkill = 10;
-			}
-			setMajorStat(WheelMajor_t::DEFENSE, shieldSkill);
-			updateClient = true;
-		}
+	if (stage == 0 || !target || target->getMaxHealth() <= 0) {
+		return 0;
 	}
 
-	return updateClient;
+	int32_t healthStep = 14;
+	if (stage >= 3) {
+		healthStep = 10;
+	} else if (stage == 2) {
+		healthStep = 12;
+	}
+	const int64_t missingHealth = std::max<int64_t>(0, target->getMaxHealth() - target->getHealth());
+	int32_t damageBonus = static_cast<int32_t>((missingHealth * 100 / target->getMaxHealth()) / healthStep);
+
+	const auto &weapon = m_player.getWeapon();
+	if (weapon && weapon->getSlotPosition() & SLOTP_TWO_HAND) {
+		damageBonus *= 2;
+	}
+
+	return damageBonus;
+}
+
+int32_t PlayerWheel::getCombatMasteryDamageReduction() const {
+	const uint8_t stage = getStage(WheelStage_t::COMBAT_MASTERY);
+	if (stage == 0 || m_player.getMaxHealth() <= 0) {
+		return 0;
+	}
+
+	int32_t healthStep = 14;
+	if (stage >= 3) {
+		healthStep = 10;
+	} else if (stage == 2) {
+		healthStep = 12;
+	}
+	const int64_t missingHealth = std::max<int64_t>(0, m_player.getMaxHealth() - m_player.getHealth());
+	int32_t damageReduction = static_cast<int32_t>((missingHealth * 100 / m_player.getMaxHealth()) / healthStep);
+
+	const auto &leftHand = m_player.getInventoryItem(CONST_SLOT_LEFT);
+	const auto &rightHand = m_player.getInventoryItem(CONST_SLOT_RIGHT);
+	if ((leftHand && leftHand->isShield()) || (rightHand && rightHand->isShield())) {
+		damageReduction *= 2;
+	}
+
+	return damageReduction;
 }
 
 bool PlayerWheel::checkDivineEmpowerment() {
 	bool updateClient = false;
 	setOnThinkTimer(WheelOnThink_t::DIVINE_EMPOWERMENT, OTSYS_TIME() + 1000);
 
+	// A tile without items must still clear the bonus granted by a previous Divine Empowerment tile.
 	const auto &tile = m_player.getTile();
-	if (!tile) {
-		return updateClient;
-	}
-
-	const auto &items = tile->getItemList();
-	if (!items) {
-		return updateClient;
-	}
+	const auto* items = tile ? tile->getItemList() : nullptr;
 
 	int32_t damageBonus = 0;
 	bool isOwner = false;
-	for (const auto &item : *items) {
-		if (item->getID() == ITEM_DIVINE_EMPOWERMENT && item->isOwner(m_player.getGUID())) {
-			isOwner = true;
-			break;
+	if (items) {
+		for (const auto &item : *items) {
+			if (item->getID() == ITEM_DIVINE_EMPOWERMENT && item->isOwner(m_player.getGUID())) {
+				isOwner = true;
+				break;
+			}
 		}
 	}
 
@@ -3153,13 +3201,20 @@ int32_t PlayerWheel::checkDivineGrenade(const std::shared_ptr<Creature> &target)
 }
 
 void PlayerWheel::checkGiftOfLife() {
-	// Healing
+	// Health recovery for every vocation, mana recovery for Sorcerers and Druids
+	const uint8_t recoveryPercent = getGiftOfLifeValue();
 	CombatDamage giftDamage;
-	giftDamage.primary.value = (m_player.getMaxHealth() * getGiftOfLifeValue()) / 100;
+	giftDamage.primary.value = static_cast<int32_t>(static_cast<int64_t>(m_player.getMaxHealth()) * recoveryPercent / 100);
 	giftDamage.primary.type = COMBAT_HEALING;
 	m_player.sendTextMessage(MESSAGE_EVENT_ADVANCE, "That was close! Fortunately, your were saved by the Gift of Life.");
 	g_game().addMagicEffect(m_player.getPosition(), CONST_ME_WATER_DROP);
 	g_game().combatChangeHealth(m_player.getPlayer(), m_player.getPlayer(), giftDamage);
+	const auto vocation = m_player.getPlayerVocationEnum();
+	if (vocation == VOCATION_SORCERER_CIP || vocation == VOCATION_DRUID_CIP) {
+		// Widen before narrowing so large mana pools do not overflow the percentage product.
+		const auto manaRecovery = static_cast<int32_t>(static_cast<uint64_t>(m_player.getMaxMana()) * recoveryPercent / 100);
+		m_player.changeMana(manaRecovery);
+	}
 	// Condition cooldown reduction
 	constexpr uint16_t reductionTimer = 60000;
 	reduceAllSpellsCooldownTimer(reductionTimer);
@@ -3170,29 +3225,26 @@ void PlayerWheel::checkGiftOfLife() {
 }
 
 int32_t PlayerWheel::checkBlessingGroveHealingByTarget(const std::shared_ptr<Creature> &target) const {
-	if (!target || target == m_player.getPlayer()) {
+	if (!target || target == m_player.getPlayer() || target->getMaxHealth() <= 0) {
 		return 0;
 	}
 
-	int32_t healingBonus = 0;
 	const uint8_t stage = getStage(WheelStage_t::BLESSING_OF_THE_GROVE);
-	const int32_t healthPercent = std::round((static_cast<double>(target->getHealth()) * 100) / static_cast<double>(target->getMaxHealth()));
-	if (healthPercent <= 30) {
-		if (stage >= 3) {
-			healingBonus = 24;
-		} else if (stage >= 2) {
-			healingBonus = 18;
-		} else if (stage >= 1) {
-			healingBonus = 12;
-		}
-	} else if (healthPercent <= 60) {
-		if (stage >= 3) {
-			healingBonus = 12;
-		} else if (stage >= 2) {
-			healingBonus = 9;
-		} else if (stage >= 1) {
-			healingBonus = 6;
-		}
+	if (stage == 0) {
+		return 0;
+	}
+
+	int32_t healingBonus = 500;
+	if (stage >= 3) {
+		healingBonus = 1000;
+	} else if (stage == 2) {
+		healingBonus = 750;
+	}
+	const int64_t health = std::max<int64_t>(0, target->getHealth());
+	if (health * 100 < static_cast<int64_t>(target->getMaxHealth()) * 30) {
+		healingBonus *= 2;
+	} else if (health * 100 >= static_cast<int64_t>(target->getMaxHealth()) * 60) {
+		return 0;
 	}
 
 	return healingBonus;
@@ -3205,8 +3257,8 @@ int32_t PlayerWheel::checkTwinBurstByTarget(const std::shared_ptr<Creature> &tar
 
 	int32_t damageBonus = 0;
 	const uint8_t stage = getStage(WheelStage_t::TWIN_BURST);
-	const int32_t healthPercent = std::round((static_cast<double>(target->getHealth()) * 100) / static_cast<double>(target->getMaxHealth()));
-	if (healthPercent > 60) {
+	// Exact comparison: rounding the percentage turned 60.1 percent into 60 and missed the threshold.
+	if (target->getMaxHealth() > 0 && static_cast<int64_t>(target->getHealth()) * 100 > static_cast<int64_t>(target->getMaxHealth()) * 60) {
 		if (stage >= 3) {
 			damageBonus = 60;
 		} else if (stage >= 2) {
@@ -3226,8 +3278,8 @@ int32_t PlayerWheel::checkExecutionersThrow(const std::shared_ptr<Creature> &tar
 
 	int32_t damageBonus = 0;
 	const uint8_t stage = getStage(WheelStage_t::EXECUTIONERS_THROW);
-	const int32_t healthPercent = std::round((static_cast<double>(target->getHealth()) * 100) / static_cast<double>(target->getMaxHealth()));
-	if (healthPercent <= 30) {
+	// Exact strict comparison against 30 percent, with wide products so large health pools cannot overflow.
+	if (target->getMaxHealth() > 0 && static_cast<int64_t>(target->getHealth()) * 100 < static_cast<int64_t>(target->getMaxHealth()) * 30) {
 		if (stage >= 3) {
 			damageBonus = 150;
 		} else if (stage >= 2) {
@@ -3254,48 +3306,22 @@ int32_t PlayerWheel::checkBeamMasteryDamage() const {
 	return damageBoost;
 }
 
-int32_t PlayerWheel::checkDrainBodyLeech(const std::shared_ptr<Creature> &target, skills_t skill) const {
-	if (!target || !target->getMonster() || target->getWheelOfDestinyDrainBodyDebuff() == 0) {
+uint8_t PlayerWheel::getBeamMasterySideDamage(const std::string &spellName) const {
+	if (!getInstant("Beam Mastery") || !m_beamMasterySpells.contains(spellName)) {
 		return 0;
 	}
 
-	const uint8_t stage = target->getWheelOfDestinyDrainBodyDebuff();
-	if (target->getBuff(BUFF_DAMAGERECEIVED) > 100 && skill == SKILL_MANA_LEECH_AMOUNT) {
-		int32_t manaLeechSkill = 0;
-		if (stage >= 3) {
-			manaLeechSkill = 400;
-		} else if (stage >= 2) {
-			manaLeechSkill = 300;
-		} else if (stage >= 1) {
-			manaLeechSkill = 200;
-		}
-		return manaLeechSkill;
+	const uint8_t stage = getStage(WheelStage_t::BEAM_MASTERY);
+	if (stage >= 3) {
+		return 70;
 	}
-
-	if (target->getBuff(BUFF_DAMAGEDEALT) < 100 && skill == SKILL_LIFE_LEECH_AMOUNT) {
-		int32_t lifeLeechSkill = 0;
-		if (stage >= 3) {
-			lifeLeechSkill = 500;
-		} else if (stage >= 2) {
-			lifeLeechSkill = 400;
-		} else if (stage >= 1) {
-			lifeLeechSkill = 300;
-		}
-		return lifeLeechSkill;
+	if (stage >= 2) {
+		return 40;
 	}
-
+	if (stage >= 1) {
+		return 25;
+	}
 	return 0;
-}
-
-int32_t PlayerWheel::checkBattleHealingAmount() const {
-	double amount = static_cast<double>(m_player.getSkillLevel(SKILL_SHIELD)) * 0.2;
-	const uint8_t healthPercent = (m_player.getHealth() * 100) / m_player.getMaxHealth();
-	if (healthPercent <= 30) {
-		amount *= 3;
-	} else if (healthPercent <= 60) {
-		amount *= 2;
-	}
-	return static_cast<int32_t>(amount);
 }
 
 int32_t PlayerWheel::checkAvatarSkill(WheelAvatarSkill_t skill) const {
@@ -3356,6 +3382,19 @@ int32_t PlayerWheel::checkFocusMasteryDamage() {
 	}
 	return 0;
 }
+
+int32_t PlayerWheel::getFocusMasterySecondaryGroupCooldownReduction(std::string_view spellName, SpellGroup_t secondaryGroup) const {
+	if (!getInstant(WheelInstant_t::FOCUS_MASTERY) || secondaryGroup != SPELLGROUP_FOCUS) {
+		return 0;
+	}
+
+	const auto &focusSpells = g_game().getIOWheel()->getFocusSpells();
+	const bool isFocusSpell = std::ranges::any_of(focusSpells, [&spellName](const std::string &focusSpell) {
+		return focusSpell == spellName;
+	});
+	return isFocusSpell ? 2 * 1000 : 0;
+}
+
 int32_t PlayerWheel::checkElementSensitiveReduction(CombatType_t type) const {
 	int32_t rt = 0;
 	if (type == COMBAT_PHYSICALDAMAGE) {
@@ -3369,11 +3408,11 @@ int32_t PlayerWheel::checkElementSensitiveReduction(CombatType_t type) const {
 void PlayerWheel::onThink(bool force /* = false*/) {
 	bool updateClient = false;
 	m_creaturesNearby = 0;
-	// Gift of life (Cooldown)
-	if (getGiftOfCooldown() > 0 /*getInstant("Gift of Life")*/ && getOnThinkTimer(WheelOnThink_t::GIFT_OF_LIFE) <= OTSYS_TIME()) {
+	// Gift of life (Cooldown): it only counts down while the player has a battle sign
+	if (m_player.hasCondition(CONDITION_INFIGHT) && getGiftOfCooldown() > 0 && getOnThinkTimer(WheelOnThink_t::GIFT_OF_LIFE) <= OTSYS_TIME()) {
 		decreaseGiftOfCooldown(1);
 	}
-	if (!m_player.hasCondition(CONDITION_INFIGHT) || m_player.getZoneType() == ZONE_PROTECTION || (!getInstant("Battle Instinct") && !getInstant("Positional Tactics") && !getInstant("Ballistic Mastery") && !getInstant("Gift of Life") && !getInstant("Combat Mastery") && !getInstant("Divine Empowerment") && getGiftOfCooldown() == 0)) {
+	if (!m_player.hasCondition(CONDITION_INFIGHT) || m_player.getZoneType() == ZONE_PROTECTION || (!getInstant("Battle Instinct") && !getInstant("Positional Tactics") && !getInstant("Ballistic Mastery") && !getInstant("Gift of Life") && !getInstant("Divine Empowerment") && getGiftOfCooldown() == 0)) {
 		bool mustReset = false;
 		for (int i = 0; i < static_cast<int>(WheelMajor_t::TOTAL_COUNT); i++) {
 			if (getMajorStat(static_cast<WheelMajor_t>(i)) != 0) {
@@ -3404,10 +3443,6 @@ void PlayerWheel::onThink(bool force /* = false*/) {
 	}
 	// Ballistic Mastery
 	if (getInstant("Ballistic Mastery") && (force || getOnThinkTimer(WheelOnThink_t::BALLISTIC_MASTERY) < OTSYS_TIME()) && checkBallisticMastery()) {
-		updateClient = true;
-	}
-	// Combat Mastery
-	if (getInstant("Combat Mastery") && (force || getOnThinkTimer(WheelOnThink_t::COMBAT_MASTERY) < OTSYS_TIME()) && checkCombatMastery()) {
 		updateClient = true;
 	}
 	// Divine Empowerment
@@ -3508,9 +3543,13 @@ std::shared_ptr<Spell> PlayerWheel::getCombatDataSpell(CombatDamage &damage) {
 	if (spell) {
 		const auto &spellName = spell->getName();
 
-		damage.damageMultiplier += checkFocusMasteryDamage();
+		// The Focus Mastery token belongs to the next damaging cast. The numeric damage is not rolled yet at this
+		// point, so the combat type decides, and healing or support casts leave the token untouched.
+		if (damage.primary.type != COMBAT_NONE && damage.primary.type != COMBAT_HEALING) {
+			damage.damageMultiplier += checkFocusMasteryDamage();
+		}
 		if (getHealingLinkUpgrade(spellName)) {
-			damage.healingLink += 10;
+			damage.healingLink += 25;
 		}
 		if (spell->getSecondaryGroup() == SPELLGROUP_FOCUS && getInstant("Focus Mastery")) {
 			setOnThinkTimer(WheelOnThink_t::FOCUS_MASTERY, (OTSYS_TIME() + 12000));
@@ -3635,8 +3674,10 @@ void PlayerWheel::setSpellInstant(const std::string &name, bool value) {
 	} else if (name == "Positional Tactics") {
 		setInstant(WheelInstant_t::POSITIONAL_TACTICS, value);
 		if (!getInstant(WheelInstant_t::POSITIONAL_TACTICS)) {
-			setMajorStat(WheelMajor_t::MAGIC, 0);
-			setMajorStat(WheelMajor_t::HOLY_RESISTANCE, 0);
+			// Clear what checkPositionalTactics grants: the distance skill and the holy and healing magic levels.
+			setMajorStat(WheelMajor_t::DISTANCE, 0);
+			setSpecializedMagic(COMBAT_HOLYDAMAGE, 0);
+			setSpecializedMagic(COMBAT_HEALING, 0);
 		}
 	} else if (name == "Ballistic Mastery") {
 		setInstant(WheelInstant_t::BALLISTIC_MASTERY, value);
@@ -3678,7 +3719,7 @@ void PlayerWheel::setSpellInstant(const std::string &name, bool value) {
 		} else {
 			setStage(WheelStage_t::BLESSING_OF_THE_GROVE, 0);
 		}
-	} else if (name == "Drain Body") {
+	} else if (name == "Lord of Destruction") {
 		if (value) {
 			setStage(WheelStage_t::DRAIN_BODY, getStage(WheelStage_t::DRAIN_BODY) + 1);
 		} else {
@@ -3748,6 +3789,7 @@ void PlayerWheel::resetResistance() {
 }
 
 void PlayerWheel::resetStats() {
+	m_specializedMagic.fill(0);
 	for (int32_t i = 0; i < static_cast<int>(WheelStat_t::TOTAL_COUNT); i++) {
 		m_stats[i] = 0;
 	}
@@ -3786,6 +3828,7 @@ uint8_t PlayerWheel::getStage(std::string_view name) const {
 		{ "Combat Mastery", COMBAT_MASTERY },
 		{ "Gift of Life", GIFT_OF_LIFE },
 		{ "Blessing of the Grove", BLESSING_OF_THE_GROVE },
+		{ "Lord of Destruction", DRAIN_BODY },
 		{ "Drain Body", DRAIN_BODY },
 		{ "Divine Empowerment", DIVINE_EMPOWERMENT },
 		{ "Divine Grenade", DIVINE_GRENADE },
@@ -3919,6 +3962,7 @@ bool PlayerWheel::getInstant(std::string_view name) const {
 		{ "Combat Mastery", COMBAT_MASTERY },
 		{ "Gift of Life", GIFT_OF_LIFE },
 		{ "Blessing of the Grove", BLESSING_OF_THE_GROVE },
+		{ "Lord of Destruction", DRAIN_BODY },
 		{ "Drain Body", DRAIN_BODY },
 		{ "Divine Empowerment", DIVINE_EMPOWERMENT },
 		{ "Divine Grenade", DIVINE_GRENADE },
@@ -3988,6 +4032,8 @@ void PlayerWheel::decreaseGiftOfCooldown(int32_t value) {
 	const int32_t cooldown = getGiftOfCooldown() - value;
 	if (cooldown <= 0) {
 		setOnThinkTimer(WheelOnThink_t::GIFT_OF_LIFE, OTSYS_TIME() + 3600000);
+		// Persist the finished cooldown, otherwise the last stored second keeps the perk unavailable forever.
+		setGiftOfCooldown(0, true);
 		return;
 	}
 	setOnThinkTimer(WheelOnThink_t::GIFT_OF_LIFE, OTSYS_TIME() + (value * 1000));
@@ -4034,30 +4080,14 @@ void PlayerWheel::setWheelBonusData(const PlayerWheelMethodsBonusData &newBonusD
 }
 
 // Functions used to Manage Combat
-uint8_t PlayerWheel::getBeamAffectedTotal(const CombatDamage &tmpDamage) const {
-	uint8_t beamAffectedTotal = 0; // Removed const
-	if (m_beamMasterySpells.contains(tmpDamage.instantSpellName) && getInstant("Beam Mastery")) {
-		beamAffectedTotal = 3;
+void PlayerWheel::applyBeamMasteryBonus(CombatDamage &damage, size_t affectedTargets) const {
+	if (affectedTargets == 0 || !m_beamMasterySpells.contains(damage.instantSpellName) || !getInstant("Beam Mastery")) {
+		return;
 	}
-	return beamAffectedTotal;
-}
 
-void PlayerWheel::updateBeamMasteryDamage(CombatDamage &tmpDamage, uint8_t &beamAffectedTotal, uint8_t &beamAffectedCurrent) const {
-	if (beamAffectedTotal > 0) {
-		tmpDamage.damageMultiplier += checkBeamMasteryDamage();
-		reduceAllSpellsCooldownTimer(1000); // Reduces all spell cooldown by 1 second per target hit (max 3 seconds)
-		--beamAffectedTotal;
-		beamAffectedCurrent++;
-	}
-}
-
-void PlayerWheel::healIfBattleHealingActive() const {
-	if (getInstant("Battle Healing")) {
-		CombatDamage damage;
-		damage.primary.value = checkBattleHealingAmount();
-		damage.primary.type = COMBAT_HEALING;
-		g_game().combatChangeHealth(m_player.getPlayer(), m_player.getPlayer(), damage);
-	}
+	const auto targetCount = static_cast<int32_t>(std::min<size_t>(affectedTargets, 3));
+	damage.damageMultiplier += checkBeamMasteryDamage() * targetCount;
+	reduceAllSpellsCooldownTimer(1000 * targetCount);
 }
 
 void PlayerWheel::adjustDamageBasedOnResistanceAndSkill(int32_t &damage, CombatType_t combatType) const {
@@ -4072,25 +4102,9 @@ void PlayerWheel::adjustDamageBasedOnResistanceAndSkill(int32_t &damage, CombatT
 float PlayerWheel::calculateMitigation() const {
 	const int32_t skill = m_player.getSkillLevel(SKILL_SHIELD);
 	int32_t defenseValue = 0;
-	float fightFactor = 1.0f;
+	const auto fightFactor = static_cast<float>(m_player.getCombatTacticsMitigation());
 	float shieldFactor = 1.0f;
 	float distanceFactor = 1.0f;
-	switch (m_player.fightMode) {
-		case FIGHTMODE_ATTACK: {
-			fightFactor = 0.8f;
-			break;
-		}
-		case FIGHTMODE_BALANCED: {
-			fightFactor = 1.0f;
-			break;
-		}
-		case FIGHTMODE_DEFENSE: {
-			fightFactor = 1.2f;
-			break;
-		}
-		default:
-			break;
-	}
 
 	const auto &shield = m_player.inventory[CONST_SLOT_RIGHT];
 	if (shield) {
@@ -4100,10 +4114,6 @@ float PlayerWheel::calculateMitigation() const {
 			shieldFactor = m_player.vocation->mitigationPrimaryShield;
 		}
 		defenseValue = shield->getDefense();
-		// Wheel of destiny
-		if (shield->getDefense() > 0) {
-			defenseValue += getMajorStatConditional("Combat Mastery", WheelMajor_t::DEFENSE);
-		}
 	}
 
 	const auto &weapon = m_player.inventory[CONST_SLOT_LEFT];

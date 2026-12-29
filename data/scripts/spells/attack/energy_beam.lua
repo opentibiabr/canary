@@ -1,6 +1,6 @@
 local function formulaFunction(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 1.8) + 11
-	local max = (level / 5) + (maglevel * 3) + 19
+	local min = player:calculateFlatDamageHealing() + (maglevel * 1.8) + 11
+	local max = player:calculateFlatDamageHealing() + (maglevel * 3) + 19
 	return -min, -max
 end
 
@@ -37,6 +37,7 @@ end
 spell:group("attack")
 spell:id(22)
 spell:name("Energy Beam")
+spell:element(COMBAT_ENERGYDAMAGE)
 spell:words("exevo vis lux")
 spell:castSound(SOUND_EFFECT_TYPE_SPELL_ENERGY_BEAM)
 spell:level(23)

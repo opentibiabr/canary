@@ -11,6 +11,7 @@ local sendStorePurchaseSuccessful = senders.sendStorePurchaseSuccessful
 local sendUpdatedStoreBalances = senders.sendUpdatedStoreBalances
 local sendStoreTransactionHistory = senders.sendStoreTransactionHistory
 local sendHomePage = senders.sendHomePage
+local sendOfferDescription = senders.sendOfferDescription
 
 local function isItsPacket(byte)
 	for k, v in pairs(GameStore.RecivedPackets) do
@@ -41,7 +42,22 @@ local function queueSendStoreAlertToUser(message, delay, playerId, storeErrorCod
 end
 
 local function parseGetOfferDescription(playerId, msg)
-	msg:getU32()
+	local offerId = msg:getU32()
+	local player = Player(playerId)
+	if not player then
+		return false
+	end
+	if player:getClient().version < 1291 then
+		return false
+	end
+
+	local offer = GameStore.getOfferById(offerId)
+	if not offer then
+		return false
+	end
+
+	sendOfferDescription(player, offerId, offer.description)
+	return true
 end
 
 local function parseStoreEvent(playerId, msg)
@@ -65,6 +81,12 @@ local function parseRequestStoreOffersTail(oldProtocol, msg)
 end
 
 local function onRecvbyte(player, msg, byte)
+	local playerId = player:getId()
+	if byte == GameStore.RecivedPackets.C_GetOfferDescription then
+		parseGetOfferDescription(playerId, msg)
+		return true
+	end
+
 	if player:getVocation():getId() == 0 and not GameStore.haveCategoryRook() then
 		player:sendCancelMessage("Store don't have offers for rookgaard citizen.")
 		return false
@@ -75,11 +97,7 @@ local function onRecvbyte(player, msg, byte)
 		return true
 	end
 
-	local playerId = player:getId()
-
-	if byte == GameStore.RecivedPackets.C_GetOfferDescription then
-		parseGetOfferDescription(playerId, msg)
-	elseif byte == GameStore.RecivedPackets.C_StoreEvent then
+	if byte == GameStore.RecivedPackets.C_StoreEvent then
 		parseStoreEvent(playerId, msg)
 	elseif byte == GameStore.RecivedPackets.C_TransferCoins then
 		parseTransferableCoins(playerId, msg)

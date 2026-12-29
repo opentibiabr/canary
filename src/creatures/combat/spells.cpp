@@ -23,7 +23,33 @@
 #include "lua/scripts/scripts.hpp"
 #include "lib/di/container.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <cmath>
+	#include <limits>
+#endif
+
 namespace {
+	constexpr float MIN_SPELL_COOLDOWN_RATE = 0.1F;
+
+	[[nodiscard]] float getSpellCooldownRate() {
+		const float configuredRate = g_configManager().getFloat(RATE_SPELL_COOLDOWN);
+		// A rate of zero or less would divide by zero or turn the cooldown negative.
+		if (!std::isfinite(configuredRate) || configuredRate < std::numeric_limits<float>::epsilon()) {
+			return MIN_SPELL_COOLDOWN_RATE;
+		}
+		return configuredRate;
+	}
+
+	[[nodiscard]] uint32_t clampCooldown(int64_t cooldown) {
+		return static_cast<uint32_t>(std::clamp<int64_t>(cooldown, 0, std::numeric_limits<int32_t>::max()));
+	}
+
+	[[nodiscard]] uint32_t applySpellCooldownRate(uint32_t cooldown, float rate) {
+		const double effectiveCooldown = static_cast<double>(cooldown) / rate;
+		return static_cast<uint32_t>(std::min<double>(effectiveCooldown, std::numeric_limits<int32_t>::max()));
+	}
+
 	void applySanctuaryEffect(const std::shared_ptr<Player> &player, uint8_t harmonies) {
 		uint32_t sanctuarySubId = magic_enum::enum_integer(AttrSubId_t::Sanctuary);
 		if (!player->wheel().getInstant(WheelInstant_t::SANCTUARY) || harmonies == 0 || player->hasCondition(CONDITION_ATTRIBUTES, sanctuarySubId)) {
@@ -44,18 +70,21 @@ namespace {
 		player->addCondition(condition);
 	}
 
-	void applyInstantSpellDirection(const std::shared_ptr<Player> &player, LuaVariant &variant, const Position &casterPos, uint16_t spellId) {
+	uint32_t applyInstantSpellDirection(const std::shared_ptr<Player> &player, LuaVariant &variant, const Position &casterPos, uint16_t spellId) {
+		variant.type = VARIANT_POSITION;
 		Direction direction = player->getDirection();
+		uint32_t originalTargetId = 0;
 		const auto &target = player->getAttackedCreature();
-		if (target) {
-			variant.type = VARIANT_TARGETPOSITION;
+		if (target && !target->isRemoved() && target->getHealth() > 0) {
 			const auto &aimAtTargetSpellIds = player->getAimAtTargetSpells();
 			if (aimAtTargetSpellIds.find(spellId) != aimAtTargetSpellIds.end()) {
 				direction = getPrimaryDirection(casterPos, target->getPosition());
+				originalTargetId = target->getID();
 			}
 		}
 
 		variant.pos = Spells::getCasterPosition(player, direction);
+		return originalTargetId;
 	}
 
 	ReturnValue getExpertPvpRuneTargetReturnValue(const std::shared_ptr<Player> &player, const std::shared_ptr<Creature> &target) {
@@ -79,7 +108,7 @@ namespace {
 Spells::Spells() = default;
 Spells::~Spells() = default;
 
-TalkActionResult_t Spells::playerSaySpell(const std::shared_ptr<Player> &player, std::string &words) {
+TalkActionResult_t Spells::playerSaySpell(const std::shared_ptr<Player> &player, std::string &words, const Position* optionalTarget) {
 	auto maxOnline = g_configManager().getNumber(MAX_PLAYERS_PER_ACCOUNT);
 	const auto &tile = player->getTile();
 	if (maxOnline > 1 && player->getAccountType() < ACCOUNT_TYPE_GAMEMASTER && tile && !tile->hasFlag(TILESTATE_PROTECTIONZONE)) {
@@ -148,7 +177,7 @@ TalkActionResult_t Spells::playerSaySpell(const std::shared_ptr<Player> &player,
 		return TALKACTION_FAILED;
 	}
 
-	if (instantSpell->playerCastInstant(player, param)) {
+	if (instantSpell->playerCastInstant(player, param, optionalTarget)) {
 		words = instantSpell->getWords();
 
 		if (instantSpell->getHasParam() && !param.empty()) {
@@ -820,68 +849,78 @@ int32_t Spell::calculateAugmentSpellCooldownReduction(const std::shared_ptr<Play
 }
 
 void Spell::applyCooldownConditions(const std::shared_ptr<Player> &player) const {
-	WheelSpellGrade_t spellGrade = player->wheel().getSpellUpgrade(getName());
-	bool isUpgraded = getWheelOfDestinyUpgraded() && static_cast<uint8_t>(spellGrade) > 0;
-	// Safety check to prevent division by zero
-	auto rateCooldown = g_configManager().getFloat(RATE_SPELL_COOLDOWN);
-	if (std::abs(rateCooldown) < std::numeric_limits<float>::epsilon()) {
-		rateCooldown = 0.1; // Safe minimum value
+	const float rateCooldown = getSpellCooldownRate();
+
+	if (const uint32_t spellCooldown = getModifiedCooldown(player); spellCooldown > 0) {
+		player->wheel().handleTwinBurstsCooldown(player, name, static_cast<int>(spellCooldown), rateCooldown);
+		const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, applySpellCooldownRate(spellCooldown, rateCooldown), 0, false, m_spellId);
+		player->addCondition(condition);
 	}
 
-	if (cooldown > 0) {
-		int32_t spellCooldown = cooldown;
-		if (isUpgraded) {
-			spellCooldown -= getWheelOfDestinyBoost(WheelSpellBoost_t::COOLDOWN, spellGrade);
-		}
-		int32_t augmentCooldownReduction = calculateAugmentSpellCooldownReduction(player);
-		const auto wheelCooldownReduction = player->wheel().getSpellBonus(name, WheelSpellBoost_t::COOLDOWN);
-		const auto proficiencyCooldownReduction = player->weaponProficiency().getSpellBonus(m_spellId, WeaponProficiencySpellBoost_t::COOLDOWN);
-		g_logger().debug(
-			"[{}] spell name: {}, grade: {}, originalCooldown: {}, spellCooldown: {}, wheel bonus: {}, proficiency bonus: {}, augment {}",
-			__FUNCTION__,
-			name,
-			spellGrade,
-			cooldown,
-			spellCooldown,
-			wheelCooldownReduction,
-			proficiencyCooldownReduction,
-			augmentCooldownReduction
-		);
-		spellCooldown -= wheelCooldownReduction;
-		spellCooldown -= proficiencyCooldownReduction;
-		spellCooldown -= augmentCooldownReduction;
-		const int32_t halfBaseCooldown = cooldown / 2;
-		spellCooldown = halfBaseCooldown > spellCooldown ? halfBaseCooldown : spellCooldown; // The cooldown should never be reduced less than half (50%) of its base cooldown
-		if (spellCooldown > 0) {
-			player->wheel().handleTwinBurstsCooldown(player, name, spellCooldown, rateCooldown);
-			const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, spellCooldown / rateCooldown, 0, false, m_spellId);
-			player->addCondition(condition);
-		}
+	if (const uint32_t spellGroupCooldown = getModifiedGroupCooldown(player); spellGroupCooldown > 0) {
+		const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, applySpellCooldownRate(spellGroupCooldown, rateCooldown), 0, false, group);
+		player->addCondition(condition);
 	}
 
-	if (groupCooldown > 0) {
-		int32_t spellGroupCooldown = groupCooldown;
-		if (isUpgraded) {
-			spellGroupCooldown -= getWheelOfDestinyBoost(WheelSpellBoost_t::GROUP_COOLDOWN, spellGrade);
-		}
-		if (spellGroupCooldown > 0) {
-			const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, spellGroupCooldown / rateCooldown, 0, false, group);
-			player->addCondition(condition);
-		}
+	if (const uint32_t spellSecondaryGroupCooldown = getModifiedSecondaryGroupCooldown(player); spellSecondaryGroupCooldown > 0) {
+		player->wheel().handleBeamMasteryCooldown(player, name, static_cast<int>(spellSecondaryGroupCooldown), rateCooldown);
+		const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, applySpellCooldownRate(spellSecondaryGroupCooldown, rateCooldown), 0, false, secondaryGroup);
+		player->addCondition(condition);
+	}
+}
+
+int32_t Spell::getWheelUpgradeBoost(const std::shared_ptr<Player> &player, WheelSpellBoost_t boost) const {
+	const WheelSpellGrade_t spellGrade = player->wheel().getSpellUpgrade(getName());
+	if (!getWheelOfDestinyUpgraded() || static_cast<uint8_t>(spellGrade) == 0) {
+		return 0;
+	}
+	return getWheelOfDestinyBoost(boost, spellGrade);
+}
+
+uint32_t Spell::getModifiedCooldown(const std::shared_ptr<Player> &player) const {
+	if (cooldown == 0) {
+		return 0;
 	}
 
-	if (secondaryGroupCooldown > 0) {
-		int32_t spellSecondaryGroupCooldown = secondaryGroupCooldown;
-		if (isUpgraded) {
-			spellSecondaryGroupCooldown -= getWheelOfDestinyBoost(WheelSpellBoost_t::SECONDARY_GROUP_COOLDOWN, spellGrade);
-		}
-		spellSecondaryGroupCooldown -= player->wheel().getSpellBonus(name, WheelSpellBoost_t::SECONDARY_GROUP_COOLDOWN);
-		if (spellSecondaryGroupCooldown > 0) {
-			player->wheel().handleBeamMasteryCooldown(player, name, spellSecondaryGroupCooldown, rateCooldown);
-			const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, spellSecondaryGroupCooldown / rateCooldown, 0, false, secondaryGroup);
-			player->addCondition(condition);
-		}
+	int64_t spellCooldown = cooldown;
+	spellCooldown -= getWheelUpgradeBoost(player, WheelSpellBoost_t::COOLDOWN);
+	spellCooldown -= player->wheel().getSpellBonus(name, WheelSpellBoost_t::COOLDOWN);
+	spellCooldown -= player->weaponProficiency().getSpellBonus(m_spellId, WeaponProficiencySpellBoost_t::COOLDOWN);
+	spellCooldown -= calculateAugmentSpellCooldownReduction(player);
+	// The cooldown is never reduced to less than half of its base value.
+	return clampCooldown(std::max<int64_t>(cooldown / 2, spellCooldown));
+}
+
+uint32_t Spell::getModifiedGroupCooldown(const std::shared_ptr<Player> &player) const {
+	if (groupCooldown == 0) {
+		return 0;
 	}
+
+	return clampCooldown(static_cast<int64_t>(groupCooldown) - getWheelUpgradeBoost(player, WheelSpellBoost_t::GROUP_COOLDOWN));
+}
+
+uint32_t Spell::getModifiedSecondaryGroupCooldown(const std::shared_ptr<Player> &player) const {
+	if (secondaryGroupCooldown == 0) {
+		return 0;
+	}
+
+	int64_t spellSecondaryGroupCooldown = secondaryGroupCooldown;
+	spellSecondaryGroupCooldown -= getWheelUpgradeBoost(player, WheelSpellBoost_t::SECONDARY_GROUP_COOLDOWN);
+	spellSecondaryGroupCooldown -= player->wheel().getSpellBonus(name, WheelSpellBoost_t::SECONDARY_GROUP_COOLDOWN);
+	spellSecondaryGroupCooldown -= player->wheel().getFocusMasterySecondaryGroupCooldownReduction(name, secondaryGroup);
+	return clampCooldown(spellSecondaryGroupCooldown);
+}
+
+uint32_t Spell::getEffectiveCooldown(const std::shared_ptr<Player> &player) const {
+	return applySpellCooldownRate(getModifiedCooldown(player), getSpellCooldownRate());
+}
+
+uint32_t Spell::getEffectiveGroupCooldown(const std::shared_ptr<Player> &player) const {
+	return applySpellCooldownRate(getModifiedGroupCooldown(player), getSpellCooldownRate());
+}
+
+uint32_t Spell::getEffectiveSecondaryGroupCooldown(const std::shared_ptr<Player> &player) const {
+	return applySpellCooldownRate(getModifiedSecondaryGroupCooldown(player), getSpellCooldownRate());
 }
 
 const std::string &Spell::getName() const {
@@ -898,6 +937,22 @@ uint16_t Spell::getSpellId() const {
 
 void Spell::setSpellId(uint16_t id) {
 	m_spellId = id;
+}
+
+StanceSlot_t Spell::getStanceSlot() const {
+	return stanceSlot;
+}
+
+void Spell::setStanceSlot(StanceSlot_t slot) {
+	stanceSlot = slot;
+}
+
+CombatType_t Spell::getElement() const {
+	return element;
+}
+
+void Spell::setElement(CombatType_t type) {
+	element = type;
 }
 
 void Spell::postCastSpell(const std::shared_ptr<Player> &player, bool finishedCast /*= true*/, bool payCost /*= true*/) const {
@@ -949,31 +1004,21 @@ bool Spell::isLearnable() const {
 	return learnable;
 }
 
-uint32_t Spell::getManaCost(const std::shared_ptr<Player> &player) const {
-	WheelSpellGrade_t spellGrade = player->wheel().getSpellUpgrade(getName());
-	uint32_t manaRedution = 0;
-	if (getWheelOfDestinyUpgraded() && static_cast<uint8_t>(spellGrade) > 0) {
-		manaRedution += getWheelOfDestinyBoost(WheelSpellBoost_t::MANA, spellGrade);
-	}
-	manaRedution += player->wheel().getSpellBonus(name, WheelSpellBoost_t::MANA);
-
+uint32_t Spell::getBaseManaCost(const std::shared_ptr<Player> &player) const {
 	if (mana != 0) {
-		if (manaRedution > mana) {
-			return 0;
-		}
-		return mana - manaRedution;
+		return mana;
 	}
 
-	if (manaPercent != 0) {
-		uint32_t maxMana = player->getMaxMana();
-		uint32_t manaCost = (maxMana * manaPercent) / 100;
-		if (manaRedution > manaCost) {
-			return 0;
-		}
-		return manaCost;
-	}
+	const uint64_t manaCost = (static_cast<uint64_t>(player->getMaxMana()) * manaPercent) / 100;
+	return static_cast<uint32_t>(std::min<uint64_t>(manaCost, std::numeric_limits<uint32_t>::max()));
+}
 
-	return 0;
+uint32_t Spell::getManaCost(const std::shared_ptr<Player> &player) const {
+	int64_t manaReduction = getWheelUpgradeBoost(player, WheelSpellBoost_t::MANA);
+	manaReduction += player->wheel().getSpellBonus(name, WheelSpellBoost_t::MANA);
+
+	const uint32_t baseManaCost = getBaseManaCost(player);
+	return static_cast<uint32_t>(std::clamp<int64_t>(baseManaCost - manaReduction, 0, baseManaCost));
 }
 
 uint32_t Spell::getSoulCost() const {
@@ -1168,7 +1213,7 @@ void Spell::setLockedPZ(bool b) {
 
 InstantSpell::InstantSpell() = default;
 
-bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std::string &param) const {
+bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std::string &param, const Position* optionalTargetPosition) const {
 	if (!playerSpellCheck(player)) {
 		return false;
 	}
@@ -1181,10 +1226,46 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 	var.instantName = getName();
 	std::shared_ptr<Player> playerTarget = nullptr;
 	std::shared_ptr<Creature> pzLockTarget = nullptr;
+	uint32_t originalTargetId = 0;
 
-	if (selfTarget) {
+	if (optionalTargetPosition) {
+		if (!optionalTarget) {
+			player->sendCancelMessage(RETURNVALUE_NOTPOSSIBLE);
+			return false;
+		}
+
+		var.type = VARIANT_POSITION;
+		var.pos = *optionalTargetPosition;
+		if (!canThrowSpell(player, var.pos)) {
+			player->sendCancelMessage(RETURNVALUE_CREATUREISNOTREACHABLE);
+			g_game().addMagicEffect(player->getPosition(), CONST_ME_POFF);
+			return false;
+		}
+		if (!playerInstantSpellCheck(player, var.pos)) {
+			return false;
+		}
+	} else if (optionalTarget) {
+		const auto &target = player->getAttackedCreature();
+		var.type = VARIANT_POSITION;
+		if (target && !target->isRemoved() && target->getHealth() > 0) {
+			var.pos = target->getPosition();
+			originalTargetId = target->getID();
+		} else {
+			var.pos = player->getPosition();
+		}
+
+		if (!canThrowSpell(player, var.pos)) {
+			player->sendCancelMessage(RETURNVALUE_CREATUREISNOTREACHABLE);
+			g_game().addMagicEffect(player->getPosition(), CONST_ME_POFF);
+			return false;
+		}
+		if (!playerInstantSpellCheck(player, var.pos)) {
+			return false;
+		}
+	} else if (selfTarget) {
 		var.type = VARIANT_NUMBER;
 		var.number = player->getID();
+		originalTargetId = var.number;
 	} else if (needTarget || casterTargetOrDirection) {
 		std::shared_ptr<Creature> target;
 		bool useDirection = false;
@@ -1235,6 +1316,7 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 			var.type = VARIANT_NUMBER;
 			var.number = target->getID();
 			pzLockTarget = target;
+			originalTargetId = var.number;
 		} else {
 			var.type = VARIANT_POSITION;
 			var.pos = Spells::getCasterPosition(player, player->getDirection());
@@ -1263,13 +1345,16 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 		}
 
 		var.text = param;
+		if (playerTarget) {
+			originalTargetId = playerTarget->getID();
+		}
 	} else {
 		var.type = VARIANT_POSITION;
 		auto variantPosition = player->getPosition();
 		var.pos = variantPosition;
 
 		if (needDirection) {
-			applyInstantSpellDirection(player, var, variantPosition, getSpellId());
+			originalTargetId = applyInstantSpellDirection(player, var, variantPosition, getSpellId());
 		}
 
 		if (!playerInstantSpellCheck(player, var.pos)) {
@@ -1288,9 +1373,15 @@ bool InstantSpell::playerCastInstant(const std::shared_ptr<Player> &player, std:
 		player->updateLastAggressiveAction();
 	}
 
+	var.elementalSpellCast = player->createElementalSpellCastSnapshot(getElement());
+	var.instantSpellCastToken = player->beginInstantSpellCast(originalTargetId);
 	bool result = executeCastSpell(player, var);
 	if (result) {
+		player->commitElementalSpellCast(var.elementalSpellCast);
 		postCastSpell(player);
+		if (getStanceSlot() != StanceSlot_t::None) {
+			player->toggleStance(getSpellId());
+		}
 	}
 
 	return result;
@@ -1300,9 +1391,15 @@ bool InstantSpell::canThrowSpell(const std::shared_ptr<Creature> &creature, cons
 	if (!creature || !target) {
 		return false;
 	}
+	return canThrowSpell(creature, target->getPosition());
+}
 
+bool InstantSpell::canThrowSpell(const std::shared_ptr<Creature> &creature, const Position &targetPosition) const {
+	if (!creature) {
+		return false;
+	}
 	const Position &fromPos = creature->getPosition();
-	const Position &toPos = target->getPosition();
+	const Position &toPos = targetPosition;
 	if (fromPos.z != toPos.z || (range == -1 && !g_game().canThrowObjectTo(fromPos, toPos, checkLineOfSight ? SightLine_CheckSightLineAndFloor : SightLine_NoCheck)) || (range != -1 && !g_game().canThrowObjectTo(fromPos, toPos, checkLineOfSight ? SightLine_CheckSightLineAndFloor : SightLine_NoCheck, range, range))) {
 		return false;
 	}
@@ -1312,6 +1409,22 @@ bool InstantSpell::canThrowSpell(const std::shared_ptr<Creature> &creature, cons
 bool InstantSpell::castSpell(const std::shared_ptr<Creature> &creature) {
 	LuaVariant var;
 	var.instantName = getName();
+	const auto &player = creature ? creature->getPlayer() : nullptr;
+	if (player) {
+		var.elementalSpellCast = player->createElementalSpellCastSnapshot(getElement());
+	}
+
+	auto execute = [this, &creature, &player](LuaVariant variant) {
+		if (player) {
+			const uint32_t originalTargetId = variant.type == VARIANT_NUMBER ? variant.number : 0;
+			variant.instantSpellCastToken = player->beginInstantSpellCast(originalTargetId);
+		}
+		const bool result = executeCastSpell(creature, variant);
+		if (result && player) {
+			player->commitElementalSpellCast(variant.elementalSpellCast);
+		}
+		return result;
+	};
 
 	if (casterTargetOrDirection) {
 		const auto &target = creature->getAttackedCreature();
@@ -1323,7 +1436,7 @@ bool InstantSpell::castSpell(const std::shared_ptr<Creature> &creature) {
 			var.type = VARIANT_NUMBER;
 			var.number = target->getID();
 			var.instantName = getName();
-			return executeCastSpell(creature, var);
+			return execute(var);
 		}
 
 		return false;
@@ -1335,7 +1448,7 @@ bool InstantSpell::castSpell(const std::shared_ptr<Creature> &creature) {
 		var.pos = creature->getPosition();
 	}
 
-	return executeCastSpell(creature, var);
+	return execute(var);
 }
 
 bool InstantSpell::castSpell(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target) {
@@ -1343,7 +1456,17 @@ bool InstantSpell::castSpell(const std::shared_ptr<Creature> &creature, const st
 		LuaVariant var;
 		var.type = VARIANT_NUMBER;
 		var.number = target->getID();
-		return executeCastSpell(creature, var);
+		var.instantName = getName();
+		const auto &player = creature ? creature->getPlayer() : nullptr;
+		if (player) {
+			var.elementalSpellCast = player->createElementalSpellCastSnapshot(getElement());
+			var.instantSpellCastToken = player->beginInstantSpellCast(var.number);
+		}
+		const bool result = executeCastSpell(creature, var);
+		if (result && player) {
+			player->commitElementalSpellCast(var.elementalSpellCast);
+		}
+		return result;
 	}
 	return castSpell(creature);
 }
@@ -1406,6 +1529,14 @@ bool InstantSpell::getNeedCasterTargetOrDirection() const {
 
 void InstantSpell::setNeedCasterTargetOrDirection(bool d) {
 	casterTargetOrDirection = d;
+}
+
+bool InstantSpell::getOptionalTarget() const {
+	return optionalTarget;
+}
+
+void InstantSpell::setOptionalTarget(bool value) {
+	optionalTarget = value;
 }
 
 bool InstantSpell::getBlockWalls() const {

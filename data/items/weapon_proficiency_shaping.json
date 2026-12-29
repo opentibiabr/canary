@@ -1,0 +1,2373 @@
+{
+  "Version": 1,
+  "Rules": {
+    "MaxShapedPerks": 2,
+    "MaxRank": 10,
+    "ReshapeDustCost": 250,
+    "ReshapeOfferCount": 3,
+    "HigherInitialRankChancePercent": 5,
+    "Slots": [
+      {
+        "Number": 1,
+        "DustCost": 250,
+        "RequiredUnlockedLevels": 3,
+        "RequiresMastery": false
+      },
+      {
+        "Number": 2,
+        "DustCost": 1000,
+        "RequiredUnlockedLevels": 0,
+        "RequiresMastery": true
+      }
+    ],
+    "RefineDustCosts": [
+      125,
+      200,
+      275,
+      350,
+      425,
+      500,
+      575,
+      650,
+      725,
+      800
+    ]
+  },
+  "ExperienceProfiles": {
+    "Crossbow": [
+      600,
+      8000,
+      30000,
+      150000,
+      650000,
+      2500000,
+      10000000,
+      20000000,
+      30000000
+    ],
+    "Knight": [
+      1250,
+      20000,
+      80000,
+      300000,
+      1500000,
+      6000000,
+      20000000,
+      40000000,
+      60000000
+    ],
+    "Standard": [
+      1750,
+      25000,
+      100000,
+      400000,
+      2000000,
+      8000000,
+      30000000,
+      60000000,
+      90000000
+    ]
+  },
+  "Perks": [
+    {
+      "Id": 1,
+      "Name": "Knight spell 80 critical chance",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 80,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 2,
+      "Name": "Knight spell 105 critical chance",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 105,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 3,
+      "Name": "Knight spell 106 critical chance",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 106,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 4,
+      "Name": "Knight spell 59 critical chance",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 59,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 5,
+      "Name": "Knight spell 316 critical chance",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 316,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 6,
+      "Name": "Knight spell 261 critical chance",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 261,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 11,
+      "Name": "Knight spell 80 critical damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 80,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 12,
+      "Name": "Knight spell 105 critical damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 105,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 13,
+      "Name": "Knight spell 106 critical damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 106,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 14,
+      "Name": "Knight spell 59 critical damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 59,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 15,
+      "Name": "Knight spell 316 critical damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 316,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 16,
+      "Name": "Knight spell 261 critical damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 261,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 21,
+      "Name": "Knight spell 80 base damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 80,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 22,
+      "Name": "Knight spell 105 base damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 105,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 23,
+      "Name": "Knight spell 106 base damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 106,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 24,
+      "Name": "Knight spell 59 base damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 59,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 25,
+      "Name": "Knight spell 316 base damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 316,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 26,
+      "Name": "Knight spell 261 base damage",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 261,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 31,
+      "Name": "Knight spell 80 mana leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 80,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 32,
+      "Name": "Knight spell 105 mana leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 105,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 33,
+      "Name": "Knight spell 106 mana leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 106,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 34,
+      "Name": "Knight spell 59 mana leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 59,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 35,
+      "Name": "Knight spell 316 mana leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 316,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 36,
+      "Name": "Knight spell 261 mana leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 261,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 41,
+      "Name": "Knight spell 80 life leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 80,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 42,
+      "Name": "Knight spell 105 life leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 105,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 43,
+      "Name": "Knight spell 106 life leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 106,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 44,
+      "Name": "Knight spell 59 life leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 59,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 45,
+      "Name": "Knight spell 316 life leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 316,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 46,
+      "Name": "Knight spell 261 life leech",
+      "Vocations": [
+        1
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 261,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 51,
+      "Name": "Paladin spell 124 critical chance",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 124,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 52,
+      "Name": "Paladin spell 302 critical chance",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 302,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 53,
+      "Name": "Paladin spell 303 critical chance",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 303,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 54,
+      "Name": "Paladin spell 258 critical chance",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 258,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 55,
+      "Name": "Paladin spell 57 critical chance",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 57,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 56,
+      "Name": "Paladin spell 122 critical chance",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 122,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 61,
+      "Name": "Paladin spell 124 critical damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 124,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 62,
+      "Name": "Paladin spell 302 critical damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 302,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 63,
+      "Name": "Paladin spell 303 critical damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 303,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 64,
+      "Name": "Paladin spell 258 critical damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 258,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 65,
+      "Name": "Paladin spell 57 critical damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 57,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 66,
+      "Name": "Paladin spell 122 critical damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 122,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 71,
+      "Name": "Paladin spell 124 base damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 124,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 72,
+      "Name": "Paladin spell 302 base damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 302,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 73,
+      "Name": "Paladin spell 303 base damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 303,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 74,
+      "Name": "Paladin spell 258 base damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 258,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 75,
+      "Name": "Paladin spell 57 base damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 57,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 76,
+      "Name": "Paladin spell 122 base damage",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 122,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 81,
+      "Name": "Paladin spell 124 mana leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 124,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 82,
+      "Name": "Paladin spell 302 mana leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 302,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 83,
+      "Name": "Paladin spell 303 mana leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 303,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 84,
+      "Name": "Paladin spell 258 mana leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 258,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 85,
+      "Name": "Paladin spell 57 mana leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 57,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 86,
+      "Name": "Paladin spell 122 mana leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 122,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 91,
+      "Name": "Paladin spell 124 life leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 124,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 92,
+      "Name": "Paladin spell 302 life leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 302,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 93,
+      "Name": "Paladin spell 303 life leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 303,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 94,
+      "Name": "Paladin spell 258 life leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 258,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 95,
+      "Name": "Paladin spell 57 life leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 57,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 96,
+      "Name": "Paladin spell 122 life leech",
+      "Vocations": [
+        2
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 122,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 101,
+      "Name": "Sorcerer spell 13 critical chance",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 13,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 102,
+      "Name": "Sorcerer spell 24 critical chance",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 24,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 103,
+      "Name": "Sorcerer spell 240 critical chance",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 240,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 104,
+      "Name": "Sorcerer spell 260 critical chance",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 260,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 105,
+      "Name": "Sorcerer spell 310 critical chance",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 310,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 106,
+      "Name": "Sorcerer spell 23 critical chance",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 23,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 111,
+      "Name": "Sorcerer spell 13 critical damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 13,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 112,
+      "Name": "Sorcerer spell 24 critical damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 24,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 113,
+      "Name": "Sorcerer spell 240 critical damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 240,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 114,
+      "Name": "Sorcerer spell 260 critical damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 260,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 115,
+      "Name": "Sorcerer spell 310 critical damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 310,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 116,
+      "Name": "Sorcerer spell 23 critical damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 23,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 121,
+      "Name": "Sorcerer spell 13 base damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 13,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 122,
+      "Name": "Sorcerer spell 24 base damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 24,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 123,
+      "Name": "Sorcerer spell 240 base damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 240,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 124,
+      "Name": "Sorcerer spell 260 base damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 260,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 125,
+      "Name": "Sorcerer spell 310 base damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 310,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 126,
+      "Name": "Sorcerer spell 23 base damage",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 23,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 131,
+      "Name": "Sorcerer spell 13 mana leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 13,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 132,
+      "Name": "Sorcerer spell 24 mana leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 24,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 133,
+      "Name": "Sorcerer spell 240 mana leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 240,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 134,
+      "Name": "Sorcerer spell 260 mana leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 260,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 135,
+      "Name": "Sorcerer spell 310 mana leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 310,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 136,
+      "Name": "Sorcerer spell 23 mana leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 23,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 141,
+      "Name": "Sorcerer spell 13 life leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 13,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 142,
+      "Name": "Sorcerer spell 24 life leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 24,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 143,
+      "Name": "Sorcerer spell 240 life leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 240,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 144,
+      "Name": "Sorcerer spell 260 life leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 260,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 145,
+      "Name": "Sorcerer spell 310 life leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 310,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 146,
+      "Name": "Sorcerer spell 23 life leech",
+      "Vocations": [
+        3
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 23,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 151,
+      "Name": "Druid spell 43 critical chance",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 43,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 152,
+      "Name": "Druid spell 120 critical chance",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 120,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 153,
+      "Name": "Druid spell 263 critical chance",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 263,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 154,
+      "Name": "Druid spell 262 critical chance",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 262,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 155,
+      "Name": "Druid spell 317 critical chance",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 317,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 156,
+      "Name": "Druid spell 318 critical chance",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 318,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 161,
+      "Name": "Druid spell 43 critical damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 43,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 162,
+      "Name": "Druid spell 120 critical damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 120,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 163,
+      "Name": "Druid spell 263 critical damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 263,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 164,
+      "Name": "Druid spell 262 critical damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 262,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 165,
+      "Name": "Druid spell 317 critical damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 317,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 166,
+      "Name": "Druid spell 318 critical damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 318,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 171,
+      "Name": "Druid spell 43 base damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 43,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 172,
+      "Name": "Druid spell 120 base damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 120,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 173,
+      "Name": "Druid spell 263 base damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 263,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 174,
+      "Name": "Druid spell 262 base damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 262,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 175,
+      "Name": "Druid spell 317 base damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 317,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 176,
+      "Name": "Druid spell 318 base damage",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 318,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 181,
+      "Name": "Druid spell 43 mana leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 43,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 182,
+      "Name": "Druid spell 120 mana leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 120,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 183,
+      "Name": "Druid spell 263 mana leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 263,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 184,
+      "Name": "Druid spell 262 mana leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 262,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 185,
+      "Name": "Druid spell 317 mana leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 317,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 186,
+      "Name": "Druid spell 318 mana leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 318,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 191,
+      "Name": "Druid spell 43 life leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 43,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 192,
+      "Name": "Druid spell 120 life leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 120,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 193,
+      "Name": "Druid spell 263 life leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 263,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 194,
+      "Name": "Druid spell 262 life leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 262,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 195,
+      "Name": "Druid spell 317 life leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 317,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 196,
+      "Name": "Druid spell 318 life leech",
+      "Vocations": [
+        4
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 318,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 201,
+      "Name": "Monk spell 289 critical chance",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 289,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 202,
+      "Name": "Monk spell 288 critical chance",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 288,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 203,
+      "Name": "Monk spell 294 critical chance",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 294,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 204,
+      "Name": "Monk spell 287 critical chance",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 287,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 205,
+      "Name": "Monk spell 301 critical chance",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 301,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 206,
+      "Name": "Monk spell 290 critical chance",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 17,
+      "SpellId": 290,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 211,
+      "Name": "Monk spell 289 critical damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 289,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 212,
+      "Name": "Monk spell 288 critical damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 288,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 213,
+      "Name": "Monk spell 294 critical damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 294,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 214,
+      "Name": "Monk spell 287 critical damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 287,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 215,
+      "Name": "Monk spell 301 critical damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 301,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 216,
+      "Name": "Monk spell 290 critical damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 16,
+      "SpellId": 290,
+      "MinimumValue": 0.05,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 221,
+      "Name": "Monk spell 289 base damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 289,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 222,
+      "Name": "Monk spell 288 base damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 288,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 223,
+      "Name": "Monk spell 294 base damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 294,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 224,
+      "Name": "Monk spell 287 base damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 287,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 225,
+      "Name": "Monk spell 301 base damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 301,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 226,
+      "Name": "Monk spell 290 base damage",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 2,
+      "SpellId": 290,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.03
+    },
+    {
+      "Id": 231,
+      "Name": "Monk spell 289 mana leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 289,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 232,
+      "Name": "Monk spell 288 mana leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 288,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 233,
+      "Name": "Monk spell 294 mana leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 294,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 234,
+      "Name": "Monk spell 287 mana leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 287,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 235,
+      "Name": "Monk spell 301 mana leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 301,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 236,
+      "Name": "Monk spell 290 mana leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 15,
+      "SpellId": 290,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.06
+    },
+    {
+      "Id": 241,
+      "Name": "Monk spell 289 life leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 289,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 242,
+      "Name": "Monk spell 288 life leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 288,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 243,
+      "Name": "Monk spell 294 life leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 294,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 244,
+      "Name": "Monk spell 287 life leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 287,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 245,
+      "Name": "Monk spell 301 life leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 301,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 246,
+      "Name": "Monk spell 290 life leech",
+      "Vocations": [
+        5
+      ],
+      "Type": 5,
+      "AugmentType": 14,
+      "SpellId": 290,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.12
+    },
+    {
+      "Id": 251,
+      "Name": "Bestiary damage 1",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 1
+    },
+    {
+      "Id": 252,
+      "Name": "Bestiary damage 2",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 2
+    },
+    {
+      "Id": 253,
+      "Name": "Bestiary damage 3",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 3
+    },
+    {
+      "Id": 254,
+      "Name": "Bestiary damage 4",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 4
+    },
+    {
+      "Id": 255,
+      "Name": "Bestiary damage 5",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 5
+    },
+    {
+      "Id": 256,
+      "Name": "Bestiary damage 6",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 6
+    },
+    {
+      "Id": 257,
+      "Name": "Bestiary damage 7",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 7
+    },
+    {
+      "Id": 258,
+      "Name": "Bestiary damage 8",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 8
+    },
+    {
+      "Id": 259,
+      "Name": "Bestiary damage 9",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 9
+    },
+    {
+      "Id": 260,
+      "Name": "Bestiary damage 10",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 10
+    },
+    {
+      "Id": 261,
+      "Name": "Bestiary damage 11",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 11
+    },
+    {
+      "Id": 262,
+      "Name": "Bestiary damage 12",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 12
+    },
+    {
+      "Id": 263,
+      "Name": "Bestiary damage 13",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 13
+    },
+    {
+      "Id": 264,
+      "Name": "Bestiary damage 14",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 14
+    },
+    {
+      "Id": 265,
+      "Name": "Bestiary damage 15",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 15
+    },
+    {
+      "Id": 266,
+      "Name": "Bestiary damage 16",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 16
+    },
+    {
+      "Id": 267,
+      "Name": "Bestiary damage 17",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 17
+    },
+    {
+      "Id": 268,
+      "Name": "Bestiary damage 18",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 18
+    },
+    {
+      "Id": 269,
+      "Name": "Bestiary damage 19",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 19
+    },
+    {
+      "Id": 270,
+      "Name": "Bestiary damage 20",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 20
+    },
+    {
+      "Id": 271,
+      "Name": "Bestiary damage 21",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 6,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025,
+      "BestiaryId": 21
+    },
+    {
+      "Id": 281,
+      "Name": "Offensive rune critical chance",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 10,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.015
+    },
+    {
+      "Id": 282,
+      "Name": "Autoattack critical chance",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 11,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025
+    },
+    {
+      "Id": 283,
+      "Name": "Offensive rune critical damage",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 14,
+      "MinimumValue": 0.02,
+      "MaximumValue": 0.15
+    },
+    {
+      "Id": 284,
+      "Name": "Autoattack critical damage",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 15,
+      "MinimumValue": 0.03,
+      "MaximumValue": 0.2
+    },
+    {
+      "Id": 285,
+      "Name": "Life gain on hit",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 19,
+      "MinimumValue": 2,
+      "MaximumValue": 12
+    },
+    {
+      "Id": 286,
+      "Name": "Mana gain on kill",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 20,
+      "MinimumValue": 4,
+      "MaximumValue": 24
+    },
+    {
+      "Id": 287,
+      "Name": "Life gain on kill",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 21,
+      "MinimumValue": 10,
+      "MaximumValue": 50
+    },
+    {
+      "Id": 291,
+      "Name": "Highest skill autoattack damage",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 25,
+      "MinimumValue": 0.02,
+      "MaximumValue": 0.1,
+      "SkillSource": "HighestCombat"
+    },
+    {
+      "Id": 292,
+      "Name": "Highest skill spell damage",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 26,
+      "MinimumValue": 0.01,
+      "MaximumValue": 0.08,
+      "SkillSource": "HighestCombat"
+    },
+    {
+      "Id": 293,
+      "Name": "Highest skill spell healing",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 27,
+      "MinimumValue": 0.02,
+      "MaximumValue": 0.1,
+      "SkillSource": "HighestCombat"
+    },
+    {
+      "Id": 321,
+      "Name": "Alpha strike damage",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 28,
+      "MinimumValue": 0.02,
+      "MaximumValue": 0.1
+    },
+    {
+      "Id": 322,
+      "Name": "Omega strike damage",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 29,
+      "MinimumValue": 0.005,
+      "MaximumValue": 0.025
+    },
+    {
+      "Id": 323,
+      "Name": "Armor penetration",
+      "Vocations": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "Type": 30,
+      "MinimumValue": 0.04,
+      "MaximumValue": 0.1
+    }
+  ]
+}

@@ -199,7 +199,38 @@ namespace {
 		.supportState = ProtocolSupportState::Enabled,
 		.itemMapperPolicy = ItemMapperPolicy::NotRequired,
 		.initialBehavior = currentInitialBehavior,
-		.features = protocolFeatureMask(ProtocolFeature::CurrentPayload | ProtocolFeature::LoginSpeedFormula | ProtocolFeature::ModernLoginSideSystems | ProtocolFeature::ResourceBalancePackets | ProtocolFeature::CustomMonkPackets | ProtocolFeature::MarketPackets | ProtocolFeature::ImbuementWindow | ProtocolFeature::MemorialPackets | ProtocolFeature::PlayerDataLevelPercentU16 | ProtocolFeature::GameEventPayload | ProtocolFeature::OfficialTaskboardPackets | ProtocolFeature::OfficialVocationSpecificPlayerData | ProtocolFeature::OfficialWeaponProficiencyPayload | ProtocolFeature::GraphicalEffectSourceByte | ProtocolFeature::OfficialSoulSealsPackets | ProtocolFeature::OfficialSkillWheelPayload | ProtocolFeature::TacticsWithoutFightMode),
+		.features = protocolFeatureMask(
+			ProtocolFeature::CurrentPayload
+			| ProtocolFeature::LoginSpeedFormula
+			| ProtocolFeature::ModernLoginSideSystems
+			| ProtocolFeature::ResourceBalancePackets
+			| ProtocolFeature::CustomMonkPackets
+			| ProtocolFeature::MarketPackets
+			| ProtocolFeature::ImbuementWindow
+			| ProtocolFeature::MemorialPackets
+			| ProtocolFeature::PlayerDataLevelPercentU16
+			| ProtocolFeature::GameEventPayload
+			| ProtocolFeature::OfficialTaskboardPackets
+			| ProtocolFeature::OfficialVocationSpecificPlayerData
+			| ProtocolFeature::OfficialWeaponProficiencyPayload
+			| ProtocolFeature::GraphicalEffectSourceByte
+			| ProtocolFeature::OfficialSoulSealsPackets
+			| ProtocolFeature::OfficialSkillWheelPayload
+			| ProtocolFeature::TacticsWithoutFightMode
+			| ProtocolFeature::WeaponProficiencyShapingPayload
+			| ProtocolFeature::CompactExaltationBaseData
+			| ProtocolFeature::ExtendedCreatureIconPayload
+			| ProtocolFeature::ExtendedUpdateTargetPayload
+			| ProtocolFeature::ReworkedMonsterCyclopediaPayload
+			| ProtocolFeature::SpellCastOptionalTarget
+			| ProtocolFeature::ExaltationDialogRefreshDustLimitUpgradeCount
+			| ProtocolFeature::ChannelPlayerLists
+			| ProtocolFeature::ModernForgeHistoryPagination
+			| ProtocolFeature::SpellDataModificationPayload
+			| ProtocolFeature::SelectedResourceBalanceRequest
+			| ProtocolFeature::ModernLoginWorldProfile
+			| ProtocolFeature::ObjectInformationPayload
+		),
 		.name = "current",
 		.supportLabel = "",
 	};
@@ -212,7 +243,15 @@ namespace {
 		.supportState = ProtocolSupportState::Enabled,
 		.itemMapperPolicy = ItemMapperPolicy::NotRequired,
 		.initialBehavior = tibia1100InitialBehavior,
-		.features = protocolFeatureMask(ProtocolFeature::OldProtocolCompat | ProtocolFeature::LegacyPayload | ProtocolFeature::LoginSpeedFormula | ProtocolFeature::MarketPackets | ProtocolFeature::ImbuementWindow | ProtocolFeature::ExpertPvpModeByte),
+		.features = protocolFeatureMask(
+			ProtocolFeature::OldProtocolCompat
+			| ProtocolFeature::LegacyPayload
+			| ProtocolFeature::LoginSpeedFormula
+			| ProtocolFeature::MarketPackets
+			| ProtocolFeature::ImbuementWindow
+			| ProtocolFeature::ExpertPvpModeByte
+			| ProtocolFeature::ChannelPlayerLists
+		),
 		.name = "tibia1100",
 		.supportLabel = "10x",
 	};

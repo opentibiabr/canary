@@ -7,6 +7,7 @@ combat:setArea(createCombatArea(AREA_CIRCLE1X1))
 function onGetFormulaValues(player, level, maglevel)
 	level = math.min(level, 20)
 	maglevel = math.min(maglevel, 20)
+	-- The level part stays on the capped level: this rune stops growing at level 20.
 	local min = (level / 5) + (maglevel * 0.3) + 2
 	local max = (level / 5) + (maglevel * 0.45) + 3
 	return -min, -max

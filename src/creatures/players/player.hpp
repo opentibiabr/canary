@@ -14,11 +14,13 @@
 
 #include "creatures/creature.hpp"
 #include "enums/forge_conversion.hpp"
+#include "enums/show_message_dialog.hpp"
 #include "game/bank/bank.hpp"
 #include "grouping/guild.hpp"
 #include "items/cylinder.hpp"
 #include "game/movement/position.hpp"
 #include "creatures/creatures_definitions.hpp"
+#include "creatures/players/flat_damage_healing.hpp"
 #include "creatures/players/stash_definitions.hpp"
 
 // Player components are decoupled to reduce complexity. Keeping includes here aids in clarity and maintainability, but avoid including player.hpp in headers to prevent circular dependencies.
@@ -197,7 +199,9 @@ public:
 	ExivaRestrictions &getExivaRestrictions();
 	const ExivaRestrictions &getExivaRestrictions() const;
 
-	void sendWeaponProficiency(uint16_t weaponId = 0);
+	void sendWeaponProficiency();
+	void sendWeaponProficiency(uint16_t weaponId);
+	uint16_t refreshEquippedWeaponProficiency(Slots_t excludedSlot = CONST_SLOT_WHEREEVER, bool sendUpdate = true);
 
 	std::array<SkillsEquipment, SKILL_LAST + 1> getSkillsEquipment() const;
 	const BaseCritical &getBaseCritical() const;
@@ -207,13 +211,20 @@ public:
 	 * @return The virtue as Virtue_t.
 	 */
 	Virtue_t getVirtue() const;
+	[[nodiscard]] bool hasVirtuePartyBonus(Vocation_t vocation) const;
+	[[nodiscard]] uint8_t getVirtuePartyBonusPercent(Vocation_t vocation) const;
 
 	/**
 	 * @brief Sets the player's virtue.
 	 * @param virtue The virtue to set.
-	 * @param notifyClient Whether to send the updated state to the client.
 	 */
-	void setVirtue(Virtue_t virtue, bool notifyClient = true);
+	void setVirtue(Virtue_t virtue);
+
+	bool toggleStance(uint16_t spellId);
+	[[nodiscard]] bool isStanceActive(uint16_t spellId) const;
+	[[nodiscard]] std::vector<uint16_t> getActiveStanceSpellIds() const;
+	[[nodiscard]] ElementalSpellCastSnapshot createElementalSpellCastSnapshot(CombatType_t intrinsicType) const;
+	void commitElementalSpellCast(const ElementalSpellCastSnapshot &snapshot);
 
 	/**
 	 * @brief Sets the player's serene state.
@@ -829,7 +840,7 @@ public:
 	void changeSoul(int32_t soulChange);
 
 	bool isPzLocked() const;
-	BlockType_t blockHit(const std::shared_ptr<Creature> &attacker, const CombatType_t &combatType, int32_t &damage, bool checkDefense = false, bool checkArmor = false, bool field = false) override;
+	BlockType_t blockHit(const std::shared_ptr<Creature> &attacker, const CombatType_t &combatType, int32_t &damage, bool checkDefense = false, bool checkArmor = false, bool field = false, bool applyElementalPierce = true) override;
 	void doAttacking(uint32_t interval) override;
 	bool hasExtraSwing() override;
 
@@ -854,6 +865,10 @@ public:
 
 	void updateLastAttack();
 
+	bool checkLastManaBufferSurchargeWithin(uint32_t interval) const;
+
+	void updateLastManaBufferSurcharge();
+
 	uint64_t getLastAggressiveAction() const;
 
 	bool checkLastAggressiveActionWithin(uint32_t interval) const;
@@ -876,6 +891,7 @@ public:
 	 * @return A uint16_t representing the computed base damage/heal value for the player's current level.
 	 */
 	uint16_t calculateFlatDamageHealing() const;
+	FlatDamageHealing::Stats getFlatDamageHealingStats() const;
 	uint16_t attackTotal(uint16_t flatBonus, uint16_t equipment, uint16_t skill) const;
 	uint16_t attackRawTotal(uint16_t flatBonus, uint16_t equipment, uint16_t skill) const;
 	uint16_t getDistanceAttackSkill(const int32_t attackSkill, const int32_t weaponAttack) const;
@@ -883,10 +899,17 @@ public:
 	uint8_t getWeaponSkillId(const std::shared_ptr<Item> &item) const;
 	uint16_t getDefenseEquipment() const;
 	double getCombatTacticsMitigation() const;
+	// Clients from 15.25 on have no combat modes; set from the protocol profile on login and reconnect.
+	void setTacticsWithoutFightMode(bool value) {
+		m_tacticsWithoutFightMode = value;
+	}
+	bool hasTacticsWithoutFightMode() const {
+		return m_tacticsWithoutFightMode;
+	}
 	std::vector<double> getDamageAccuracy(const ItemType &it) const;
 
 	void drainHealth(const std::shared_ptr<Creature> &attacker, int32_t damage) override;
-	void drainMana(const std::shared_ptr<Creature> &attacker, int32_t manaLoss) override;
+	void drainMana(const std::shared_ptr<Creature> &attacker, int32_t manaLoss, int32_t creditedDamage = -1) override;
 	void addManaSpent(uint64_t amount);
 	void addSkillAdvance(skills_t skill, uint64_t count);
 
@@ -906,7 +929,7 @@ public:
 	 * @return Total mantra value from all valid equipment slots.
 	 */
 	int32_t getMantra() const;
-	int32_t getPartyMantra() const;
+	int32_t getEffectiveMantra() const;
 	void updatePartyMantra() const;
 
 	void addPzLockTicks();
@@ -1028,8 +1051,12 @@ public:
 
 	// Monk Update
 	void sendMonkData(MonkData_t type, uint8_t value);
-	void updateAimAtTargetSpells(uint16_t spellId, uint8_t state);
-	std::unordered_set<uint16_t> getAimAtTargetSpells() const;
+	void updateAimAtTargetSpells(uint16_t spellId, bool enabled);
+	[[nodiscard]] const std::unordered_set<uint16_t> &getAimAtTargetSpells() const;
+	[[nodiscard]] uint32_t beginInstantSpellCast(uint32_t originalTargetId = 0);
+	[[nodiscard]] std::optional<uint32_t> consumeHomingMissileRoll(uint32_t castToken);
+	// Injured party member with the lowest health on the screen of the player, or nullptr.
+	[[nodiscard]] std::shared_ptr<Player> getHarmonyHealAlly() const;
 
 	// inventory
 	void sendDepotItems(const ItemsTierCountList &itemMap, uint16_t count) const;
@@ -1117,6 +1144,7 @@ public:
 	void sendPingBack() const;
 	void sendStats();
 	void sendBasicData() const;
+	void sendSpellDataModifications() const;
 	void sendBlessStatus() const;
 	void sendSkills() const;
 	void sendTextMessage(MessageClasses mclass, const std::string &message) const;
@@ -1157,7 +1185,7 @@ public:
 	void onClearImbuement(const std::shared_ptr<Item> &item, uint8_t slot);
 	bool clearAllImbuements(const std::shared_ptr<Item> &item);
 	void openImbuementWindow(ImbuementAction action, const std::shared_ptr<Item> &item);
-	void sendImbuementResult(const std::string &message) const;
+	void sendImbuementResult(const std::string &message, ShowMessageDialogType messageType = ShowMessageDialogType::ImbuementError) const;
 	void closeImbuementWindow() const;
 	void sendPodiumWindow(const std::shared_ptr<Item> &podium, const Position &position, uint16_t itemId, uint8_t stackpos) const;
 	void sendCloseContainer(uint8_t cid) const;
@@ -1185,7 +1213,7 @@ public:
 	void sendCyclopediaCharacterDefenceStats() const;
 	void sendCyclopediaCharacterMiscStats() const;
 	void sendHighscoresNoData() const;
-	void sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, uint16_t page, uint16_t pages, uint32_t updateTimer) const;
+	void sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint16_t page, uint16_t pages, uint32_t updateTimer) const;
 	void addAsyncOngoingTask(uint64_t flags);
 	bool hasAsyncOngoingTask(uint64_t flags) const;
 	void resetAsyncOngoingTask(uint64_t flags);
@@ -1199,6 +1227,7 @@ public:
 
 	void sendSkillAdvance(skills_t skill, uint16_t skillLevel) const;
 	void sendTakeScreenshot(Screenshot_t screenshotType, uint8_t skillId = 0, uint16_t skillLevel = 0, const std::string &achievementName = "", uint16_t raceId = 0, uint8_t bestiaryStep = 0) const;
+	void sendClientEventSpellUnlocked(uint32_t spellId) const;
 
 	void onThink(uint32_t interval) override;
 
@@ -1334,7 +1363,7 @@ public:
 
 	bool canAutoWalk(const Position &toPosition, const std::function<void()> &function, uint32_t delay = 500);
 
-	void sendMessageDialog(const std::string &message) const;
+	void sendMessageDialog(const std::string &message, ShowMessageDialogType messageType) const;
 
 	// Account
 	bool setAccount(uint32_t accountId);
@@ -1436,12 +1465,12 @@ public:
 	void forgeFuseItems(ForgeAction_t actionType, uint16_t firstItemid, uint8_t tier, uint16_t secondItemId, bool success, bool reduceTierLoss, bool convergence, uint8_t bonus, uint8_t coreCount);
 	void forgeTransferItemTier(ForgeAction_t actionType, uint16_t donorItemId, uint8_t tier, uint16_t receiveItemId, bool convergence);
 	void forgeResourceConversion(ForgeAction_t actionType);
-	void forgeHistory(uint8_t page) const;
+	void forgeHistory(uint16_t page, uint8_t entriesPerPage) const;
 
 	void sendOpenForge() const;
 	void sendForgeError(ReturnValue returnValue) const;
 	void sendForgeResult(ForgeAction_t actionType, uint16_t leftItemId, uint8_t leftTier, uint16_t rightItemId, uint8_t rightTier, bool success, uint8_t bonus, uint8_t coreCount, bool convergence) const;
-	void sendForgeHistory(uint8_t page) const;
+	void sendForgeHistory(uint16_t page, uint8_t entriesPerPage) const;
 	void closeForgeWindow() const;
 
 	void setForgeDusts(uint64_t amount);
@@ -1488,8 +1517,10 @@ public:
 	/*******************************************************************************/
 
 	// Concoction system
-	void updateConcoction(uint16_t itemId, uint16_t timeLeft);
-	std::map<uint16_t, uint16_t> getActiveConcoctions() const;
+	void updateConcoction(uint16_t itemId, uint32_t timeLeft);
+	void updateConcoctionCooldown(uint16_t itemId, uint64_t expiresAt);
+	const std::map<uint16_t, uint32_t> &getActiveConcoctions() const;
+	const std::map<uint16_t, uint64_t> &getConcoctionCooldowns() const;
 	bool isConcoctionActive(Concoction_t concotion) const;
 
 	bool checkAutoLoot(bool isBoss) const;
@@ -1607,6 +1638,7 @@ public:
 	void updateFood(uint16_t itemId, uint32_t timeLeft);
 	const std::map<uint16_t, uint32_t> &getActiveFoods() const;
 	bool isFoodActive(uint16_t itemId) const;
+	bool isDead() const override;
 
 private:
 	friend class PlayerLock;
@@ -1630,6 +1662,12 @@ private:
 
 	void updateInventoryWeight();
 	void updateSerenityState();
+	bool updateStance(uint16_t spellId, bool toggle, bool notifyClient, bool replaceSlot);
+	void restoreStance(uint16_t spellId);
+	void refreshStanceState(bool notifyClient);
+	void pruneStances();
+	void applyElementalStanceBonuses(ElementalSpellCastSnapshot &snapshot) const;
+	void clearPendingElementalSpell();
 
 	void setNextWalkActionTask(const std::shared_ptr<Task> &task);
 	void setNextWalkTask(const std::shared_ptr<Task> &task);
@@ -1683,10 +1721,9 @@ private:
 	double_t getHarmonyBonus();
 
 	/**
-	 * @brief Heals the player or a nearby party member using Harmony charges.
+	 * @brief Heals the player and a nearby party member using Harmony charges.
 	 *
-	 * This function attempts to find the party member with the lowest health within the player's screen range
-	 * and applies a Harmony heal to them. If no valid party member is found, the healing is applied to the player themselves.
+	 * The heal always goes to the player and also to the ally chosen by getHarmonyHealAlly, if there is one.
 	 *
 	 * @param charges The number of Harmony charges to apply. Defaults to 1.
 	 */
@@ -1732,7 +1769,17 @@ private:
 
 	uint8_t harmony = 0;
 	Virtue_t virtue = Virtue_t::None;
+	std::map<StanceSlot_t, uint16_t> activeStances;
+	CombatType_t pendingElementalSpell = COMBAT_NONE;
+	uint32_t elementalStanceRevision = 0;
 	std::unordered_set<uint16_t> aimAtTargetSpellIds;
+	static constexpr size_t MAX_PENDING_INSTANT_SPELL_CASTS = 64;
+	struct InstantSpellCastContext {
+		uint32_t token = 0;
+		uint32_t originalTargetId = 0;
+	};
+	std::deque<InstantSpellCastContext> pendingInstantSpellCasts;
+	uint32_t nextInstantSpellCastToken = 0;
 
 	std::string name;
 	std::string guildNick;
@@ -1751,6 +1798,7 @@ private:
 	uint64_t experience = 0;
 	uint64_t manaSpent = 0;
 	uint64_t lastAttack = 0;
+	uint64_t lastManaBufferSurcharge = 0;
 	std::unordered_map<uint8_t, uint64_t> lastConditionTime;
 	uint64_t lastAggressiveAction = 0;
 	uint64_t bankBalance = 0;
@@ -1887,6 +1935,7 @@ private:
 	BlockType_t lastAttackBlockType = BLOCK_NONE;
 	TradeState_t tradeState = TRADE_NONE;
 	FightMode_t fightMode = FIGHTMODE_ATTACK;
+	bool m_tacticsWithoutFightMode = false;
 	Faction_t faction = FACTION_PLAYER;
 	QuickLootFilter_t quickLootFilter {};
 	PlayerPronoun_t pronoun = PLAYERPRONOUN_THEY;
@@ -1927,7 +1976,9 @@ private:
 
 	// Concoctions
 	// [ConcoctionID] = time
-	std::map<uint16_t, uint16_t> activeConcoctions;
+	std::map<uint16_t, uint32_t> activeConcoctions;
+	// [ConcoctionID] = absolute Unix expiration time
+	std::map<uint16_t, uint64_t> concoctionCooldowns;
 
 	int32_t specializedMagicLevel[COMBAT_COUNT] = { 0 };
 	int32_t cleavePercent = 0;
@@ -1960,7 +2011,6 @@ private:
 	void getPathSearchParams(const std::shared_ptr<Creature> &creature, FindPathParams &fpp) override;
 
 	void setDead(bool isDead);
-	bool isDead() const override;
 
 	void triggerMomentum();
 	void triggerTranscendence();

@@ -28,6 +28,7 @@
 	#include <set>
 	#include <fstream>
 	#include <ranges>
+	#include <unordered_map>
 	#include <unordered_set>
 #endif
 
@@ -40,10 +41,13 @@ namespace {
 		std::string name;
 		std::vector<uint16_t> children;
 		std::map<uint32_t, std::vector<std::pair<uint16_t, uint16_t>>> rows;
-		bool contains(const Position &position) const {
-			// Surface masks also describe buildings above ground; underground masks stay floor-specific.
+		// Surface masks also describe buildings above ground; underground masks stay floor-specific.
+		static uint32_t rowKey(const Position &position) {
 			const auto floor = position.z < 7 ? 7 : position.z;
-			const auto row = rows.find((static_cast<uint32_t>(floor) << 16) | position.y);
+			return (static_cast<uint32_t>(floor) << 16) | position.y;
+		}
+		bool contains(const Position &position) const {
+			const auto row = rows.find(rowKey(position));
 			return row != rows.end() && std::ranges::any_of(row->second, [&](const auto &run) { return position.x >= run.first && position.x <= run.second; });
 		}
 	};
@@ -80,6 +84,31 @@ namespace {
 			return result;
 		}();
 		return regions;
+	}
+	// Runs on every step, so the subareas are indexed by row. The lowest id wins, as in the catalog order.
+	uint16_t findDiscoveryRegion(const Position &position) {
+		struct Run {
+			uint16_t area;
+			uint16_t first;
+			uint16_t last;
+		};
+		static const auto index = [] {
+			std::unordered_map<uint32_t, std::vector<Run>> result;
+			for (const auto &[id, region] : discoveryRegions()) {
+				for (const auto &[key, runs] : region.rows) {
+					for (const auto &[first, last] : runs) {
+						result[key].push_back({ id, first, last });
+					}
+				}
+			}
+			return result;
+		}();
+		const auto row = index.find(DiscoveryRegion::rowKey(position));
+		if (row == index.end()) {
+			return 0;
+		}
+		const auto run = std::ranges::find_if(row->second, [&](const Run &entry) { return position.x >= entry.first && position.x <= entry.last; });
+		return run == row->second.end() ? 0 : run->area;
 	}
 	uint64_t discoveryNow() {
 		return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -119,7 +148,7 @@ bool PlayerCyclopedia::loadDiscovery() {
 		const auto [end, error] = std::from_chars(areaKey.data(), areaKey.data() + areaKey.size(), id);
 		const auto area = discoveryRegions().find(id);
 		if (error != std::errc() || end != areaKey.data() + areaKey.size() || std::to_string(id) != areaKey
-		    || area == discoveryRegions().end() || !points.is_array() || points.size() != 5) {
+		    || area == discoveryRegions().end() || !points.is_array() || points.size() != discoveryPointCount) {
 			return false;
 		}
 		std::set<Position> positions;
@@ -195,6 +224,12 @@ std::string PlayerCyclopedia::startDiscovery(uint16_t subarea) {
 	if (!area->second.contains(origin)) {
 		return "Stand inside the selected subarea before starting discovery.";
 	}
+	return generateDiscovery(subarea);
+}
+
+std::string PlayerCyclopedia::generateDiscovery(uint16_t subarea) {
+	const auto area = discoveryRegions().find(subarea);
+	const auto origin = m_player.getPosition();
 	auto &game = g_game();
 	size_t remainingVisits = 32768;
 	const auto generate = [&](Position floorOrigin) {
@@ -238,7 +273,7 @@ std::string PlayerCyclopedia::startDiscovery(uint16_t subarea) {
 			}
 		}
 		std::vector<DiscoveryPoint> points;
-		for (size_t attempts = 0; !candidates.empty() && points.size() < 5 && attempts < 2048; ++attempts) {
+		for (size_t attempts = 0; !candidates.empty() && points.size() < discoveryPointCount && attempts < 2048; ++attempts) {
 			const auto index = static_cast<size_t>(uniform_random(0, static_cast<int32_t>(candidates.size() - 1)));
 			const auto position = candidates[index];
 			candidates[index] = candidates.back();
@@ -252,17 +287,13 @@ std::string PlayerCyclopedia::startDiscovery(uint16_t subarea) {
 	// Seed only the player's actual connected floor; coordinates on another
 	// floor do not prove a walkable connection through stairs or floor changes.
 	auto points = generate(origin);
-	if (points.size() != 5) {
+	if (points.size() != discoveryPointCount) {
 		return "Not enough reachable points in this subarea on your current floor. No exploration was reset.";
 	}
 	if (!saveDiscovery(subarea, points)) {
 		return "Could not save discovery. Your previous exploration was preserved.";
 	}
-	for (const auto &point : discoveryPoints()) {
-		if (point.state != 2 && discoveryDistance(point.position, origin) <= 7) {
-			m_player.removeMagicEffect(point.position, CONST_ME_PINK_VORTEX);
-		}
-	}
+	removeDiscoveryEffects();
 	discoveryState[subarea] = std::move(points);
 	discoveryActive = subarea;
 	discoveryNextEffects = 0;
@@ -271,14 +302,51 @@ std::string PlayerCyclopedia::startDiscovery(uint16_t subarea) {
 	return "";
 }
 
+void PlayerCyclopedia::removeDiscoveryEffects() const {
+	for (const auto &point : discoveryPoints(discoveryActive)) {
+		if (point.state != 2 && discoveryDistance(point.position, m_player.getPosition()) <= 7) {
+			m_player.removeMagicEffect(point.position, CONST_ME_PINK_VORTEX);
+		}
+	}
+}
+
+// The 15.32 client has no button to start a discovery: a subarea becomes active when the player walks in.
+bool PlayerCyclopedia::activateDiscovery(uint16_t area) {
+	if (area == 0 || area == discoveryActive) {
+		return false;
+	}
+
+	if (const auto points = discoveryState.find(area); points != discoveryState.end()) {
+		if (std::ranges::all_of(points->second, [](const auto &point) { return point.state == 2; })) {
+			return false;
+		}
+		removeDiscoveryEffects();
+		// The next progress in this subarea stores it as the active one.
+		discoveryActive = area;
+		discoveryNextEffects = 0;
+		return true;
+	}
+
+	// The search for points walks many tiles and saves, so it does not run on every step.
+	const auto now = discoveryNow();
+	if (now < discoveryNextGeneration) {
+		return false;
+	}
+	const bool generated = generateDiscovery(area).empty();
+	discoveryNextGeneration = now + (generated ? 2000 : 10000);
+	return generated;
+}
+
 void PlayerCyclopedia::onDiscoveryMove(bool teleport) {
 	const auto client = m_player.getClient();
-	if (!client || client->getClientVersionString() != "15.25.0a00a0d67311e057aa8e659a84cdf51db9c08c03" || !loadDiscovery() || m_player.isRemoved()) {
+	if (!client || !client->supportsBazaarAndCyclopediaMap() || !loadDiscovery() || m_player.isRemoved()) {
 		return;
 	}
-	bool changed = false;
+	const auto area = currentDiscoveryArea();
+	bool changed = !teleport && activateDiscovery(area);
 	if (!teleport && discoveryActive != 0 && discoveryNow() >= discoveryNextWrite) {
 		auto points = discoveryState.at(discoveryActive);
+		bool progressed = false;
 		const auto previousReached = std::ranges::count_if(points, [](const auto &point) { return point.state == 2; });
 		for (auto &point : points) {
 			const auto distance = discoveryDistance(point.position, m_player.getPosition());
@@ -286,10 +354,10 @@ void PlayerCyclopedia::onDiscoveryMove(bool teleport) {
 																	: 0;
 			if (state > point.state) {
 				point.state = state;
-				changed = true;
+				progressed = true;
 			}
 		}
-		if (changed) {
+		if (progressed) {
 			if (saveDiscovery(discoveryActive, points)) {
 				const auto &previous = discoveryState.at(discoveryActive);
 				for (size_t i = 0; i < points.size(); ++i) {
@@ -306,13 +374,12 @@ void PlayerCyclopedia::onDiscoveryMove(bool teleport) {
 					}
 				}
 				discoveryState[discoveryActive] = std::move(points);
+				changed = true;
 			} else {
 				discoveryNextWrite = discoveryNow() + 3000;
-				changed = false;
 			}
 		}
 	}
-	const auto area = currentDiscoveryArea();
 	if (area != discoveryLastArea) {
 		const auto previous = discoveryRegions().find(discoveryLastArea);
 		if (previous != discoveryRegions().end()) {
@@ -325,7 +392,7 @@ void PlayerCyclopedia::onDiscoveryMove(bool teleport) {
 		if (entered != discoveryRegions().end()) {
 			const auto points = discoveryState.find(area);
 			if (points == discoveryState.end() || std::ranges::any_of(points->second, [](const auto &point) { return point.state != 2; })) {
-				m_player.sendTextMessage(MESSAGE_FAILURE, fmt::format("You have entered the subarea {}. Find {} points of interest to fully discover it.", entered->second.name, points == discoveryState.end() ? 5 : points->second.size()));
+				m_player.sendTextMessage(MESSAGE_FAILURE, fmt::format("You have entered the subarea {}. Find {} points of interest to fully discover it.", entered->second.name, points == discoveryState.end() ? discoveryPointCount : points->second.size()));
 			}
 		}
 	}
@@ -338,7 +405,7 @@ void PlayerCyclopedia::onDiscoveryMove(bool teleport) {
 
 void PlayerCyclopedia::sendDiscoveryEffects() {
 	const auto client = m_player.getClient();
-	if (!client || client->getClientVersionString() != "15.25.0a00a0d67311e057aa8e659a84cdf51db9c08c03"
+	if (!client || !client->supportsBazaarAndCyclopediaMap()
 	    || m_player.isRemoved() || !discoveryLoaded || discoveryActive == 0) {
 		return;
 	}
@@ -347,7 +414,7 @@ void PlayerCyclopedia::sendDiscoveryEffects() {
 		return;
 	}
 	discoveryNextEffects = now + 1000;
-	for (const auto &point : discoveryPoints()) {
+	for (const auto &point : discoveryPoints(discoveryActive)) {
 		if (point.state == 1 && discoveryDistance(point.position, m_player.getPosition()) <= 7) {
 			m_player.sendMagicEffect(point.position, CONST_ME_PINK_VORTEX);
 		}
@@ -362,7 +429,7 @@ std::vector<PlayerCyclopedia::DiscoveryProgress> PlayerCyclopedia::discoveryProg
 			if (!discoveryRegions().contains(area) || discoveryRegions().at(area).rows.empty()) {
 				return;
 			}
-			total += 5;
+			total += discoveryPointCount;
 			if (const auto points = discoveryState.find(area); points != discoveryState.end()) {
 				reached += static_cast<uint32_t>(std::ranges::count_if(points->second, [](const auto &point) { return point.state == 2; }));
 			}
@@ -409,17 +476,17 @@ uint16_t PlayerCyclopedia::currentDiscoveryArea() const {
 	if (discoveryActive != 0 && discoveryRegions().at(discoveryActive).contains(position)) {
 		return discoveryActive;
 	}
-	for (const auto &[id, region] : discoveryRegions()) {
-		if (region.contains(position)) {
-			return id;
-		}
-	}
-	return 0;
+	return findDiscoveryRegion(position);
 }
 
-const std::vector<PlayerCyclopedia::DiscoveryPoint> &PlayerCyclopedia::discoveryPoints() const {
+bool PlayerCyclopedia::isDiscoveryArea(uint16_t area) {
+	const auto region = discoveryRegions().find(area);
+	return region != discoveryRegions().end() && !region->second.rows.empty();
+}
+
+const std::vector<PlayerCyclopedia::DiscoveryPoint> &PlayerCyclopedia::discoveryPoints(uint16_t area) const {
 	static const std::vector<DiscoveryPoint> empty;
-	const auto points = discoveryState.find(discoveryActive);
+	const auto points = discoveryState.find(area);
 	return points == discoveryState.end() ? empty : points->second;
 }
 

@@ -532,6 +532,10 @@ ConditionType_t Condition::getType() const {
 	return conditionType;
 }
 
+void Condition::setType(ConditionType_t type) {
+	conditionType = type;
+}
+
 int64_t Condition::getEndTime() const {
 	return endTime;
 }
@@ -724,6 +728,8 @@ void ConditionAttributes::addCondition(std::shared_ptr<Creature> creature, const
 		increases = conditionAttrs->increases;
 		increasesPercent = conditionAttrs->increasesPercent;
 		charmChanceModifier = conditionAttrs->charmChanceModifier;
+		shieldAttackDamageReductionBonus = conditionAttrs->shieldAttackDamageReductionBonus;
+		++shieldAttackRevision;
 
 		updatePercentBuffs(creature);
 		updateBuffs(creature);
@@ -779,6 +785,14 @@ bool ConditionAttributes::unserializeProp(ConditionAttr_t attr, PropStream &prop
 		return true;
 	} else if (attr == CONDITIONATTR_CHARM_CHANCE_MODIFIER) {
 		return propStream.read<int8_t>(charmChanceModifier);
+	} else if (attr == CONDITIONATTR_SHIELD_ATTACK_DAMAGE_REDUCTION_BONUS) {
+		uint8_t value;
+		if (!propStream.read<uint8_t>(value) || value > 50) {
+			return false;
+		}
+
+		shieldAttackDamageReductionBonus = value;
+		return true;
 	}
 	return Condition::unserializeProp(attr, propStream);
 }
@@ -822,6 +836,11 @@ void ConditionAttributes::serialize(PropWriteStream &propWriteStream) {
 	// Save charm percent
 	propWriteStream.write<uint8_t>(CONDITIONATTR_CHARM_CHANCE_MODIFIER);
 	propWriteStream.write<int8_t>(charmChanceModifier);
+
+	if (shieldAttackDamageReductionBonus != 0) {
+		propWriteStream.write<uint8_t>(CONDITIONATTR_SHIELD_ATTACK_DAMAGE_REDUCTION_BONUS);
+		propWriteStream.write<uint8_t>(shieldAttackDamageReductionBonus);
+	}
 }
 
 ConditionAttributes::ConditionAttributes(ConditionId_t initId, ConditionType_t initType, int32_t initTicks, bool initBuff, uint32_t initSubId) :
@@ -1019,7 +1038,9 @@ void ConditionAttributes::endCondition(std::shared_ptr<Creature> creature) {
 			player->sendSkills();
 		}
 	}
-	bool needUpdateIcons = false;
+	const bool isCripplingStanceDebuff = subId == static_cast<uint32_t>(AttrSubId_t::ExposedWeakness)
+		|| subId == static_cast<uint32_t>(AttrSubId_t::SappedStrength);
+	bool needUpdateIcons = isCripplingStanceDebuff && !creature->hasCondition(CONDITION_ATTRIBUTES, getSubId());
 	for (int32_t i = BUFF_FIRST; i <= BUFF_LAST; ++i) {
 		if (buffs[i]) {
 			needUpdateIcons = true;
@@ -1346,6 +1367,19 @@ bool ConditionAttributes::setParam(ConditionParam_t param, int32_t value) {
 
 std::shared_ptr<Condition> ConditionAttributes::clone() const {
 	return std::make_shared<ConditionAttributes>(*this);
+}
+
+uint8_t ConditionAttributes::getShieldAttackDamageReductionBonus() const {
+	return shieldAttackDamageReductionBonus;
+}
+
+void ConditionAttributes::setShieldAttackDamageReductionBonus(int32_t value) {
+	shieldAttackDamageReductionBonus = static_cast<uint8_t>(std::clamp(value, 0, 50));
+	++shieldAttackRevision;
+}
+
+uint64_t ConditionAttributes::getShieldAttackRevision() const {
+	return shieldAttackRevision;
 }
 
 int32_t ConditionAttributes::getAbsorbByIndex(uint8_t index) const {
@@ -1814,6 +1848,14 @@ bool ConditionDamage::unserializeProp(ConditionAttr_t attr, PropStream &propStre
 		return propStream.read<int32_t>(periodDamage);
 	} else if (attr == CONDITIONATTR_OWNER) {
 		return propStream.read<uint32_t>(owner);
+	} else if (attr == CONDITIONATTR_SOURCE_SPELL_TYPE) {
+		uint8_t value;
+		if (!propStream.read<uint8_t>(value) || value > static_cast<uint8_t>(SPELL_RUNE)) {
+			return false;
+		}
+
+		sourceSpellType = static_cast<SpellType_t>(value);
+		return true;
 	} else if (attr == CONDITIONATTR_INTERVALDATA) {
 		IntervalInfo damageInfo {};
 		if (!propStream.read<IntervalInfo>(damageInfo)) {
@@ -1841,6 +1883,11 @@ void ConditionDamage::serialize(PropWriteStream &propWriteStream) {
 	if (owner != 0) {
 		propWriteStream.write<uint8_t>(CONDITIONATTR_OWNER);
 		propWriteStream.write<uint32_t>(owner);
+	}
+
+	if (sourceSpellType != SPELL_UNDEFINED) {
+		propWriteStream.write<uint8_t>(CONDITIONATTR_SOURCE_SPELL_TYPE);
+		propWriteStream.write<uint8_t>(static_cast<uint8_t>(sourceSpellType));
 	}
 
 	for (const IntervalInfo &intervalInfo : damageList) {
@@ -2007,6 +2054,10 @@ bool ConditionDamage::doDamage(const std::shared_ptr<Creature> &creature, int32_
 	damage.origin = ORIGIN_CONDITION;
 	damage.primary.value = healthChange;
 	damage.primary.type = Combat::ConditionToDamageType(conditionType);
+	const bool isSpellOrRune = sourceSpellType == SPELL_INSTANT || sourceSpellType == SPELL_RUNE;
+	if (attackerPlayer && isSpellOrRune) {
+		damage.damageMultiplier += attackerPlayer->getVirtuePartyBonusPercent(VOCATION_SORCERER_CIP);
+	}
 
 	if (field && creature->getPlayer() && attackerPlayer) {
 		damage.primary.value = static_cast<int32_t>(std::round(damage.primary.value / 2.));
@@ -2052,6 +2103,7 @@ void ConditionDamage::addCondition(std::shared_ptr<Creature> creature, const std
 	startDamage = conditionDamage->startDamage;
 	tickInterval = conditionDamage->tickInterval;
 	periodDamage = conditionDamage->periodDamage;
+	sourceSpellType = conditionDamage->sourceSpellType;
 	int32_t nextTimeLeft = tickInterval;
 
 	if (!damageList.empty()) {
@@ -2090,6 +2142,10 @@ int32_t ConditionDamage::getTotalDamage() const {
 		result = minDamage + (maxDamage - minDamage) / 2;
 	}
 	return std::abs(result);
+}
+
+void ConditionDamage::setSourceSpellType(SpellType_t spellType) {
+	sourceSpellType = spellType;
 }
 
 std::unordered_set<PlayerIcon> ConditionDamage::getIcons() const {

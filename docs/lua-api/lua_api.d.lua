@@ -1607,6 +1607,9 @@ function ItemType:isReadable() end
 function ItemType:isRune() end
 
 ---@return boolean|nil
+function ItemType:isShield() end
+
+---@return boolean|nil
 function ItemType:isStackable() end
 
 ---@return boolean|nil
@@ -3177,9 +3180,10 @@ function Player:addTitle(id) end
 function Player:addTransferableCoins(coins) end
 
 ---@param experience number
----@param itemId number
+---@param itemId? number
+---@param applyMultiplier? boolean
 ---@return boolean
-function Player:addWeaponExperience(experience, itemId) end
+function Player:addWeaponExperience(experience, itemId, applyMultiplier) end
 
 ---@param item Item
 ---@param scrollItem Item
@@ -3710,8 +3714,9 @@ function Player:isVip() end
 function Player:kv() end
 
 ---@param spellName string
+---@param showBanner? boolean
 ---@return boolean|nil
-function Player:learnSpell(spellName) end
+function Player:learnSpell(spellName, showBanner) end
 
 ---@param force? boolean
 ---@return boolean|nil
@@ -3890,6 +3895,10 @@ function Player:sendBosstiaryCooldownTimer() end
 ---@param channelId number
 ---@return boolean|nil
 function Player:sendChannelMessage(author, text, type, channelId) end
+
+---@param spellId number
+---@return boolean|nil
+function Player:sendClientEventSpellUnlocked(spellId) end
 
 ---@param container Container
 ---@return boolean|nil
@@ -4196,6 +4205,11 @@ function Player:unlockAllCharmRunes() end
 function Player:updateConcoction(itemId, timeLeft) end
 
 ---@param itemId number
+---@param expiresAt number
+---@return boolean|nil
+function Player:updateConcoctionCooldown(itemId, expiresAt) end
+
+---@param itemId number
 ---@param timeLeft number
 ---@return boolean|nil
 function Player:updateFood(itemId, timeLeft) end
@@ -4407,6 +4421,10 @@ function Spell:checkFloor(value) end
 ---@return boolean|number|nil
 function Spell:cooldown(cooldown) end
 
+---@param combatType? CombatType
+---@return boolean|CombatType
+function Spell:element(combatType) end
+
 ---@param primaryGroup? string
 ---@param secondaryGroup? string
 ---@return boolean|number|nil
@@ -4506,6 +4524,10 @@ function Spell:needWeapon(value) end
 ---@return boolean
 function Spell:onCastSpell(callback) end
 
+---@param value? boolean
+---@return boolean
+function Spell:optionalTarget(value) end
+
 ---@param range? number
 ---@return boolean|number|nil
 function Spell:range(range) end
@@ -4524,6 +4546,10 @@ function Spell:setPzLocked(value) end
 ---@param soul? number
 ---@return boolean|number|nil
 function Spell:soul(soul) end
+
+---@param slot 'standard'|'elemental'|'crippling'
+---@return boolean
+function Spell:stance(slot) end
 
 ---@param vocation any
 ---@return boolean|table|nil|Spell

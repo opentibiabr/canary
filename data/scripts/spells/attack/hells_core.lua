@@ -4,8 +4,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_FIREAREA)
 combat:setArea(createCombatArea(AREA_CIRCLE5X5))
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 10)
-	local max = (level / 5) + (maglevel * 14)
+	local min = player:calculateFlatDamageHealing() + (maglevel * 10)
+	local max = player:calculateFlatDamageHealing() + (maglevel * 14)
 	return -min, -max
 end
 
@@ -20,6 +20,7 @@ end
 spell:group("attack", "focus")
 spell:id(24)
 spell:name("Hell's Core")
+spell:element(COMBAT_FIREDAMAGE)
 spell:words("exevo gran mas flam")
 spell:castSound(SOUND_EFFECT_TYPE_SPELL_HELL_SCORE)
 spell:level(60)

@@ -1,8 +1,9 @@
 # Character Bazaar and Cyclopedia map integration
 
 This contribution targets the upstream single-Game server and the inspected
-official client build `15.25.0a00a0d67311e057aa8e659a84cdf51db9c08c03`.
-Other clients do not receive the new experimental packets.
+official client build `15.32.fc91008af7516fbc4283ac22be09fdc29966ff12`.
+Other clients do not receive these packets. The build check and the map layouts are
+in `src/server/network/protocol/cyclopedia_map_payload.hpp`.
 
 ## Character Bazaar
 
@@ -46,6 +47,20 @@ continuing the configured close/shutdown; committed work is not repeated. Matchi
 spawn tiles use half their base interval, bounded by the existing minimum. The
 base interval is never overwritten.
 
+Every subarea is discovered on its own. When the player walks into a subarea with
+unfinished progress, it becomes the active one; a subarea without points gets them
+at that moment. The client has no button to start a discovery. Its reset button
+creates new points for the subarea where the player stands, and the server refuses
+it for a completed subarea.
+
+When the player selects a subarea in the map window, the client requests its
+progress (`0xDB`, action 2) and shows it only after the answer (`0xDD`, type 5).
+The answer has a flag that tells the client whether this is the subarea in
+exploration. Hidden points count in the total, but their positions are not sent.
+
+The client can also show a speed bonus for discovered areas (`0xDD`, type 11).
+The server does not implement this bonus, so the client shows zero.
+
 Discovery creates five separated points using bounded traversal of reachable
 tiles inside exact subarea masks on the current connected floor. It does not
 seed disconnected floors or substitute an unreachable nearby starting tile. Only the owning character's ordinary movement
@@ -53,7 +68,9 @@ earns progress. Teleports do not earn progress. Transitions persist before
 effects, messages or snapshots expose them; hidden points stay off the wire.
 
 The JSON catalogs contain area identities and exact horizontal tile runs for the
-supported client version, rather than approximate bounding rectangles.
+supported client version, rather than approximate bounding rectangles. They were
+generated from the map file and the subarea masks of the 15.32 client. Against the
+15.25 catalog no area or tile was removed, so saved points stay valid.
 
 ## Persistence and migration
 
@@ -69,7 +86,7 @@ invalid input (including unknown discovery areas, noncanonical numbers and
 points outside exact masks), and does not overwrite live progress on replay. Nonzero-world
 legacy databases must stay with their matching multiworld server: this upstream
 single-Game migration explicitly refuses those imports. Fresh `schema.sql`
-installs seed the same empty snapshots and migration marker at version 60.
+installs seed the same empty snapshots and migration marker; `db_version` starts at 62.
 
 Back up the database before upgrading. A migration error leaves the completion
 marker absent and the features unavailable; fix the reported input or database

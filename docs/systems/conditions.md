@@ -578,6 +578,20 @@ The effects do not share a base class with empty default functions either. Witho
 run the empty function without any error. Each effect declares only the steps it has, and `condition.cpp` decides what happens
 without one. A step with the wrong parameters does not compile.
 
+The change also made the common operations faster. Median times in a small program with a simulated server, on one PC
+(December 2026):
+
+| Operation | Before | After | Change |
+| --- | --- | --- | --- |
+| Run 30 cooldowns | 192.9 ns | 77.7 ns | 60% less |
+| Run 3 cooldowns | 20.9 ns | 11.5 ns | 45% less |
+| Look for a type that is not present, with 30 cooldowns active | 22.7 ns | 2.5 ns | 89% less |
+| Copy a damage condition with 10 hits | 173.7 ns | 25.9 ns | 85% less |
+
+They compare the whole change: the effect by value, the table and `ConditionSet`. How much comes from each one was not
+measured. A few operations got slower, and the pull request lists them too. The effect on the CPU of a real server was not
+measured. The complete list is in the [pull request](https://github.com/opentibiabr/canary/pull/4237).
+
 This choice has costs:
 
 - Every condition uses the memory of the largest effect.

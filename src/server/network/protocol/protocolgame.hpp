@@ -134,8 +134,9 @@ namespace protocol_game_detail {
 		}
 	}
 
-	[[nodiscard]] constexpr bool usesLegacyContainerRefresh(bool oldProtocol, bool isOtc, uint16_t otclientV8) {
-		return oldProtocol || isOtc || otclientV8 > 0;
+	// OTClient uses this opcode for the container refresh and for the exiva restrictions, so the size tells them apart.
+	[[nodiscard]] constexpr bool isContainerRefresh(bool oldProtocol, bool isOtc, uint16_t otclientV8, size_t unreadBytes) {
+		return (oldProtocol || isOtc || otclientV8 > 0) && unreadBytes == 1;
 	}
 
 	// OTClient reads six critical hit chance sources; the official client reads seven.

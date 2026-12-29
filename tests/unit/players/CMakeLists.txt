@@ -7,6 +7,7 @@ target_sources(
             player_depot_test.cpp
             player_item_batch_test.cpp
             reward_iteration_test.cpp
+            save_player_systems_test.cpp
             spell_cost_test.cpp
 )
 

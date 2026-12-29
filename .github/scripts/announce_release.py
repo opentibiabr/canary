@@ -71,6 +71,19 @@ def welcome(contributors: list[str]) -> str:
     return f"{text} and {hidden} more" if hidden > 0 else text
 
 
+def build_links(release: dict) -> str:
+    links = [
+        f"[Release and downloads]({release['url']})",
+        "[Documentation](https://docs.opentibiabr.com/home/welcome)",
+        "[Support the project](https://docs.opentibiabr.com/home/donate)",
+    ]
+    if client := CLIENT_RE.search(release["body"]):
+        link = f"[{client['label']}]({client['url']})"
+        if len("\n".join([*links, link])) <= MAX_FIELD:
+            links.insert(1, link)
+    return "\n".join(links)
+
+
 def build_payload(release: dict, role_id: str = "") -> dict:
     changes: dict[str, list[str]] = {kind: [] for kind, _, _ in SECTIONS}
     contributors: list[str] = []
@@ -96,16 +109,6 @@ def build_payload(release: dict, role_id: str = "") -> dict:
     if contributors:
         parts.append(welcome(contributors))
 
-    links = [
-        f"[Release and downloads]({release['url']})",
-        "[Documentation](https://docs.opentibiabr.com/home/welcome)",
-        "[Support the project](https://docs.opentibiabr.com/home/donate)",
-    ]
-    if client := CLIENT_RE.search(release["body"]):
-        link = f"[{client['label']}]({client['url']})"
-        if len("\n".join([*links, link])) <= MAX_FIELD:
-            links.insert(1, link)
-
     return {
         "content": f"<@&{role_id}>" if role_id else "",
         # Only the chosen role is notified, whatever the pull request titles contain.
@@ -116,7 +119,7 @@ def build_payload(release: dict, role_id: str = "") -> dict:
                 "url": release["url"],
                 "color": EMBED_COLOR,
                 "description": "\n\n".join(parts),
-                "fields": [{"name": "Links", "value": "\n".join(links)}],
+                "fields": [{"name": "Links", "value": build_links(release)}],
             }
         ],
     }

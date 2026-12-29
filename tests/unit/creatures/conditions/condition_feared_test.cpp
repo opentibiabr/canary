@@ -40,9 +40,9 @@ protected:
 	static Direction chooseRandomDirection(const std::shared_ptr<Player> &player) {
 		const auto condition = Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 5000 });
 		conditions::FearEffect effect;
-		effect.caster = player->getPosition();
+		effect.m_caster = player->getPosition();
 		EXPECT_TRUE(effect.start(conditions::EffectContext(*condition, player, nullptr)));
-		return effect.direction;
+		return effect.m_direction;
 	}
 
 private:

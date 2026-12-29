@@ -15,8 +15,7 @@
 #endif
 
 #include "config/configmanager.hpp"
-#include "creatures/conditions/attributes.hpp"
-#include "creatures/conditions/damage.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
@@ -146,7 +145,7 @@ namespace {
 		}
 
 		if (decision.setConditionOwner) {
-			condition->setParam(CONDITION_PARAM_OWNER, decision.conditionOwnerGuid);
+			condition->setParameter(CONDITION_PARAM_OWNER, decision.conditionOwnerGuid);
 		}
 
 		creature->addCondition(condition);
@@ -1209,7 +1208,7 @@ void Combat::CombatConditionFunc(const std::shared_ptr<Creature> &caster, const 
 		ConditionType_t appliedConditionType = condition->getType();
 		const bool convertedDamageCondition = data
 			&& data->elementalSpellCast.converted
-			&& condition->dynamic_self_cast<ConditionDamage>() != nullptr;
+			&& Condition::isDamageType(condition->getType());
 		if (convertedDamageCondition) {
 			const auto convertedType = DamageToConditionType(data->elementalSpellCast.resolvedType);
 			if (convertedType != CONDITION_NONE) {
@@ -1229,20 +1228,16 @@ void Combat::CombatConditionFunc(const std::shared_ptr<Creature> &caster, const 
 
 		if (caster == target || (target && !target->isImmune(appliedConditionType))) {
 			auto conditionCopy = condition->clone();
-			conditionCopy->setType(appliedConditionType);
-			if (const auto &conditionDamage = conditionCopy->dynamic_self_cast<ConditionDamage>()) {
-				conditionDamage->setSourceSpellType(params.sourceSpellType);
-			}
+			conditionCopy->convertTo(appliedConditionType);
+			conditionCopy->setDamageSource(params.sourceSpellType);
 			const bool isShieldAttackDebuff = conditionCopy->getType() == CONDITION_ATTRIBUTES
 				&& conditionCopy->getSubId() == static_cast<uint32_t>(AttrSubId_t::ShieldAttackDebuff);
 			if (data && isShieldAttackDebuff) {
-				if (const auto &conditionAttributes = conditionCopy->dynamic_self_cast<ConditionAttributes>()) {
-					conditionAttributes->setShieldAttackDamageReductionBonus(data->damageReductionMultiplier);
-				}
+				conditionCopy->setShieldAttackReduction(static_cast<uint8_t>(std::clamp<int32_t>(data->damageReductionMultiplier, 0, 50)));
 			}
 			if (caster) {
-				conditionCopy->setParam(CONDITION_PARAM_OWNER, caster->getID());
-				conditionCopy->setPositionParam(CONDITION_PARAM_CASTER_POSITION, caster->getPosition());
+				conditionCopy->setParameter(CONDITION_PARAM_OWNER, caster->getID());
+				conditionCopy->setCasterPosition(caster->getPosition());
 			}
 
 			// TODO: infight condition until all aggressive conditions has ended
@@ -3240,9 +3235,7 @@ void MagicField::onStepInField(const std::shared_ptr<Creature> &creature) {
 	const ItemType &it = items[getID()];
 	if (it.conditionDamage) {
 		const auto &conditionCopy = it.conditionDamage->clone();
-		if (const auto &conditionDamage = conditionCopy->dynamic_self_cast<ConditionDamage>()) {
-			conditionDamage->setSourceSpellType(sourceSpellType);
-		}
+		conditionCopy->setDamageSource(sourceSpellType);
 		if (applyExpertPvpFieldDamage(getMagicField(), conditionCopy, creature)) {
 			return;
 		}
@@ -3275,7 +3268,7 @@ void MagicField::onStepInField(const std::shared_ptr<Creature> &creature) {
 			}
 
 			if (!harmfulField || (OTSYS_TIME() - createTime <= 5000) || creature->hasBeenAttacked(ownerId)) {
-				conditionCopy->setParam(CONDITION_PARAM_OWNER, ownerId);
+				conditionCopy->setParameter(CONDITION_PARAM_OWNER, ownerId);
 			}
 		}
 

@@ -279,8 +279,8 @@ bool IOLoginDataSave::savePlayerFirst(const std::shared_ptr<Player> &player) {
 	// serialize conditions
 	PropWriteStream propWriteStream;
 	for (const auto &condition : player->conditions) {
-		if (condition->isPersistent()) {
-			condition->serialize(propWriteStream);
+		if (condition->isSaved()) {
+			condition->save(propWriteStream);
 			propWriteStream.write<uint8_t>(CONDITIONATTR_END);
 		}
 	}

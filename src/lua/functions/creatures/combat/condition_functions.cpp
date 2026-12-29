@@ -9,9 +9,7 @@
 
 #include "lua/functions/creatures/combat/condition_functions.hpp"
 
-#include "creatures/conditions/appearance.hpp"
-#include "creatures/conditions/damage.hpp"
-#include "creatures/conditions/speed.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "enums/player_icons.hpp"
 #include "game/game.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
@@ -59,7 +57,7 @@ int ConditionFunctions::luaConditionCreate(lua_State* L) {
 	const auto subId = Lua::getNumber<uint32_t>(L, 4, 0);
 	const bool isPersistent = Lua::getBoolean(L, 5, false);
 
-	const auto &condition = Condition::createCondition(conditionId, conditionType, 0, 0, false, subId, isPersistent);
+	const auto &condition = Condition::create(conditionId, conditionType, 0, 0, false, subId, isPersistent);
 	if (condition) {
 		Lua::pushSharedUserdata<Condition>(L, condition);
 	} else {
@@ -108,9 +106,11 @@ int ConditionFunctions::luaConditionGetIcons(lua_State* L) {
 		const auto icons = condition->getIcons();
 		lua_newtable(L); // Creates a new table on the Lua stack
 		int index = 1;
-		for (const auto &icon : icons) {
-			lua_pushstring(L, magic_enum::enum_name(icon).data()); // Converts the enum to a string
-			lua_rawseti(L, -2, index++); // Inserts into the Lua table array
+		for (size_t icon = 0; icon < icons.size(); ++icon) {
+			if (icons.test(icon)) {
+				lua_pushstring(L, magic_enum::enum_name(static_cast<PlayerIcon>(icon)).data()); // Converts the enum to a string
+				lua_rawseti(L, -2, index++); // Inserts into the Lua table array
+			}
 		}
 	} else {
 		lua_pushnil(L);
@@ -144,7 +144,7 @@ int ConditionFunctions::luaConditionGetTicks(lua_State* L) {
 	// condition:getTicks()
 	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
 	if (condition) {
-		lua_pushnumber(L, condition->getTicks());
+		lua_pushnumber(L, condition->getDuration());
 	} else {
 		lua_pushnil(L);
 	}
@@ -156,7 +156,7 @@ int ConditionFunctions::luaConditionSetTicks(lua_State* L) {
 	const int32_t ticks = Lua::getNumber<int32_t>(L, 2);
 	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
 	if (condition) {
-		condition->setTicks(ticks);
+		condition->setDuration(ticks);
 		Lua::pushBoolean(L, true);
 	} else {
 		lua_pushnil(L);
@@ -179,7 +179,7 @@ int ConditionFunctions::luaConditionSetParameter(lua_State* L) {
 	} else {
 		value = Lua::getNumber<int32_t>(L, 3);
 	}
-	condition->setParam(key, value);
+	condition->setParameter(key, value);
 	Lua::pushBoolean(L, true);
 	return 1;
 }
@@ -190,9 +190,8 @@ int ConditionFunctions::luaConditionSetFormula(lua_State* L) {
 	const double maxa = Lua::getNumber<double>(L, 4);
 	const double minb = Lua::getNumber<double>(L, 3);
 	const double mina = Lua::getNumber<double>(L, 2);
-	const std::shared_ptr<ConditionSpeed> &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition")->dynamic_self_cast<ConditionSpeed>();
-	if (condition) {
-		condition->setFormulaVars(mina, minb, maxa, maxb);
+	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
+	if (condition && condition->setSpeedFormula(static_cast<float>(mina), static_cast<float>(minb), static_cast<float>(maxa), static_cast<float>(maxb))) {
 		Lua::pushBoolean(L, true);
 	} else {
 		lua_pushnil(L);
@@ -227,9 +226,8 @@ int ConditionFunctions::luaConditionSetOutfit(lua_State* L) {
 		outfit.lookShader = Lua::getNumber<uint16_t>(L, 18);
 	}
 
-	const std::shared_ptr<ConditionOutfit> &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition")->dynamic_self_cast<ConditionOutfit>();
-	if (condition) {
-		condition->setOutfit(outfit);
+	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
+	if (condition && condition->setLook(outfit)) {
 		Lua::pushBoolean(L, true);
 	} else {
 		lua_pushnil(L);
@@ -242,8 +240,8 @@ int ConditionFunctions::luaConditionAddDamage(lua_State* L) {
 	const int32_t value = Lua::getNumber<int32_t>(L, 4);
 	const int32_t time = Lua::getNumber<int32_t>(L, 3);
 	const int32_t rounds = Lua::getNumber<int32_t>(L, 2);
-	const std::shared_ptr<ConditionDamage> &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition")->dynamic_self_cast<ConditionDamage>();
-	if (condition) {
+	const auto &condition = Lua::getUserdataShared<Condition>(L, 1, "Condition");
+	if (condition && Condition::isDamageType(condition->getType())) {
 		Lua::pushBoolean(L, condition->addDamage(rounds, time, value));
 	} else {
 		lua_pushnil(L);

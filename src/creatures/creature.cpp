@@ -501,7 +501,7 @@ void Creature::checkSummonMove(const Position &newPos, bool teleportSummon) {
 
 void Creature::onCreatureMove(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Tile> &newTile, const Position &newPos, const std::shared_ptr<Tile> &oldTile, const Position &oldPos, bool teleport) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (hasTrackedConditionType(CONDITION_ROOTED) && hasCondition(CONDITION_ROOTED)) {
+	if (hasCondition(CONDITION_ROOTED)) {
 		resetMovementState();
 		return;
 	}
@@ -1003,7 +1003,7 @@ BlockType_t Creature::blockHit(const std::shared_ptr<Creature> &attacker, const 
 			hasDefense = true;
 		}
 
-		if (checkDefense && hasDefense && canUseDefense) {
+		if (checkDefense && hasDefense && !conditions.isDefenseDisabled()) {
 			int32_t defense = getDefense();
 			damage -= uniform_random(defense / 2, defense);
 			if (damage <= 0) {
@@ -1275,43 +1275,6 @@ void Creature::onEndCondition(ConditionType_t) {
 	//
 }
 
-void Creature::onTickCondition(ConditionType_t type, bool &bRemove) {
-	const auto &tile = getTile();
-	const auto &field = tile ? tile->getFieldItem() : nullptr;
-	if (!field) {
-		return;
-	}
-
-	switch (type) {
-		case CONDITION_FIRE:
-			bRemove = (field->getCombatType() != COMBAT_FIREDAMAGE);
-			break;
-		case CONDITION_ENERGY:
-			bRemove = (field->getCombatType() != COMBAT_ENERGYDAMAGE);
-			break;
-		case CONDITION_POISON:
-			bRemove = (field->getCombatType() != COMBAT_EARTHDAMAGE);
-			break;
-		case CONDITION_FREEZING:
-			bRemove = (field->getCombatType() != COMBAT_ICEDAMAGE);
-			break;
-		case CONDITION_DAZZLED:
-			bRemove = (field->getCombatType() != COMBAT_HOLYDAMAGE);
-			break;
-		case CONDITION_CURSED:
-			bRemove = (field->getCombatType() != COMBAT_DEATHDAMAGE);
-			break;
-		case CONDITION_DROWN:
-			bRemove = (field->getCombatType() != COMBAT_DROWNDAMAGE);
-			break;
-		case CONDITION_BLEEDING:
-			bRemove = (field->getCombatType() != COMBAT_PHYSICALDAMAGE);
-			break;
-		default:
-			break;
-	}
-}
-
 void Creature::onCombatRemoveCondition(const std::shared_ptr<Condition> &condition) {
 	removeCondition(condition);
 }
@@ -1417,27 +1380,7 @@ bool Creature::setMaster(const std::shared_ptr<Creature> &newMaster, bool reload
 
 bool Creature::addCondition(const std::shared_ptr<Condition> &condition, bool attackerPlayer /* = false*/) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (condition == nullptr) {
-		return false;
-	}
-	const ConditionType_t type = condition->getType();
-	if (isSuppress(type, attackerPlayer)) {
-		return false;
-	}
-	const auto &prevCond = getCondition(type, condition->getId(), condition->getSubId());
-	if (prevCond) {
-		prevCond->addCondition(getCreature(), condition);
-		return true;
-	}
-
-	if (condition->startCondition(getCreature())) {
-		conditions.emplace_back(condition);
-		trackAddedCondition(type);
-		onAddCondition(type);
-		return true;
-	}
-
-	return false;
+	return conditions.add(getCreature(), condition, attackerPlayer);
 }
 
 bool Creature::addCombatCondition(const std::shared_ptr<Condition> &condition, bool attackerPlayer /* = false*/) {
@@ -1457,197 +1400,49 @@ bool Creature::addCombatCondition(const std::shared_ptr<Condition> &condition, b
 
 void Creature::removeCondition(ConditionType_t type) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (!hasTrackedConditionType(type)) {
-		return;
-	}
-
-	auto it = conditions.begin(), end = conditions.end();
-	while (it != end) {
-		std::shared_ptr<Condition> condition = *it;
-		if (condition->getType() != type) {
-			++it;
-			continue;
-		}
-
-		it = conditions.erase(it);
-		trackRemovedCondition(type);
-
-		condition->endCondition(getCreature());
-
-		onEndCondition(type);
-	}
+	conditions.remove(getCreature(), type);
 }
 
 void Creature::removeCondition(ConditionType_t conditionType, ConditionId_t conditionId, bool force /* = false*/) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (!hasTrackedConditionType(conditionType)) {
-		return;
-	}
-
-	auto it = conditions.begin();
-	const auto end = conditions.end();
-	while (it != end) {
-		auto condition = *it;
-		if (condition->getType() != conditionType || condition->getId() != conditionId) {
-			++it;
-			continue;
-		}
-
-		if (!force && conditionType == CONDITION_PARALYZE) {
-			int32_t walkDelay = getWalkDelay();
-			if (walkDelay > 0) {
-				g_dispatcher().scheduleEvent(
-					walkDelay, [creatureId = getID(), conditionType, conditionId] { g_game().forceRemoveCondition(creatureId, conditionType, conditionId); }, "Game::forceRemoveCondition"
-				);
-				return;
-			}
-		}
-
-		it = conditions.erase(it);
-		trackRemovedCondition(conditionType);
-
-		condition->endCondition(getCreature());
-
-		onEndCondition(conditionType);
-	}
+	conditions.remove(getCreature(), conditionType, conditionId, force);
 }
 
 void Creature::removeCombatCondition(ConditionType_t type) {
-	if (!hasTrackedConditionType(type)) {
-		return;
-	}
-
-	std::vector<std::shared_ptr<Condition>> removeConditions;
-	for (const auto &condition : conditions) {
-		if (condition->getType() == type) {
-			removeConditions.emplace_back(condition);
-		}
-	}
-
-	for (const auto &condition : removeConditions) {
+	for (const auto &condition : conditions.all(type)) {
 		onCombatRemoveCondition(condition);
 	}
 }
 
 void Creature::removeCondition(const std::shared_ptr<Condition> &condition) {
-	const auto it = std::ranges::find(conditions, condition);
-	if (it == conditions.end()) {
-		return;
-	}
-
-	const ConditionType_t type = condition->getType();
-	conditions.erase(it);
-	trackRemovedCondition(type);
-
-	condition->endCondition(getCreature());
-	onEndCondition(type);
+	conditions.remove(getCreature(), condition);
 }
 
 std::shared_ptr<Condition> Creature::getCondition(ConditionType_t type) const {
-	if (!hasTrackedConditionType(type)) {
-		return nullptr;
-	}
-
-	for (const auto &condition : conditions) {
-		if (condition->getType() == type) {
-			return condition;
-		}
-	}
-	return nullptr;
+	return conditions.get(type);
 }
 
 std::shared_ptr<Condition> Creature::getCondition(ConditionType_t type, ConditionId_t conditionId, uint32_t subId /* = 0*/) const {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (!hasTrackedConditionType(type)) {
-		return nullptr;
-	}
-
-	for (const auto &condition : conditions) {
-		if (condition->getType() == type && condition->getId() == conditionId && condition->getSubId() == subId) {
-			return condition;
-		}
-	}
-	return nullptr;
+	return conditions.get(type, conditionId, subId);
 }
 
 std::vector<std::shared_ptr<Condition>> Creature::getCleansableConditions() const {
-	std::vector<std::shared_ptr<Condition>> cleansableConditions;
-	for (const auto &condition : conditions) {
-		switch (condition->getType()) {
-			case CONDITION_POISON:
-			case CONDITION_FIRE:
-			case CONDITION_ENERGY:
-			case CONDITION_FREEZING:
-			case CONDITION_CURSED:
-			case CONDITION_DAZZLED:
-			case CONDITION_BLEEDING:
-			case CONDITION_PARALYZE:
-			case CONDITION_ROOTED:
-			case CONDITION_FEARED:
-				cleansableConditions.emplace_back(condition);
-				break;
-
-			default:
-				break;
-		}
-	}
-	return cleansableConditions;
+	return conditions.allCleansable();
 }
 
 std::vector<std::shared_ptr<Condition>> Creature::getConditionsByType(ConditionType_t type) const {
-	std::vector<std::shared_ptr<Condition>> conditionsVec;
-	if (!hasTrackedConditionType(type)) {
-		return conditionsVec;
-	}
-
-	for (const auto &condition : conditions) {
-		if (condition->getType() == type) {
-			conditionsVec.emplace_back(condition);
-		}
-	}
-	return conditionsVec;
+	return conditions.all(type);
 }
 
 void Creature::executeConditions(uint32_t interval) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	auto it = conditions.begin(), end = conditions.end();
-	while (it != end) {
-		std::shared_ptr<Condition> condition = *it;
-		if (!condition->executeCondition(getCreature(), interval)) {
-			ConditionType_t type = condition->getType();
-
-			it = conditions.erase(it);
-			trackRemovedCondition(type);
-
-			condition->endCondition(getCreature());
-
-			onEndCondition(type);
-		} else {
-			++it;
-		}
-	}
+	conditions.tick(getCreature(), interval);
 }
 
 bool Creature::hasCondition(ConditionType_t type, uint32_t subId /* = 0*/) const {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (isSuppress(type, false)) {
-		return false;
-	}
-	if (!hasTrackedConditionType(type)) {
-		return false;
-	}
-
-	int64_t timeNow = OTSYS_TIME();
-	for (const auto &condition : conditions) {
-		if (condition->getType() != type || condition->getSubId() != subId) {
-			continue;
-		}
-
-		if (condition->getEndTime() >= timeNow || condition->getTicks() == -1) {
-			return true;
-		}
-	}
-	return false;
+	return conditions.has(*this, type, subId);
 }
 
 uint16_t Creature::getStepDuration(Direction dir) {
@@ -1893,10 +1688,7 @@ bool FrozenPathingConditionCall::operator()(const Position &startPos, const Posi
 }
 
 bool Creature::isInvisible() const {
-	return std::ranges::find_if(conditions, [](const std::shared_ptr<Condition> &condition) {
-			   return condition->getType() == CONDITION_INVISIBLE;
-		   })
-		!= conditions.end();
+	return conditions.contains(CONDITION_INVISIBLE);
 }
 
 ZoneType_t Creature::getZoneType() {

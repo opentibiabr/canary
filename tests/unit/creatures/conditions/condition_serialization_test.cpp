@@ -44,23 +44,23 @@ namespace {
 		return bytes;
 	}
 
-	// One condition of each class that can be saved, with the exact bytes written for it.
+	// One condition of each effect that can be saved, with the exact bytes written for it.
 	std::vector<Sample> samples() {
 		std::vector<Sample> list;
 
-		auto generic = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_DRUNK, 60000, 0, true, 9);
-		generic->setParam(CONDITION_PARAM_SOUND_TICK, 1234);
-		generic->setParam(CONDITION_PARAM_SOUND_ADD, 4321);
+		auto generic = Condition::create(CONDITIONID_DEFAULT, CONDITION_DRUNK, 60000, 0, true, 9);
+		generic->setParameter(CONDITION_PARAM_SOUND_TICK, 1234);
+		generic->setParameter(CONDITION_PARAM_SOUND_ADD, 4321);
 		list.push_back({ "generic", generic, header({ .type = 12, .id = -1, .ticks = 60000, .buff = 1, .subId = 9, .tickSound = 1234, .addSound = 4321 }) });
 
-		list.push_back({ "bakragore", Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, -1, 0, false, 3, true), header({ .type = 34, .id = -1, .ticks = -1, .subId = 3, .persistent = 1 }) });
-		list.push_back({ "serene", Condition::createCondition(CONDITIONID_COMBAT, CONDITION_SERENE, 7000), header({ .type = 38, .ticks = 7000 }) });
-		list.push_back({ "invisible", Condition::createCondition(CONDITIONID_COMBAT, CONDITION_INVISIBLE, 200000), header({ .type = 8, .ticks = 200000 }) });
-		list.push_back({ "feared", Condition::createCondition(CONDITIONID_COMBAT, CONDITION_FEARED, 6000), header({ .type = 30, .ticks = 6000 }) });
-		list.push_back({ "spell cooldown", Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, 40000, 0, false, 141), header({ .type = 27, .id = -1, .ticks = 40000, .subId = 141 }) });
-		list.push_back({ "spell group cooldown", Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, 2000, 0, false, 2), header({ .type = 28, .id = -1, .ticks = 2000, .subId = 2 }) });
+		list.push_back({ "bakragore", Condition::create(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, -1, 0, false, 3, true), header({ .type = 34, .id = -1, .ticks = -1, .subId = 3, .persistent = 1 }) });
+		list.push_back({ "serene", Condition::create(CONDITIONID_COMBAT, CONDITION_SERENE, 7000), header({ .type = 38, .ticks = 7000 }) });
+		list.push_back({ "invisible", Condition::create(CONDITIONID_COMBAT, CONDITION_INVISIBLE, 200000), header({ .type = 8, .ticks = 200000 }) });
+		list.push_back({ "feared", Condition::create(CONDITIONID_COMBAT, CONDITION_FEARED, 6000), header({ .type = 30, .ticks = 6000 }) });
+		list.push_back({ "spell cooldown", Condition::create(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, 40000, 0, false, 141), header({ .type = 27, .id = -1, .ticks = 40000, .subId = 141 }) });
+		list.push_back({ "spell group cooldown", Condition::create(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, 2000, 0, false, 2), header({ .type = 28, .id = -1, .ticks = 2000, .subId = 2 }) });
 
-		const auto attributes = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, 10000, 0, false, 5)->static_self_cast<ConditionAttributes>();
+		const auto attributes = Condition::create(CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, 10000, 0, false, 5);
 		const std::vector<std::pair<ConditionParam_t, int32_t>> attributeParams {
 			{ CONDITION_PARAM_SKILL_FIST, 1 },
 			{ CONDITION_PARAM_SKILL_CLUB, 2 },
@@ -81,16 +81,16 @@ namespace {
 			{ CONDITION_PARAM_CHARM_CHANCE_MODIFIER, -4 },
 		};
 		for (const auto &[param, value] : attributeParams) {
-			EXPECT_TRUE(attributes->setParam(param, value));
+			EXPECT_TRUE(attributes->setParameter(param, value));
 		}
-		attributes->setShieldAttackDamageReductionBonus(15);
+		attributes->setShieldAttackReduction(15);
 		list.push_back({ "attributes", attributes, attributesBytes({ .type = 20, .ticks = 10000, .subId = 5 }, { 1, 2, 3, 4, 5, -6, 7, 8, 9, 10, 11, 12, 13 }, { 100, 200, 0, 3, 0 }, {}, {}, {}, -4, 15) });
 
-		auto regeneration = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_REGENERATION, 90000);
-		regeneration->setParam(CONDITION_PARAM_HEALTHGAIN, 20);
-		regeneration->setParam(CONDITION_PARAM_HEALTHTICKS, 3000);
-		regeneration->setParam(CONDITION_PARAM_MANAGAIN, 40);
-		regeneration->setParam(CONDITION_PARAM_MANATICKS, 4000);
+		auto regeneration = Condition::create(CONDITIONID_DEFAULT, CONDITION_REGENERATION, 90000);
+		regeneration->setParameter(CONDITION_PARAM_HEALTHGAIN, 20);
+		regeneration->setParameter(CONDITION_PARAM_HEALTHTICKS, 3000);
+		regeneration->setParameter(CONDITION_PARAM_MANAGAIN, 40);
+		regeneration->setParameter(CONDITION_PARAM_MANATICKS, 4000);
 		auto regenerationBytes = header({ .type = 14, .id = -1, .ticks = 90000 });
 		regenerationBytes.attribute(4).add<uint32_t>(3000);
 		regenerationBytes.attribute(5).add<uint32_t>(20);
@@ -98,24 +98,24 @@ namespace {
 		regenerationBytes.attribute(7).add<uint32_t>(40);
 		list.push_back({ "regeneration", regeneration, regenerationBytes });
 
-		auto soul = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SOUL, 240000);
-		soul->setParam(CONDITION_PARAM_SOULGAIN, 1);
-		soul->setParam(CONDITION_PARAM_SOULTICKS, 15000);
+		auto soul = Condition::create(CONDITIONID_DEFAULT, CONDITION_SOUL, 240000);
+		soul->setParameter(CONDITION_PARAM_SOULGAIN, 1);
+		soul->setParameter(CONDITION_PARAM_SOULTICKS, 15000);
 		auto soulBytes = header({ .type = 15, .id = -1, .ticks = 240000 });
 		soulBytes.attribute(21).add<uint32_t>(1);
 		soulBytes.attribute(20).add<uint32_t>(15000);
 		list.push_back({ "soul", soul, soulBytes });
 
-		auto manaShield = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_MANASHIELD, 180000);
-		manaShield->setParam(CONDITION_PARAM_MANASHIELD, 700);
+		auto manaShield = Condition::create(CONDITIONID_COMBAT, CONDITION_MANASHIELD, 180000);
+		manaShield->setParameter(CONDITION_PARAM_MANASHIELD, 700);
 		auto manaShieldBytes = header({ .type = 10, .ticks = 180000 });
 		manaShieldBytes.attribute(29).add<uint32_t>(700);
 		list.push_back({ "mana shield", manaShield, manaShieldBytes });
 
-		auto damage = Condition::createDamageCondition(CONDITIONID_COMBAT, CONDITION_FIRE);
-		damage->setParam(CONDITION_PARAM_DELAYED, 1);
-		damage->setParam(CONDITION_PARAM_OWNER, 77);
-		damage->setSourceSpellType(SPELL_RUNE);
+		auto damage = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+		damage->setParameter(CONDITION_PARAM_DELAYED, 1);
+		damage->setParameter(CONDITION_PARAM_OWNER, 77);
+		damage->setDamageSource(SPELL_RUNE);
 		damage->addDamage(1, 2000, -20);
 		damage->addDamage(2, 3000, -10);
 		auto damageBytes = header({ .type = 2, .ticks = 8000 });
@@ -130,7 +130,7 @@ namespace {
 		list.push_back({ "damage", damage, damageBytes });
 
 		// Owner and spell type are written only when they are set.
-		auto plainDamage = Condition::createDamageCondition(CONDITIONID_COMBAT, CONDITION_POISON);
+		auto plainDamage = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_POISON);
 		plainDamage->addDamage(1, 4000, -5);
 		auto plainDamageBytes = header({ .type = 1, .ticks = 4000 });
 		plainDamageBytes.attribute(8).add<uint8_t>(0);
@@ -138,9 +138,9 @@ namespace {
 		plainDamageBytes.attribute(10).add<int32_t>(4000).add<int32_t>(-5).add<int32_t>(4000);
 		list.push_back({ "damage without owner", plainDamage, plainDamageBytes });
 
-		const auto speed = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_PARALYZE, 20000, -150)->static_self_cast<ConditionSpeed>();
-		speed->setFormulaVars(-1.0f, 0.5f, -0.25f, 2.0f);
-		speed->setParam(CONDITION_PARAM_OWNER, 88);
+		const auto speed = Condition::create(CONDITIONID_COMBAT, CONDITION_PARALYZE, 20000, -150);
+		speed->setSpeedFormula(-1.0f, 0.5f, -0.25f, 2.0f);
+		speed->setParameter(CONDITION_PARAM_OWNER, 88);
 		auto speedBytes = header({ .type = 6, .ticks = 20000 });
 		speedBytes.attribute(11).add<int32_t>(-150);
 		speedBytes.attribute(12).add(-1.0f);
@@ -150,7 +150,7 @@ namespace {
 		speedBytes.attribute(9).add<uint32_t>(88);
 		list.push_back({ "speed", speed, speedBytes });
 
-		auto light = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_LIGHT, 370000, (215 << 8) | 6);
+		auto light = Condition::create(CONDITIONID_COMBAT, CONDITION_LIGHT, 370000, (215 << 8) | 6);
 		auto lightBytes = header({ .type = 9, .ticks = 370000 });
 		lightBytes.attribute(16).add<uint32_t>(215);
 		lightBytes.attribute(17).add<uint32_t>(6);
@@ -176,8 +176,8 @@ TEST(ConditionSerializationTest, LoadsWhatWasSaved) {
 		ASSERT_TRUE(loaded);
 		const Condition &original = *sample.condition;
 		const Condition &copy = *loaded;
-		EXPECT_EQ(typeid(original), typeid(copy));
-		EXPECT_EQ(original.getTicks(), copy.getTicks());
+		EXPECT_EQ(original.getType(), copy.getType());
+		EXPECT_EQ(original.getDuration(), copy.getDuration());
 		EXPECT_EQ(hex(save(sample.condition)), hex(save(loaded)));
 	}
 }
@@ -193,13 +193,12 @@ TEST(ConditionSerializationTest, LoadsAListOfConditions) {
 	stream.init(stored.data(), stored.size());
 	for (const auto &sample : list) {
 		SCOPED_TRACE(sample.name);
-		const auto loaded = Condition::createCondition(stream);
-		ASSERT_TRUE(loaded);
-		ASSERT_TRUE(loaded->unserialize(stream));
-		EXPECT_EQ(hex(save(sample.condition)), hex(save(loaded)));
+		const auto loaded = Condition::load(stream);
+		ASSERT_EQ(LoadedCondition::Status::Loaded, loaded.status);
+		EXPECT_EQ(hex(save(sample.condition)), hex(save(loaded.condition)));
 	}
 	EXPECT_EQ(0u, stream.size());
-	EXPECT_FALSE(Condition::createCondition(stream));
+	EXPECT_EQ(LoadedCondition::Status::Stop, Condition::load(stream).status);
 }
 
 TEST(ConditionSerializationTest, RejectsDataCutInsideAnAttribute) {
@@ -209,7 +208,7 @@ TEST(ConditionSerializationTest, RejectsDataCutInsideAnAttribute) {
 		for (size_t size = 0; size < bytes.data().size(); ++size) {
 			SCOPED_TRACE(fmt::format("{} cut at byte {}", sample.name, size));
 			const auto position = std::ranges::find(starts, size);
-			// The first five attributes choose the class, so they are required. After them, the end of the data is
+			// The first five attributes identify the condition, so they are required. After them, the end of the data is
 			// accepted between two attributes.
 			const bool accepted = position != starts.end() && std::distance(starts.begin(), position) >= 5;
 			EXPECT_EQ(accepted, load(bytes.data().substr(0, size)) != nullptr);
@@ -222,9 +221,9 @@ TEST(ConditionSerializationTest, RejectsInvalidData) {
 	ASSERT_TRUE(load(Bytes(drunk).end().data()));
 
 	EXPECT_FALSE(load(Bytes(drunk).attribute(200).add<uint32_t>(1).end().data())) << "unknown attribute";
-	EXPECT_FALSE(load(Bytes(drunk).attribute(29).add<uint32_t>(1).end().data())) << "attribute of another class";
+	EXPECT_FALSE(load(Bytes(drunk).attribute(29).add<uint32_t>(1).end().data())) << "attribute of another type";
 	EXPECT_FALSE(load(header({ .type = 0, .ticks = 1000 }).end().data())) << "no condition";
-	EXPECT_FALSE(load(header({ .type = 37, .ticks = 1000 }).end().data())) << "type without a class";
+	EXPECT_FALSE(load(header({ .type = 37, .ticks = 1000 }).end().data())) << "type that does not exist";
 
 	const auto fire = header({ .type = 2 });
 	EXPECT_TRUE(load(Bytes(fire).attribute(36).add<uint8_t>(2).end().data()));
@@ -317,7 +316,7 @@ TEST(ConditionSerializationTest, SkipsMoreAttributesThanExpected) {
 }
 
 TEST(ConditionSerializationTest, KeepsTheOutfit) {
-	const auto condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_OUTFIT, 30000)->static_self_cast<ConditionOutfit>();
+	const auto condition = Condition::create(CONDITIONID_COMBAT, CONDITION_OUTFIT, 30000);
 	Outfit_t outfit;
 	outfit.lookType = 128;
 	outfit.lookTypeEx = 2;
@@ -336,7 +335,7 @@ TEST(ConditionSerializationTest, KeepsTheOutfit) {
 	outfit.lookAura = 15;
 	outfit.lookEffect = 16;
 	outfit.lookShader = 17;
-	condition->setOutfit(outfit);
+	condition->setLook(outfit);
 
 	auto expected = header({ .type = 7, .ticks = 30000 });
 	expected.attribute(25);
@@ -374,16 +373,14 @@ TEST(ConditionSerializationTest, CloneWritesTheSameBytesAndIsIndependent) {
 		ASSERT_NE(sample.condition, clone);
 		const Condition &original = *sample.condition;
 		const Condition &copy = *clone;
-		EXPECT_EQ(typeid(original), typeid(copy));
+		EXPECT_EQ(original.getType(), copy.getType());
 		EXPECT_EQ(original.getEndTime(), copy.getEndTime());
 		EXPECT_EQ(original.getIcons(), copy.getIcons());
 		EXPECT_EQ(before, hex(save(clone)));
 
-		clone->setTicks(1);
-		clone->setParam(CONDITION_PARAM_SUBID, 999);
-		if (const auto &damage = clone->dynamic_self_cast<ConditionDamage>()) {
-			damage->addDamage(1, 2000, -1);
-		}
+		clone->setDuration(1);
+		clone->setParameter(CONDITION_PARAM_SUBID, 999);
+		clone->addDamage(1, 2000, -1);
 		EXPECT_NE(before, hex(save(clone)));
 		EXPECT_EQ(before, hex(save(sample.condition)));
 	}

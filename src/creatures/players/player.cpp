@@ -15,7 +15,7 @@
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/appearance/attached_effects/attached_effects.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/conditions/appearance.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/interactions/chat.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
@@ -944,9 +944,13 @@ std::unordered_set<PlayerIcon> Player::getClientIcons() {
 
 	for (const auto &condition : conditions) {
 		if (!isSuppress(condition->getType(), false)) {
-			auto conditionIcons = condition->getIcons();
-			icons.insert(conditionIcons.begin(), conditionIcons.end());
-			if (icons.size() == 9) {
+			const auto conditionIcons = condition->getIcons();
+			for (size_t icon = 0; icon < conditionIcons.size(); ++icon) {
+				if (conditionIcons.test(icon)) {
+					icons.insert(static_cast<PlayerIcon>(icon));
+				}
+			}
+			if (icons.size() >= 9) {
 				return icons;
 			}
 		}
@@ -2922,7 +2926,7 @@ void Player::onChangeZone(ZoneType_t zone) {
 	} else {
 		int32_t ticks = g_configManager().getNumber(STAIRHOP_DELAY);
 		if (ticks > 0) {
-			if (const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_PACIFIED, ticks, 0)) {
+			if (const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_PACIFIED, ticks, 0)) {
 				addCondition(condition);
 			}
 		}
@@ -3215,10 +3219,10 @@ void Player::updateRegeneration() const {
 
 	const auto &condition = getCondition(CONDITION_REGENERATION, CONDITIONID_DEFAULT);
 	if (condition) {
-		condition->setParam(CONDITION_PARAM_HEALTHGAIN, vocation->getHealthGainAmount());
-		condition->setParam(CONDITION_PARAM_HEALTHTICKS, vocation->getHealthGainTicks());
-		condition->setParam(CONDITION_PARAM_MANAGAIN, vocation->getManaGainAmount());
-		condition->setParam(CONDITION_PARAM_MANATICKS, vocation->getManaGainTicks());
+		condition->setParameter(CONDITION_PARAM_HEALTHGAIN, vocation->getHealthGainAmount());
+		condition->setParameter(CONDITION_PARAM_HEALTHTICKS, vocation->getHealthGainTicks());
+		condition->setParameter(CONDITION_PARAM_MANAGAIN, vocation->getManaGainAmount());
+		condition->setParameter(CONDITION_PARAM_MANATICKS, vocation->getManaGainTicks());
 	}
 }
 
@@ -3563,8 +3567,8 @@ uint32_t Player::isMuted() const {
 
 	int32_t muteTicks = 0;
 	for (const auto &condition : conditions) {
-		if (condition->getType() == CONDITION_MUTED && condition->getTicks() > muteTicks) {
-			muteTicks = condition->getTicks();
+		if (condition->getType() == CONDITION_MUTED && condition->getDuration() > muteTicks) {
+			muteTicks = condition->getDuration();
 		}
 	}
 	return static_cast<uint32_t>(muteTicks) / 1000;
@@ -3592,7 +3596,7 @@ void Player::removeMessageBuffer() {
 
 			const uint32_t muteTime = 5 * muteCount * muteCount;
 			muteCountMap[guid] = muteCount + 1;
-			const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_MUTED, muteTime * 1000, 0);
+			const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_MUTED, muteTime * 1000, 0);
 			addCondition(condition);
 
 			std::ostringstream ss;
@@ -4302,39 +4306,13 @@ void Player::death(const std::shared_ptr<Creature> &lastHitCreature) {
 			mana = manaMax;
 		}
 
-		auto it = conditions.begin(), end = conditions.end();
-		while (it != end) {
-			auto condition = *it;
-			// isSupress block to delete spells conditions (ensures that the player cannot, for example, reset the cooldown time of the familiar and summon several)
-			if (condition->isPersistent() && condition->isRemovableOnDeath()) {
-				const ConditionType_t type = condition->getType();
-				it = conditions.erase(it);
-				trackRemovedCondition(type);
-
-				condition->endCondition(static_self_cast<Player>());
-				onEndCondition(type);
-			} else {
-				++it;
-			}
-		}
+		// Spell cooldowns and mutes stay, so that a death does not reset them.
+		conditions.removeOnDeath(static_self_cast<Player>(), false);
 		despawn();
 	} else {
 		setSkillLoss(true);
 
-		auto it = conditions.begin(), end = conditions.end();
-		while (it != end) {
-			auto condition = *it;
-			if (condition->isPersistent()) {
-				const ConditionType_t type = condition->getType();
-				it = conditions.erase(it);
-				trackRemovedCondition(type);
-
-				condition->endCondition(static_self_cast<Player>());
-				onEndCondition(type);
-			} else {
-				++it;
-			}
-		}
+		conditions.removeOnDeath(static_self_cast<Player>(), true);
 
 		health = healthMax;
 		g_game().internalTeleport(static_self_cast<Player>(), getTemplePosition(), true);
@@ -4568,7 +4546,7 @@ void Player::addInFightTicks(bool pzlock /*= false*/) {
 	updateImbuementTrackerStats();
 
 	safeCall([this] {
-		addCondition(Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(PZ_LOCKED)));
+		addCondition(Condition::create(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(PZ_LOCKED)));
 	});
 }
 
@@ -6339,7 +6317,7 @@ void Player::onWalkComplete() {
 		g_logger().debug("[Player::onWalkComplete] Executing feared conditions as players completed it's walk.");
 		const auto &fearedCondition = getCondition(CONDITION_FEARED);
 		if (fearedCondition) {
-			fearedCondition->executeCondition(static_self_cast<Player>(), 0);
+			conditions.tickOne(static_self_cast<Player>(), fearedCondition, 0);
 		}
 	}
 
@@ -6541,7 +6519,7 @@ void Player::onCombatRemoveCondition(const std::shared_ptr<Condition> &condition
 			if (ticks < 0 || condition->getType() == CONDITION_PARALYZE) {
 				removeCondition(condition);
 			} else {
-				condition->setTicks(ticks);
+				condition->setDuration(ticks);
 			}
 		} else {
 			removeCondition(condition);
@@ -6725,7 +6703,7 @@ bool Player::onKilledPlayerFrag(const std::shared_ptr<Player> &target, bool last
 
 			if (lastHit && hasCondition(CONDITION_INFIGHT) && (!participant || !isInWar(target))) {
 				pzLocked = true;
-				const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(WHITE_SKULL_TIME), 0);
+				const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(WHITE_SKULL_TIME), 0);
 				addCondition(condition);
 			}
 		}
@@ -9516,7 +9494,7 @@ std::vector<std::shared_ptr<Condition>> Player::getMuteConditions() const {
 	muteConditions.reserve(conditions.size());
 
 	for (const auto &condition : conditions) {
-		if (condition->getTicks() <= 0) {
+		if (condition->getDuration() <= 0) {
 			continue;
 		}
 
@@ -11334,21 +11312,18 @@ void Player::triggerMomentum() {
 	double_t randomChance = uniform_random(0, 10000) / 100.;
 	if (getZoneType() != ZONE_PROTECTION && hasCondition(CONDITION_INFIGHT) && ((OTSYS_TIME() / 1000) % 2) == 0 && chance > 0 && randomChance < chance) {
 		bool triggered = false;
-		auto it = conditions.begin();
-		while (it != conditions.end()) {
-			const auto condItem = *it;
+		for (const auto &condItem : conditions) {
 			const ConditionType_t type = condItem->getType();
 			constexpr auto maxu16 = std::numeric_limits<uint16_t>::max();
 			const auto checkSpellId = condItem->getSubId();
 			auto spellId = checkSpellId > maxu16 ? 0u : static_cast<uint16_t>(checkSpellId);
-			const int32_t ticks = condItem->getTicks();
+			const int32_t ticks = condItem->getDuration();
 			const int32_t newTicks = (ticks <= 2000) ? 0 : ticks - 2000;
 			triggered = true;
 			if (type == CONDITION_SPELLCOOLDOWN || (type == CONDITION_SPELLGROUPCOOLDOWN && spellId > SPELLGROUP_SUPPORT)) {
-				condItem->setTicks(newTicks);
+				condItem->setDuration(newTicks);
 				type == CONDITION_SPELLGROUPCOOLDOWN ? sendSpellGroupCooldown(static_cast<SpellGroup_t>(spellId), newTicks) : sendSpellCooldown(spellId, newTicks);
 			}
-			++it;
 		}
 		if (triggered) {
 			g_game().addMagicEffect(getPosition(), CONST_ME_HOURGLASS);
@@ -11358,14 +11333,7 @@ void Player::triggerMomentum() {
 }
 
 void Player::clearCooldowns(bool spenders /* = false */, bool builders /* = false */, int32_t ticks /* = 0 */) {
-	auto it = conditions.begin();
-	while (it != conditions.end()) {
-		const auto &condItem = *it;
-		if (!condItem) {
-			++it;
-			continue;
-		}
-
+	for (const auto &condItem : conditions) {
 		const ConditionType_t type = condItem->getType();
 		constexpr auto maxu16 = std::numeric_limits<uint16_t>::max();
 		const auto checkSpellId = condItem->getSubId();
@@ -11373,26 +11341,23 @@ void Player::clearCooldowns(bool spenders /* = false */, bool builders /* = fals
 		const auto &spell = g_spells().getInstantSpellById(spellId);
 		if (!spell) {
 			if (type == CONDITION_SPELLCOOLDOWN) {
-				++it;
 				g_logger().error("{} - Player {} has a cooldown for an invalid spellId {}.", __FUNCTION__, getName(), spellId);
 				continue;
 			} else if (type == CONDITION_SPELLGROUPCOOLDOWN) {
 				// Allow clearing group even without spell
-				condItem->setTicks(ticks > 0 ? std::max(0, condItem->getTicks() - ticks) : 0);
-				uint32_t updatedTicks = std::max<uint32_t>(0, condItem->getTicks());
+				condItem->setDuration(ticks > 0 ? std::max(0, condItem->getDuration() - ticks) : 0);
+				uint32_t updatedTicks = std::max<uint32_t>(0, condItem->getDuration());
 				sendSpellGroupCooldown(static_cast<SpellGroup_t>(spellId), updatedTicks);
-				++it;
 				continue;
 			}
 		}
 		if (type == CONDITION_SPELLCOOLDOWN || type == CONDITION_SPELLGROUPCOOLDOWN) {
 			if ((spenders && spell && spell->isSpender()) || (builders && spell && spell->isBuilder()) || (!spenders && !builders)) {
-				condItem->setTicks(ticks > 0 ? std::max(0, condItem->getTicks() - ticks) : 0);
-				uint32_t updatedTicks = std::max<uint32_t>(0, condItem->getTicks());
+				condItem->setDuration(ticks > 0 ? std::max(0, condItem->getDuration() - ticks) : 0);
+				uint32_t updatedTicks = std::max<uint32_t>(0, condItem->getDuration());
 				type == CONDITION_SPELLGROUPCOOLDOWN ? sendSpellGroupCooldown(static_cast<SpellGroup_t>(spellId), updatedTicks) : sendSpellCooldown(spellId, updatedTicks);
 			}
 		}
-		++it;
 	}
 }
 
@@ -11420,10 +11385,10 @@ void Player::triggerTranscendence() {
 	const double_t randomChance = uniform_random(0, 10000) / 100.;
 	if (getZoneType() != ZONE_PROTECTION && checkLastAggressiveActionWithin(2000) && ((OTSYS_TIME() / 1000) % 2) == 0 && chance > 0 && randomChance < chance) {
 		int64_t duration = g_configManager().getNumber(TRANSCENDENCE_AVATAR_DURATION);
-		const auto &outfitCondition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_OUTFIT, duration, 0)->static_self_cast<ConditionOutfit>();
+		const auto &outfitCondition = Condition::create(CONDITIONID_COMBAT, CONDITION_OUTFIT, duration);
 		Outfit_t outfit;
 		outfit.lookType = getVocation()->getAvatarLookType();
-		outfitCondition->setOutfit(outfit);
+		outfitCondition->setLook(outfit);
 		addCondition(outfitCondition);
 		wheel().setOnThinkTimer(WheelOnThink_t::AVATAR_FORGE, OTSYS_TIME() + duration);
 		g_game().addMagicEffect(getPosition(), CONST_ME_AVATAR_APPEAR);
@@ -12530,8 +12495,8 @@ void Player::onCreatureAppear(const std::shared_ptr<Creature> &creature, bool is
 		}
 
 		for (const auto &condition : getMuteConditions()) {
-			condition->setTicks(condition->getTicks() - (offlineTime * 1000));
-			if (condition->getTicks() <= 0) {
+			condition->setDuration(condition->getDuration() - (offlineTime * 1000));
+			if (condition->getDuration() <= 0) {
 				removeCondition(condition);
 			}
 		}
@@ -12656,7 +12621,7 @@ void Player::onCreatureMove(const std::shared_ptr<Creature> &creature, const std
 	if (teleport || oldPos.z != newPos.z) {
 		int32_t ticks = g_configManager().getNumber(STAIRHOP_DELAY);
 		if (ticks > 0) {
-			if (const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_PACIFIED, ticks, 0)) {
+			if (const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_PACIFIED, ticks, 0)) {
 				addCondition(condition);
 			}
 		}
@@ -13782,7 +13747,7 @@ std::vector<uint16_t> Player::getActiveStanceSpellIds() const {
 
 void Player::setSerene(bool b, int32_t ticks /* = -1 */) {
 	const auto &condition = getCondition(CONDITION_SERENE);
-	if (condition && condition->getTicks() > 0) {
+	if (condition && condition->getDuration() > 0) {
 		// Serene enforced for some time, dismiss the new serene value
 		return;
 	}
@@ -13792,7 +13757,7 @@ void Player::setSerene(bool b, int32_t ticks /* = -1 */) {
 	}
 
 	if (b) {
-		const auto &newCondition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SERENE, ticks);
+		const auto &newCondition = Condition::create(CONDITIONID_DEFAULT, CONDITION_SERENE, ticks);
 		addCondition(newCondition);
 	}
 
@@ -13976,10 +13941,6 @@ void Player::sendSpellCooldowns() {
 	constexpr auto maxu16 = std::numeric_limits<uint16_t>::max();
 
 	for (const auto &condItem : conditions) {
-		if (!condItem) {
-			continue;
-		}
-
 		const ConditionType_t type = condItem->getType();
 		const uint32_t subId = condItem->getSubId();
 
@@ -13987,7 +13948,7 @@ void Player::sendSpellCooldowns() {
 			continue;
 		}
 
-		const uint32_t ticks = std::max<int32_t>(0, condItem->getTicks());
+		const uint32_t ticks = std::max<int32_t>(0, condItem->getDuration());
 		if (ticks == 0) {
 			continue;
 		}

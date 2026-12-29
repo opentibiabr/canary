@@ -260,13 +260,13 @@ void BedItem::regeneratePlayer(const std::shared_ptr<Player> &player) const {
 	const auto &condition = player->getCondition(CONDITION_REGENERATION, CONDITIONID_DEFAULT);
 	if (condition != nullptr) {
 		uint32_t regen;
-		if (condition->getTicks() != -1) {
-			regen = std::min<int32_t>((condition->getTicks() / 1000), sleptTime) / 30; // RATE_HEALTH_REGEN_SPEED and RATE_MANA_REGEN_SPEED?
-			const int32_t newRegenTicks = condition->getTicks() - (regen * 30000);
+		if (condition->getDuration() != -1) {
+			regen = std::min<int32_t>((condition->getDuration() / 1000), sleptTime) / 30; // RATE_HEALTH_REGEN_SPEED and RATE_MANA_REGEN_SPEED?
+			const int32_t newRegenTicks = condition->getDuration() - (regen * 30000);
 			if (newRegenTicks <= 0) {
 				player->removeCondition(condition);
 			} else {
-				condition->setTicks(newRegenTicks);
+				condition->setDuration(newRegenTicks);
 			}
 		} else {
 			regen = sleptTime / 30;

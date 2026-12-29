@@ -9,10 +9,7 @@
 
 #pragma once
 
-#include "creatures/conditions/appearance.hpp"
-#include "creatures/conditions/attributes.hpp"
-#include "creatures/conditions/damage.hpp"
-#include "creatures/conditions/speed.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "io/fileloader.hpp"
 #include "utils/tools.hpp"
 
@@ -78,7 +75,7 @@ namespace condition_test {
 
 	inline std::string save(const std::shared_ptr<Condition> &condition) {
 		PropWriteStream stream;
-		condition->serialize(stream);
+		condition->save(stream);
 		size_t size = 0;
 		const char* data = stream.getStream(size);
 		return { data, size };
@@ -88,11 +85,7 @@ namespace condition_test {
 	inline std::shared_ptr<Condition> load(const std::string &data) {
 		PropStream stream;
 		stream.init(data.data(), data.size());
-		const auto condition = Condition::createCondition(stream);
-		if (!condition || !condition->unserialize(stream)) {
-			return nullptr;
-		}
-		return condition;
+		return Condition::load(stream).condition;
 	}
 
 	inline std::string hex(const std::string &data) {

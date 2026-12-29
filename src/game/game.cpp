@@ -13,7 +13,7 @@
 #include "config/configmanager.hpp"
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/appearance/attached_effects/attached_effects.hpp"
-#include "creatures/conditions/attributes.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/creature.hpp"
 #include "creatures/interactions/chat.hpp"
@@ -275,8 +275,8 @@ namespace {
 		}
 
 		const bool hadActiveCondition = target->hasCondition(CONDITION_ATTRIBUTES, conditionSubId);
-		const auto &condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, 10 * 1000, 0, false, conditionSubId);
-		condition->setParam(CONDITION_PARAM_OWNER, attacker->getID());
+		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, 10 * 1000, 0, false, conditionSubId);
+		condition->setParameter(CONDITION_PARAM_OWNER, attacker->getID());
 		if (target->addCondition(condition, true) && !hadActiveCondition) {
 			g_game().updateCreatureIcon(target);
 		}
@@ -7846,7 +7846,7 @@ bool Game::playerYell(const std::shared_ptr<Player> &player, const std::string &
 	}
 
 	if (player->getAccountType() < AccountType::ACCOUNT_TYPE_GAMEMASTER) {
-		auto condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_YELLTICKS, 30000, 0);
+		auto condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_YELLTICKS, 30000, 0);
 		player->addCondition(condition);
 	}
 
@@ -8917,17 +8917,16 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 				? attacker->getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, magic_enum::enum_integer(AttrSubId_t::ShieldAttackDebuff))
 				: nullptr;
 			if (shieldAttackDebuff) {
-				const auto &conditionAttributes = shieldAttackDebuff->dynamic_self_cast<ConditionAttributes>();
-				const uint8_t augmentBonus = conditionAttributes ? conditionAttributes->getShieldAttackDamageReductionBonus() : 0;
+				const uint8_t augmentBonus = shieldAttackDebuff->getShieldAttackReduction();
 				const double damageMultiplier = (100 - std::clamp<int32_t>(50 + augmentBonus, 0, 100)) / 100.;
 				damage.primary.value *= damageMultiplier;
 				damage.secondary.value *= damageMultiplier;
 
 				g_dispatcher().addEvent(
-					[weakAttacker = std::weak_ptr<Creature>(attacker), weakDebuff = std::weak_ptr<ConditionAttributes>(conditionAttributes), revision = conditionAttributes ? conditionAttributes->getShieldAttackRevision() : 0] {
+					[weakAttacker = std::weak_ptr<Creature>(attacker), weakDebuff = std::weak_ptr<Condition>(shieldAttackDebuff), revision = shieldAttackDebuff->getRevision()] {
 						const auto debuffedAttacker = weakAttacker.lock();
 						const auto debuff = weakDebuff.lock();
-						if (debuffedAttacker && !debuffedAttacker->isRemoved() && debuff && debuff->getShieldAttackRevision() == revision) {
+						if (debuffedAttacker && !debuffedAttacker->isRemoved() && debuff && debuff->getRevision() == revision) {
 							debuffedAttacker->removeCondition(debuff);
 						}
 					},

@@ -1013,7 +1013,7 @@ bool PlayerWheel::handleTwinBurstsCooldown(const std::shared_ptr<Player> &player
 		const auto &spell = g_spells().getSpellByName(it->second);
 		if (spell) {
 			const auto spellId = spell->getSpellId();
-			const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, spellCooldown / rateCooldown, 0, false, spellId);
+			const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, spellCooldown / rateCooldown, 0, false, spellId);
 			return player->addCondition(condition);
 		}
 	}
@@ -1032,7 +1032,7 @@ bool PlayerWheel::handleBeamMasteryCooldown(const std::shared_ptr<Player> &playe
 		const auto &spell = g_spells().getSpellByName(it->second);
 		if (spell) {
 			const auto spellId = spell->getSpellId();
-			const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, spellCooldown / rateCooldown, 0, false, spellId);
+			const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, spellCooldown / rateCooldown, 0, false, spellId);
 			return player->addCondition(condition);
 		}
 	}
@@ -3467,22 +3467,20 @@ void PlayerWheel::reduceAllSpellsCooldownTimer(int32_t value) const {
 		const auto &secondCondition = m_player.getCondition(CONDITION_SPELLGROUPCOOLDOWN, CONDITIONID_DEFAULT, spellSecondaryGroup);
 
 		if (secondCondition) {
-			if (secondCondition->getTicks() <= value) {
+			if (secondCondition->getDuration() <= value) {
 				m_player.sendSpellGroupCooldown(spellSecondaryGroup, 0);
-				secondCondition->endCondition(m_player.getPlayer());
 			} else {
-				secondCondition->setTicks(secondCondition->getTicks() - value);
-				m_player.sendSpellGroupCooldown(spellSecondaryGroup, secondCondition->getTicks());
+				secondCondition->setDuration(secondCondition->getDuration() - value);
+				m_player.sendSpellGroupCooldown(spellSecondaryGroup, secondCondition->getDuration());
 			}
 		}
 
 		if (condition) {
-			if (condition->getTicks() <= value) {
+			if (condition->getDuration() <= value) {
 				m_player.sendSpellCooldown(spellId, 0);
-				condition->endCondition(m_player.getPlayer());
 			} else {
-				condition->setTicks(condition->getTicks() - value);
-				m_player.sendSpellCooldown(spellId, condition->getTicks());
+				condition->setDuration(condition->getDuration() - value);
+				m_player.sendSpellCooldown(spellId, condition->getDuration());
 			}
 		}
 	}

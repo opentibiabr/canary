@@ -1,0 +1,89 @@
+/**
+ * Canary - A free and open-source MMORPG server emulator
+ * Copyright (©) 2019–present OpenTibiaBR <opentibiabr@outlook.com>
+ * Repository: https://github.com/opentibiabr/canary
+ * License: https://github.com/opentibiabr/canary/blob/main/LICENSE
+ * Contributors: https://github.com/opentibiabr/canary/graphs/contributors
+ * Website: https://docs.opentibiabr.com/
+ */
+
+#include "creatures/conditions/effects/look_effect.hpp"
+
+#include "config/configmanager.hpp"
+#include "creatures/creature.hpp"
+#include "creatures/monsters/monsters.hpp"
+#include "game/game.hpp"
+#include "lib/logging/logger.hpp"
+
+namespace conditions {
+	namespace {
+		// A creature look that the client does not know can crash it. Items and empty looks have no look type.
+		bool isSafe(const Outfit_t &look) {
+			if (look.lookType == 0 || !g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) || g_game().isLookTypeRegistered(look.lookType)) {
+				return true;
+			}
+			g_logger().warn("[{}] the look type {} is not registered", __FUNCTION__, look.lookType);
+			return false;
+		}
+
+		// The look of a monster, or nothing when it cannot be used.
+		std::optional<Outfit_t> safeMonsterLook(const std::string &name) {
+			const auto monster = g_monsters().getMonsterType(name);
+			if (!monster) {
+				g_logger().error("[{}] the monster {} does not exist", __FUNCTION__, name);
+				return std::nullopt;
+			}
+			return isSafe(monster->info.outfit) ? std::optional(monster->info.outfit) : std::nullopt;
+		}
+	}
+
+	void LookEffect::useMonster(const std::string &name, const Outfit_t &monsterLook) {
+		monsterName = name;
+		look = monsterLook;
+		lookFromMonster = true;
+	}
+
+	void LookEffect::useGivenLook(const Outfit_t &newLook) {
+		setLook(newLook);
+		monsterName.clear();
+	}
+
+	bool LookEffect::start(const EffectContext &context) {
+		if (!hasGivenLook() && !monsterName.empty()) {
+			const auto monsterLook = safeMonsterLook(monsterName);
+			if (!monsterLook) {
+				return false;
+			}
+			useMonster(monsterName, *monsterLook);
+		} else {
+			if (!isSafe(look)) {
+				return false;
+			}
+			monsterName.clear();
+		}
+		g_game().internalCreatureChangeOutfit(context.creature(), look);
+		return true;
+	}
+
+	void LookEffect::end(const EffectContext &context) {
+		g_game().internalCreatureChangeOutfit(context.creature(), context.creature()->getDefaultOutfit());
+	}
+
+	bool LookEffect::admit(const EffectContext &, const Condition &, const LookEffect &from) {
+		if (bringsNewMonster(from)) {
+			return safeMonsterLook(from.monsterName).has_value();
+		}
+		return !from.hasGivenLook() || isSafe(from.look);
+	}
+
+	void LookEffect::renew(const EffectContext &context, const Condition &, const LookEffect &from) {
+		if (bringsNewMonster(from)) {
+			if (const auto monsterLook = safeMonsterLook(from.monsterName)) {
+				useMonster(from.monsterName, *monsterLook);
+			}
+		} else if (from.hasGivenLook()) {
+			useGivenLook(from.look);
+		}
+		g_game().internalCreatureChangeOutfit(context.creature(), look);
+	}
+} // namespace conditions

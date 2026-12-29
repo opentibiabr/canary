@@ -278,12 +278,10 @@ void IOLoginDataLoad::loadPlayerConditions(const std::shared_ptr<Player> &player
 	PropStream propStream;
 	propStream.init(attr, attrSize);
 
-	auto condition = Condition::createCondition(propStream);
-	while (condition) {
-		if (condition->unserialize(propStream)) {
-			(void)player->storedConditionList.emplace_back(condition);
+	for (auto loaded = Condition::load(propStream); loaded.status != LoadedCondition::Status::Stop; loaded = Condition::load(propStream)) {
+		if (loaded.condition) {
+			(void)player->storedConditionList.emplace_back(std::move(loaded.condition));
 		}
-		condition = Condition::createCondition(propStream);
 	}
 }
 

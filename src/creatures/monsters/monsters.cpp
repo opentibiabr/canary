@@ -11,9 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/conditions/appearance.hpp"
-#include "creatures/conditions/damage.hpp"
-#include "creatures/conditions/speed.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/combat/spells.hpp"
 #include "game/game.hpp"
 #include "items/weapons/weapons.hpp"
@@ -46,17 +44,17 @@ bool MonsterType::canSpawn(const Position &pos) const {
 	return canSpawn;
 }
 
-std::shared_ptr<ConditionDamage> Monsters::getDamageCondition(ConditionType_t conditionType, int32_t maxDamage, int32_t minDamage, int32_t startDamage, uint32_t tickInterval) const {
-	const auto condition = Condition::createDamageCondition(CONDITIONID_COMBAT, conditionType);
+std::shared_ptr<Condition> Monsters::getDamageCondition(ConditionType_t conditionType, int32_t maxDamage, int32_t minDamage, int32_t startDamage, uint32_t tickInterval) const {
+	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, conditionType);
 	if (!condition) {
 		return nullptr;
 	}
 
-	condition->setParam(CONDITION_PARAM_TICKINTERVAL, tickInterval);
-	condition->setParam(CONDITION_PARAM_MINVALUE, minDamage);
-	condition->setParam(CONDITION_PARAM_MAXVALUE, maxDamage);
-	condition->setParam(CONDITION_PARAM_STARTVALUE, startDamage);
-	condition->setParam(CONDITION_PARAM_DELAYED, 1);
+	condition->setParameter(CONDITION_PARAM_TICKINTERVAL, tickInterval);
+	condition->setParameter(CONDITION_PARAM_MINVALUE, minDamage);
+	condition->setParameter(CONDITION_PARAM_MAXVALUE, maxDamage);
+	condition->setParameter(CONDITION_PARAM_STARTVALUE, startDamage);
+	condition->setParameter(CONDITION_PARAM_DELAYED, 1);
 	return condition;
 }
 
@@ -152,9 +150,9 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 			conditionType = CONDITION_PARALYZE;
 		}
 
-		const auto &condition = Condition::createCondition(CONDITIONID_COMBAT, conditionType, duration, 0)->static_self_cast<ConditionSpeed>();
+		const auto &condition = Condition::create(CONDITIONID_COMBAT, conditionType, duration);
 		const float multiplier = 1.0f + static_cast<float>(speedChange) / 1000.0f;
-		condition->setFormulaVars(multiplier / 2, 40, multiplier, 40);
+		condition->setSpeedFormula(multiplier / 2, 40, multiplier, 40);
 		combatPtr->addCondition(condition);
 	} else if (spellName == "outfit") {
 		int32_t duration = 10000;
@@ -163,14 +161,14 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 			duration = spell->duration;
 		}
 
-		const auto &condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_OUTFIT, duration, 0)->static_self_cast<ConditionOutfit>();
+		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_OUTFIT, duration);
 
 		if (!spell->outfitMonster.empty()) {
-			condition->setLazyMonsterOutfit(spell->outfitMonster);
+			condition->setMonsterLook(spell->outfitMonster);
 		} else if (spell->outfitItem > 0) {
 			Outfit_t outfit;
 			outfit.lookTypeEx = spell->outfitItem;
-			condition->setOutfit(outfit);
+			condition->setLook(outfit);
 		} else {
 			g_logger().error("[Monsters::deserializeSpell] - "
 			                 "Missing outfit monster or item in outfit spell for: {}",
@@ -187,7 +185,7 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 			duration = spell->duration;
 		}
 
-		const auto &condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_INVISIBLE, duration, 0);
+		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_INVISIBLE, duration, 0);
 		combatPtr->setParam(COMBAT_PARAM_AGGRESSIVE, 0);
 		combatPtr->addCondition(condition);
 	} else if (spellName == "drunk") {
@@ -197,7 +195,7 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 			duration = spell->duration;
 		}
 
-		const auto &condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_DRUNK, duration, 0);
+		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_DRUNK, duration, 0);
 		combatPtr->addCondition(condition);
 	} else if (spellName == "soulwars fear" || spellName == "fear") {
 		int32_t duration = 6000;
@@ -206,7 +204,7 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 			duration = spell->duration;
 		}
 
-		const auto &condition = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_FEARED, duration, 0);
+		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_FEARED, duration, 0);
 		combatPtr->addCondition(condition);
 	} else if (spellName == "firefield") {
 		combatPtr->setParam(COMBAT_PARAM_CREATEITEM, ITEM_FIREFIELD_PVP_FULL);

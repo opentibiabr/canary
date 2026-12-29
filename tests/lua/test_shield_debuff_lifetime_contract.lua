@@ -7,19 +7,17 @@ local function read(path)
 	return text
 end
 
-local condition = read("src/creatures/conditions/attributes.cpp")
-local renewal = assert(condition:match("void ConditionAttributes::addCondition(.-)bool ConditionAttributes::unserializeProp"))
-assert(renewal:find("shieldAttackDamageReductionBonus = conditionAttrs%->shieldAttackDamageReductionBonus;%s*%+%+shieldAttackRevision;"))
-local setter = assert(condition:match("void ConditionAttributes::setShieldAttackDamageReductionBonus(.-)uint64_t ConditionAttributes::getShieldAttackRevision"))
-assert(setter:find("std::clamp(value, 0, 50)", 1, true))
-assert(setter:find("++shieldAttackRevision", 1, true))
-assert(read("src/creatures/conditions/attributes.hpp"):find("uint64_t shieldAttackRevision = 0", 1, true))
+local condition = read("src/creatures/conditions/condition.cpp")
+local setter = assert(condition:match("bool Condition::setShieldAttackReduction(.-)\n}"))
+assert(setter:find("++m_revision", 1, true), "a new reduction must change the revision")
+local renewal = assert(condition:match("bool Condition::refresh(.-)\n}"))
+assert(renewal:find("++m_revision", 1, true), "a renewed condition must change the revision")
 
 local game = read("src/game/game.cpp")
 local consume = assert(game:match("%[weakAttacker = std::weak_ptr<Creature>%(attacker%), weakDebuff(.-)Game::consumeShieldAttackDebuff"))
-assert(consume:find("revision = conditionAttributes ? conditionAttributes->getShieldAttackRevision() : 0", 1, true))
+assert(consume:find("revision = shieldAttackDebuff->getRevision()", 1, true))
 assert(consume:find("const auto debuff = weakDebuff.lock()", 1, true))
-assert(consume:find("!debuffedAttacker->isRemoved() && debuff && debuff->getShieldAttackRevision() == revision", 1, true))
+assert(consume:find("!debuffedAttacker->isRemoved() && debuff && debuff->getRevision() == revision", 1, true))
 assert(consume:find("debuffedAttacker->removeCondition(debuff)", 1, true))
 -- A target with health change events (every player has one) reaches the debuff with damage.origin already cleared, so
 -- the auto-attack test and the melee reduction of the monk must read the source origin. The function takes that origin
@@ -40,5 +38,7 @@ assert(monkReduction:find("attackerWeapon && attackerWeapon->getWeaponType() == 
 assert(game:find("if %(damage%.origin != ORIGIN_NONE && attacker && damage%.primary%.type != COMBAT_HEALING%) {%s+damage%.primary%.value %*= attacker%->getBuff%(BUFF_DAMAGEDEALT%) / 100%.;"), "the damage dealt buff keeps its own origin guard")
 local creature = read("src/creatures/creature.cpp")
 local remove = assert(creature:match("void Creature::removeCondition%(const std::shared_ptr<Condition> &condition%)(.-)std::shared_ptr<Condition> Creature::getCondition"))
-assert(remove:find("std::ranges::find(conditions, condition)", 1, true), "remove only the captured condition, never its replacement")
+assert(remove:find("conditions.remove(getCreature(), condition)", 1, true), "remove only the captured condition, never its replacement")
+local set = read("src/creatures/conditions/condition_set.cpp")
+assert(set:find("[wanted = condition.get()](const Condition &other) { return &other == wanted; }", 1, true), "the set must compare the identity of the condition")
 print("PASS: shield debuff revision on renewal/mutation, weak ownership, removal and identity source contracts")

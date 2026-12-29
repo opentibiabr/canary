@@ -9,7 +9,10 @@
 
 #include "condition_test_helpers.hpp"
 
+#include "creatures/monsters/monster.hpp"
+#include "creatures/monsters/monsters.hpp"
 #include "enums/player_icons.hpp"
+#include "items/tile.hpp"
 
 using namespace condition_test;
 
@@ -26,7 +29,7 @@ namespace {
 		CONDITION_MANASHIELD,
 	};
 
-	// Classes that refresh with the common rule and accept a missing creature.
+	// Types that refresh with the common rule and accept a missing creature.
 	constexpr std::array refreshableTypes {
 		CONDITION_DRUNK,
 		CONDITION_SERENE,
@@ -38,7 +41,7 @@ namespace {
 	};
 
 	std::shared_ptr<Condition> create(ConditionType_t type, int32_t ticks, uint32_t subId = 0) {
-		return Condition::createCondition(CONDITIONID_COMBAT, type, ticks, 0, false, subId);
+		return Condition::create(CONDITIONID_COMBAT, type, ticks, 0, false, subId);
 	}
 
 	void waitMilliseconds(int64_t milliseconds) {
@@ -48,55 +51,82 @@ namespace {
 			UPDATE_OTSYS_TIME();
 		}
 	}
+
+	PlayerIconSet icons(std::initializer_list<PlayerIcon> list) {
+		PlayerIconSet set;
+		for (const auto icon : list) {
+			set.set(static_cast<size_t>(icon));
+		}
+		return set;
+	}
 } // namespace
 
 class ConditionLifecycleTest : public ::testing::Test {
 protected:
 	void SetUp() override {
 		UPDATE_OTSYS_TIME();
+		tile = std::make_shared<DynamicTile>(Position(100, 100, 7));
 	}
+
+	std::shared_ptr<Monster> createMonster() const {
+		auto monster = std::make_shared<Monster>(std::make_shared<MonsterType>("condition owner"));
+		monster->setParent(tile);
+		return monster;
+	}
+
+	std::shared_ptr<DynamicTile> tile;
 };
 
 TEST_F(ConditionLifecycleTest, StartSetsTheEndTime) {
 	const auto condition = create(CONDITION_DRUNK, 1000);
 	EXPECT_EQ(0, condition->getEndTime());
-	ASSERT_TRUE(condition->startCondition(nullptr));
+	ASSERT_TRUE(createMonster()->addCondition(condition));
 	EXPECT_EQ(OTSYS_TIME() + 1000, condition->getEndTime());
-	EXPECT_EQ(1000, condition->getTicks());
+	EXPECT_EQ(1000, condition->getDuration());
 }
 
 TEST_F(ConditionLifecycleTest, ExecuteReducesTicksAndKeepsTheEndTime) {
 	for (const auto type : timedTypes) {
 		SCOPED_TRACE(static_cast<int>(type));
-		const auto condition = create(type, 0);
-		condition->setTicks(1000);
+		const auto monster = createMonster();
+		const auto condition = create(type, 1000);
+		ASSERT_TRUE(monster->addCondition(condition));
 		const auto endTime = condition->getEndTime();
-		EXPECT_TRUE(condition->executeCondition(nullptr, 400));
-		EXPECT_EQ(600, condition->getTicks());
-		EXPECT_TRUE(condition->executeCondition(nullptr, 1000));
-		EXPECT_EQ(0, condition->getTicks());
+		monster->executeConditions(400);
+		EXPECT_EQ(600, condition->getDuration());
+		monster->executeConditions(1000);
+		EXPECT_EQ(0, condition->getDuration());
 		EXPECT_EQ(endTime, condition->getEndTime());
+		EXPECT_EQ(condition, monster->getCondition(type));
 	}
 }
 
 TEST_F(ConditionLifecycleTest, ExpiresWhenTheEndTimePasses) {
 	for (const auto type : timedTypes) {
 		SCOPED_TRACE(static_cast<int>(type));
-		const auto condition = create(type, 0);
-		condition->setTicks(2);
-		EXPECT_TRUE(condition->executeCondition(nullptr, 1));
+		const auto monster = createMonster();
+		const auto condition = create(type, 1000);
+		ASSERT_TRUE(monster->addCondition(condition));
+		condition->setDuration(2);
+		monster->executeConditions(1);
+		EXPECT_EQ(condition, monster->getCondition(type));
 		waitMilliseconds(3);
-		EXPECT_FALSE(condition->executeCondition(nullptr, 1));
+		monster->executeConditions(1);
+		EXPECT_FALSE(monster->getCondition(type));
+		EXPECT_FALSE(condition->isRunning());
 	}
 }
 
 TEST_F(ConditionLifecycleTest, PermanentConditionDoesNotExpire) {
 	for (const auto type : timedTypes) {
 		SCOPED_TRACE(static_cast<int>(type));
+		const auto monster = createMonster();
 		const auto condition = create(type, -1);
 		EXPECT_EQ(std::numeric_limits<int64_t>::max(), condition->getEndTime());
-		EXPECT_TRUE(condition->executeCondition(nullptr, 100000));
-		EXPECT_EQ(-1, condition->getTicks());
+		ASSERT_TRUE(monster->addCondition(condition));
+		monster->executeConditions(100000);
+		EXPECT_EQ(-1, condition->getDuration());
+		EXPECT_EQ(condition, monster->getCondition(type));
 	}
 }
 
@@ -104,20 +134,20 @@ TEST_F(ConditionLifecycleTest, RefreshKeepsTheLongestDuration) {
 	for (const auto type : refreshableTypes) {
 		SCOPED_TRACE(static_cast<int>(type));
 		const auto condition = create(type, 0);
-		condition->setTicks(5000);
+		condition->setDuration(5000);
 
-		condition->addCondition(nullptr, create(type, 3000));
-		EXPECT_EQ(5000, condition->getTicks());
+		condition->refresh(nullptr, *create(type, 3000));
+		EXPECT_EQ(5000, condition->getDuration());
 
-		condition->addCondition(nullptr, create(type, 8000));
-		EXPECT_EQ(8000, condition->getTicks());
+		condition->refresh(nullptr, *create(type, 8000));
+		EXPECT_EQ(8000, condition->getDuration());
 		EXPECT_EQ(OTSYS_TIME() + 8000, condition->getEndTime());
 
-		condition->addCondition(nullptr, create(type, -1));
-		EXPECT_EQ(-1, condition->getTicks());
+		condition->refresh(nullptr, *create(type, -1));
+		EXPECT_EQ(-1, condition->getDuration());
 
-		condition->addCondition(nullptr, create(type, 9000));
-		EXPECT_EQ(-1, condition->getTicks());
+		condition->refresh(nullptr, *create(type, 9000));
+		EXPECT_EQ(-1, condition->getDuration());
 	}
 }
 
@@ -126,22 +156,22 @@ TEST_F(ConditionLifecycleTest, PermanentConditionHasNoEndTime) {
 	for (const auto type : refreshableTypes) {
 		SCOPED_TRACE(static_cast<int>(type));
 		const auto refreshed = create(type, 0);
-		refreshed->setTicks(5000);
-		refreshed->addCondition(nullptr, create(type, -1));
+		refreshed->setDuration(5000);
+		refreshed->refresh(nullptr, *create(type, -1));
 		EXPECT_EQ(noEnd, refreshed->getEndTime());
 
 		// A permanent condition is not replaced by one that ends now.
-		refreshed->addCondition(nullptr, create(type, 0));
-		EXPECT_EQ(-1, refreshed->getTicks());
+		refreshed->refresh(nullptr, *create(type, 0));
+		EXPECT_EQ(-1, refreshed->getDuration());
 	}
 
 	// Scripts create the condition first and set the duration later.
 	const auto condition = create(CONDITION_DRUNK, 0);
-	condition->setParam(CONDITION_PARAM_TICKS, -1);
-	ASSERT_TRUE(condition->startCondition(nullptr));
+	condition->setParameter(CONDITION_PARAM_TICKS, -1);
+	ASSERT_TRUE(createMonster()->addCondition(condition));
 	EXPECT_EQ(noEnd, condition->getEndTime());
 
-	condition->setTicks(1000);
+	condition->setDuration(1000);
 	EXPECT_EQ(OTSYS_TIME() + 1000, condition->getEndTime());
 }
 
@@ -149,101 +179,104 @@ TEST_F(ConditionLifecycleTest, RefreshIgnoresAnotherType) {
 	for (const auto type : { CONDITION_DRUNK, CONDITION_SERENE, CONDITION_FEARED, CONDITION_SPELLCOOLDOWN }) {
 		SCOPED_TRACE(static_cast<int>(type));
 		const auto condition = create(type, 0);
-		condition->setTicks(5000);
-		condition->addCondition(nullptr, create(CONDITION_ROOTED, 9000));
-		EXPECT_EQ(5000, condition->getTicks());
+		condition->setDuration(5000);
+		condition->refresh(nullptr, *create(CONDITION_ROOTED, 9000));
+		EXPECT_EQ(5000, condition->getDuration());
 	}
 }
 
 TEST_F(ConditionLifecycleTest, SoulRefreshCopiesTheGain) {
 	const auto condition = create(CONDITION_SOUL, 0);
 	const auto stronger = create(CONDITION_SOUL, 6000);
-	stronger->setParam(CONDITION_PARAM_SOULGAIN, 3);
-	stronger->setParam(CONDITION_PARAM_SOULTICKS, 2000);
-	condition->addCondition(nullptr, stronger);
+	stronger->setParameter(CONDITION_PARAM_SOULGAIN, 3);
+	stronger->setParameter(CONDITION_PARAM_SOULTICKS, 2000);
+	condition->refresh(nullptr, *stronger);
 	EXPECT_EQ(hex(save(stronger)), hex(save(condition)));
 }
 
 TEST_F(ConditionLifecycleTest, SavesOnlyConditionsThatCanEnd) {
-	EXPECT_TRUE(create(CONDITION_DRUNK, 1000)->isPersistent());
-	EXPECT_TRUE(Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_DRUNK, 1000)->isPersistent());
-	EXPECT_FALSE(create(CONDITION_DRUNK, -1)->isPersistent());
-	EXPECT_FALSE(Condition::createCondition(CONDITIONID_RING, CONDITION_DRUNK, 1000)->isPersistent());
+	EXPECT_TRUE(create(CONDITION_DRUNK, 1000)->isSaved());
+	EXPECT_TRUE(Condition::create(CONDITIONID_DEFAULT, CONDITION_DRUNK, 1000)->isSaved());
+	EXPECT_FALSE(create(CONDITION_DRUNK, -1)->isSaved());
+	EXPECT_FALSE(Condition::create(CONDITIONID_RING, CONDITION_DRUNK, 1000)->isSaved());
 }
 
 TEST_F(ConditionLifecycleTest, KeepsSomeConditionsOnDeath) {
-	EXPECT_TRUE(create(CONDITION_DRUNK, 1000)->isRemovableOnDeath());
-	EXPECT_FALSE(create(CONDITION_DRUNK, -1)->isRemovableOnDeath());
-	EXPECT_FALSE(Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, 1000, 0, false, 0, true)->isRemovableOnDeath());
+	constexpr bool withoutSkillLoss = true;
+	EXPECT_TRUE(create(CONDITION_DRUNK, 1000)->leavesOnDeath(!withoutSkillLoss));
+	EXPECT_FALSE(create(CONDITION_DRUNK, -1)->leavesOnDeath(!withoutSkillLoss));
+	EXPECT_FALSE(create(CONDITION_DRUNK, -1)->leavesOnDeath(withoutSkillLoss));
+	const auto bakragore = Condition::create(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, 1000, 0, false, 0, true);
+	EXPECT_FALSE(bakragore->leavesOnDeath(!withoutSkillLoss));
+	EXPECT_TRUE(bakragore->leavesOnDeath(withoutSkillLoss));
 	for (const auto type : { CONDITION_SPELLCOOLDOWN, CONDITION_SPELLGROUPCOOLDOWN, CONDITION_MUTED, CONDITION_GOSHNARTAINT }) {
-		EXPECT_FALSE(create(type, 1000)->isRemovableOnDeath());
+		EXPECT_FALSE(create(type, 1000)->leavesOnDeath(!withoutSkillLoss));
+		EXPECT_TRUE(create(type, 1000)->leavesOnDeath(withoutSkillLoss));
 	}
 }
 
 TEST_F(ConditionLifecycleTest, ShowsTheIconOfEachType) {
-	using Icons = std::unordered_set<PlayerIcon>;
-	const std::vector<std::pair<ConditionType_t, Icons>> expected {
-		{ CONDITION_POISON, { PlayerIcon::Poison } },
-		{ CONDITION_FIRE, { PlayerIcon::Burn } },
-		{ CONDITION_ENERGY, { PlayerIcon::Energy } },
-		{ CONDITION_DROWN, { PlayerIcon::Drowning } },
-		{ CONDITION_FREEZING, { PlayerIcon::Freezing } },
-		{ CONDITION_DAZZLED, { PlayerIcon::Dazzled } },
-		{ CONDITION_CURSED, { PlayerIcon::Cursed } },
-		{ CONDITION_BLEEDING, { PlayerIcon::Bleeding } },
-		{ CONDITION_HASTE, { PlayerIcon::Haste } },
-		{ CONDITION_PARALYZE, { PlayerIcon::Paralyze } },
-		{ CONDITION_FEARED, { PlayerIcon::Feared } },
-		{ CONDITION_MANASHIELD, { PlayerIcon::ManaShield } },
-		{ CONDITION_INFIGHT, { PlayerIcon::Swords } },
-		{ CONDITION_DRUNK, { PlayerIcon::Drunk } },
-		{ CONDITION_ROOTED, { PlayerIcon::Rooted } },
-		{ CONDITION_LESSERHEX, { PlayerIcon::LesserHex } },
-		{ CONDITION_INTENSEHEX, { PlayerIcon::IntenseHex } },
-		{ CONDITION_GREATERHEX, { PlayerIcon::GreaterHex } },
-		{ CONDITION_POWERLESS, { PlayerIcon::Powerless } },
-		{ CONDITION_MENTOROTHER, { PlayerIcon::MentorOther } },
-		{ CONDITION_SERENE, {} },
-		{ CONDITION_OUTFIT, {} },
-		{ CONDITION_LIGHT, {} },
-		{ CONDITION_ATTRIBUTES, {} },
-		{ CONDITION_INVISIBLE, {} },
+	const std::vector<std::pair<ConditionType_t, PlayerIconSet>> expected {
+		{ CONDITION_POISON, icons({ PlayerIcon::Poison }) },
+		{ CONDITION_FIRE, icons({ PlayerIcon::Burn }) },
+		{ CONDITION_ENERGY, icons({ PlayerIcon::Energy }) },
+		{ CONDITION_DROWN, icons({ PlayerIcon::Drowning }) },
+		{ CONDITION_FREEZING, icons({ PlayerIcon::Freezing }) },
+		{ CONDITION_DAZZLED, icons({ PlayerIcon::Dazzled }) },
+		{ CONDITION_CURSED, icons({ PlayerIcon::Cursed }) },
+		{ CONDITION_BLEEDING, icons({ PlayerIcon::Bleeding }) },
+		{ CONDITION_HASTE, icons({ PlayerIcon::Haste }) },
+		{ CONDITION_PARALYZE, icons({ PlayerIcon::Paralyze }) },
+		{ CONDITION_FEARED, icons({ PlayerIcon::Feared }) },
+		{ CONDITION_MANASHIELD, icons({ PlayerIcon::ManaShield }) },
+		{ CONDITION_INFIGHT, icons({ PlayerIcon::Swords }) },
+		{ CONDITION_DRUNK, icons({ PlayerIcon::Drunk }) },
+		{ CONDITION_ROOTED, icons({ PlayerIcon::Rooted }) },
+		{ CONDITION_LESSERHEX, icons({ PlayerIcon::LesserHex }) },
+		{ CONDITION_INTENSEHEX, icons({ PlayerIcon::IntenseHex }) },
+		{ CONDITION_GREATERHEX, icons({ PlayerIcon::GreaterHex }) },
+		{ CONDITION_POWERLESS, icons({ PlayerIcon::Powerless }) },
+		{ CONDITION_MENTOROTHER, icons({ PlayerIcon::MentorOther }) },
+		{ CONDITION_SERENE, icons({}) },
+		{ CONDITION_OUTFIT, icons({}) },
+		{ CONDITION_LIGHT, icons({}) },
+		{ CONDITION_ATTRIBUTES, icons({}) },
+		{ CONDITION_INVISIBLE, icons({}) },
 	};
-	for (const auto &[type, icons] : expected) {
+	for (const auto &[type, expectedIcons] : expected) {
 		SCOPED_TRACE(static_cast<int>(type));
-		EXPECT_EQ(icons, create(type, 1000)->getIcons());
+		EXPECT_EQ(expectedIcons, create(type, 1000)->getIcons());
 	}
 
-	EXPECT_EQ(Icons { PlayerIcon::GoshnarTaint1 }, create(CONDITION_GOSHNARTAINT, 1000, 1)->getIcons());
-	EXPECT_EQ(Icons { PlayerIcon::GoshnarTaint5 }, create(CONDITION_GOSHNARTAINT, 1000, 5)->getIcons());
-	EXPECT_EQ(Icons {}, create(CONDITION_GOSHNARTAINT, 1000, 6)->getIcons());
+	EXPECT_EQ(icons({ PlayerIcon::GoshnarTaint1 }), create(CONDITION_GOSHNARTAINT, 1000, 1)->getIcons());
+	EXPECT_EQ(icons({ PlayerIcon::GoshnarTaint5 }), create(CONDITION_GOSHNARTAINT, 1000, 5)->getIcons());
+	EXPECT_EQ(icons({}), create(CONDITION_GOSHNARTAINT, 1000, 6)->getIcons());
 
 	const auto newManaShield = create(CONDITION_MANASHIELD, 1000);
-	newManaShield->setParam(CONDITION_PARAM_MANASHIELD, 1);
-	EXPECT_EQ(Icons { PlayerIcon::NewManaShield }, newManaShield->getIcons());
+	newManaShield->setParameter(CONDITION_PARAM_MANASHIELD, 1);
+	EXPECT_EQ(icons({ PlayerIcon::NewManaShield }), newManaShield->getIcons());
 }
 
 TEST_F(ConditionLifecycleTest, CommonParametersAreStored) {
 	const auto condition = create(CONDITION_DRUNK, 1000);
-	EXPECT_TRUE(condition->setParam(CONDITION_PARAM_TICKS, 2000));
-	EXPECT_TRUE(condition->setParam(CONDITION_PARAM_SUBID, 4));
-	EXPECT_TRUE(condition->setParam(CONDITION_PARAM_BUFF_SPELL, 1));
-	EXPECT_TRUE(condition->setParam(CONDITION_PARAM_SOUND_TICK, 5));
-	EXPECT_TRUE(condition->setParam(CONDITION_PARAM_SOUND_ADD, 6));
-	EXPECT_TRUE(condition->setParam(CONDITION_PARAM_OWNER, 7));
-	EXPECT_TRUE(condition->setParam(CONDITION_PARAM_DRAIN_BODY, 1));
-	EXPECT_FALSE(condition->setParam(CONDITION_PARAM_SPEED, 1));
-	EXPECT_FALSE(condition->setPositionParam(CONDITION_PARAM_CASTER_POSITION, Position(1, 2, 3)));
+	EXPECT_TRUE(condition->setParameter(CONDITION_PARAM_TICKS, 2000));
+	EXPECT_TRUE(condition->setParameter(CONDITION_PARAM_SUBID, 4));
+	EXPECT_TRUE(condition->setParameter(CONDITION_PARAM_BUFF_SPELL, 1));
+	EXPECT_TRUE(condition->setParameter(CONDITION_PARAM_SOUND_TICK, 5));
+	EXPECT_TRUE(condition->setParameter(CONDITION_PARAM_SOUND_ADD, 6));
+	EXPECT_TRUE(condition->setParameter(CONDITION_PARAM_OWNER, 7));
+	EXPECT_TRUE(condition->setParameter(CONDITION_PARAM_DRAIN_BODY, 1));
+	EXPECT_FALSE(condition->setParameter(CONDITION_PARAM_SPEED, 1));
+	EXPECT_FALSE(condition->setCasterPosition(Position(1, 2, 3)));
 	EXPECT_EQ(hex(header({ .type = 12, .ticks = 2000, .buff = 1, .subId = 4, .tickSound = 5, .addSound = 6 }).data()), hex(save(condition)));
 }
 
-TEST_F(ConditionLifecycleTest, SetParamResultOfEachClass) {
-	// The value is stored even in the cases that return false.
+TEST_F(ConditionLifecycleTest, ParametersOfEachEffect) {
 	const auto light = create(CONDITION_LIGHT, 1000);
-	EXPECT_FALSE(light->setParam(CONDITION_PARAM_TICKS, 2000));
-	EXPECT_EQ(2000, light->getTicks());
-	EXPECT_TRUE(light->setParam(CONDITION_PARAM_LIGHT_LEVEL, 0));
-	EXPECT_TRUE(light->setParam(CONDITION_PARAM_LIGHT_COLOR, 30));
+	EXPECT_TRUE(light->setParameter(CONDITION_PARAM_TICKS, 2000));
+	EXPECT_EQ(2000, light->getDuration());
+	EXPECT_TRUE(light->setParameter(CONDITION_PARAM_LIGHT_LEVEL, 0));
+	EXPECT_TRUE(light->setParameter(CONDITION_PARAM_LIGHT_COLOR, 30));
 	auto lightBytes = header({ .type = 9, .ticks = 2000 });
 	lightBytes.attribute(16).add<uint32_t>(30);
 	lightBytes.attribute(17).add<uint32_t>(1);
@@ -252,63 +285,70 @@ TEST_F(ConditionLifecycleTest, SetParamResultOfEachClass) {
 	EXPECT_EQ(hex(lightBytes.data()), hex(save(light)));
 
 	const auto speed = create(CONDITION_HASTE, 1000);
-	EXPECT_FALSE(speed->setParam(CONDITION_PARAM_TICKS, 2000));
-	EXPECT_EQ(2000, speed->getTicks());
-	EXPECT_TRUE(speed->setParam(CONDITION_PARAM_OWNER, 1));
-	EXPECT_TRUE(speed->setParam(CONDITION_PARAM_SPEED, -10));
+	EXPECT_TRUE(speed->setParameter(CONDITION_PARAM_TICKS, 2000));
+	EXPECT_EQ(2000, speed->getDuration());
+	EXPECT_TRUE(speed->setParameter(CONDITION_PARAM_OWNER, 1));
+	EXPECT_TRUE(speed->setParameter(CONDITION_PARAM_SPEED, -10));
 	EXPECT_EQ(CONDITION_PARALYZE, speed->getType());
-	EXPECT_TRUE(speed->setParam(CONDITION_PARAM_SPEED, 10));
+	EXPECT_TRUE(speed->setParameter(CONDITION_PARAM_SPEED, 10));
 	EXPECT_EQ(CONDITION_HASTE, speed->getType());
 
-	const auto damage = Condition::createDamageCondition(CONDITIONID_COMBAT, CONDITION_FIRE);
-	EXPECT_TRUE(damage->setParam(CONDITION_PARAM_FORCEUPDATE, 1));
-	EXPECT_TRUE(damage->doForceUpdate());
-	EXPECT_FALSE(damage->setParam(CONDITION_PARAM_MINVALUE, -100));
-	EXPECT_FALSE(damage->setParam(CONDITION_PARAM_MAXVALUE, -300));
+	const auto damage = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+	EXPECT_TRUE(damage->setParameter(CONDITION_PARAM_FORCEUPDATE, 1));
+	EXPECT_TRUE(damage->setParameter(CONDITION_PARAM_MINVALUE, -100));
+	EXPECT_TRUE(damage->setParameter(CONDITION_PARAM_MAXVALUE, -300));
 	EXPECT_EQ(200, damage->getTotalDamage());
 
 	const auto feared = create(CONDITION_FEARED, 1000);
-	EXPECT_TRUE(feared->setPositionParam(CONDITION_PARAM_CASTER_POSITION, Position(1, 2, 3)));
-	EXPECT_FALSE(feared->setPositionParam(CONDITION_PARAM_OWNER, Position(1, 2, 3)));
+	EXPECT_TRUE(feared->setCasterPosition(Position(1, 2, 3)));
 }
 
 TEST_F(ConditionLifecycleTest, MeleeParametersChangeThreeSkills) {
 	const auto condition = create(CONDITION_ATTRIBUTES, 1000);
-	EXPECT_TRUE(condition->setParam(CONDITION_PARAM_SKILL_MELEE, 5));
+	EXPECT_TRUE(condition->setParameter(CONDITION_PARAM_SKILL_MELEE, 5));
 	const auto expected = create(CONDITION_ATTRIBUTES, 1000);
-	expected->setParam(CONDITION_PARAM_SKILL_CLUB, 5);
-	expected->setParam(CONDITION_PARAM_SKILL_SWORD, 5);
-	expected->setParam(CONDITION_PARAM_SKILL_AXE, 5);
+	expected->setParameter(CONDITION_PARAM_SKILL_CLUB, 5);
+	expected->setParameter(CONDITION_PARAM_SKILL_SWORD, 5);
+	expected->setParameter(CONDITION_PARAM_SKILL_AXE, 5);
 	EXPECT_EQ(hex(save(expected)), hex(save(condition)));
 }
 
 TEST_F(ConditionLifecycleTest, ShieldAttackReductionIsLimitedAndTracked) {
-	const auto condition = create(CONDITION_ATTRIBUTES, 1000)->static_self_cast<ConditionAttributes>();
-	EXPECT_EQ(0u, condition->getShieldAttackRevision());
-	condition->setShieldAttackDamageReductionBonus(80);
-	EXPECT_EQ(50, condition->getShieldAttackDamageReductionBonus());
-	condition->setShieldAttackDamageReductionBonus(-1);
-	EXPECT_EQ(0, condition->getShieldAttackDamageReductionBonus());
-	EXPECT_EQ(2u, condition->getShieldAttackRevision());
+	const auto condition = create(CONDITION_ATTRIBUTES, 1000);
+	EXPECT_EQ(0u, condition->getRevision());
+	EXPECT_FALSE(condition->setShieldAttackReduction(51));
+	EXPECT_EQ(0, condition->getShieldAttackReduction());
+	EXPECT_EQ(0u, condition->getRevision());
+	EXPECT_TRUE(condition->setShieldAttackReduction(50));
+	EXPECT_EQ(50, condition->getShieldAttackReduction());
+	EXPECT_EQ(1u, condition->getRevision());
+
+	// A renewed condition is not the one that an earlier attack used.
+	const auto newer = create(CONDITION_ATTRIBUTES, 5000);
+	ASSERT_TRUE(newer->setShieldAttackReduction(20));
+	const auto monster = createMonster();
+	ASSERT_TRUE(monster->addCondition(condition));
+	ASSERT_TRUE(monster->addCondition(newer));
+	EXPECT_EQ(20, condition->getShieldAttackReduction());
+	EXPECT_EQ(2u, condition->getRevision());
 }
 
 TEST_F(ConditionLifecycleTest, DamageListFollowsTheAmount) {
-	std::list<int32_t> list;
-	ConditionDamage::generateDamageList(-50, 5, list);
-	EXPECT_EQ((std::list<int32_t> { 5, 5, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }), list);
+	EXPECT_EQ((std::vector<int32_t> { 5, 5, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }), Condition::generateDamageHits(50, 5));
+	EXPECT_TRUE(Condition::generateDamageHits(0, 5).empty());
+	EXPECT_TRUE(Condition::generateDamageHits(50, 0).empty());
 }
 
 TEST_F(ConditionLifecycleTest, StartBuildsTheDamageList) {
-	const auto condition = Condition::createDamageCondition(CONDITIONID_COMBAT, CONDITION_FIRE);
-	condition->setParam(CONDITION_PARAM_DELAYED, 1);
-	condition->setParam(CONDITION_PARAM_MINVALUE, 10);
-	condition->setParam(CONDITION_PARAM_MAXVALUE, 10);
-	condition->setParam(CONDITION_PARAM_STARTVALUE, 5);
-	condition->setParam(CONDITION_PARAM_TICKINTERVAL, 3000);
-	ASSERT_TRUE(condition->startCondition(nullptr));
+	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+	condition->setParameter(CONDITION_PARAM_DELAYED, 1);
+	condition->setParameter(CONDITION_PARAM_MINVALUE, 10);
+	condition->setParameter(CONDITION_PARAM_MAXVALUE, 10);
+	condition->setParameter(CONDITION_PARAM_STARTVALUE, 5);
+	condition->setParameter(CONDITION_PARAM_TICKINTERVAL, 3000);
+	ASSERT_TRUE(createMonster()->addCondition(condition));
 
-	std::list<int32_t> hits;
-	ConditionDamage::generateDamageList(10, 5, hits);
+	const auto hits = Condition::generateDamageHits(10, 5);
 	auto expected = header({ .type = 2, .ticks = static_cast<int32_t>(hits.size()) * 3000 });
 	expected.attribute(8).add<uint8_t>(1);
 	expected.attribute(26).add<int32_t>(0);
@@ -319,36 +359,37 @@ TEST_F(ConditionLifecycleTest, StartBuildsTheDamageList) {
 }
 
 TEST_F(ConditionLifecycleTest, DamageWithoutValuesDoesNotStart) {
-	EXPECT_FALSE(Condition::createDamageCondition(CONDITIONID_COMBAT, CONDITION_FIRE)->startCondition(nullptr));
+	EXPECT_FALSE(createMonster()->addCondition(Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE)));
 }
 
 TEST_F(ConditionLifecycleTest, PeriodicDamageIsPermanent) {
-	const auto condition = Condition::createDamageCondition(CONDITIONID_COMBAT, CONDITION_FIRE);
+	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
 	EXPECT_TRUE(condition->addDamage(-1, 2000, 15));
-	EXPECT_EQ(-1, condition->getTicks());
+	EXPECT_EQ(-1, condition->getDuration());
 	EXPECT_FALSE(condition->addDamage(1, 2000, 15));
-	EXPECT_FALSE(condition->isPersistent());
+	EXPECT_FALSE(condition->isSaved());
 }
 
 TEST_F(ConditionLifecycleTest, StrongerDamageReplacesTheCurrentOne) {
+	const auto monster = createMonster();
 	const auto create = [](int32_t rounds, int32_t value) {
-		const auto condition = Condition::createDamageCondition(CONDITIONID_COMBAT, CONDITION_FIRE);
-		condition->setParam(CONDITION_PARAM_DELAYED, 1);
+		const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+		condition->setParameter(CONDITION_PARAM_DELAYED, 1);
 		condition->addDamage(rounds, 2000, value);
 		return condition;
 	};
 	const auto condition = create(2, -10);
 	const auto original = hex(save(condition));
 
-	condition->addCondition(nullptr, create(1, -20));
+	condition->refresh(monster, *create(1, -20));
 	EXPECT_EQ(original, hex(save(condition))) << "same total damage";
 
 	const auto stronger = create(3, -10);
-	condition->addCondition(nullptr, stronger);
+	condition->refresh(monster, *stronger);
 	EXPECT_EQ(hex(save(stronger)), hex(save(condition)));
 
 	const auto forced = create(1, -1);
-	forced->setParam(CONDITION_PARAM_FORCEUPDATE, 1);
-	condition->addCondition(nullptr, forced);
+	forced->setParameter(CONDITION_PARAM_FORCEUPDATE, 1);
+	condition->refresh(monster, *forced);
 	EXPECT_EQ(1, condition->getTotalDamage());
 }

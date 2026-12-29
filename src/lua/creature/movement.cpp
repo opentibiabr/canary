@@ -602,12 +602,12 @@ uint32_t MoveEvent::EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const
 
 	if (it.abilities) {
 		if (it.abilities->invisible) {
-			const auto &condition = Condition::createCondition(static_cast<ConditionId_t>(slot), CONDITION_INVISIBLE, -1, 0);
+			const auto &condition = Condition::create(static_cast<ConditionId_t>(slot), CONDITION_INVISIBLE, -1, 0);
 			player->addCondition(condition);
 		}
 
 		if (it.abilities->manaShield) {
-			const auto &condition = Condition::createCondition(static_cast<ConditionId_t>(slot), CONDITION_MANASHIELD, -1, 0);
+			const auto &condition = Condition::create(static_cast<ConditionId_t>(slot), CONDITION_MANASHIELD, -1, 0);
 			player->addCondition(condition);
 		}
 
@@ -619,22 +619,22 @@ uint32_t MoveEvent::EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const
 		player->sendIcons();
 
 		if (it.abilities->regeneration) {
-			const auto &condition = Condition::createCondition(static_cast<ConditionId_t>(slot), CONDITION_REGENERATION, -1, 0);
+			const auto &condition = Condition::create(static_cast<ConditionId_t>(slot), CONDITION_REGENERATION, -1, 0);
 
 			if (it.abilities->getHealthGain() != 0) {
-				condition->setParam(CONDITION_PARAM_HEALTHGAIN, it.abilities->getHealthGain());
+				condition->setParameter(CONDITION_PARAM_HEALTHGAIN, it.abilities->getHealthGain());
 			}
 
 			if (it.abilities->getHealthTicks() != 0) {
-				condition->setParam(CONDITION_PARAM_HEALTHTICKS, it.abilities->getHealthTicks());
+				condition->setParameter(CONDITION_PARAM_HEALTHTICKS, it.abilities->getHealthTicks());
 			}
 
 			if (it.abilities->getManaGain() != 0) {
-				condition->setParam(CONDITION_PARAM_MANAGAIN, it.abilities->getManaGain());
+				condition->setParameter(CONDITION_PARAM_MANAGAIN, it.abilities->getManaGain());
 			}
 
 			if (it.abilities->getManaTicks() != 0) {
-				condition->setParam(CONDITION_PARAM_MANATICKS, it.abilities->getManaTicks());
+				condition->setParameter(CONDITION_PARAM_MANATICKS, it.abilities->getManaTicks());
 			}
 
 			player->addCondition(condition);

@@ -10,7 +10,7 @@
 #include "items/functions/item/item_parse.hpp"
 
 #include "config/configmanager.hpp"
-#include "creatures/conditions/damage.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/players/components/weapon_proficiency.hpp"
 #include "items/weapons/weapons.hpp"
 #include "lua/creature/movement.hpp"
@@ -648,7 +648,7 @@ CombatType_t ItemParse::parseFieldCombatType(pugi::xml_attribute valueAttribute)
 	return COMBAT_NONE;
 }
 
-void ItemParse::parseFieldCombatDamage(const std::shared_ptr<ConditionDamage> &conditionDamage, pugi::xml_node attributeNode) {
+void ItemParse::parseFieldCombatDamage(const std::shared_ptr<Condition> &conditionDamage, pugi::xml_node attributeNode) {
 	uint32_t combatTicks = 0;
 	int32_t combatDamage = 0;
 	int32_t combatStart = 0;
@@ -678,9 +678,7 @@ void ItemParse::parseFieldCombatDamage(const std::shared_ptr<ConditionDamage> &c
 				conditionDamage->addDamage(combatCount, combatTicks, combatDamage);
 			}
 
-			std::list<int32_t> damageList;
-			ConditionDamage::generateDamageList(combatDamage, combatStart, damageList);
-			for (const int32_t damageValue : damageList) {
+			for (const int32_t damageValue : Condition::generateDamageHits(std::abs(combatDamage), combatStart)) {
 				conditionDamage->addDamage(1, combatTicks, -damageValue);
 			}
 
@@ -696,17 +694,19 @@ void ItemParse::parseField(const std::string &stringValue, pugi::xml_node attrib
 		combatType = parseFieldCombatType(valueAttribute);
 		auto [conditionId, conditionType] = parseFieldConditions(valueAttribute);
 		if (combatType != COMBAT_NONE) {
-			auto conditionDamage = std::make_shared<ConditionDamage>(conditionId, conditionType);
-
 			itemType.combatType = combatType;
+			const auto conditionDamage = Condition::createDamage(conditionId, conditionType);
 			itemType.conditionDamage = conditionDamage;
+			if (!conditionDamage) {
+				return;
+			}
 
 			parseFieldCombatDamage(conditionDamage, attributeNode);
 
-			conditionDamage->setParam(CONDITION_PARAM_FIELD, 1);
+			conditionDamage->setParameter(CONDITION_PARAM_FIELD, 1);
 
 			if (conditionDamage->getTotalDamage() > 0) {
-				conditionDamage->setParam(CONDITION_PARAM_FORCEUPDATE, 1);
+				conditionDamage->setParameter(CONDITION_PARAM_FORCEUPDATE, 1);
 			}
 		}
 	}

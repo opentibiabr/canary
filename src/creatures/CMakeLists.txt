@@ -5,16 +5,18 @@ target_sources(
             appearance/attached_effects/attached_effects.cpp
             combat/combat.cpp
             combat/spells.cpp
-            conditions/appearance.cpp
-            conditions/attributes.cpp
             conditions/condition.cpp
-            conditions/condition_factory.cpp
-            conditions/cooldowns.cpp
-            conditions/damage.cpp
-            conditions/feared.cpp
-            conditions/generic.cpp
-            conditions/regeneration.cpp
-            conditions/speed.cpp
+            conditions/condition_set.cpp
+            conditions/effect_context.cpp
+            conditions/effects/damage_effect.cpp
+            conditions/effects/fear_effect.cpp
+            conditions/effects/light_effect.cpp
+            conditions/effects/look_effect.cpp
+            conditions/effects/mana_shield_effect.cpp
+            conditions/effects/modifier_effect.cpp
+            conditions/effects/recovery_effects.cpp
+            conditions/effects/speed_effect.cpp
+            conditions/effects/state_effects.cpp
             creature.cpp
             interactions/chat.cpp
             monsters/monster.cpp

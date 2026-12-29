@@ -1572,6 +1572,7 @@ std::shared_ptr<Condition> Creature::getCondition(ConditionType_t type, Conditio
 
 std::vector<std::shared_ptr<Condition>> Creature::getCleansableConditions() const {
 	std::vector<std::shared_ptr<Condition>> cleansableConditions;
+	bool hasHex = false;
 	for (const auto &condition : conditions) {
 		switch (condition->getType()) {
 			case CONDITION_POISON:
@@ -1584,12 +1585,19 @@ std::vector<std::shared_ptr<Condition>> Creature::getCleansableConditions() cons
 			case CONDITION_PARALYZE:
 			case CONDITION_ROOTED:
 			case CONDITION_FEARED:
-			case CONDITION_LESSERHEX:
-			case CONDITION_INTENSEHEX:
-			case CONDITION_GREATERHEX:
 				// A suppressed condition has no effect now, so there is nothing to cleanse.
 				if (!isSuppress(condition->getType(), false)) {
 					cleansableConditions.emplace_back(condition);
+				}
+				break;
+
+			case CONDITION_LESSERHEX:
+			case CONDITION_INTENSEHEX:
+			case CONDITION_GREATERHEX:
+				// The levels of the hex are cleansed together, so they have one chance in the draw.
+				if (!hasHex && !isSuppress(condition->getType(), false)) {
+					cleansableConditions.emplace_back(condition);
+					hasHex = true;
 				}
 				break;
 

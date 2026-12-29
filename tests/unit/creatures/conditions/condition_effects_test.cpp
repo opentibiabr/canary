@@ -511,7 +511,7 @@ TEST_F(ConditionEffectsTest, CleanseRemovesEveryLevelOfHexAndProtectsFromAll) {
 	ASSERT_TRUE(player->addCondition(create(CONDITION_LESSERHEX, 5000)));
 	ASSERT_TRUE(player->addCondition(create(CONDITION_INTENSEHEX, 5000)));
 	ASSERT_TRUE(player->addCondition(create(CONDITION_ROOTED, 5000)));
-	EXPECT_EQ(3u, player->getCleansableConditions().size());
+	EXPECT_EQ(2u, player->getCleansableConditions().size());
 
 	player->cleanseCondition(CONDITION_LESSERHEX);
 	const auto left = player->getCleansableConditions();

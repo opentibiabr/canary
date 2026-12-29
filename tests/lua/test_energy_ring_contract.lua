@@ -28,7 +28,10 @@ for _, required in ipairs({
 end
 assert(shield:find("executeManaChange", 1, true) < shield:find("manaShield -= absorbedDamage", 1, true), "hooks must precede shield-budget debit")
 local movement = read("src/lua/creature/movement.cpp")
-assert(movement:find("Condition::create(static_cast<ConditionId_t>(slot), CONDITION_MANASHIELD", 1, true))
+assert(movement:find("PlayerConditions(*player).startItemStates(static_cast<ConditionId_t>(slot), *it.abilities)", 1, true))
+local itemStates = read("src/creatures/conditions/player_conditions.cpp")
+assert(itemStates:find("start(CONDITION_MANASHIELD)", 1, true))
+assert(itemStates:find(".source = source, .duration = -1", 1, true))
 local items = read("data/items/items.xml")
 local ring = assert(items:match('<item id="3088".-</item>'))
 assert(ring:find('key="manashield" value="1"', 1, true))

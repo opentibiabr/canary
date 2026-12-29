@@ -654,9 +654,9 @@ void ItemParse::parseField(const std::string &stringValue, pugi::xml_node attrib
 		return;
 	}
 	const auto damage = findNamed(fieldDamages, asLowerCaseString(valueAttribute.as_string()), COMBAT_NONE);
-	auto condition = Condition::createDamage(CONDITIONID_COMBAT, conditions::conditionOf(damage));
+	auto condition = Condition::createDamage(conditions::conditionOf(damage), CONDITIONID_COMBAT);
 	if (!condition) {
-		g_logger().warn("[Items::parseItemNode] Unknown field value {}", valueAttribute.as_string());
+		g_logger().warn("[{}] - Unknown field value {}", __FUNCTION__, valueAttribute.as_string());
 	}
 	if (damage == COMBAT_NONE) {
 		return;

@@ -48,19 +48,19 @@ namespace {
 	std::vector<Sample> samples() {
 		std::vector<Sample> list;
 
-		auto generic = Condition::create(CONDITIONID_DEFAULT, CONDITION_DRUNK, 60000, 0, true, 9);
+		auto generic = Condition::create(CONDITION_DRUNK, { .source = CONDITIONID_DEFAULT, .duration = 60000, .buff = true, .subId = 9 });
 		generic->setParameter(CONDITION_PARAM_SOUND_TICK, 1234);
 		generic->setParameter(CONDITION_PARAM_SOUND_ADD, 4321);
 		list.push_back({ "generic", generic, header({ .type = 12, .id = -1, .ticks = 60000, .buff = 1, .subId = 9, .tickSound = 1234, .addSound = 4321 }) });
 
-		list.push_back({ "bakragore", Condition::create(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, -1, 0, false, 3, true), header({ .type = 34, .id = -1, .ticks = -1, .subId = 3, .persistent = 1 }) });
-		list.push_back({ "serene", Condition::create(CONDITIONID_COMBAT, CONDITION_SERENE, 7000), header({ .type = 38, .ticks = 7000 }) });
-		list.push_back({ "invisible", Condition::create(CONDITIONID_COMBAT, CONDITION_INVISIBLE, 200000), header({ .type = 8, .ticks = 200000 }) });
-		list.push_back({ "feared", Condition::create(CONDITIONID_COMBAT, CONDITION_FEARED, 6000), header({ .type = 30, .ticks = 6000 }) });
-		list.push_back({ "spell cooldown", Condition::create(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, 40000, 0, false, 141), header({ .type = 27, .id = -1, .ticks = 40000, .subId = 141 }) });
-		list.push_back({ "spell group cooldown", Condition::create(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, 2000, 0, false, 2), header({ .type = 28, .id = -1, .ticks = 2000, .subId = 2 }) });
+		list.push_back({ "bakragore", Condition::create(CONDITION_BAKRAGORE, { .source = CONDITIONID_DEFAULT, .duration = -1, .subId = 3, .persistent = true }), header({ .type = 34, .id = -1, .ticks = -1, .subId = 3, .persistent = 1 }) });
+		list.push_back({ "serene", Condition::create(CONDITION_SERENE, { .source = CONDITIONID_COMBAT, .duration = 7000 }), header({ .type = 38, .ticks = 7000 }) });
+		list.push_back({ "invisible", Condition::create(CONDITION_INVISIBLE, { .source = CONDITIONID_COMBAT, .duration = 200000 }), header({ .type = 8, .ticks = 200000 }) });
+		list.push_back({ "feared", Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 6000 }), header({ .type = 30, .ticks = 6000 }) });
+		list.push_back({ "spell cooldown", Condition::create(CONDITION_SPELLCOOLDOWN, { .source = CONDITIONID_DEFAULT, .duration = 40000, .subId = 141 }), header({ .type = 27, .id = -1, .ticks = 40000, .subId = 141 }) });
+		list.push_back({ "spell group cooldown", Condition::create(CONDITION_SPELLGROUPCOOLDOWN, { .source = CONDITIONID_DEFAULT, .duration = 2000, .subId = 2 }), header({ .type = 28, .id = -1, .ticks = 2000, .subId = 2 }) });
 
-		const auto attributes = Condition::create(CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, 10000, 0, false, 5);
+		const auto attributes = Condition::create(CONDITION_ATTRIBUTES, { .source = CONDITIONID_COMBAT, .duration = 10000, .subId = 5 });
 		const std::vector<std::pair<ConditionParam_t, int32_t>> attributeParams {
 			{ CONDITION_PARAM_SKILL_FIST, 1 },
 			{ CONDITION_PARAM_SKILL_CLUB, 2 },
@@ -86,7 +86,7 @@ namespace {
 		attributes->setShieldAttackReduction(15);
 		list.push_back({ "attributes", attributes, attributesBytes({ .type = 20, .ticks = 10000, .subId = 5 }, { 1, 2, 3, 4, 5, -6, 7, 8, 9, 10, 11, 12, 13 }, { 100, 200, 0, 3, 0 }, {}, {}, {}, -4, 15) });
 
-		auto regeneration = Condition::create(CONDITIONID_DEFAULT, CONDITION_REGENERATION, 90000);
+		auto regeneration = Condition::create(CONDITION_REGENERATION, { .source = CONDITIONID_DEFAULT, .duration = 90000 });
 		regeneration->setParameter(CONDITION_PARAM_HEALTHGAIN, 20);
 		regeneration->setParameter(CONDITION_PARAM_HEALTHTICKS, 3000);
 		regeneration->setParameter(CONDITION_PARAM_MANAGAIN, 40);
@@ -98,7 +98,7 @@ namespace {
 		regenerationBytes.attribute(7).add<uint32_t>(40);
 		list.push_back({ "regeneration", regeneration, regenerationBytes });
 
-		auto soul = Condition::create(CONDITIONID_DEFAULT, CONDITION_SOUL, 240000);
+		auto soul = Condition::create(CONDITION_SOUL, { .source = CONDITIONID_DEFAULT, .duration = 240000 });
 		soul->setParameter(CONDITION_PARAM_SOULGAIN, 1);
 		soul->setParameter(CONDITION_PARAM_SOULTICKS, 15000);
 		auto soulBytes = header({ .type = 15, .id = -1, .ticks = 240000 });
@@ -106,13 +106,13 @@ namespace {
 		soulBytes.attribute(20).add<uint32_t>(15000);
 		list.push_back({ "soul", soul, soulBytes });
 
-		auto manaShield = Condition::create(CONDITIONID_COMBAT, CONDITION_MANASHIELD, 180000);
+		auto manaShield = Condition::create(CONDITION_MANASHIELD, { .source = CONDITIONID_COMBAT, .duration = 180000 });
 		manaShield->setParameter(CONDITION_PARAM_MANASHIELD, 700);
 		auto manaShieldBytes = header({ .type = 10, .ticks = 180000 });
 		manaShieldBytes.attribute(29).add<uint32_t>(700);
 		list.push_back({ "mana shield", manaShield, manaShieldBytes });
 
-		auto damage = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+		auto damage = Condition::createDamage(CONDITION_FIRE, CONDITIONID_COMBAT);
 		damage->setParameter(CONDITION_PARAM_DELAYED, 1);
 		damage->setParameter(CONDITION_PARAM_OWNER, 77);
 		damage->setDamageSource(SPELL_RUNE);
@@ -130,7 +130,7 @@ namespace {
 		list.push_back({ "damage", damage, damageBytes });
 
 		// Owner and spell type are written only when they are set.
-		auto plainDamage = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_POISON);
+		auto plainDamage = Condition::createDamage(CONDITION_POISON, CONDITIONID_COMBAT);
 		plainDamage->addDamage(1, 4000, -5);
 		auto plainDamageBytes = header({ .type = 1, .ticks = 4000 });
 		plainDamageBytes.attribute(8).add<uint8_t>(0);
@@ -138,7 +138,7 @@ namespace {
 		plainDamageBytes.attribute(10).add<int32_t>(4000).add<int32_t>(-5).add<int32_t>(4000);
 		list.push_back({ "damage without owner", plainDamage, plainDamageBytes });
 
-		const auto speed = Condition::create(CONDITIONID_COMBAT, CONDITION_PARALYZE, 20000, -150);
+		const auto speed = Condition::create(CONDITION_PARALYZE, { .source = CONDITIONID_COMBAT, .duration = 20000, .number = -150 });
 		speed->setSpeedFormula(-1.0f, 0.5f, -0.25f, 2.0f);
 		speed->setParameter(CONDITION_PARAM_OWNER, 88);
 		auto speedBytes = header({ .type = 6, .ticks = 20000 });
@@ -150,7 +150,7 @@ namespace {
 		speedBytes.attribute(9).add<uint32_t>(88);
 		list.push_back({ "speed", speed, speedBytes });
 
-		auto light = Condition::create(CONDITIONID_COMBAT, CONDITION_LIGHT, 370000, (215 << 8) | 6);
+		auto light = Condition::create(CONDITION_LIGHT, { .source = CONDITIONID_COMBAT, .duration = 370000, .number = (215 << 8) | 6 });
 		auto lightBytes = header({ .type = 9, .ticks = 370000 });
 		lightBytes.attribute(16).add<uint32_t>(215);
 		lightBytes.attribute(17).add<uint32_t>(6);
@@ -316,7 +316,7 @@ TEST(ConditionSerializationTest, SkipsMoreAttributesThanExpected) {
 }
 
 TEST(ConditionSerializationTest, KeepsTheOutfit) {
-	const auto condition = Condition::create(CONDITIONID_COMBAT, CONDITION_OUTFIT, 30000);
+	const auto condition = Condition::create(CONDITION_OUTFIT, { .source = CONDITIONID_COMBAT, .duration = 30000 });
 	Outfit_t outfit;
 	outfit.lookType = 128;
 	outfit.lookTypeEx = 2;

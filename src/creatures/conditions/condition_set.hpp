@@ -22,6 +22,7 @@
 
 class Condition;
 class Creature;
+class PropWriteStream;
 
 // The conditions of one creature, in the order they were added. The creature owns the set and gives itself to each call.
 // The pointer it gives must stay valid and unchanged until the call returns.
@@ -126,6 +127,11 @@ public:
 	// The longest remaining time among the ones of the type. It is 0 without one, and permanent ones do not count.
 	[[nodiscard]] int32_t longestDuration(ConditionType_t type) const;
 
+	// Writes the ones that are saved, each with its final byte.
+	void save(PropWriteStream &stream) const;
+
+	// One of them lets the creature be hurt in a protection zone.
+	[[nodiscard]] bool hurtsInProtectionZone() const;
 	// The defense is disabled while at least one condition disables it.
 	[[nodiscard]] bool isDefenseDisabled() const;
 

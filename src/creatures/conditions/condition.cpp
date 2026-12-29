@@ -70,29 +70,27 @@ void Condition::saved(Self &self, Archive &archive) {
 Condition::Condition(Key, ConditionId_t id, ConditionType_t type) :
 	m_type(type), m_id(id), m_effect(conditions::makeEffect(conditions::ruleOf(type).effect)) { }
 
-std::shared_ptr<Condition> Condition::create(ConditionId_t id, ConditionType_t type, int32_t duration, int32_t number, bool buff, uint32_t subId, bool persistent) {
+std::shared_ptr<Condition> Condition::create(ConditionType_t type, const ConditionOptions &options) {
 	const auto &rule = conditions::ruleOf(type);
 	if (!rule.exists()) {
 		return nullptr;
 	}
-	auto condition = std::make_shared<Condition>(Key {}, id, type);
-	// The hits give the duration of a damage.
-	duration = isDamageType(type) ? 0 : duration;
-	condition->m_duration = duration;
-	condition->m_endTime = duration == -1 ? std::numeric_limits<int64_t>::max() : 0;
-	condition->m_buff = buff;
-	condition->m_subId = subId;
-	condition->m_persistent = persistent && rule.canPersist;
-	withEffect(condition->m_effect, [number](auto &effect) { effect.create(number); });
+	auto condition = std::make_shared<Condition>(Key {}, options.source, type);
+	condition->m_duration = isDamageType(type) ? 0 : options.duration;
+	condition->m_endTime = condition->m_duration == -1 ? std::numeric_limits<int64_t>::max() : 0;
+	condition->m_buff = options.buff;
+	condition->m_subId = options.subId;
+	condition->m_persistent = options.persistent && rule.canPersist;
+	withEffect(condition->m_effect, [&options](auto &effect) { effect.create(options.number); });
 	return condition;
 }
 
-std::shared_ptr<Condition> Condition::createDamage(ConditionId_t id, ConditionType_t type, uint32_t subId) {
-	return isDamageType(type) ? create(id, type, 0, 0, false, subId) : nullptr;
+std::shared_ptr<Condition> Condition::createDamage(ConditionType_t type, ConditionId_t source, uint32_t subId) {
+	return isDamageType(type) ? create(type, { .source = source, .subId = subId }) : nullptr;
 }
 
-std::shared_ptr<Condition> Condition::createDamage(ConditionId_t id, ConditionType_t type, const DamageRange &range) {
-	auto condition = createDamage(id, type);
+std::shared_ptr<Condition> Condition::createDamage(ConditionType_t type, ConditionId_t source, const DamageRange &range) {
+	auto condition = createDamage(type, source);
 	if (condition) {
 		auto* damage = conditions::effectAs<conditions::DamageEffect>(condition->m_effect);
 		damage->minimum = conditions::magnitude(range.minimum);
@@ -104,8 +102,8 @@ std::shared_ptr<Condition> Condition::createDamage(ConditionId_t id, ConditionTy
 	return condition;
 }
 
-std::shared_ptr<Condition> Condition::createRegeneration(ConditionId_t id, const RegenerationValues &values) {
-	auto condition = create(id, CONDITION_REGENERATION, -1);
+std::shared_ptr<Condition> Condition::createRegeneration(ConditionId_t source, const RegenerationValues &values) {
+	auto condition = create(CONDITION_REGENERATION, { .source = source, .duration = -1 });
 	const conditions::RegenerationEffect standard;
 	RegenerationValues complete = values;
 	complete.healthInterval = values.healthInterval != 0 ? values.healthInterval : standard.health.interval;
@@ -122,7 +120,12 @@ LoadedCondition Condition::load(PropStream &stream) {
 		return {};
 	}
 
-	auto condition = create(static_cast<ConditionId_t>(identity.id), static_cast<ConditionType_t>(identity.type), identity.duration, 0, identity.buff, identity.subId);
+	auto condition = create(static_cast<ConditionType_t>(identity.type), {
+																			 .source = static_cast<ConditionId_t>(identity.id),
+																			 .duration = identity.duration,
+																			 .buff = identity.buff,
+																			 .subId = identity.subId,
+																		 });
 	conditions::FieldReader reader(stream);
 	uint8_t attribute = 0;
 	while (stream.read(attribute) && attribute != CONDITIONATTR_END) {
@@ -149,6 +152,21 @@ void Condition::save(PropWriteStream &stream) const {
 
 std::shared_ptr<Condition> Condition::clone() const {
 	return std::make_shared<Condition>(*this);
+}
+
+std::shared_ptr<Condition> Condition::cloneForAttack(ConditionType_t type, const AttackDetails &attack) const {
+	auto copy = clone();
+	copy->convertTo(type);
+	copy->setDamageSource(attack.source);
+	const bool reducesShieldAttack = copy->m_type == CONDITION_ATTRIBUTES && copy->m_subId == static_cast<uint32_t>(AttrSubId_t::ShieldAttackDebuff);
+	if (reducesShieldAttack && attack.shieldAttackReduction) {
+		copy->setShieldAttackReduction(static_cast<uint8_t>(std::clamp(*attack.shieldAttackReduction, 0, 50)));
+	}
+	if (attack.caster) {
+		copy->setParameter(CONDITION_PARAM_OWNER, static_cast<int32_t>(attack.caster->getID()));
+		copy->setCasterPosition(attack.caster->getPosition());
+	}
+	return copy;
 }
 
 bool Condition::convertTo(ConditionType_t type) {

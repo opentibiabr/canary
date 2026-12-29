@@ -19,7 +19,6 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
-	#include <cmath>
 	#include <limits>
 	#include <tuple>
 #endif
@@ -35,10 +34,11 @@ namespace conditions {
 			if (2 * (goal - sum) != value) {
 				return false;
 			}
-			const auto distance = [goal](int64_t reached) {
-				return std::fabs(1.0 - static_cast<double>(static_cast<float>(reached) / static_cast<float>(goal)));
+			// The two parts would add up to exactly 2. Below it, the part after the hit is the nearest to 1.
+			const auto partOfGoal = [goal](int64_t reached) {
+				return static_cast<double>(static_cast<float>(reached) / static_cast<float>(goal));
 			};
-			return distance(sum + value) < distance(sum);
+			return partOfGoal(sum) + partOfGoal(sum + value) < 2.0;
 		}
 
 		// Calls "add" with each value and how many times it is used.

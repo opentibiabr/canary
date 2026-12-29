@@ -1423,10 +1423,6 @@ std::shared_ptr<Condition> Creature::getCondition(ConditionType_t type, Conditio
 	return conditions.get(type, conditionId, subId);
 }
 
-std::vector<std::shared_ptr<Condition>> Creature::getCleansableConditions() const {
-	return conditions.allCleansable();
-}
-
 std::vector<std::shared_ptr<Condition>> Creature::getConditionsByType(ConditionType_t type) const {
 	return conditions.all(type);
 }

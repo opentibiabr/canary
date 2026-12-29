@@ -399,43 +399,11 @@ void Player::setVarSkill(skills_t skill, int32_t modifier) {
 }
 
 bool Player::isSuppress(ConditionType_t conditionType, bool attackerPlayer) const {
-	auto minDelay = g_configManager().getNumber(MIN_DELAY_BETWEEN_CONDITIONS);
-	if (IsConditionSuppressible(conditionType) && checkLastConditionTimeWithin(conditionType, minDelay)) {
+	if (m_conditionProtection.isSuppressed(conditionType)) {
 		return true;
 	}
-
-	auto conditionId = static_cast<size_t>(conditionType);
-	return (m_conditionSuppressionCount[conditionId] > 0);
-}
-
-void Player::addConditionSuppressions(const std::array<ConditionType_t, ConditionType_t::CONDITION_COUNT> &addConditions) {
-	for (auto conditionType : addConditions) {
-		auto conditionId = static_cast<size_t>(conditionType);
-		if (conditionId >= ConditionType_t::CONDITION_COUNT) {
-			continue;
-		}
-		if (m_conditionSuppressionCount[conditionId] < UINT8_MAX) {
-			m_conditionSuppressionCount[conditionId]++;
-		}
-	}
-}
-
-void Player::removeConditionSuppressions(const std::vector<ConditionType_t> &toRemoveConditions) {
-	for (auto conditionType : toRemoveConditions) {
-		if (conditionType == ConditionType_t::CONDITION_NONE) {
-			continue;
-		}
-		auto conditionSize = static_cast<size_t>(conditionType);
-		if (conditionSize >= ConditionType_t::CONDITION_COUNT) {
-			continue;
-		}
-		if (m_conditionSuppressionCount[conditionSize] > 0) {
-			m_conditionSuppressionCount[conditionSize]--;
-			if (m_conditionSuppressionCount[conditionSize] == 0) {
-				sendIcons();
-			}
-		}
-	}
+	const auto delay = static_cast<uint32_t>(g_configManager().getNumber(MIN_DELAY_BETWEEN_CONDITIONS));
+	return m_conditionProtection.wasReceivedWithin(conditionType, OTSYS_TIME(), delay);
 }
 
 uint16_t Player::getWeaponId(bool ignoreAmmo /* = false */) const {
@@ -941,38 +909,24 @@ std::shared_ptr<Inbox> Player::getInbox() const {
 }
 
 std::unordered_set<PlayerIcon> Player::getClientIcons() {
-	std::unordered_set<PlayerIcon> icons;
-
-	for (const auto &condition : conditions) {
-		if (!isSuppress(condition->getType(), false)) {
-			const auto conditionIcons = condition->getIcons();
-			for (size_t icon = 0; icon < conditionIcons.size(); ++icon) {
-				if (conditionIcons.test(icon)) {
-					icons.insert(static_cast<PlayerIcon>(icon));
-				}
-			}
-			if (icons.size() >= 9) {
-				return icons;
-			}
-		}
-	}
-
-	if (pzLocked && icons.size() < 9) {
-		icons.insert(PlayerIcon::RedSwords);
+	constexpr size_t maximum = 9;
+	auto icons = PlayerConditions(*this).icons(maximum);
+	if (icons.size() >= maximum) {
+		return icons;
 	}
 
 	const auto &tile = getTile();
-	if (tile && tile->hasFlag(TILESTATE_PROTECTIONZONE)) {
-		if (icons.size() < 9) {
+	const bool isResting = tile && tile->hasFlag(TILESTATE_PROTECTIONZONE);
+	client->sendRestingStatus(isResting ? 1 : 0);
+	if (pzLocked) {
+		icons.insert(PlayerIcon::RedSwords);
+	}
+	if (isResting) {
+		if (icons.size() < maximum) {
 			icons.insert(PlayerIcon::Pigeon);
 		}
-		client->sendRestingStatus(1);
-
 		icons.erase(PlayerIcon::Swords);
-	} else {
-		client->sendRestingStatus(0);
 	}
-
 	return icons;
 }
 
@@ -1176,25 +1130,6 @@ bool Player::getAddAttackSkill() const {
 
 BlockType_t Player::getLastAttackBlockType() const {
 	return lastAttackBlockType;
-}
-
-uint64_t Player::getLastConditionTime(ConditionType_t type) const {
-	if (!lastConditionTime.contains(static_cast<uint8_t>(type))) {
-		return 0;
-	}
-	return lastConditionTime.at(static_cast<uint8_t>(type));
-}
-
-void Player::updateLastConditionTime(ConditionType_t type) {
-	lastConditionTime[static_cast<uint8_t>(type)] = OTSYS_TIME();
-}
-
-bool Player::checkLastConditionTimeWithin(ConditionType_t type, uint32_t interval) const {
-	if (!lastConditionTime.contains(static_cast<uint8_t>(type))) {
-		return false;
-	}
-	const auto last = lastConditionTime.at(static_cast<uint8_t>(type));
-	return last > 0 && ((OTSYS_TIME() - last) < interval);
 }
 
 uint64_t Player::getLastAttack() const {
@@ -1945,47 +1880,16 @@ int32_t Player::getUnlockedRunesBit() const {
 	return UnlockedRunesBit;
 }
 
-void Player::setImmuneCleanse(ConditionType_t conditiontype) {
-	if (conditiontype == CONDITION_FEARED) {
-		setImmuneFear(11000);
-	} else {
-		for (auto &[type, time] : cleanseConditions) {
-			if (type != conditiontype) {
-				continue;
-			}
-
-			time = OTSYS_TIME() + 11000;
-			return;
-		}
-		cleanseConditions.emplace_back(conditiontype, OTSYS_TIME() + 11000);
-	}
-}
-
 bool Player::isImmuneCleanse(ConditionType_t conditiontype) const {
-	const uint64_t timenow = OTSYS_TIME();
-	if (conditiontype == CONDITION_FEARED) {
-		return isImmuneFear();
-	}
-
-	for (const auto &[type, time] : cleanseConditions) {
-		if (type != conditiontype || timenow > time) {
-			continue;
-		}
-
-		return true;
-	}
-
-	return false;
+	return m_conditionProtection.isProtected(conditiontype, OTSYS_TIME());
 }
 
 void Player::setImmuneFear(uint32_t immuneTime /* = 10000 */) {
-	m_fearCondition.first = CONDITION_FEARED;
-	m_fearCondition.second = OTSYS_TIME() + immuneTime;
+	m_conditionProtection.protectUntil(CONDITION_FEARED, OTSYS_TIME() + immuneTime);
 }
 
 bool Player::isImmuneFear() const {
-	const uint64_t timenow = OTSYS_TIME();
-	return (m_fearCondition.first == CONDITION_FEARED) && (timenow <= m_fearCondition.second);
+	return isImmuneCleanse(CONDITION_FEARED);
 }
 
 uint16_t Player::parseRacebyCharm(charmRune_t charmId, bool set /*= false*/, uint16_t newRaceid /*= 0*/) {
@@ -2925,12 +2829,7 @@ void Player::onChangeZone(ZoneType_t zone) {
 			wasMounted = true;
 		}
 	} else {
-		int32_t ticks = g_configManager().getNumber(STAIRHOP_DELAY);
-		if (ticks > 0) {
-			if (const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_PACIFIED, ticks, 0)) {
-				addCondition(condition);
-			}
-		}
+		PlayerConditions(*this).pacifyAfterStairs();
 		if (wasMounted) {
 			toggleMount(true);
 			wasMounted = false;
@@ -4512,7 +4411,7 @@ void Player::addInFightTicks(bool pzlock /*= false*/) {
 	updateImbuementTrackerStats();
 
 	safeCall([this] {
-		addCondition(Condition::create(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(PZ_LOCKED)));
+		addCondition(Condition::create(CONDITION_INFIGHT, { .source = CONDITIONID_DEFAULT, .duration = g_configManager().getNumber(PZ_LOCKED) }));
 	});
 }
 
@@ -6337,10 +6236,6 @@ void Player::onAddCondition(ConditionType_t type) {
 	PlayerConditions(*this).entered(type);
 }
 
-void Player::onCleanseCondition(ConditionType_t type) {
-	PlayerConditions(*this).cleansed(type);
-}
-
 void Player::onAddCombatCondition(ConditionType_t type) {
 	PlayerConditions(*this).inflicted(type);
 }
@@ -6530,7 +6425,7 @@ bool Player::onKilledPlayerFrag(const std::shared_ptr<Player> &target, bool last
 
 			if (lastHit && hasCondition(CONDITION_INFIGHT) && (!participant || !isInWar(target))) {
 				pzLocked = true;
-				const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(WHITE_SKULL_TIME), 0);
+				const auto &condition = Condition::create(CONDITION_INFIGHT, { .source = CONDITIONID_DEFAULT, .duration = g_configManager().getNumber(WHITE_SKULL_TIME) });
 				addCondition(condition);
 			}
 		}
@@ -9326,25 +9221,6 @@ void Player::sendInventoryIds() const {
 	}
 }
 
-std::vector<std::shared_ptr<Condition>> Player::getMuteConditions() const {
-	std::vector<std::shared_ptr<Condition>> muteConditions;
-	muteConditions.reserve(conditions.size());
-
-	for (const auto &condition : conditions) {
-		if (condition->getDuration() <= 0) {
-			continue;
-		}
-
-		const auto &type = condition->getType();
-		if (type != CONDITION_MUTED && type != CONDITION_CHANNELMUTEDTICKS && type != CONDITION_YELLTICKS) {
-			continue;
-		}
-
-		muteConditions.emplace_back(condition);
-	}
-	return muteConditions;
-}
-
 [[nodiscard]] std::shared_ptr<Guild> Player::getGuild() const {
 	return guild;
 }
@@ -11148,54 +11024,14 @@ void Player::triggerMomentum() {
 	chance += m_wheelPlayer.getBonusData().momentum;
 	double_t randomChance = uniform_random(0, 10000) / 100.;
 	if (getZoneType() != ZONE_PROTECTION && hasCondition(CONDITION_INFIGHT) && ((OTSYS_TIME() / 1000) % 2) == 0 && chance > 0 && randomChance < chance) {
-		bool triggered = false;
-		for (const auto &condItem : conditions) {
-			const ConditionType_t type = condItem->getType();
-			constexpr auto maxu16 = std::numeric_limits<uint16_t>::max();
-			const auto checkSpellId = condItem->getSubId();
-			auto spellId = checkSpellId > maxu16 ? 0u : static_cast<uint16_t>(checkSpellId);
-			const int32_t ticks = condItem->getDuration();
-			const int32_t newTicks = (ticks <= 2000) ? 0 : ticks - 2000;
-			triggered = true;
-			if (type == CONDITION_SPELLCOOLDOWN || (type == CONDITION_SPELLGROUPCOOLDOWN && spellId > SPELLGROUP_SUPPORT)) {
-				condItem->setDuration(newTicks);
-				type == CONDITION_SPELLGROUPCOOLDOWN ? sendSpellGroupCooldown(static_cast<SpellGroup_t>(spellId), newTicks) : sendSpellCooldown(spellId, newTicks);
-			}
-		}
-		if (triggered) {
-			g_game().addMagicEffect(getPosition(), CONST_ME_HOURGLASS);
-			sendTextMessage(MESSAGE_ATTENTION, "Momentum was triggered.");
-		}
+		PlayerConditions(*this).shortenByMomentum();
+		g_game().addMagicEffect(getPosition(), CONST_ME_HOURGLASS);
+		sendTextMessage(MESSAGE_ATTENTION, "Momentum was triggered.");
 	}
 }
 
 void Player::clearCooldowns(bool spenders /* = false */, bool builders /* = false */, int32_t ticks /* = 0 */) {
-	for (const auto &condItem : conditions) {
-		const ConditionType_t type = condItem->getType();
-		constexpr auto maxu16 = std::numeric_limits<uint16_t>::max();
-		const auto checkSpellId = condItem->getSubId();
-		auto spellId = checkSpellId > maxu16 ? 0u : static_cast<uint16_t>(checkSpellId);
-		const auto &spell = g_spells().getInstantSpellById(spellId);
-		if (!spell) {
-			if (type == CONDITION_SPELLCOOLDOWN) {
-				g_logger().error("{} - Player {} has a cooldown for an invalid spellId {}.", __FUNCTION__, getName(), spellId);
-				continue;
-			} else if (type == CONDITION_SPELLGROUPCOOLDOWN) {
-				// Allow clearing group even without spell
-				condItem->setDuration(ticks > 0 ? std::max(0, condItem->getDuration() - ticks) : 0);
-				uint32_t updatedTicks = std::max<uint32_t>(0, condItem->getDuration());
-				sendSpellGroupCooldown(static_cast<SpellGroup_t>(spellId), updatedTicks);
-				continue;
-			}
-		}
-		if (type == CONDITION_SPELLCOOLDOWN || type == CONDITION_SPELLGROUPCOOLDOWN) {
-			if ((spenders && spell && spell->isSpender()) || (builders && spell && spell->isBuilder()) || (!spenders && !builders)) {
-				condItem->setDuration(ticks > 0 ? std::max(0, condItem->getDuration() - ticks) : 0);
-				uint32_t updatedTicks = std::max<uint32_t>(0, condItem->getDuration());
-				type == CONDITION_SPELLGROUPCOOLDOWN ? sendSpellGroupCooldown(static_cast<SpellGroup_t>(spellId), updatedTicks) : sendSpellCooldown(spellId, updatedTicks);
-			}
-		}
-	}
+	PlayerConditions(*this).shortenCooldowns(spenders, builders, ticks);
 }
 
 void Player::triggerTranscendence() {
@@ -11222,7 +11058,7 @@ void Player::triggerTranscendence() {
 	const double_t randomChance = uniform_random(0, 10000) / 100.;
 	if (getZoneType() != ZONE_PROTECTION && checkLastAggressiveActionWithin(2000) && ((OTSYS_TIME() / 1000) % 2) == 0 && chance > 0 && randomChance < chance) {
 		int64_t duration = g_configManager().getNumber(TRANSCENDENCE_AVATAR_DURATION);
-		const auto &outfitCondition = Condition::create(CONDITIONID_COMBAT, CONDITION_OUTFIT, duration);
+		const auto &outfitCondition = Condition::create(CONDITION_OUTFIT, { .source = CONDITIONID_COMBAT, .duration = static_cast<int32_t>(duration) });
 		Outfit_t outfit;
 		outfit.lookType = getVocation()->getAvatarLookType();
 		outfitCondition->setLook(outfit);
@@ -12331,12 +12167,7 @@ void Player::onCreatureAppear(const std::shared_ptr<Creature> &creature, bool is
 			offlineTime = 0;
 		}
 
-		for (const auto &condition : getMuteConditions()) {
-			condition->setDuration(condition->getDuration() - (offlineTime * 1000));
-			if (condition->getDuration() <= 0) {
-				removeCondition(condition);
-			}
-		}
+		PlayerConditions(*this).passOfflineTime(offlineTime * 1000);
 
 		g_game().checkPlayersRecord();
 		if (getLevel() < g_configManager().getNumber(ADVENTURERSBLESSING_LEVEL) && getVocationId() > VOCATION_NONE) {
@@ -12456,12 +12287,7 @@ void Player::onCreatureMove(const std::shared_ptr<Creature> &creature, const std
 	}
 
 	if (teleport || oldPos.z != newPos.z) {
-		int32_t ticks = g_configManager().getNumber(STAIRHOP_DELAY);
-		if (ticks > 0) {
-			if (const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_PACIFIED, ticks, 0)) {
-				addCondition(condition);
-			}
-		}
+		PlayerConditions(*this).pacifyAfterStairs();
 	}
 }
 
@@ -12936,29 +12762,7 @@ std::shared_ptr<Container> Player::getStoreInbox() const {
 }
 
 bool Player::hasPermittedConditionInPZ() const {
-	static const std::unordered_set<ConditionType_t> allowedConditions = {
-		CONDITION_ENERGY,
-		CONDITION_FIRE,
-		CONDITION_POISON,
-		CONDITION_BLEEDING,
-		CONDITION_AGONY,
-		CONDITION_CURSED,
-		CONDITION_DAZZLED
-	};
-
-	bool hasPermittedCondition = false;
-	for (const auto &condition : allowedConditions) {
-		if (!condition) {
-			continue;
-		}
-
-		if (getCondition(condition)) {
-			hasPermittedCondition = true;
-			break;
-		}
-	}
-
-	return hasPermittedCondition;
+	return conditions.hurtsInProtectionZone();
 }
 
 uint16_t Player::getDodgeChance() const {
@@ -13594,7 +13398,7 @@ void Player::setSerene(bool b, int32_t ticks /* = -1 */) {
 	}
 
 	if (b) {
-		const auto &newCondition = Condition::create(CONDITIONID_DEFAULT, CONDITION_SERENE, ticks);
+		const auto &newCondition = Condition::create(CONDITION_SERENE, { .source = CONDITIONID_DEFAULT, .duration = ticks });
 		addCondition(newCondition);
 	}
 

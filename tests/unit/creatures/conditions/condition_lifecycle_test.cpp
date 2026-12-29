@@ -41,7 +41,7 @@ namespace {
 	};
 
 	std::shared_ptr<Condition> create(ConditionType_t type, int32_t ticks, uint32_t subId = 0) {
-		return Condition::create(CONDITIONID_COMBAT, type, ticks, 0, false, subId);
+		return Condition::create(type, { .source = CONDITIONID_COMBAT, .duration = ticks, .subId = subId });
 	}
 
 	void waitMilliseconds(int64_t milliseconds) {
@@ -196,9 +196,9 @@ TEST_F(ConditionLifecycleTest, SoulRefreshCopiesTheGain) {
 
 TEST_F(ConditionLifecycleTest, SavesOnlyConditionsThatCanEnd) {
 	EXPECT_TRUE(create(CONDITION_DRUNK, 1000)->isSaved());
-	EXPECT_TRUE(Condition::create(CONDITIONID_DEFAULT, CONDITION_DRUNK, 1000)->isSaved());
+	EXPECT_TRUE(Condition::create(CONDITION_DRUNK, { .source = CONDITIONID_DEFAULT, .duration = 1000 })->isSaved());
 	EXPECT_FALSE(create(CONDITION_DRUNK, -1)->isSaved());
-	EXPECT_FALSE(Condition::create(CONDITIONID_RING, CONDITION_DRUNK, 1000)->isSaved());
+	EXPECT_FALSE(Condition::create(CONDITION_DRUNK, { .source = CONDITIONID_RING, .duration = 1000 })->isSaved());
 }
 
 TEST_F(ConditionLifecycleTest, KeepsSomeConditionsOnDeath) {
@@ -206,7 +206,7 @@ TEST_F(ConditionLifecycleTest, KeepsSomeConditionsOnDeath) {
 	EXPECT_TRUE(create(CONDITION_DRUNK, 1000)->leavesOnDeath(!withoutSkillLoss));
 	EXPECT_FALSE(create(CONDITION_DRUNK, -1)->leavesOnDeath(!withoutSkillLoss));
 	EXPECT_FALSE(create(CONDITION_DRUNK, -1)->leavesOnDeath(withoutSkillLoss));
-	const auto bakragore = Condition::create(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, 1000, 0, false, 0, true);
+	const auto bakragore = Condition::create(CONDITION_BAKRAGORE, { .source = CONDITIONID_DEFAULT, .duration = 1000, .persistent = true });
 	EXPECT_FALSE(bakragore->leavesOnDeath(!withoutSkillLoss));
 	EXPECT_TRUE(bakragore->leavesOnDeath(withoutSkillLoss));
 	for (const auto type : { CONDITION_SPELLCOOLDOWN, CONDITION_SPELLGROUPCOOLDOWN, CONDITION_MUTED, CONDITION_GOSHNARTAINT }) {
@@ -293,7 +293,7 @@ TEST_F(ConditionLifecycleTest, ParametersOfEachEffect) {
 	EXPECT_TRUE(speed->setParameter(CONDITION_PARAM_SPEED, 10));
 	EXPECT_EQ(CONDITION_HASTE, speed->getType());
 
-	const auto damage = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+	const auto damage = Condition::createDamage(CONDITION_FIRE, CONDITIONID_COMBAT);
 	EXPECT_TRUE(damage->setParameter(CONDITION_PARAM_FORCEUPDATE, 1));
 	EXPECT_TRUE(damage->setParameter(CONDITION_PARAM_MINVALUE, -100));
 	EXPECT_TRUE(damage->setParameter(CONDITION_PARAM_MAXVALUE, -300));
@@ -340,7 +340,7 @@ TEST_F(ConditionLifecycleTest, DamageListFollowsTheAmount) {
 }
 
 TEST_F(ConditionLifecycleTest, StartBuildsTheDamageList) {
-	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+	const auto condition = Condition::createDamage(CONDITION_FIRE, CONDITIONID_COMBAT);
 	condition->setParameter(CONDITION_PARAM_DELAYED, 1);
 	condition->setParameter(CONDITION_PARAM_MINVALUE, 10);
 	condition->setParameter(CONDITION_PARAM_MAXVALUE, 10);
@@ -359,11 +359,11 @@ TEST_F(ConditionLifecycleTest, StartBuildsTheDamageList) {
 }
 
 TEST_F(ConditionLifecycleTest, DamageWithoutValuesDoesNotStart) {
-	EXPECT_FALSE(createMonster()->addCondition(Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE)));
+	EXPECT_FALSE(createMonster()->addCondition(Condition::createDamage(CONDITION_FIRE, CONDITIONID_COMBAT)));
 }
 
 TEST_F(ConditionLifecycleTest, PeriodicDamageIsPermanent) {
-	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+	const auto condition = Condition::createDamage(CONDITION_FIRE, CONDITIONID_COMBAT);
 	EXPECT_TRUE(condition->addDamage(-1, 2000, 15));
 	EXPECT_EQ(-1, condition->getDuration());
 	EXPECT_FALSE(condition->addDamage(1, 2000, 15));
@@ -373,7 +373,7 @@ TEST_F(ConditionLifecycleTest, PeriodicDamageIsPermanent) {
 TEST_F(ConditionLifecycleTest, StrongerDamageReplacesTheCurrentOne) {
 	const auto monster = createMonster();
 	const auto create = [](int32_t rounds, int32_t value) {
-		const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+		const auto condition = Condition::createDamage(CONDITION_FIRE, CONDITIONID_COMBAT);
 		condition->setParameter(CONDITION_PARAM_DELAYED, 1);
 		condition->addDamage(rounds, 2000, value);
 		return condition;

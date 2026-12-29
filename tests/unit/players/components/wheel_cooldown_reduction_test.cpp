@@ -51,7 +51,7 @@ protected:
 	}
 
 	void addCooldown(ConditionType_t type, uint32_t subId, int32_t ticks) const {
-		ASSERT_TRUE(player->addCondition(Condition::create(CONDITIONID_DEFAULT, type, ticks, 0, false, subId)));
+		ASSERT_TRUE(player->addCondition(Condition::create(type, { .source = CONDITIONID_DEFAULT, .duration = ticks, .subId = subId })));
 	}
 
 	std::shared_ptr<DynamicTile> tile = std::make_shared<DynamicTile>(Position(100, 100, 7));

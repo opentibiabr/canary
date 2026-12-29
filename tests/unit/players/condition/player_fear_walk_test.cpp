@@ -20,7 +20,7 @@ TEST(PlayerFearWalkTest, FearEndDropsTheFleeStepsLeft) {
 	player->setGroup(std::make_shared<Group>());
 	player->setParent(tile);
 
-	const auto fear = Condition::create(CONDITIONID_COMBAT, CONDITION_FEARED, 6000);
+	const auto fear = Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 6000 });
 	ASSERT_TRUE(fear);
 	fear->setCasterPosition(Position(100, 98, 7));
 	ASSERT_TRUE(player->addCondition(fear));

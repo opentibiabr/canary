@@ -17,6 +17,7 @@
 	#include <bitset>
 	#include <cstdint>
 	#include <memory>
+	#include <optional>
 	#include <string>
 	#include <vector>
 #endif
@@ -43,6 +44,28 @@ struct LoadedCondition {
 	Status status = Status::Stop;
 	// Only when the status is Loaded.
 	std::shared_ptr<Condition> condition;
+};
+
+// How a new condition starts.
+struct ConditionOptions {
+	ConditionId_t source = CONDITIONID_DEFAULT;
+	// In milliseconds. -1 is permanent. It is ignored for damage, because the hits give it.
+	int32_t duration = 0;
+	// The change of speed of haste and paralysis. For light, the low byte is the level and the next one the color.
+	int32_t number = 0;
+	// The icon of the party is shown too.
+	bool buff = false;
+	uint32_t subId = 0;
+	// It is saved even when it is permanent. Only some types accept it.
+	bool persistent = false;
+};
+
+// What an attack gives to its copy of a condition.
+struct AttackDetails {
+	const Creature* caster = nullptr;
+	SpellType_t source = SPELL_UNDEFINED;
+	// Only for the condition that reduces the attack of a shield.
+	std::optional<int32_t> shieldAttackReduction;
 };
 
 // What a regeneration gives and how often, in milliseconds.
@@ -75,21 +98,22 @@ public:
 	Condition &operator=(const Condition &) = delete;
 	~Condition() = default;
 
-	// "number" is the change of speed of haste and paralysis. For light, the low byte is the level and the next one the color.
-	// The duration is ignored for damage, because the hits give it. Returns null for an unknown type.
-	[[nodiscard]] static std::shared_ptr<Condition> create(ConditionId_t id, ConditionType_t type, int32_t duration, int32_t number = 0, bool buff = false, uint32_t subId = 0, bool persistent = false);
+	// Returns null for a type that does not exist.
+	[[nodiscard]] static std::shared_ptr<Condition> create(ConditionType_t type, const ConditionOptions &options);
 	// Returns null when the type is not a type of damage.
-	[[nodiscard]] static std::shared_ptr<Condition> createDamage(ConditionId_t id, ConditionType_t type, uint32_t subId = 0);
+	[[nodiscard]] static std::shared_ptr<Condition> createDamage(ConditionType_t type, ConditionId_t source, uint32_t subId = 0);
 	// The first hit waits for the interval. Returns null when the type is not a type of damage.
-	[[nodiscard]] static std::shared_ptr<Condition> createDamage(ConditionId_t id, ConditionType_t type, const DamageRange &range);
+	[[nodiscard]] static std::shared_ptr<Condition> createDamage(ConditionType_t type, ConditionId_t source, const DamageRange &range);
 	// A permanent regeneration, such as the one of an item. An interval of 0 is the default one.
-	[[nodiscard]] static std::shared_ptr<Condition> createRegeneration(ConditionId_t id, const RegenerationValues &values);
+	[[nodiscard]] static std::shared_ptr<Condition> createRegeneration(ConditionId_t source, const RegenerationValues &values);
 	[[nodiscard]] static LoadedCondition load(PropStream &stream);
 	// Writes everything except the final byte.
 	void save(PropWriteStream &stream) const;
 
 	// A copy that is not on any creature.
 	[[nodiscard]] std::shared_ptr<Condition> clone() const;
+	// The copy that an attack gives to its target. The type can change to another one with the same effect.
+	[[nodiscard]] std::shared_ptr<Condition> cloneForAttack(ConditionType_t type, const AttackDetails &attack) const;
 	// Changes the type to another one that uses the same effect. Returns false when it is not possible.
 	bool convertTo(ConditionType_t type);
 

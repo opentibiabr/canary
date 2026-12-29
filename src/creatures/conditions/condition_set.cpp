@@ -12,6 +12,7 @@
 #include "creatures/conditions/condition.hpp"
 #include "creatures/conditions/condition_rules.hpp"
 #include "creatures/creature.hpp"
+#include "io/fileloader.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "lib/logging/logger.hpp"
@@ -300,14 +301,33 @@ int32_t ConditionSet::longestDuration(ConditionType_t type) const {
 	return longest;
 }
 
-bool ConditionSet::isDefenseDisabled() const {
-	// Only the types that use modifiers can disable it.
-	static const auto modifierTypes = [] {
+void ConditionSet::save(PropWriteStream &stream) const {
+	for (const auto &condition : *this) {
+		if (condition->isSaved()) {
+			condition->save(stream);
+			stream.write<uint8_t>(CONDITIONATTR_END);
+		}
+	}
+}
+
+namespace {
+	template <typename Predicate>
+	std::bitset<CONDITION_COUNT> typesWhere(Predicate &&predicate) {
 		std::bitset<CONDITION_COUNT> types;
 		for (const auto &rule : conditions::conditionRules) {
-			types.set(rule.type, rule.effect == conditions::effectIndex<conditions::ModifierEffect>());
+			types.set(rule.type, predicate(rule));
 		}
 		return types;
-	}();
+	}
+}
+
+bool ConditionSet::hurtsInProtectionZone() const {
+	static const auto hurtingTypes = typesWhere([](const auto &rule) { return rule.hurtsInProtectionZone; });
+	return (m_types & hurtingTypes).any();
+}
+
+bool ConditionSet::isDefenseDisabled() const {
+	// Only the types that use modifiers can disable it.
+	static const auto modifierTypes = typesWhere([](const auto &rule) { return rule.effect == conditions::effectIndex<conditions::ModifierEffect>(); });
 	return (m_types & modifierTypes).any() && std::ranges::any_of(*this, [](const auto &condition) { return condition->disablesDefense(); });
 }

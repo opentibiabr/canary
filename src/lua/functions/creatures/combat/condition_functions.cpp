@@ -133,7 +133,7 @@ namespace {
 		if (const auto type = Lua::getNumber<ConditionType_t>(L, 2); type != CONDITION_NONE) {
 			const auto source = Lua::getNumber<ConditionId_t>(L, 3, CONDITIONID_COMBAT);
 			const auto subId = Lua::getNumber<uint32_t>(L, 4, 0);
-			pushNew(L, Condition::create(source, type, 0, 0, false, subId, Lua::getBoolean(L, 5, false)));
+			pushNew(L, Condition::create(type, { .source = source, .subId = subId, .persistent = Lua::getBoolean(L, 5, false) }));
 		} else {
 			// The script receives its last argument back.
 			Lua::reportErrorFunc("Invalid condition type");

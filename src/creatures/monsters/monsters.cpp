@@ -12,6 +12,7 @@
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
 #include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/monster_conditions.hpp"
 #include "creatures/combat/spells.hpp"
 #include "game/game.hpp"
 #include "items/weapons/weapons.hpp"
@@ -112,86 +113,17 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 		}
 
 		combatPtr->setParam(COMBAT_PARAM_TYPE, spell->combatType);
-	} else if (spellName == "speed") {
-		int32_t speedChange = 0;
-		int32_t duration = 10000;
-
-		if (spell->duration != 0) {
-			duration = spell->duration;
-		}
-
-		if (spell->speedChange != 0) {
-			speedChange = spell->speedChange;
-			if (speedChange < -1000) {
-				// Cant be slower than 100%
-				speedChange = -1000;
-			}
-		}
-
-		ConditionType_t conditionType;
-		if (speedChange > 0) {
-			conditionType = CONDITION_HASTE;
-			combatPtr->setParam(COMBAT_PARAM_AGGRESSIVE, 0);
-		} else {
-			conditionType = CONDITION_PARALYZE;
-		}
-
-		const auto &condition = Condition::create(CONDITIONID_COMBAT, conditionType, duration);
-		const float multiplier = 1.0f + static_cast<float>(speedChange) / 1000.0f;
-		condition->setSpeedFormula(multiplier / 2, 40, multiplier, 40);
-		combatPtr->addCondition(condition);
-	} else if (spellName == "outfit") {
-		int32_t duration = 10000;
-
-		if (spell->duration != 0) {
-			duration = spell->duration;
-		}
-
-		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_OUTFIT, duration);
-
-		if (!spell->outfitMonster.empty()) {
-			condition->setMonsterLook(spell->outfitMonster);
-		} else if (spell->outfitItem > 0) {
-			Outfit_t outfit;
-			outfit.lookTypeEx = spell->outfitItem;
-			condition->setLook(outfit);
-		} else {
+	} else if (const auto state = conditions::createMonsterState(spellName, *spell)) {
+		if (!state->condition) {
 			g_logger().error("[Monsters::deserializeSpell] - "
 			                 "Missing outfit monster or item in outfit spell for: {}",
 			                 description);
 			return false;
 		}
-
-		combatPtr->setParam(COMBAT_PARAM_AGGRESSIVE, 0);
-		combatPtr->addCondition(condition);
-	} else if (spellName == "invisible") {
-		int32_t duration = 10000;
-
-		if (spell->duration != 0) {
-			duration = spell->duration;
+		if (!state->aggressive) {
+			combatPtr->setParam(COMBAT_PARAM_AGGRESSIVE, 0);
 		}
-
-		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_INVISIBLE, duration, 0);
-		combatPtr->setParam(COMBAT_PARAM_AGGRESSIVE, 0);
-		combatPtr->addCondition(condition);
-	} else if (spellName == "drunk") {
-		int32_t duration = 10000;
-
-		if (spell->duration != 0) {
-			duration = spell->duration;
-		}
-
-		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_DRUNK, duration, 0);
-		combatPtr->addCondition(condition);
-	} else if (spellName == "soulwars fear" || spellName == "fear") {
-		int32_t duration = 6000;
-
-		if (spell->duration != 0) {
-			duration = spell->duration;
-		}
-
-		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_FEARED, duration, 0);
-		combatPtr->addCondition(condition);
+		combatPtr->addCondition(state->condition);
 	} else if (spellName == "firefield") {
 		combatPtr->setParam(COMBAT_PARAM_CREATEITEM, ITEM_FIREFIELD_PVP_FULL);
 	} else if (spellName == "poisonfield") {
@@ -224,24 +156,7 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 
 	// If a spell has a condition, it always applies, no matter what kind of spell it is
 	if (spell->conditionType != CONDITION_NONE) {
-		const int32_t minDamage = std::abs(spell->conditionMinDamage);
-		int32_t maxDamage = std::abs(spell->conditionMaxDamage);
-		int32_t startDamage = std::abs(spell->conditionStartDamage);
-		uint32_t tickInterval = 2000;
-
-		if (spell->tickInterval > 0) {
-			tickInterval = spell->tickInterval;
-		}
-
-		if (startDamage > minDamage) {
-			startDamage = 0;
-		}
-
-		if (maxDamage == 0) {
-			maxDamage = minDamage;
-		}
-
-		const auto condition = Condition::createDamage(CONDITIONID_COMBAT, spell->conditionType, { .minimum = minDamage, .maximum = maxDamage, .firstHit = startDamage, .interval = static_cast<int32_t>(tickInterval) });
+		const auto condition = conditions::createMonsterDamage(*spell);
 		if (!condition) {
 			g_logger().error("[Monsters::deserializeSpell] - "
 			                 "Invalid damage condition type {} for: {}",

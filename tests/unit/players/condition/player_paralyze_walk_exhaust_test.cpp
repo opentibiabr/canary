@@ -20,7 +20,7 @@ protected:
 	}
 
 	static std::shared_ptr<Condition> createParalyzeCondition(ConditionId_t conditionId = CONDITIONID_DEFAULT) {
-		auto condition = Condition::create(conditionId, CONDITION_PARALYZE, 5000);
+		auto condition = Condition::create(CONDITION_PARALYZE, { .source = conditionId, .duration = 5000 });
 		EXPECT_NE(nullptr, condition);
 		return condition;
 	}

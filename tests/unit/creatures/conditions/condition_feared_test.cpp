@@ -38,7 +38,7 @@ protected:
 
 	// The first direction when the caster is on the same position, or DIRECTION_NONE when there is no way out.
 	static Direction chooseRandomDirection(const std::shared_ptr<Player> &player) {
-		const auto condition = Condition::create(CONDITIONID_COMBAT, CONDITION_FEARED, 5000);
+		const auto condition = Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 5000 });
 		conditions::FearEffect effect;
 		effect.caster = player->getPosition();
 		EXPECT_TRUE(effect.start(conditions::EffectContext(*condition, player, nullptr)));

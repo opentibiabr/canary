@@ -275,7 +275,7 @@ namespace {
 		}
 
 		const bool hadActiveCondition = target->hasCondition(CONDITION_ATTRIBUTES, conditionSubId);
-		const auto &condition = Condition::create(CONDITIONID_COMBAT, CONDITION_ATTRIBUTES, 10 * 1000, 0, false, conditionSubId);
+		const auto &condition = Condition::create(CONDITION_ATTRIBUTES, { .source = CONDITIONID_COMBAT, .duration = 10 * 1000, .subId = conditionSubId });
 		condition->setParameter(CONDITION_PARAM_OWNER, attacker->getID());
 		if (target->addCondition(condition, true) && !hadActiveCondition) {
 			g_game().updateCreatureIcon(target);
@@ -7846,8 +7846,8 @@ bool Game::playerYell(const std::shared_ptr<Player> &player, const std::string &
 	}
 
 	if (player->getAccountType() < AccountType::ACCOUNT_TYPE_GAMEMASTER) {
-		auto condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_YELLTICKS, 30000, 0);
-		player->addCondition(condition);
+		constexpr int32_t timeBetweenYells = 30000;
+		player->addCondition(Condition::create(CONDITION_YELLTICKS, { .source = CONDITIONID_DEFAULT, .duration = timeBetweenYells }));
 	}
 
 	internalCreatureSay(player, TALKTYPE_YELL, asUpperCaseString(text), false);

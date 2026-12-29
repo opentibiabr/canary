@@ -168,24 +168,6 @@ enum ConditionType_t : uint8_t {
 	CONDITION_COUNT
 };
 
-// constexpr definiting suppressible conditions
-constexpr bool IsConditionSuppressible(ConditionType_t condition) {
-	constexpr std::array suppressibleConditions = {
-		CONDITION_POISON,
-		CONDITION_FIRE,
-		CONDITION_ENERGY,
-		CONDITION_BLEEDING,
-		CONDITION_PARALYZE,
-		CONDITION_DROWN,
-		CONDITION_FREEZING,
-		CONDITION_CURSED,
-	};
-
-	return std::ranges::any_of(suppressibleConditions, [condition](const auto &suppressibleCondition) {
-		return condition == suppressibleCondition;
-	});
-}
-
 enum ConditionParam_t {
 	CONDITION_PARAM_OWNER = 1,
 	CONDITION_PARAM_TICKS = 2,

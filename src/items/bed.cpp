@@ -10,7 +10,7 @@
 #include "items/bed.hpp"
 
 #include "config/configmanager.hpp"
-#include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/player_conditions.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "game/scheduling/save_manager.hpp"
@@ -255,29 +255,14 @@ void BedItem::wakeUp(const std::shared_ptr<Player> &player) {
 }
 
 void BedItem::regeneratePlayer(const std::shared_ptr<Player> &player) const {
-	const uint32_t sleptTime = time(nullptr) - sleepStart;
-
-	const auto &condition = player->getCondition(CONDITION_REGENERATION, CONDITIONID_DEFAULT);
-	if (condition != nullptr) {
-		uint32_t regen;
-		if (condition->getDuration() != -1) {
-			regen = std::min<int32_t>((condition->getDuration() / 1000), sleptTime) / 30; // RATE_HEALTH_REGEN_SPEED and RATE_MANA_REGEN_SPEED?
-			const int32_t newRegenTicks = condition->getDuration() - (regen * 30000);
-			if (newRegenTicks <= 0) {
-				player->removeCondition(condition);
-			} else {
-				condition->setDuration(newRegenTicks);
-			}
-		} else {
-			regen = sleptTime / 30;
-		}
-
-		player->changeHealth(regen * g_configManager().getFloat(RATE_HEALTH_REGEN), false);
-		player->changeMana(regen * g_configManager().getFloat(RATE_MANA_REGEN));
+	const auto sleptSeconds = static_cast<uint32_t>(time(nullptr) - sleepStart);
+	if (const auto gains = PlayerConditions(*player).regenerateAsleep(sleptSeconds)) {
+		player->changeHealth(*gains * g_configManager().getFloat(RATE_HEALTH_REGEN), false);
+		player->changeMana(*gains * g_configManager().getFloat(RATE_MANA_REGEN));
 	}
 
-	const int32_t soulRegen = sleptTime / (60 * 15); // RATE_SOUL_REGEN_SPEED?
-	player->changeSoul(soulRegen);
+	constexpr uint32_t secondsForSoul = 15 * 60;
+	player->changeSoul(static_cast<int32_t>(sleptSeconds / secondsForSoul));
 }
 
 void BedItem::updateAppearance(const std::shared_ptr<Player> &player) {

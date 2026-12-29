@@ -64,7 +64,7 @@ namespace {
 
 	void expectCreated(ConditionType_t type, int32_t duration) {
 		SCOPED_TRACE(static_cast<int>(type));
-		const auto condition = Condition::create(CONDITIONID_COMBAT, type, 5000, 1, true, 7);
+		const auto condition = Condition::create(type, { .source = CONDITIONID_COMBAT, .duration = 5000, .number = 1, .buff = true, .subId = 7 });
 		ASSERT_TRUE(condition);
 		EXPECT_EQ(type, condition->getType());
 		EXPECT_EQ(CONDITIONID_COMBAT, condition->getId());
@@ -88,7 +88,7 @@ TEST(ConditionFactoryTest, CreatesEachType) {
 TEST(ConditionFactoryTest, CreatesOnlyDamageAsDamage) {
 	for (const auto type : damageTypes) {
 		SCOPED_TRACE(static_cast<int>(type));
-		const auto condition = Condition::createDamage(CONDITIONID_COMBAT, type, 42);
+		const auto condition = Condition::createDamage(type, CONDITIONID_COMBAT, 42);
 		ASSERT_TRUE(condition);
 		EXPECT_EQ(type, condition->getType());
 		EXPECT_EQ(CONDITIONID_COMBAT, condition->getId());
@@ -97,7 +97,7 @@ TEST(ConditionFactoryTest, CreatesOnlyDamageAsDamage) {
 	}
 	for (const auto type : otherTypes) {
 		SCOPED_TRACE(static_cast<int>(type));
-		EXPECT_FALSE(Condition::createDamage(CONDITIONID_COMBAT, type));
+		EXPECT_FALSE(Condition::createDamage(type, CONDITIONID_COMBAT));
 		EXPECT_FALSE(Condition::isDamageType(type));
 	}
 }
@@ -105,8 +105,8 @@ TEST(ConditionFactoryTest, CreatesOnlyDamageAsDamage) {
 TEST(ConditionFactoryTest, ReturnsNothingForTypesThatDoNotExist) {
 	for (const auto type : { CONDITION_NONE, CONDITION_AGONY, CONDITION_COUNT }) {
 		SCOPED_TRACE(static_cast<int>(type));
-		EXPECT_FALSE(Condition::create(CONDITIONID_COMBAT, type, 1000));
-		EXPECT_FALSE(Condition::createDamage(CONDITIONID_COMBAT, type));
+		EXPECT_FALSE(Condition::create(type, { .source = CONDITIONID_COMBAT, .duration = 1000 }));
+		EXPECT_FALSE(Condition::createDamage(type, CONDITIONID_COMBAT));
 		EXPECT_FALSE(Condition::isDamageType(type));
 	}
 }
@@ -114,7 +114,7 @@ TEST(ConditionFactoryTest, ReturnsNothingForTypesThatDoNotExist) {
 TEST(ConditionFactoryTest, OnlyTheRightTypeAcceptsEachValue) {
 	for (const auto type : otherTypes) {
 		SCOPED_TRACE(static_cast<int>(type));
-		const auto condition = Condition::create(CONDITIONID_COMBAT, type, 1000);
+		const auto condition = Condition::create(type, { .source = CONDITIONID_COMBAT, .duration = 1000 });
 		EXPECT_FALSE(condition->addDamage(1, 1000, -1));
 		EXPECT_FALSE(condition->setDamageSource(SPELL_RUNE));
 		EXPECT_EQ(isOneOf(type, { CONDITION_HASTE, CONDITION_PARALYZE }), condition->setSpeedFormula(1, 0, 1, 0));
@@ -125,7 +125,7 @@ TEST(ConditionFactoryTest, OnlyTheRightTypeAcceptsEachValue) {
 }
 
 TEST(ConditionFactoryTest, ConvertsOnlyToATypeWithTheSameEffect) {
-	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+	const auto condition = Condition::createDamage(CONDITION_FIRE, CONDITIONID_COMBAT);
 	ASSERT_TRUE(condition->addDamage(2, 2000, -10));
 	EXPECT_TRUE(condition->convertTo(CONDITION_FREEZING));
 	EXPECT_EQ(CONDITION_FREEZING, condition->getType());
@@ -137,10 +137,10 @@ TEST(ConditionFactoryTest, ConvertsOnlyToATypeWithTheSameEffect) {
 
 TEST(ConditionFactoryTest, OnlyBakragoreReceivesThePersistentFlag) {
 	// A permanent condition is saved only when it has the persistent flag.
-	EXPECT_TRUE(Condition::create(CONDITIONID_COMBAT, CONDITION_BAKRAGORE, -1, 0, false, 0, true)->isSaved());
-	EXPECT_FALSE(Condition::create(CONDITIONID_COMBAT, CONDITION_BAKRAGORE, -1, 0, false, 0, false)->isSaved());
+	EXPECT_TRUE(Condition::create(CONDITION_BAKRAGORE, { .source = CONDITIONID_COMBAT, .duration = -1, .persistent = true })->isSaved());
+	EXPECT_FALSE(Condition::create(CONDITION_BAKRAGORE, { .source = CONDITIONID_COMBAT, .duration = -1 })->isSaved());
 	for (const auto type : { CONDITION_GOSHNARTAINT, CONDITION_ROOTED, CONDITION_SERENE, CONDITION_ATTRIBUTES }) {
-		EXPECT_FALSE(Condition::create(CONDITIONID_COMBAT, type, -1, 0, false, 0, true)->isSaved());
+		EXPECT_FALSE(Condition::create(type, { .source = CONDITIONID_COMBAT, .duration = -1, .persistent = true })->isSaved());
 	}
 }
 
@@ -178,12 +178,12 @@ TEST(ConditionFactoryTest, MessagesNameTheCondition) {
 }
 
 TEST(ConditionFactoryTest, SpreadsATotalDamageInHits) {
-	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_POISON);
+	const auto condition = Condition::createDamage(CONDITION_POISON, CONDITIONID_COMBAT);
 	condition->spreadDamage(20, 5, 2000);
 	EXPECT_EQ(20, condition->getTotalDamage());
 	EXPECT_GT(condition->getDuration(), 0);
 	EXPECT_EQ(0, condition->getDuration() % 2000);
-	EXPECT_FALSE(Condition::createDamage(CONDITIONID_COMBAT, CONDITION_HASTE, { .minimum = 1, .maximum = 2, .firstHit = 1, .interval = 1000 }));
+	EXPECT_FALSE(Condition::createDamage(CONDITION_HASTE, CONDITIONID_COMBAT, { .minimum = 1, .maximum = 2, .firstHit = 1, .interval = 1000 }));
 }
 
 TEST(ConditionFactoryTest, RegenerationOfAnItemIsPermanent) {
@@ -194,7 +194,7 @@ TEST(ConditionFactoryTest, RegenerationOfAnItemIsPermanent) {
 	EXPECT_TRUE(condition->isPermanent());
 
 	// The interval of the mana was not given, so it is the default one, as in a script.
-	const auto expected = Condition::create(static_cast<ConditionId_t>(8), CONDITION_REGENERATION, -1);
+	const auto expected = Condition::create(CONDITION_REGENERATION, { .source = static_cast<ConditionId_t>(8), .duration = -1 });
 	expected->setParameter(CONDITION_PARAM_HEALTHGAIN, 3);
 	expected->setParameter(CONDITION_PARAM_HEALTHTICKS, 2000);
 	expected->setParameter(CONDITION_PARAM_MANAGAIN, 4);
@@ -202,7 +202,7 @@ TEST(ConditionFactoryTest, RegenerationOfAnItemIsPermanent) {
 
 	// The same for the interval of the health.
 	const auto withoutIntervals = Condition::createRegeneration(CONDITIONID_COMBAT, { .health = 3, .healthInterval = 0, .mana = 4, .manaInterval = 0 });
-	const auto standard = Condition::create(CONDITIONID_COMBAT, CONDITION_REGENERATION, -1);
+	const auto standard = Condition::create(CONDITION_REGENERATION, { .source = CONDITIONID_COMBAT, .duration = -1 });
 	standard->setParameter(CONDITION_PARAM_HEALTHGAIN, 3);
 	standard->setParameter(CONDITION_PARAM_MANAGAIN, 4);
 	EXPECT_EQ(condition_test::save(standard), condition_test::save(withoutIntervals));

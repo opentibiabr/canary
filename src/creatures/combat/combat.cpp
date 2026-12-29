@@ -17,6 +17,7 @@
 #include "config/configmanager.hpp"
 #include "creatures/conditions/condition.hpp"
 #include "creatures/conditions/condition_damage.hpp"
+#include "creatures/conditions/player_conditions.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
@@ -1104,83 +1105,48 @@ bool Combat::checkFearConditionAffected(const std::shared_ptr<Player> &player) {
 	return true;
 }
 
+namespace {
+	// A spell with another element gives the condition of that element, when there is one.
+	ConditionType_t typeGivenBy(const Condition &condition, const CombatDamage* damage) {
+		const auto type = condition.getType();
+		if (!damage || !damage->elementalSpellCast.converted || !Condition::isDamageType(type)) {
+			return type;
+		}
+		const auto converted = conditions::conditionOf(damage->elementalSpellCast.resolvedType);
+		return converted != CONDITION_NONE ? converted : type;
+	}
+}
+
 void Combat::CombatConditionFunc(const std::shared_ptr<Creature> &caster, const std::shared_ptr<Creature> &target, const CombatParams &params, CombatDamage* data) {
 	if (params.origin == ORIGIN_MELEE && data && data->primary.value == 0 && data->secondary.value == 0) {
 		return;
 	}
 
-	const auto &targetPlayer = target ? target->getPlayer() : nullptr;
-	const auto &casterMonster = caster ? caster->getMonster() : nullptr;
-
-	if (targetPlayer && casterMonster) {
-		const auto &cleansableConditions = targetPlayer->getCleansableConditions();
-
-		if (!cleansableConditions.empty()) {
-			uint16_t playerCharmRaceid = targetPlayer->parseRacebyCharm(CHARM_CLEANSE);
-			if (playerCharmRaceid != 0) {
-				const auto &mType = casterMonster->getMonsterType();
-				if (mType && playerCharmRaceid == mType->info.raceid) {
-					const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_CLEANSE);
-					const auto charmTier = targetPlayer->getCharmTier(CHARM_CLEANSE);
-					if (charm && (charm->chance[charmTier] >= normal_random(0, 10000) / 100.0)) {
-						uint16_t conditionIndex = uniform_random(0, cleansableConditions.size() - 1);
-						const auto &condition = cleansableConditions[conditionIndex];
-						const auto conditionType = condition->getType();
-						if (targetPlayer->hasCondition(conditionType)) {
-							targetPlayer->removeCondition(conditionType);
-						}
-						targetPlayer->setImmuneCleanse(conditionType);
-						if (!charm->cancelMessage.empty()) {
-							targetPlayer->onCleanseCondition(conditionType);
-						}
-
-						return;
-					}
-				}
-			}
-		}
+	if (!target) {
+		return;
+	}
+	const auto targetPlayer = target->getPlayer();
+	const auto casterMonster = caster ? caster->getMonster() : nullptr;
+	if (targetPlayer && casterMonster && PlayerConditions(*targetPlayer).cleanseAttackOf(*casterMonster)) {
+		return;
 	}
 
+	AttackDetails attack { .caster = caster.get(), .source = params.sourceSpellType };
+	if (data) {
+		attack.shieldAttackReduction = data->damageReductionMultiplier;
+	}
+	const bool byPlayer = caster && caster->getPlayer();
 	for (const auto &condition : params.conditionList) {
-		ConditionType_t appliedConditionType = condition->getType();
-		const bool convertedDamageCondition = data
-			&& data->elementalSpellCast.converted
-			&& Condition::isDamageType(condition->getType());
-		if (convertedDamageCondition) {
-			const auto convertedType = conditions::conditionOf(data->elementalSpellCast.resolvedType);
-			if (convertedType != CONDITION_NONE) {
-				appliedConditionType = convertedType;
-			}
-		}
-
+		const auto type = typeGivenBy(*condition, data);
 		if (targetPlayer) {
-			if (appliedConditionType != CONDITION_FEARED && targetPlayer->isImmuneCleanse(appliedConditionType)) {
-				return;
-			}
-
-			if (appliedConditionType == CONDITION_FEARED && !checkFearConditionAffected(targetPlayer)) {
+			// The player who resists one does not receive the next ones of this attack.
+			const bool receives = type == CONDITION_FEARED ? checkFearConditionAffected(targetPlayer) : !targetPlayer->isImmuneCleanse(type);
+			if (!receives) {
 				return;
 			}
 		}
-
-		if (caster == target || (target && !target->isImmune(appliedConditionType))) {
-			auto conditionCopy = condition->clone();
-			conditionCopy->convertTo(appliedConditionType);
-			conditionCopy->setDamageSource(params.sourceSpellType);
-			const bool isShieldAttackDebuff = conditionCopy->getType() == CONDITION_ATTRIBUTES
-				&& conditionCopy->getSubId() == static_cast<uint32_t>(AttrSubId_t::ShieldAttackDebuff);
-			if (data && isShieldAttackDebuff) {
-				conditionCopy->setShieldAttackReduction(static_cast<uint8_t>(std::clamp<int32_t>(data->damageReductionMultiplier, 0, 50)));
-			}
-			if (caster) {
-				conditionCopy->setParameter(CONDITION_PARAM_OWNER, caster->getID());
-				conditionCopy->setCasterPosition(caster->getPosition());
-			}
-
-			// TODO: infight condition until all aggressive conditions has ended
-			if (target) {
-				target->addCombatCondition(conditionCopy, caster && caster->getPlayer() != nullptr);
-			}
+		if (caster == target || !target->isImmune(type)) {
+			target->addCombatCondition(condition->cloneForAttack(type, attack), byPlayer);
 		}
 	}
 }
@@ -3155,6 +3121,23 @@ void AreaCombat::setupExtArea(const std::list<uint32_t> &list, uint32_t rows) {
 
 //**********************************************************//
 
+namespace {
+	constexpr int64_t newFieldTime = 5000;
+
+	bool isPlayerOrSummon(const std::shared_ptr<Creature> &creature) {
+		return creature && (creature->getPlayer() || (creature->isSummon() && creature->getMaster()->getPlayer()));
+	}
+
+	// The owner could not attack this target, or anyone in this place, on purpose.
+	bool isPeacefulFieldOf(uint32_t ownerId, const std::shared_ptr<Tile> &tile, const std::shared_ptr<Player> &target) {
+		if (const auto owner = target ? g_game().getPlayerByID(ownerId) : nullptr; owner && Combat::isProtected(owner, target)) {
+			return true;
+		}
+		const bool isPlaceWithoutPvp = g_game().getWorldType() == WORLD_TYPE_NO_PVP || (tile && tile->hasFlag(TILESTATE_NOPVPZONE));
+		return isPlaceWithoutPvp && (isPlayerOrSummon(g_game().getCreatureByID(ownerId)) || g_game().getPlayerByGUID(ownerId));
+	}
+}
+
 void MagicField::onStepInField(const std::shared_ptr<Creature> &creature) {
 	// remove magic walls/wild growth
 	const auto expertFieldContext = ExpertPvp::isEnabled() ? ExpertPvp::getFieldContext(static_self_cast<Item>()) : ExpertFieldContext {};
@@ -3171,45 +3154,22 @@ void MagicField::onStepInField(const std::shared_ptr<Creature> &creature) {
 
 	const ItemType &it = items[getID()];
 	if (it.conditionDamage) {
-		const auto &conditionCopy = it.conditionDamage->clone();
-		conditionCopy->setDamageSource(sourceSpellType);
-		if (applyExpertPvpFieldDamage(getMagicField(), conditionCopy, creature)) {
+		const auto &fieldCondition = it.conditionDamage->clone();
+		fieldCondition->setDamageSource(sourceSpellType);
+		if (applyExpertPvpFieldDamage(getMagicField(), fieldCondition, creature)) {
 			return;
 		}
 
-		auto ownerId = getOwnerId();
-		if (ownerId) {
-			bool harmfulField = true;
-			const auto &itemTile = getTile();
-			if (g_game().getWorldType() == WORLD_TYPE_NO_PVP || (itemTile && itemTile->hasFlag(TILESTATE_NOPVPZONE))) {
-				const auto &ownerPlayer = g_game().getPlayerByGUID(ownerId);
-				if (ownerPlayer) {
-					harmfulField = false;
-				}
-				const auto &ownerCreature = g_game().getCreatureByID(ownerId);
-				if (ownerCreature) {
-					if (ownerCreature->getPlayer() || (ownerCreature->isSummon() && ownerCreature->getMaster()->getPlayer())) {
-						harmfulField = false;
-					}
-				}
-			}
-
-			const auto &targetPlayer = creature->getPlayer();
-			if (targetPlayer) {
-				const auto &attackerPlayer = g_game().getPlayerByID(ownerId);
-				if (attackerPlayer) {
-					if (Combat::isProtected(attackerPlayer, targetPlayer)) {
-						harmfulField = false;
-					}
-				}
-			}
-
-			if (!harmfulField || (OTSYS_TIME() - createTime <= 5000) || creature->hasBeenAttacked(ownerId)) {
-				conditionCopy->setParameter(CONDITION_PARAM_OWNER, ownerId);
+		if (const uint32_t ownerId = getOwnerId(); ownerId != 0) {
+			// In a fight, or while the field is new, the owner is the attacker. Later, only when the field cannot be used to
+			// attack this creature.
+			const bool isNew = OTSYS_TIME() - createTime <= newFieldTime;
+			if (isNew || creature->hasBeenAttacked(ownerId) || isPeacefulFieldOf(ownerId, getTile(), creature->getPlayer())) {
+				fieldCondition->setParameter(CONDITION_PARAM_OWNER, ownerId);
 			}
 		}
 
-		creature->addCondition(conditionCopy);
+		creature->addCondition(fieldCondition);
 	}
 }
 

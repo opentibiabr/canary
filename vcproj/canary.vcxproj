@@ -36,6 +36,7 @@
     <ClInclude Include="..\src\creatures\conditions\condition_damage.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_effects.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_rules.hpp" />
+    <ClInclude Include="..\src\creatures\conditions\condition_protection.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_set.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_support.hpp" />
     <ClInclude Include="..\src\creatures\conditions\effect_context.hpp" />
@@ -48,6 +49,7 @@
     <ClInclude Include="..\src\creatures\conditions\effects\recovery_effects.hpp" />
     <ClInclude Include="..\src\creatures\conditions\effects\speed_effect.hpp" />
     <ClInclude Include="..\src\creatures\conditions\effects\state_effects.hpp" />
+    <ClInclude Include="..\src\creatures\conditions\monster_conditions.hpp" />
     <ClInclude Include="..\src\creatures\conditions\player_conditions.hpp" />
     <ClInclude Include="..\src\creatures\creature.hpp" />
     <ClInclude Include="..\src\creatures\creatures_definitions.hpp" />
@@ -330,6 +332,7 @@
     <ClCompile Include="..\src\creatures\combat\combat.cpp" />
     <ClCompile Include="..\src\creatures\combat\spells.cpp" />
     <ClCompile Include="..\src\creatures\conditions\condition.cpp" />
+    <ClCompile Include="..\src\creatures\conditions\condition_protection.cpp" />
     <ClCompile Include="..\src\creatures\conditions\condition_set.cpp" />
     <ClCompile Include="..\src\creatures\conditions\effect_context.cpp" />
     <ClCompile Include="..\src\creatures\conditions\effects\damage_effect.cpp" />
@@ -341,6 +344,7 @@
     <ClCompile Include="..\src\creatures\conditions\effects\recovery_effects.cpp" />
     <ClCompile Include="..\src\creatures\conditions\effects\speed_effect.cpp" />
     <ClCompile Include="..\src\creatures\conditions\effects\state_effects.cpp" />
+    <ClCompile Include="..\src\creatures\conditions\monster_conditions.cpp" />
     <ClCompile Include="..\src\creatures\conditions\player_conditions.cpp" />
     <ClCompile Include="..\src\creatures\creature.cpp" />
     <ClCompile Include="..\src\creatures\interactions\chat.cpp" />

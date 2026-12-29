@@ -92,7 +92,7 @@ protected:
 	}
 
 	static std::shared_ptr<Condition> create(ConditionType_t type, int32_t ticks, int32_t param = 0, uint32_t subId = 0) {
-		return Condition::create(CONDITIONID_COMBAT, type, ticks, param, false, subId);
+		return Condition::create(type, { .source = CONDITIONID_COMBAT, .duration = ticks, .number = param, .subId = subId });
 	}
 
 	static std::shared_ptr<Condition> createOutfit(uint16_t itemId, uint32_t subId = 0) {
@@ -540,7 +540,7 @@ TEST_F(ConditionEffectsTest, SoulIsGainedAfterItsInterval) {
 TEST_F(ConditionEffectsTest, DamageHitsAfterEachInterval) {
 	const auto monster = createMonster();
 	const auto health = monster->getHealth();
-	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_FIRE);
+	const auto condition = Condition::createDamage(CONDITION_FIRE, CONDITIONID_COMBAT);
 	condition->setParameter(CONDITION_PARAM_DELAYED, 1);
 	condition->addDamage(1, 2000, -10);
 	condition->addDamage(1, 1000, -5);
@@ -562,7 +562,7 @@ TEST_F(ConditionEffectsTest, DamageHitsAfterEachInterval) {
 TEST_F(ConditionEffectsTest, DamageWithoutDelayHitsAtTheStart) {
 	const auto monster = createMonster();
 	const auto health = monster->getHealth();
-	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_ENERGY);
+	const auto condition = Condition::createDamage(CONDITION_ENERGY, CONDITIONID_COMBAT);
 	condition->addDamage(2, 2000, -10);
 	ASSERT_TRUE(monster->addCondition(condition));
 	EXPECT_EQ(health - 10, monster->getHealth());

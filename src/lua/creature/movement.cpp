@@ -13,7 +13,7 @@
 
 #include "lib/di/container.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/player_conditions.hpp"
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
@@ -601,32 +601,13 @@ uint32_t MoveEvent::EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const
 	}
 
 	if (it.abilities) {
-		if (it.abilities->invisible) {
-			const auto &condition = Condition::create(static_cast<ConditionId_t>(slot), CONDITION_INVISIBLE, -1, 0);
-			player->addCondition(condition);
-		}
-
-		if (it.abilities->manaShield) {
-			const auto &condition = Condition::create(static_cast<ConditionId_t>(slot), CONDITION_MANASHIELD, -1, 0);
-			player->addCondition(condition);
-		}
+		PlayerConditions(*player).startItemStates(static_cast<ConditionId_t>(slot), *it.abilities);
 
 		if (item->getSpeed() != 0) {
 			g_game().changePlayerSpeed(player, item->getSpeed());
 		}
 
-		player->addConditionSuppressions(it.abilities->conditionSuppressions);
-		player->sendIcons();
-
-		if (it.abilities->regeneration) {
-			const RegenerationValues values {
-				.health = it.abilities->getHealthGain(),
-				.healthInterval = it.abilities->getHealthTicks(),
-				.mana = it.abilities->getManaGain(),
-				.manaInterval = it.abilities->getManaTicks(),
-			};
-			player->addCondition(Condition::createRegeneration(static_cast<ConditionId_t>(slot), values));
-		}
+		PlayerConditions(*player).startItemCare(static_cast<ConditionId_t>(slot), *it.abilities);
 
 		// Skill and stats modifiers
 		for (int32_t i = SKILL_FIRST; i <= SKILL_LAST; ++i) {
@@ -695,17 +676,7 @@ uint32_t MoveEvent::DeEquipItem(const std::shared_ptr<MoveEvent> &, const std::s
 	}
 
 	if (it.abilities) {
-		if (it.abilities->invisible) {
-			player->removeCondition(CONDITION_INVISIBLE, static_cast<ConditionId_t>(slot));
-		}
-
-		if (it.abilities->manaShield) {
-			player->removeCondition(CONDITION_MANASHIELD, static_cast<ConditionId_t>(slot));
-		}
-
-		if (it.abilities->regeneration) {
-			player->removeCondition(CONDITION_REGENERATION, static_cast<ConditionId_t>(slot));
-		}
+		PlayerConditions(*player).endItemStates(static_cast<ConditionId_t>(slot), *it.abilities);
 
 		for (int32_t s = STAT_FIRST; s <= STAT_LAST; ++s) {
 			if (it.abilities->statsPercent[s]) {
@@ -731,17 +702,7 @@ uint32_t MoveEvent::DeEquipItem(const std::shared_ptr<MoveEvent> &, const std::s
 	}
 
 	if (it.abilities) {
-		std::vector<ConditionType_t> toRemove;
-		for (auto cond : it.abilities->conditionSuppressions) {
-			if (cond == ConditionType_t::CONDITION_NONE) {
-				continue;
-			}
-			toRemove.emplace_back(cond);
-		}
-		if (!toRemove.empty()) {
-			player->removeConditionSuppressions(toRemove);
-			player->sendIcons();
-		}
+		PlayerConditions(*player).endItemCare(*it.abilities);
 	}
 
 	if (it.transformDeEquipTo != 0) {

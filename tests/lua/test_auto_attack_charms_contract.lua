@@ -33,6 +33,10 @@ for _, name in ipairs({ "applyManaLeech", "applyLifeLeech" }) do
 	assert(leech:find("damage.originalOrigin == ORIGIN_RANGED", 1, true), name .. " uses the retained origin")
 	assert(not leech:find("damage.origin ==", 1, true), name .. " does not use the cleared origin")
 end
+local messageStart = assert(game:find("void Game::buildMessageAsAttacker", 1, true))
+local message = game:sub(messageStart, assert(game:find("\n}", messageStart, true)))
+assert(message:find("damage.originalOrigin == ORIGIN_RANGED", 1, true), "the charm message uses the retained origin")
+assert(not message:find("damage.origin ==", 1, true), "the charm message does not use the cleared origin")
 local monster = read("src/creatures/monsters/monster.cpp")
 assert(monster:find("!getLastHitSuppressCharms() && activeCharm == CHARM_CARNAGE", 1, true))
 print("PASS: AoE target snapshot, per-target suppression, critical/leech and Carnage source contracts")

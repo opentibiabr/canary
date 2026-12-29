@@ -9409,7 +9409,8 @@ void Game::buildMessageAsAttacker(
 	ss.str({});
 	ss << ucfirst(target->getNameDescription()) << " loses " << damageString << " due to your " << (damage.critical ? "critical " : " ") << "attack.";
 
-	const bool isAutoAttack = damage.origin == ORIGIN_MELEE || damage.origin == ORIGIN_RANGED || damage.origin == ORIGIN_FIST;
+	// Health change events clear damage.origin, so the source of the hit is in originalOrigin.
+	const bool isAutoAttack = damage.originalOrigin == ORIGIN_MELEE || damage.originalOrigin == ORIGIN_RANGED || damage.originalOrigin == ORIGIN_FIST;
 	const bool canApplyOffensiveCharm = !isAutoAttack || (attackerPlayer && target == attackerPlayer->getAttackedCreature());
 	if (!damage.suppressCharms && canApplyOffensiveCharm && damage.critical && target->getMonster() && attackerPlayer) {
 		const auto &targetMonster = target->getMonster();

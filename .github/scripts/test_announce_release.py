@@ -50,7 +50,7 @@ class BuildPayloadTest(unittest.TestCase):
         self.assertIn("and 40 more", embed["description"])
 
     def test_newest_changes_come_first(self) -> None:
-        lines = [f"* feat: change {n} {'x' * 90} by @a in {PULLS}/{n}" for n in range(1000, 1050)]
+        lines = [f"* feat: change {n} {'x' * 90} by @a in {PULLS}/{n}" for n in (*range(1020, 1050), *range(1000, 1020))]
         changes = announce_release.build_payload(release(*lines))["embeds"][0]["description"].splitlines()
         self.assertIn("Change 1049 ", changes[1])
         self.assertIn("Change 1048 ", changes[2])

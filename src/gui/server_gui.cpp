@@ -22,6 +22,8 @@
 #include "server/network/protocol/protocolstatus.hpp"
 #include "utils/tools.hpp"
 
+#include <csignal>
+
 namespace gui {
 	namespace {
 		constexpr uint32_t ActionInterval = 250;
@@ -103,7 +105,8 @@ namespace gui {
 						executeAction({ .type = ActionType::Shutdown });
 					}
 
-					if (now >= nextSnapshot && !state->isWindowGone()) {
+					// If the startup failed, the configuration may be empty, and each read of it would log a warning.
+					if (now >= nextSnapshot && !state->isWindowGone() && g_game().getGameState() != GAME_STATE_STARTUP) {
 						nextSnapshot = now + SnapshotInterval;
 						state->snapshots.publish(captureSnapshot());
 					}
@@ -164,6 +167,8 @@ namespace gui {
 
 	bool ServerGui::waitForClose() const {
 		state->startupFailed = true;
+		// The handler of the server only runs once it is online. There is nothing to save, so Ctrl+C can end the process.
+		std::signal(SIGINT, SIG_DFL);
 		std::unique_lock lock(state->mutex);
 		if (!state->windowGone && !state->closeRequested) {
 			g_logger().error("Close the server window to exit...");

@@ -276,7 +276,8 @@ request.
 ## Discord Announcement
 
 After the release is published, the workflow posts a message in Discord with the
-new features, the fixes and the download links. It reads:
+changes, the new contributors and the download links. A long list continues in
+more messages, and only the first one notifies the role. It reads:
 
 - the secret `DISCORD_RELEASE_WEBHOOK`: the webhook URL of the announcement
   channel. Without it, the announcement is skipped and the release continues;
@@ -287,10 +288,15 @@ Anyone with the webhook URL can post in the channel, so keep it only in the
 secret. To create the URL, open the channel settings in Discord and select
 **Integrations** > **Webhooks**. This needs the **Manage Webhooks** permission.
 
-To see the message before a release, run the `Announce Release` workflow
+To see the messages before a release, run the `Announce Release` workflow
 manually with an existing tag and `dry_run` set to `true`. If a release was not
-announced, run it again with `dry_run` set to `false`. Each run posts a new
-message.
+announced, run it again with `dry_run` set to `false`. Each run posts new
+messages.
+
+To correct messages already sent, or to continue after a failure, put their ids
+in `edit_messages`, in order and separated by commas. The log of each run shows
+the ids. Those messages are edited, the missing ones are posted and the ones left
+over are deleted.
 
 ## Assets
 

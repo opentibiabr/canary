@@ -25,10 +25,15 @@ on:
         required: true
         type: string
       dry_run:
-        description: Show the message in the log and send nothing.
+        description: Show the messages in the log and send nothing.
         required: false
         type: boolean
         default: true
+      edit_messages:
+        description: Ids of messages already sent, separated by commas. They are edited, and the ones left over are deleted.
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -67,10 +72,11 @@ jobs:
           DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
           DISCORD_RELEASE_ROLE_ID: ${{ vars.DISCORD_RELEASE_ROLE_ID }}
           DRY_RUN: ${{ inputs.dry_run }}
+          EDIT_MESSAGES: ${{ inputs.edit_messages }}
         run: |
           set -euo pipefail
           if [[ "${DRY_RUN}" == "true" ]]; then
             python3 .github/scripts/announce_release.py --dry-run < release.json
           else
-            python3 .github/scripts/announce_release.py < release.json
+            python3 .github/scripts/announce_release.py --edit "${EDIT_MESSAGES}" < release.json
           fi

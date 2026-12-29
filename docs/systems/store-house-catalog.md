@@ -1,4 +1,4 @@
-# House Store catalog for 15.25
+# House Store catalog
 
 The house additions module registers 11 beds, 135 standalone furniture/decoration
 products and 33 four-piece furniture sets. All 25 referenced beds are now offered.
@@ -15,7 +15,7 @@ and 78401-78433 IDs. The three Exercise Wraps durations each have one offer.
 - [Floor and Divider collection announcement](https://www.tibia.com/news/?id=8706&subtopic=newsarchive)
 
 Prices are public regular prices, without temporary discounts. Item IDs are
-matched against the installed 15.25 appearance catalog and server XML. The public
+matched against the client appearance catalog and the server XML. The public
 Sickbay Table metadata mistakenly repeats the cabinet IDs; the offer uses native
 table IDs 50172-50175 instead. Witchcraft Table includes its three native visual
 states, and the Store kits deliver the empty bed halves rather than sleepers.
@@ -34,11 +34,15 @@ project's 18-slot chest / 8-slot cabinet convention. These capacities have not
 been measured against CipSoft. This catalog addition does not claim reproduction
 of every pet sound, timed animation or interaction in the original game.
 
-## Validation status
+## Validation
 
-The XML/native appearance IDs were checked locally. This PR does not include
-image binaries or test scripts. An actual client purchase, house placement,
-sleep/wake cycle, rotations and item use still require gameplay validation after
-the server loads the updated data. HTTP preview assets must be provisioned
-separately for `coinImagesURL`; three new beds are absent from the public image
-pack and have no tile preview on any client version.
+- `tests/lua/test_store_house_purchase.lua` buys every house offer and checks the
+  delivery, a full inbox, a delivery failure and a payment failure.
+- `tests/lua/test_store_house_catalog.lua` checks the item IDs, the bed parts and
+  the states of the lamps and decorations.
+
+These tests do not replace a check in the game: placing the furniture, sleeping in
+the beds and rotating the items.
+
+This repository does not include the Store images. See
+[Store bundles](../development/store-bundles.md#images).

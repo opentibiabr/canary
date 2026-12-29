@@ -1,4 +1,4 @@
--- Native 15.25 light states. Item identity carries the owning world; no shared mutable timers.
+-- Light states: each use switches the lamp to its next state.
 local cycles = {
 	{ 43693, 43695 },
 	{ 43694, 43696 },

@@ -1,5 +1,5 @@
 -- Public prices: https://exetares.wiki/Store and https://www.tibiawiki.com.br/wiki/Store
--- Item identities are checked against the native 15.25 appearance catalog.
+-- Item identities are checked against the client appearance catalog.
 local beds = {
 	{ "Witchcraft Bed", 43723, 150 },
 	{ "Cave Bed", 44106, 120 },

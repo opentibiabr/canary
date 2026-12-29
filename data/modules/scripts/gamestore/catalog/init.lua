@@ -29,7 +29,7 @@ local modules = {
 
 local basePath = CORE_DIRECTORY .. "/modules/scripts/gamestore/catalog/"
 local inlineCategories = dofile(basePath .. "parent_categories.lua")
-local houseAdditions = dofile(basePath .. "house_additions_1525.lua")
+local houseAdditions = dofile(basePath .. "house_additions.lua")
 local catalog = {}
 
 for _, moduleName in ipairs(modules) do

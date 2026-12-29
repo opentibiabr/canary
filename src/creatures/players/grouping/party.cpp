@@ -11,6 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/creature.hpp"
+#include "creatures/interactions/chat.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "creatures/players/components/wheel/player_wheel.hpp"
@@ -103,6 +104,9 @@ void Party::disband() {
 	}
 
 	const auto &currentLeader = getLeader();
+
+	// The channel owns the party, so it has to go for the party to be released.
+	g_chat().deletePartyChannel(getParty());
 
 	m_leader.reset();
 	m_mantraHolder.reset();
@@ -227,8 +231,9 @@ bool Party::leaveParty(const std::shared_ptr<Player> &player, bool forceRemove /
 		return false;
 	}
 
-	player->setParty(nullptr);
+	// The channel is found through the party of the player, so it is closed first.
 	player->sendClosePrivate(CHANNEL_PARTY);
+	player->setParty(nullptr);
 	g_game().updatePlayerShield(player);
 	g_game().updatePlayerHelpers(player);
 

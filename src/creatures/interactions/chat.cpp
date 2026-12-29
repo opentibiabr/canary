@@ -508,6 +508,10 @@ bool Chat::deleteChannel(const std::shared_ptr<Player> &player, uint16_t channel
 	return true;
 }
 
+void Chat::deletePartyChannel(const std::shared_ptr<Party> &party) {
+	partyChannels.erase(party);
+}
+
 std::shared_ptr<ChatChannel> Chat::addUserToChannel(const std::shared_ptr<Player> &player, uint16_t channelId) {
 	const auto &channel = getChannel(player, channelId);
 	if ((channel != nullptr) && channel->addUser(player)) {

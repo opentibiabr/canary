@@ -154,11 +154,6 @@ def write_if_changed(path: str, updated: str) -> list[str]:
     return [path]
 
 
-def semver_tags_merged_into(tag: str) -> list[str]:
-    output = run_git(["tag", "--merged", f"{tag}^{{commit}}", "--sort=-version:refname", "--list", "v[0-9]*.[0-9]*.[0-9]*"])
-    return [line.strip() for line in output.splitlines() if line.strip()]
-
-
 def semver_tags() -> list[str]:
     output = run_git(["tag", "--sort=-version:refname", "--list", "v[0-9]*.[0-9]*.[0-9]*"])
     return [line.strip() for line in output.splitlines() if line.strip()]
@@ -171,13 +166,10 @@ def semver_tuple(tag: str) -> tuple[int, int, int]:
 
 
 def previous_semver_tag(tag: str) -> str:
-    for candidate in semver_tags_merged_into(tag):
-        if candidate != tag and TAG_RE.match(candidate):
-            return candidate
-
+    # A release tag can point to a commit outside main, so the history does not tell which release came before.
     current_version = semver_tuple(tag)
     for candidate in semver_tags():
-        if candidate == tag or not TAG_RE.match(candidate):
+        if not TAG_RE.match(candidate):
             continue
         if semver_tuple(candidate) < current_version:
             return candidate

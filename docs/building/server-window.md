@@ -5,7 +5,9 @@ status and the online players, and offers the usual maintenance actions. It is
 off by default: without it the build has no extra dependency and the server
 behaves exactly as before.
 
-![Server window with the log and the online players](images/server-window.png)
+| Classic theme | Modern theme |
+| --- | --- |
+| ![Dark window with the log and the online players side by side](images/server-window.png) | ![Light window with a side bar and the log](images/server-window-modern.png) |
 
 ## Enable it
 
@@ -64,6 +66,9 @@ configuration. Debug with `/p:FEATURE_GUI=true` does not use that cache.
 - The X of the window asks to shut down. It never ends the process by itself.
 - **Don't ask again** skips the question of Reload or Close server from then on.
   Settings brings it back. Shutting down always asks.
+- **Settings** has two themes. **Classic** is dark, with the log and the players side by
+  side. **Modern** is light, with a side bar and the players in a tab. Both have the same
+  functions, and the change is immediate.
 - **Settings** also changes the language, English or Portuguese, which follows
   Windows by default. The server log is not translated. The preferences belong to
   the Windows user and are kept in `%LOCALAPPDATA%\Canary\server-window.ini`.
@@ -84,11 +89,11 @@ configuration. Debug with `/p:FEATURE_GUI=true` does not use that cache.
 
 | Reload question | Settings |
 | --- | --- |
-| ![Question before a reload, with the option not to ask again](images/server-window-reload.png) | ![Settings with the list of languages](images/server-window-settings.png) |
+| ![Question before a reload, with the option not to ask again](images/server-window-reload.png) | ![Settings with the theme and the language](images/server-window-settings.png) |
 
-The same window in Portuguese:
+The players in the Modern theme, in Portuguese:
 
-![Server window in Portuguese](images/server-window-portuguese.png)
+![Tab with the online players, in Portuguese](images/server-window-portuguese.png)
 
 `Save` does what the `/save` talkaction does, hirelings included. `Reload` saves
 the same way first, like `/reload`.
@@ -115,6 +120,9 @@ The code is in `src/gui/`. The rest of the server only installs the log sink
   thread pool first. Then `ServerGui` stops and joins the window thread and closes
   the buffer, which disables the sink. The sink stays in the spdlog list because
   that list cannot be changed safely while other threads log.
+- **A theme only arranges.** The log, the players, the buttons and the dialogs exist once.
+  `drawClassic` and `drawModern` place them, and `theme.cpp` has the colors of each theme.
+  The symbol comes from the icon of the program, and the icons and fonts from Windows.
 - **Win32 and Direct3D 11.** Both are part of Windows, so Dear ImGui is the only
   dependency, and Direct3D falls back to software rendering (WARP) on servers
   without a graphics driver.

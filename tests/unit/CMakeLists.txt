@@ -1,6 +1,7 @@
 setup_test(canary_ut unit)
 
 add_subdirectory(account)
+add_subdirectory(creatures)
 add_subdirectory(game)
 add_subdirectory(gui)
 add_subdirectory(items)

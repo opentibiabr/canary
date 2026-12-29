@@ -7,6 +7,7 @@ local area = createCombatArea({
 })
 
 local combat = Combat()
+combat:setOrigin(ORIGIN_RANGED)
 combat:setParameter(COMBAT_PARAM_TYPE, COMBAT_PHYSICALDAMAGE)
 combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_ENERGYHIT)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_DIAMONDARROW)
@@ -15,8 +16,8 @@ combat:setParameter(COMBAT_PARAM_CASTSOUND, SOUND_EFFECT_TYPE_DIST_ATK_BOW)
 combat:setParameter(COMBAT_PARAM_BLOCKARMOR, true)
 function onGetFormulaValues(player, skill, attack, factor)
 	local distanceSkill = player:getEffectiveSkillLevel(SKILL_DISTANCE)
-	local min = (player:getLevel() / 5)
-	local max = (0.09 * factor) * distanceSkill * attack + (player:getLevel() / 5)
+	local min = player:calculateFlatDamageHealing()
+	local max = (0.09 * factor) * distanceSkill * attack + player:calculateFlatDamageHealing()
 	return -min, -max
 end
 

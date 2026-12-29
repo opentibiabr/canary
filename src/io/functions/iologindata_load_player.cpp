@@ -11,7 +11,7 @@
 
 #include "account/account.hpp"
 #include "config/configmanager.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "database/database.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/players/vocations/vocation.hpp"
@@ -381,27 +381,30 @@ void IOLoginDataLoad::loadPlayerSkill(const std::shared_ptr<Player> &player, con
 	}
 }
 
-void IOLoginDataLoad::loadPlayerKills(const std::shared_ptr<Player> &player, DBResult_ptr result) {
-	if (!result || !player) {
-		g_logger().warn("[{}] - Player or Result nullptr", __FUNCTION__);
-		return;
+bool IOLoginDataLoad::loadPlayerKills(const std::shared_ptr<Player> &player) {
+	if (!player) {
+		return false;
 	}
 
+	player->killHistoryLoaded = false;
+	bool querySucceeded = false;
 	Database &db = Database::getInstance();
 	std::ostringstream query;
-	query << "SELECT `player_id`, `time`, `target`, `unavenged` FROM `player_kills` WHERE `player_id` = " << player->getGUID();
-	if ((result = db.storeQuery(query.str()))) {
+	query << "SELECT `player_id`, `time`, `target`, `unavenged`, `weight` FROM `player_kills` WHERE `player_id` = " << player->getGUID();
+	if (auto result = db.storeQuery(query.str(), querySucceeded)) {
 		int64_t lastKillTime = 0;
 		const int64_t fragTime = g_configManager().getNumber(FRAG_TIME);
 		do {
 			auto killTime = result->getNumber<time_t>("time");
 			if ((time(nullptr) - killTime) <= fragTime) {
-				(void)player->unjustifiedKills.emplace_back(result->getNumber<uint32_t>("target"), killTime, result->getNumber<bool>("unavenged"));
+				(void)player->unjustifiedKills.emplace_back(result->getNumber<uint32_t>("target"), killTime, result->getNumber<bool>("unavenged"), std::stod(result->getString("weight")));
 				lastKillTime = std::max<int64_t>(lastKillTime, killTime);
 			}
 		} while (result->next());
 		player->updateLastKillTimeCache(lastKillTime);
 	}
+	player->killHistoryLoaded = querySucceeded;
+	return querySucceeded;
 }
 
 void IOLoginDataLoad::loadPlayerGuild(const std::shared_ptr<Player> &player, DBResult_ptr result) {
@@ -1048,10 +1051,40 @@ void IOLoginDataLoad::loadPlayerInitializeSystem(const std::shared_ptr<Player> &
 
 	player->initializePrey();
 	player->initializeTaskHunting();
-	// Load and apply the player's Virtue from the saved spell data, if available
 	auto kv = player->kv()->scoped("spells");
-	if (auto kvOpt = kv->get("virtue")) {
-		player->setVirtue(static_cast<Virtue_t>(kvOpt->getNumber()), false);
+	bool loadedActiveStances = false;
+	if (const auto kvOpt = kv->get("active-stances"); kvOpt && std::holds_alternative<ArrayType>(kvOpt->getVariant())) {
+		loadedActiveStances = true;
+		for (const auto &stance : kvOpt->get<ArrayType>()) {
+			if (!std::holds_alternative<IntType>(stance.getVariant())) {
+				continue;
+			}
+			const auto spellId = stance.get<IntType>();
+			if (spellId <= 0 || spellId > std::numeric_limits<uint16_t>::max()) {
+				continue;
+			}
+			player->restoreStance(static_cast<uint16_t>(spellId));
+		}
+	}
+
+	// Migrate the legacy single Monk virtue value when no modern stance list exists.
+	if (!loadedActiveStances) {
+		if (const auto kvOpt = kv->get("virtue")) {
+			const int32_t virtue = std::holds_alternative<IntType>(kvOpt->getVariant()) ? kvOpt->get<IntType>() : 0;
+			switch (virtue) {
+				case enumToValue(Virtue_t::Harmony):
+					player->restoreStance(274);
+					break;
+				case enumToValue(Virtue_t::Justice):
+					player->restoreStance(275);
+					break;
+				case enumToValue(Virtue_t::Sustain):
+					player->restoreStance(276);
+					break;
+				default:
+					break;
+			}
+		}
 	}
 
 	if (auto kvOpt = kv->get("harmony")) {

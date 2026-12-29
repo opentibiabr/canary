@@ -46,12 +46,13 @@ enum ChecksumMethods_t : uint8_t {
 };
 
 enum SessionEndInformations : uint8_t {
-	// Guessing unknown types are ban/protocol error or something.
-	// But since there aren't any difference from logout should we care?
-	SESSION_END_LOGOUT,
-	SESSION_END_UNK2,
-	SESSION_END_FORCECLOSE,
-	SESSION_END_UNK3,
+	SESSION_END_CONFIRM_QUIT_GAME = 0,
+	SESSION_END_OFFLINE_TRAINING = 1,
+	SESSION_END_TAKEOVER = 2,
+	SESSION_END_CHARACTER_DEAD_TIMEOUT = 3,
+	SESSION_END_CHARACTER_TRADE = 4,
+	SESSION_END_OTHER = 99,
+	SESSION_END_REJECT_QUIT_GAME = 100,
 };
 
 enum Resource_t : uint8_t {
@@ -64,6 +65,7 @@ enum Resource_t : uint8_t {
 	RESOURCE_FORGE_DUST = 0x46,
 	RESOURCE_FORGE_SLIVER = 0x47,
 	RESOURCE_FORGE_CORES = 0x48,
+	RESOURCE_LUNAR_ASCENSION_ORB = 0x49,
 	RESOURCE_UNSPENT_SKILL_POINTS = 0x50,
 	RESOURCE_LESSER_GEMS = 0x51,
 	RESOURCE_REGULAR_GEMS = 0x52,

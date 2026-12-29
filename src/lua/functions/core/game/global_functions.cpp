@@ -11,7 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/creature.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/interactions/chat.hpp"
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"

@@ -59,6 +59,8 @@ enum class CyclopediaMapData_t : uint8_t {
 	MonsterBestiary = 8,
 	Donations = 9,
 	SetCurrentArea = 10,
+	// Read by the 15.32 client: speed bonus of the discovered areas (u16). Not implemented by the server.
+	ExplorationReward = 11,
 };
 
 enum class CyclopediaHouseState : uint8_t {

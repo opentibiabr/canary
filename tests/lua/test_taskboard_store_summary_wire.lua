@@ -6,18 +6,20 @@ local protocol = protocolFile:read("*a")
 protocolFile:close()
 
 local summary = assert(protocol:match("void ProtocolGame::sendCyclopediaCharacterStoreSummary%(%)%s*{(.-)std::vector<uint16_t> m_hSkills"))
-local preySlots = assert(summary:find("msg.addByte(preySlotsUnlocked);", 1, true))
-local preyWildcards = assert(summary:find("msg.addByte(cyclopediaSummary.m_preyWildcards);", 1, true))
-local weeklyExpansion = assert(summary:find('get("weekly-expansion-unlocked")', 1, true))
-local collectionTokens = assert(summary:find("msg.addByte(cyclopediaSummary.m_instantRewards);", 1, true))
-local charmExpansion = assert(summary:find("msg.addByte(player->hasCharmExpansion() ? 0x01 : 0x00);", 1, true))
-local hirelings = assert(summary:find("msg.addByte(cyclopediaSummary.m_hirelings);", 1, true))
-
-assert(preySlots < preyWildcards)
-assert(preyWildcards < weeklyExpansion)
-assert(weeklyExpansion < collectionTokens)
-assert(collectionTokens < charmExpansion)
-assert(charmExpansion < hirelings)
+assert(summary:find('get("weekly-expansion-unlocked")', 1, true))
+assert(summary:find("CyclopediaStoreSummaryProtocol::writeAccessState(msg", 1, true))
 assert(summary:find("getTaskHuntingSlotById", 1, true) == nil)
+
+local payloadFile = assert(io.open("src/server/network/protocol/cyclopedia_store_summary_payload.hpp", "r"))
+local payload = payloadFile:read("*a")
+payloadFile:close()
+
+local writer = assert(payload:match("inline void writeAccessState%b()%s*(%b{})"))
+local previous = 0
+for _, field in ipairs({ "preySlots", "preyWildcards", "permanentWeeklyTaskExpansion", "collectionTokens", "charmExpansion", "hirelings" }) do
+	local position = assert(writer:find("state." .. field, 1, true), field)
+	assert(position > previous, field)
+	previous = position
+end
 
 print("\n1 passed, 0 failed")

@@ -459,6 +459,7 @@ void PlayerFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Player", "setLoyaltyTitle", PlayerFunctions::luaPlayerSetLoyaltyTitle);
 
 	Lua::registerMethod(L, "Player", "updateConcoction", PlayerFunctions::luaPlayerUpdateConcoction);
+	Lua::registerMethod(L, "Player", "updateConcoctionCooldown", PlayerFunctions::luaPlayerUpdateConcoctionCooldown);
 	Lua::registerMethod(L, "Player", "updateFood", PlayerFunctions::luaPlayerUpdateFood);
 	Lua::registerMethod(L, "Player", "clearSpellCooldowns", PlayerFunctions::luaPlayerClearSpellCooldowns);
 
@@ -488,6 +489,7 @@ void PlayerFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Player", "createTransactionSummary", PlayerFunctions::luaPlayerCreateTransactionSummary);
 
 	Lua::registerMethod(L, "Player", "takeScreenshot", PlayerFunctions::luaPlayerTakeScreenshot);
+	Lua::registerMethod(L, "Player", "sendClientEventSpellUnlocked", PlayerFunctions::luaPlayerSendClientEventSpellUnlocked);
 	Lua::registerMethod(L, "Player", "sendIconBakragore", PlayerFunctions::luaPlayerSendIconBakragore);
 	Lua::registerMethod(L, "Player", "removeIconBakragore", PlayerFunctions::luaPlayerRemoveIconBakragore);
 	Lua::registerMethod(L, "Player", "sendCreatureAppear", PlayerFunctions::luaPlayerSendCreatureAppear);
@@ -1181,13 +1183,15 @@ int PlayerFunctions::luaPlayerGetKills(lua_State* L) {
 	lua_createtable(L, player->unjustifiedKills.size(), 0);
 	int idx = 0;
 	for (const auto &kill : player->unjustifiedKills) {
-		lua_createtable(L, 3, 0);
+		lua_createtable(L, 4, 0);
 		lua_pushnumber(L, kill.target);
 		lua_rawseti(L, -2, 1);
 		lua_pushnumber(L, kill.time);
 		lua_rawseti(L, -2, 2);
 		Lua::pushBoolean(L, kill.unavenged);
 		lua_rawseti(L, -2, 3);
+		lua_pushnumber(L, kill.weight);
+		lua_rawseti(L, -2, 4);
 		lua_rawseti(L, -2, ++idx);
 	}
 
@@ -1212,8 +1216,13 @@ int PlayerFunctions::luaPlayerSetKills(lua_State* L) {
 		lua_rawgeti(L, -1, 1); // push target
 		lua_rawgeti(L, -2, 2); // push time
 		lua_rawgeti(L, -3, 3); // push unavenged
-		newKills.emplace_back(luaL_checknumber(L, -3), luaL_checknumber(L, -2), Lua::getBoolean(L, -1));
-		lua_pop(L, 4);
+		lua_rawgeti(L, -4, 4); // optional weight for legacy three-field records
+		const double weight = luaL_optnumber(L, -1, 1.0);
+		if (!(weight > 0.0 && weight <= 1.0)) {
+			return luaL_error(L, "Kill weight must be in (0, 1]");
+		}
+		newKills.emplace_back(luaL_checknumber(L, -4), luaL_checknumber(L, -3), Lua::getBoolean(L, -2), weight);
+		lua_pop(L, 5);
 	}
 
 	player->unjustifiedKills = std::move(newKills);
@@ -2983,12 +2992,16 @@ int PlayerFunctions::luaPlayerRemoveOutfitAddon(lua_State* L) {
 }
 
 int PlayerFunctions::luaPlayerHasOutfit(lua_State* L) {
-	// player:hasOutfit(lookType[, addon = 0])
+	// player:hasOutfit(lookType[, addon = 0[, ownedOnly = false]])
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
 	if (player) {
 		const uint16_t lookType = Lua::getNumber<uint16_t>(L, 2);
 		const auto addon = Lua::getNumber<uint8_t>(L, 3, 0);
-		Lua::pushBoolean(L, player->canWear(lookType, addon));
+		if (Lua::getBoolean(L, 4, false)) {
+			Lua::pushBoolean(L, player->hasOwnedOutfit(lookType, addon));
+		} else {
+			Lua::pushBoolean(L, player->canWear(lookType, addon));
+		}
 	} else {
 		lua_pushnil(L);
 	}
@@ -3054,7 +3067,7 @@ int PlayerFunctions::luaPlayerRemoveMount(lua_State* L) {
 }
 
 int PlayerFunctions::luaPlayerHasMount(lua_State* L) {
-	// player:hasMount(mountId or mountName)
+	// player:hasMount(mountId or mountName[, ownedOnly = false])
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
 	if (!player) {
 		lua_pushnil(L);
@@ -3069,7 +3082,11 @@ int PlayerFunctions::luaPlayerHasMount(lua_State* L) {
 	}
 
 	if (mount) {
-		Lua::pushBoolean(L, player->hasMount(mount));
+		if (Lua::getBoolean(L, 3, false)) {
+			Lua::pushBoolean(L, player->hasOwnedMount(mount));
+		} else {
+			Lua::pushBoolean(L, player->hasMount(mount));
+		}
 	} else {
 		lua_pushnil(L);
 	}
@@ -3479,11 +3496,20 @@ int PlayerFunctions::luaPlayerCanLearnSpell(lua_State* L) {
 }
 
 int PlayerFunctions::luaPlayerLearnSpell(lua_State* L) {
-	// player:learnSpell(spellName)
+	// player:learnSpell(spellName[, showBanner = true])
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
 	if (player) {
 		const std::string &spellName = Lua::getString(L, 2);
+		const bool showBanner = Lua::getBoolean(L, 3, true);
+		const bool alreadyLearned = player->hasLearnedInstantSpell(spellName);
+		const auto &spell = (!alreadyLearned && showBanner) ? g_spells().getInstantSpellByName(spellName) : nullptr;
+
 		player->learnInstantSpell(spellName);
+		player->sendSpellDataModifications();
+		if (spell && spell->getSpellId() != 0) {
+			player->sendClientEventSpellUnlocked(spell->getSpellId());
+		}
+
 		Lua::pushBoolean(L, true);
 	} else {
 		lua_pushnil(L);
@@ -3497,6 +3523,7 @@ int PlayerFunctions::luaPlayerForgetSpell(lua_State* L) {
 	if (player) {
 		const std::string &spellName = Lua::getString(L, 2);
 		player->forgetInstantSpell(spellName);
+		player->sendSpellDataModifications();
 		Lua::pushBoolean(L, true);
 	} else {
 		lua_pushnil(L);
@@ -4935,7 +4962,25 @@ int PlayerFunctions::luaPlayerUpdateConcoction(lua_State* L) {
 		lua_pushnil(L);
 		return 1;
 	}
-	player->updateConcoction(Lua::getNumber<uint16_t>(L, 2), Lua::getNumber<uint16_t>(L, 3));
+	player->updateConcoction(Lua::getNumber<uint16_t>(L, 2), Lua::getNumber<uint32_t>(L, 3));
+	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+/***
+ * @function Player:updateConcoctionCooldown
+ * @param itemId number
+ * @param expiresAt number
+ * @return boolean|nil
+ */
+int PlayerFunctions::luaPlayerUpdateConcoctionCooldown(lua_State* L) {
+	// player:updateConcoctionCooldown(itemId, expiresAt)
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+	player->updateConcoctionCooldown(Lua::getNumber<uint16_t>(L, 2), Lua::getNumber<uint64_t>(L, 3));
 	Lua::pushBoolean(L, true);
 	return 1;
 }
@@ -5248,6 +5293,24 @@ int PlayerFunctions::luaPlayerTakeScreenshot(lua_State* L) {
 	const auto raceId = Lua::getNumber<uint16_t>(L, 6, 0);
 	const auto bestiaryStep = Lua::getNumber<uint8_t>(L, 7, 0);
 	player->sendTakeScreenshot(screenshotType, skillId, skillLevel, achievementName, raceId, bestiaryStep);
+	Lua::pushBoolean(L, true);
+	return 1;
+}
+
+/***
+ * @function Player:sendClientEventSpellUnlocked
+ * @param spellId number
+ * @return boolean|nil
+ */
+int PlayerFunctions::luaPlayerSendClientEventSpellUnlocked(lua_State* L) {
+	// player:sendClientEventSpellUnlocked(spellId)
+	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+	if (!player) {
+		lua_pushnil(L);
+		return 1;
+	}
+
+	player->sendClientEventSpellUnlocked(Lua::getNumber<uint32_t>(L, 2));
 	Lua::pushBoolean(L, true);
 	return 1;
 }
@@ -5600,8 +5663,14 @@ int PlayerFunctions::luaPlayerSetSpeed(lua_State* L) {
 	return 1;
 }
 
+/***
+ * @function Player:addWeaponExperience
+ * @param experience number
+ * @param itemId? number
+ * @param applyMultiplier? boolean
+ * @return boolean
+ */
 int PlayerFunctions::luaPlayerAddWeaponExperience(lua_State* L) {
-	// player:addWeaponExperience(experience, itemId)
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
 	if (!player) {
 		Lua::reportErrorFunc(Lua::getErrorDesc(LUA_ERROR_PLAYER_NOT_FOUND));
@@ -5611,11 +5680,7 @@ int PlayerFunctions::luaPlayerAddWeaponExperience(lua_State* L) {
 
 	const auto experience = Lua::getNumber<uint32_t>(L, 2);
 	const auto itemId = Lua::getNumber<uint16_t>(L, 3, 0);
-
-	if (experience == 0) {
-		Lua::pushBoolean(L, true);
-		return 1;
-	}
+	const bool applyMultiplier = Lua::getBoolean(L, 4, true);
 
 	// Validate that the item has a valid proficiency
 	if (itemId > 0 && (itemId >= Item::items.size() || Item::items[itemId].proficiencyId == 0)) {
@@ -5624,9 +5689,7 @@ int PlayerFunctions::luaPlayerAddWeaponExperience(lua_State* L) {
 		return 1;
 	}
 
-	player->weaponProficiency().addExperience(experience, itemId);
-
-	Lua::pushBoolean(L, true);
+	Lua::pushBoolean(L, player->weaponProficiency().addExperience(experience, itemId, applyMultiplier));
 	return 1;
 }
 

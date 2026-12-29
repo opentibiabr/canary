@@ -58,5 +58,10 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 
 - For quickstart changes, read `docs/docker/quickstart-for-beginners.md` and `docker/DOCKER.md`; keep CI/build, development, and user quickstart responsibilities separate.
 - The default client path is `login-server` at `http://localhost:8088/login`, never MyAAC `login.php`. MyAAC remains website/admin-only, uses `slawkens/myaac` `2.x`, and keeps `http://localhost:8080`; public config stays `CANARY_*`, and the quickstart uses the published Canary runtime image.
-
 - Bazaar ownership transfer must await a committed final character save and seal the old session under the same persistence lock. Retain failed logout saves until retry; queued and direct old-session saves must not write after transfer. Queued login and reconnect must revalidate the authenticated account against the loaded character owner. Discovery must opt in only from the owning creature walk task, never from pushes, Lua moves or the teleport animation flag; validate adjacent native/script teleports and door rollback.
+
+## Store delivery validation
+
+- Store bundles must validate every registered component and prepare all owner-bound decoration kits before charging or granting cosmetics. A delivery, unlock or payment failure must remove the kits and restore the exact prior cosmetics; the purchase is charged once. Validate with `tests/lua/test_store_bundles.lua`.
+- House and bed Store offers must check `ITEM_DECORATION_KIT` space for every part, bind every kit to its buyer, and remove new kits on failure. Record summaries only after payment. Validate with `tests/lua/test_store_house_purchase.lua` and `tests/lua/test_store_house_catalog.lua`.
+- Ownership checks for purchases and rollback must use `hasOutfit(lookType, addon, true)` and `hasMount(mountId, true)`, never access-based wearability.

@@ -1,7 +1,7 @@
 local function targetFunction(creature, target)
 	local player = creature:getPlayer()
-	local min = ((player:getLevel() / 5) + (player:getMagicLevel() * 5.7) + 26)
-	local max = ((player:getLevel() / 5) + (player:getMagicLevel() * 10.43) + 62)
+	local min = (player:calculateFlatDamageHealing() + (player:getMagicLevel() * 5.7) + 26)
+	local max = (player:calculateFlatDamageHealing() + (player:getMagicLevel() * 10.43) + 62)
 
 	local bosses = { "leiden", "ravennous hunger", "dorokoll the mystic", "eshtaba the conjurer", "eliz the unyielding", "mezlon the defiler", "malkhar deathbringer", "containment crystal" }
 	local master = target:getMaster()
@@ -11,7 +11,8 @@ local function targetFunction(creature, target)
 		end
 	end
 
-	doTargetCombatHealth(creature, target, COMBAT_HEALING, min, max, CONST_ME_NONE, ORIGIN_SPELL, "Mass Healing")
+	-- The spell name is read from the ninth argument; without it the heal loses the bonuses tied to the spell.
+	doTargetCombatHealth(creature, target, COMBAT_HEALING, min, max, CONST_ME_NONE, ORIGIN_SPELL, nil, "Mass Healing")
 end
 
 function onTargetCreature(creature, target)

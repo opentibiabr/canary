@@ -108,7 +108,11 @@ void Party::disband() {
 	m_mantraHolder.reset();
 
 	if (currentLeader) {
+		const int32_t previousMantraBuff = currentLeader->getBuff(BUFF_MANTRA);
 		currentLeader->resetBuff(BUFF_MANTRA);
+		if (previousMantraBuff != currentLeader->getBuff(BUFF_MANTRA)) {
+			currentLeader->sendSkills();
+		}
 		currentLeader->setParty(nullptr);
 		currentLeader->sendClosePrivate(CHANNEL_PARTY);
 		g_game().updatePlayerShield(currentLeader);
@@ -135,7 +139,11 @@ void Party::disband() {
 			continue;
 		}
 
+		const int32_t previousMantraBuff = member->getBuff(BUFF_MANTRA);
 		member->resetBuff(BUFF_MANTRA);
+		if (previousMantraBuff != member->getBuff(BUFF_MANTRA)) {
+			member->sendSkills();
+		}
 		member->setParty(nullptr);
 		member->sendClosePrivate(CHANNEL_PARTY);
 		member->sendTextMessage(MESSAGE_PARTY_MANAGEMENT, "Your party has been disbanded.");
@@ -278,12 +286,11 @@ bool Party::passPartyLeadership(const std::shared_ptr<Player> &player) {
 	const auto &oldLeader = leader;
 	m_leader = player;
 
+	memberList.insert(memberList.begin(), oldLeader);
 	if (oldLeader == m_mantraHolder.lock()) {
 		m_mantraHolder.reset();
 		updateMantraHolder();
 	}
-
-	memberList.insert(memberList.begin(), oldLeader);
 
 	updateSharedExperience();
 	updateTrackerAnalyzer();
@@ -307,9 +314,9 @@ bool Party::passPartyLeadership(const std::shared_ptr<Player> &player) {
 
 void Party::applyGuidingPresence(const std::vector<std::shared_ptr<Player>> &members) {
 	const auto &mantraHolder = m_mantraHolder.lock();
-	const int32_t sharedMantra = mantraHolder ? mantraHolder->getMantra() / 2 : 0;
+	const int32_t sharedMantra = mantraHolder ? std::max(mantraHolder->getMantra(), 0) : 0;
 	for (const auto &member : members) {
-		if (mantraHolder == member) {
+		if (!member) {
 			continue;
 		}
 
@@ -317,8 +324,8 @@ void Party::applyGuidingPresence(const std::vector<std::shared_ptr<Player>> &mem
 
 		member->resetBuff(BUFF_MANTRA);
 
-		if (sharedMantra > 0) {
-			member->setBuff(BUFF_MANTRA, 100 + sharedMantra);
+		if (mantraHolder != member && sharedMantra > 0) {
+			member->setBuff(BUFF_MANTRA, sharedMantra);
 		}
 
 		const int32_t current = member->getBuff(BUFF_MANTRA);

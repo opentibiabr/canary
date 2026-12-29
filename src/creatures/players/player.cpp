@@ -15,7 +15,7 @@
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/appearance/attached_effects/attached_effects.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/appearance.hpp"
 #include "creatures/interactions/chat.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
@@ -70,6 +70,49 @@
 #include "utils/tools.hpp"
 
 namespace {
+	constexpr uint16_t MASTER_OF_FLAMES_SPELL_ID = 304;
+	constexpr uint16_t MASTER_OF_THUNDER_SPELL_ID = 305;
+	constexpr uint16_t MASTER_OF_DECAY_SPELL_ID = 306;
+
+	[[nodiscard]] constexpr CombatType_t getElementalStanceType(uint16_t spellId) {
+		switch (spellId) {
+			case MASTER_OF_FLAMES_SPELL_ID:
+				return COMBAT_FIREDAMAGE;
+			case MASTER_OF_THUNDER_SPELL_ID:
+				return COMBAT_ENERGYDAMAGE;
+			case MASTER_OF_DECAY_SPELL_ID:
+				return COMBAT_DEATHDAMAGE;
+			default:
+				return COMBAT_NONE;
+		}
+	}
+
+	[[nodiscard]] constexpr int32_t getLordOfDestructionElementalBonus(uint8_t stage) {
+		switch (stage) {
+			case 0:
+				return 0;
+			case 1:
+				return 2;
+			case 2:
+				return 3;
+			default:
+				return 4;
+		}
+	}
+
+	[[nodiscard]] constexpr int32_t getLordOfDestructionDecayBonus(uint8_t stage) {
+		switch (stage) {
+			case 0:
+				return 0;
+			case 1:
+				return 1500;
+			case 2:
+				return 2550;
+			default:
+				return 3000;
+		}
+	}
+
 	[[nodiscard]] double getItemImbuementSkillEquipment(const std::shared_ptr<Item> &item, uint16_t skill) {
 		double imbuementSkill = 0.0;
 		for (uint8_t slotid = 0; slotid < item->getImbuementSlot(); slotid++) {
@@ -194,6 +237,7 @@ bool Player::setVocation(uint16_t vocId) {
 	vocation = voc;
 
 	updateRegeneration();
+	pruneStances();
 	g_game().addPlayerVocation(static_self_cast<Player>());
 	return true;
 }
@@ -402,6 +446,27 @@ uint16_t Player::getWeaponId(bool ignoreAmmo /* = false */) const {
 	return weapon->getID();
 }
 
+uint16_t Player::refreshEquippedWeaponProficiency(Slots_t excludedSlot /* = CONST_SLOT_WHEREEVER */, bool sendUpdate /* = true */) {
+	weaponProficiency().clearAllStats();
+
+	std::shared_ptr<Item> weapon;
+	if (excludedSlot != CONST_SLOT_LEFT) {
+		weapon = getWeapon(CONST_SLOT_LEFT, true);
+	}
+	if (!weapon && excludedSlot != CONST_SLOT_RIGHT) {
+		weapon = getWeapon(CONST_SLOT_RIGHT, true);
+	}
+
+	const auto weaponId = weapon ? weapon->getID() : 0;
+	if (weaponId != 0) {
+		weaponProficiency().applyPerks(weaponId, false);
+	}
+	if (sendUpdate) {
+		sendWeaponProficiency(weaponId);
+	}
+	return weaponId;
+}
+
 std::shared_ptr<Item> Player::getWeapon(Slots_t slot, bool ignoreAmmo) const {
 	const auto &item = inventory[slot];
 	if (!item) {
@@ -594,29 +659,11 @@ uint8_t Player::getWeaponSkillId(const std::shared_ptr<Item> &item) const {
 }
 
 uint16_t Player::calculateFlatDamageHealing() const {
-	double previousLevelsAggregatedBaseline = 0.0;
-	uint32_t currentLevelBaseline = 0;
-	double currentLevelFactor = 1.0 / 5.0;
+	return FlatDamageHealing::calculateBase(level);
+}
 
-	// Starting threshold and increment steps
-	uint32_t threshold = 500;
-	uint32_t thresholdStep = 600;
-	uint32_t tierIndex = 1;
-
-	// Progressively reduce the scaling factor as the level increases
-	while (level >= threshold) {
-		currentLevelBaseline = threshold;
-		currentLevelFactor = 1.0 / (5.0 + tierIndex);
-		previousLevelsAggregatedBaseline += threshold * (1.0 / (5.0 + tierIndex - 1));
-
-		++tierIndex;
-		threshold += thresholdStep;
-		thresholdStep += 100;
-	}
-
-	// Final value includes all completed tiers plus partial progression into the next
-	uint32_t computed = std::ceil(previousLevelsAggregatedBaseline + (level - currentLevelBaseline) * currentLevelFactor);
-	return std::min<uint32_t>(computed, std::numeric_limits<uint16_t>::max());
+FlatDamageHealing::Stats Player::getFlatDamageHealingStats() const {
+	return FlatDamageHealing::calculate(level, m_wheelPlayer.getStat(WheelStat_t::DAMAGE));
 }
 
 uint16_t Player::attackTotal(uint16_t flatBonus, uint16_t equipment, uint16_t skill) const {
@@ -671,8 +718,7 @@ int32_t Player::getArmor() const {
 int32_t Player::getMantra() const {
 	int32_t mantra = 0;
 
-	// Define which equipment slots contribute to mantra
-	static constexpr std::array<Slots_t, 7> armorSlots = {
+	static constexpr std::array<Slots_t, 7> mantraSlots = {
 		CONST_SLOT_HEAD,
 		CONST_SLOT_NECKLACE,
 		CONST_SLOT_ARMOR,
@@ -682,8 +728,7 @@ int32_t Player::getMantra() const {
 		CONST_SLOT_AMMO
 	};
 
-	// Sum mantra values from equipped items in those slots
-	for (const Slots_t &slot : armorSlots) {
+	for (const Slots_t slot : mantraSlots) {
 		const auto &inventoryItem = inventory[slot];
 		if (inventoryItem) {
 			mantra += inventoryItem->getMantra();
@@ -693,21 +738,10 @@ int32_t Player::getMantra() const {
 	return mantra;
 }
 
-int32_t Player::getPartyMantra() const {
-	int32_t itemMantra = getMantra();
-	if (itemMantra > 0) {
-		return itemMantra;
-	}
-
-	const auto &party = getParty();
-	if (party) {
-		auto buff = getBuff(BUFF_MANTRA);
-		if (buff) {
-			return buff - 100;
-		}
-	}
-
-	return 0;
+int32_t Player::getEffectiveMantra() const {
+	const int32_t equippedMantra = std::max(getMantra(), 0);
+	const int32_t sharedMantra = getParty() ? std::max(getBuff(BUFF_MANTRA) - 100, 0) : 0;
+	return equippedMantra + sharedMantra;
 }
 
 void Player::updatePartyMantra() const {
@@ -752,7 +786,13 @@ float Player::getMitigation() const {
 }
 
 double Player::getCombatTacticsMitigation() const {
-	double fightFactor = 0.0;
+	// 15.25 removed the combat modes and rewrote mitigation without them. Those clients are kept in
+	// offensive mode for the always-on attack bonus, which must not carry the old offensive mitigation penalty.
+	if (m_tacticsWithoutFightMode) {
+		return 1.0;
+	}
+
+	double fightFactor = 1.0;
 	switch (fightMode) {
 		case FIGHTMODE_ATTACK: {
 			fightFactor = 0.8f;
@@ -789,10 +829,6 @@ int32_t Player::getDefense(bool sendToClient /* = false*/) const {
 		defenseValue = (weapon != nullptr)
 			? shield->getDefense() + weapon->getExtraDefense()
 			: shield->getDefense();
-		// Wheel of destiny - Combat Mastery
-		if (shield->getDefense() > 0) {
-			defenseValue += wheel().getMajorStatConditional("Combat Mastery", WheelMajor_t::DEFENSE);
-		}
 		defenseSkill = getSkillLevel(SKILL_SHIELD);
 	}
 
@@ -826,9 +862,6 @@ uint16_t Player::getDefenseEquipment() const {
 
 	if (shield) {
 		defenseValue = weapon != nullptr ? shield->getDefense() + weapon->getExtraDefense() : shield->getDefense();
-		if (shield->getDefense() > 0) {
-			defenseValue += wheel().getMajorStatConditional("Combat Mastery", WheelMajor_t::DEFENSE);
-		}
 	}
 
 	defenseValue += weaponProficiency().getStat(WeaponProficiencyBonus_t::DEFENSE_BONUS);
@@ -1173,6 +1206,14 @@ void Player::updateLastAttack() {
 		return;
 	}
 	lastAttack = OTSYS_TIME();
+}
+
+bool Player::checkLastManaBufferSurchargeWithin(uint32_t interval) const {
+	return lastManaBufferSurcharge > 0 && ((OTSYS_TIME() - lastManaBufferSurcharge) < interval);
+}
+
+void Player::updateLastManaBufferSurcharge() {
+	lastManaBufferSurcharge = OTSYS_TIME();
 }
 
 uint64_t Player::getLastAggressiveAction() const {
@@ -2374,6 +2415,12 @@ void Player::sendBasicData() const {
 	}
 }
 
+void Player::sendSpellDataModifications() const {
+	if (client) {
+		client->sendSpellDataModifications();
+	}
+}
+
 void Player::sendBlessStatus() const {
 	if (client) {
 		client->sendBlessStatus();
@@ -2687,6 +2734,7 @@ void Player::createScrollImbuement(const Imbuement* imbuement) {
 		return;
 	}
 
+	sendImbuementResult("Congratulations! You have successfully created an imbuement scroll.", ShowMessageDialogType::ImbuementSuccess);
 	openImbuementWindow(ImbuementAction::Scroll, nullptr);
 }
 
@@ -2820,7 +2868,7 @@ void Player::onClearImbuement(const std::shared_ptr<Item> &item, uint8_t slot) {
 	ImbuementInfo imbuementInfo;
 	if (!item->getImbuementInfo(slot, &imbuementInfo)) {
 		g_logger().error("[Player::onClearImbuement] - An error occurred while player with name {} try to apply imbuement, item not contains imbuement", this->getName());
-		sendImbuementResult("An error occurred, please reopen imbuement window.");
+		sendImbuementResult("An error occurred, please reopen imbuement window.", ShowMessageDialogType::ClearingError);
 		return;
 	}
 
@@ -2833,7 +2881,7 @@ void Player::onClearImbuement(const std::shared_ptr<Item> &item, uint8_t slot) {
 		const std::string message = fmt::format("You don't have {} gold coins.", baseImbuement->removeCost);
 
 		g_logger().error("[Player::onClearImbuement] - An error occurred while player with name {} try to apply imbuement, player do not have money", this->getName());
-		sendImbuementResult(message);
+		sendImbuementResult(message, ShowMessageDialogType::ClearingError);
 		openImbuementWindow(ImbuementAction::PickItem, item);
 		return;
 	}
@@ -3563,8 +3611,8 @@ void Player::drainHealth(const std::shared_ptr<Creature> &attacker, int32_t dama
 	sendStats();
 }
 
-void Player::drainMana(const std::shared_ptr<Creature> &attacker, int32_t manaLoss) {
-	Creature::drainMana(attacker, manaLoss);
+void Player::drainMana(const std::shared_ptr<Creature> &attacker, int32_t manaLoss, int32_t creditedDamage) {
+	Creature::drainMana(attacker, manaLoss, creditedDamage);
 	sendStats();
 }
 
@@ -3921,8 +3969,8 @@ bool Player::isPzLocked() const {
 	return pzLocked;
 }
 
-BlockType_t Player::blockHit(const std::shared_ptr<Creature> &attacker, const CombatType_t &combatType, int32_t &damage, bool checkDefense, bool checkArmor, bool field) {
-	BlockType_t blockType = Creature::blockHit(attacker, combatType, damage, checkDefense, checkArmor, field);
+BlockType_t Player::blockHit(const std::shared_ptr<Creature> &attacker, const CombatType_t &combatType, int32_t &damage, bool checkDefense, bool checkArmor, bool field, bool applyElementalPierce) {
+	BlockType_t blockType = Creature::blockHit(attacker, combatType, damage, checkDefense, checkArmor, field, applyElementalPierce);
 	if (attacker) {
 		sendCreatureSquare(attacker, SQ_COLOR_BLACK);
 	}
@@ -5668,7 +5716,7 @@ uint16_t Player::getHazardSystemPoints() const {
 
 // Concoction system
 
-void Player::updateConcoction(uint16_t itemId, uint16_t timeLeft) {
+void Player::updateConcoction(uint16_t itemId, uint32_t timeLeft) {
 	if (timeLeft == 0) {
 		activeConcoctions.erase(itemId);
 	} else {
@@ -5676,8 +5724,20 @@ void Player::updateConcoction(uint16_t itemId, uint16_t timeLeft) {
 	}
 }
 
-std::map<uint16_t, uint16_t> Player::getActiveConcoctions() const {
+void Player::updateConcoctionCooldown(uint16_t itemId, uint64_t expiresAt) {
+	if (itemId == 0 || expiresAt == 0) {
+		concoctionCooldowns.erase(itemId);
+	} else {
+		concoctionCooldowns[itemId] = expiresAt;
+	}
+}
+
+const std::map<uint16_t, uint32_t> &Player::getActiveConcoctions() const {
 	return activeConcoctions;
+}
+
+const std::map<uint16_t, uint64_t> &Player::getConcoctionCooldowns() const {
+	return concoctionCooldowns;
 }
 
 bool Player::isConcoctionActive(Concoction_t concotion) const {
@@ -6244,11 +6304,15 @@ void Player::setSecureMode(bool mode) {
 }
 
 void Player::setPvpMode(PvpMode_t mode) {
+	if (ExpertPvp::isEnabled() && mode == PVP_MODE_RED_FIST && getSkull() == SKULL_BLACK) {
+		return;
+	}
 	(void)m_pvpPlayer.setMode(mode);
 }
 
 PvpMode_t Player::getPvpMode() const {
-	return m_pvpPlayer.getMode();
+	const auto mode = m_pvpPlayer.getMode();
+	return mode == PVP_MODE_RED_FIST && getSkull() == SKULL_BLACK && ExpertPvp::isEnabled() ? PVP_MODE_DOVE : mode;
 }
 
 Faction_t Player::getFaction() const {
@@ -6612,13 +6676,40 @@ void Player::onTargetCreatureGainHealth(const std::shared_ptr<Creature> &target,
 	}
 }
 
+void Player::noteExpertAggressor(uint32_t attackerGuid) {
+	const auto now = OTSYS_TIME();
+	std::erase_if(expertAggressors, [now](const auto &entry) { return entry.second < now; });
+	expertAggressors[attackerGuid] = now + g_configManager().getNumber(PZ_LOCKED);
+}
+
+void Player::collectExpertAggressors(std::unordered_set<std::shared_ptr<Player>> &participants) {
+	// Contact alone must not turn a monster kill into a PvP death.
+	if (participants.empty()) {
+		expertAggressors.clear();
+		return;
+	}
+	const auto now = OTSYS_TIME();
+	for (const auto &[id, expiry] : expertAggressors) {
+		if (expiry >= now) {
+			if (const auto attacker = g_game().getPlayerByGUID(id)) {
+				participants.insert(attacker);
+			}
+		}
+	}
+	expertAggressors.clear();
+}
+
 bool Player::onKilledPlayer(const std::shared_ptr<Player> &target, bool lastHit) {
+	return onKilledPlayerFrag(target, lastHit, false, 1.0);
+}
+
+bool Player::onKilledPlayerFrag(const std::shared_ptr<Player> &target, bool lastHit, bool participant, double weight) {
 	bool unjustified = false;
 	if (target->getZoneType() == ZONE_PVP) {
 		target->setDropLoot(false);
 		target->setSkillLoss(false);
 	} else if (!hasFlag(PlayerFlags_t::NotGainInFight) && !isPartner(target)) {
-		if (!Combat::isInPvpZone(getPlayer(), target) && hasAttacked(target) && !target->hasAttacked(getPlayer()) && !isGuildMate(target) && target != getPlayer()) {
+		if (!Combat::isInPvpZone(getPlayer(), target) && (participant || hasAttacked(target)) && !target->hasAttacked(getPlayer()) && !isGuildMate(target) && target != getPlayer()) {
 			if (target->hasKilled(getPlayer())) {
 				for (auto &kill : target->unjustifiedKills) {
 					if (kill.target == getGUID() && kill.unavenged) {
@@ -6629,10 +6720,10 @@ bool Player::onKilledPlayer(const std::shared_ptr<Player> &target, bool lastHit)
 				}
 			} else if (target->getSkull() == SKULL_NONE && !isInWar(target)) {
 				unjustified = true;
-				addUnjustifiedDead(target);
+				addUnjustifiedDead(target, weight);
 			}
 
-			if (lastHit && hasCondition(CONDITION_INFIGHT)) {
+			if (lastHit && hasCondition(CONDITION_INFIGHT) && (!participant || !isInWar(target))) {
 				pzLocked = true;
 				const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, g_configManager().getNumber(WHITE_SKULL_TIME), 0);
 				addCondition(condition);
@@ -6848,6 +6939,12 @@ void Player::setSpecialMenuAvailable(bool stashBool, bool marketMenuBool, bool d
 	if (client) {
 		client->sendSpecialContainersAvailable();
 	}
+}
+
+bool Player::hasOwnedOutfit(uint16_t lookType, uint8_t addons) const {
+	return std::ranges::any_of(outfits, [lookType, addons](const auto &entry) {
+		return entry.lookType == lookType && (entry.addons & addons) == addons;
+	});
 }
 
 void Player::addOutfit(uint16_t lookType, uint8_t addons) {
@@ -7146,6 +7243,9 @@ Skulls_t Player::getSkullClient(const std::shared_ptr<Creature> &creature) {
 	}
 
 	const auto &player = creature->getPlayer();
+	if (ExpertPvp::isEnabled() && player && player.get() != this && player->getSkull() == SKULL_WHITE && player->hasKilled(getPlayer())) {
+		return SKULL_ORANGE;
+	}
 	if (player && player->getSkull() == SKULL_NONE) {
 		if (player.get() == this) {
 			if (std::ranges::any_of(unjustifiedKills, [&](const auto &kill) {
@@ -7232,6 +7332,10 @@ bool Player::hasAttacked(const std::shared_ptr<Player> &attacked) const {
 	return attackedSet.contains(attacked->guid);
 }
 
+bool Player::initiatedAttackAgainst(const std::shared_ptr<Player> &attacked) const {
+	return hasAttacked(attacked) && !retaliatedSet.contains(attacked->guid);
+}
+
 const phmap::flat_hash_set<uint32_t> &Player::getAttackedPlayerGuids() const {
 	return attackedSet;
 }
@@ -7248,6 +7352,10 @@ void Player::addAttacked(const std::shared_ptr<Player> &attacked) {
 	const auto [iterator, inserted] = attackedSet.emplace(attacked->guid);
 	(void)iterator;
 	if (inserted) {
+		// Record who started the exchange once, even if both players keep hitting back.
+		if (ExpertPvp::isEnabled() && attacked->attackedSet.contains(guid)) {
+			retaliatedSet.emplace(attacked->guid);
+		}
 		(void)attacked->attackerSet.emplace(guid);
 	}
 }
@@ -7261,8 +7369,12 @@ void Player::removeAttacked(const std::shared_ptr<Player> &attacked) {
 		return;
 	}
 
-	(void)attacked->attackerSet.erase(guid);
+	retaliatedSet.erase(attacked->guid);
+	const bool removed = attacked->attackerSet.erase(guid) != 0;
 	if (ExpertPvp::isEnabled()) {
+		if (removed) {
+			attacked->sendOpenPvpSituations();
+		}
 		ExpertPvp::refreshVisibleSituationMarks(static_self_cast<Player>(), attacked);
 	}
 }
@@ -7271,16 +7383,19 @@ void Player::clearAttacked() {
 	const bool shouldRefreshExpertMarks = ExpertPvp::isEnabled() && !attackedSet.empty();
 	for (const auto attackedGuid : attackedSet) {
 		if (const auto &attacked = g_game().getPlayerByGUID(attackedGuid)) {
-			(void)attacked->attackerSet.erase(guid);
+			if (attacked->attackerSet.erase(guid) != 0 && shouldRefreshExpertMarks) {
+				attacked->sendOpenPvpSituations();
+			}
 		}
 	}
 	attackedSet.clear();
+	retaliatedSet.clear();
 	if (shouldRefreshExpertMarks) {
 		ExpertPvp::refreshAllVisibleSituationMarks();
 	}
 }
 
-void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked) {
+void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked, double weight) {
 	if (hasFlag(PlayerFlags_t::NotGainInFight) || attacked == getPlayer() || g_game().getWorldType() == WORLD_TYPE_PVP_ENFORCED) {
 		return;
 	}
@@ -7288,32 +7403,39 @@ void Player::addUnjustifiedDead(const std::shared_ptr<Player> &attacked) {
 	sendTextMessage(MESSAGE_EVENT_ADVANCE, "Warning! The murder of " + attacked->getName() + " was not justified.");
 
 	const auto killTime = time(nullptr);
-	unjustifiedKills.emplace_back(attacked->getGUID(), killTime, true);
+	unjustifiedKills.emplace_back(attacked->getGUID(), killTime, true, weight);
 	updateLastKillTimeCache(killTime);
 
-	uint8_t dayKills = 0;
-	uint8_t weekKills = 0;
-	uint8_t monthKills = 0;
+	double dayKills = 0;
+	double weekKills = 0;
+	double monthKills = 0;
 
+	const bool expert = ExpertPvp::isEnabled();
 	for (const auto &kill : unjustifiedKills) {
 		const auto diff = time(nullptr) - kill.time;
-		if (diff <= 4 * 60 * 60) {
-			dayKills += 1;
+		if (diff <= (expert ? 24 : 4) * 60 * 60) {
+			dayKills += expert ? kill.weight : 1.0;
 		}
 		if (diff <= 7 * 24 * 60 * 60) {
-			weekKills += 1;
+			weekKills += expert ? kill.weight : 1.0;
 		}
 		if (diff <= 30 * 24 * 60 * 60) {
-			monthKills += 1;
+			monthKills += expert ? kill.weight : 1.0;
 		}
 	}
 
+	const auto reachesThreshold = [&](int multiplier) {
+		constexpr double tolerance = 1e-9;
+		return dayKills + tolerance >= multiplier * g_configManager().getNumber(DAY_KILLS_TO_RED)
+			|| weekKills + tolerance >= multiplier * g_configManager().getNumber(WEEK_KILLS_TO_RED)
+			|| monthKills + tolerance >= multiplier * g_configManager().getNumber(MONTH_KILLS_TO_RED);
+	};
 	if (getSkull() != SKULL_BLACK) {
-		if (dayKills >= 2 * g_configManager().getNumber(DAY_KILLS_TO_RED) || weekKills >= 2 * g_configManager().getNumber(WEEK_KILLS_TO_RED) || monthKills >= 2 * g_configManager().getNumber(MONTH_KILLS_TO_RED)) {
+		if (reachesThreshold(2)) {
 			setSkull(SKULL_BLACK);
 			// start black skull time
 			skullTicks = static_cast<int64_t>(g_configManager().getNumber(BLACK_SKULL_DURATION)) * 24 * 60 * 60;
-		} else if (dayKills >= g_configManager().getNumber(DAY_KILLS_TO_RED) || weekKills >= g_configManager().getNumber(WEEK_KILLS_TO_RED) || monthKills >= g_configManager().getNumber(MONTH_KILLS_TO_RED)) {
+		} else if (reachesThreshold(1)) {
 			setSkull(SKULL_RED);
 			// reset red skull time
 			skullTicks = static_cast<int64_t>(g_configManager().getNumber(RED_SKULL_DURATION)) * 24 * 60 * 60;
@@ -7510,6 +7632,7 @@ uint16_t Player::getSkillLevel(skills_t skill) const {
 		skillLevel += m_wheelPlayer.getStat(WheelStat_t::FIST);
 	} else if (skill >= SKILL_CLUB && skill <= SKILL_AXE) {
 		skillLevel += m_wheelPlayer.getStat(WheelStat_t::MELEE);
+		skillLevel += m_wheelPlayer.getMajorStatConditional("Battle Instinct", WheelMajor_t::MELEE);
 	} else if (skill == SKILL_DISTANCE) {
 		skillLevel += m_wheelPlayer.getMajorStatConditional("Positional Tactics", WheelMajor_t::DISTANCE);
 		skillLevel += m_wheelPlayer.getStat(WheelStat_t::DISTANCE);
@@ -7521,7 +7644,6 @@ uint16_t Player::getSkillLevel(skills_t skill) const {
 		skillLevel += m_wheelPlayer.getStat(WheelStat_t::MANA_LEECH);
 	} else if (skill == SKILL_CRITICAL_HIT_DAMAGE) {
 		skillLevel += m_wheelPlayer.getStat(WheelStat_t::CRITICAL_DAMAGE);
-		skillLevel += m_wheelPlayer.getMajorStatConditional("Combat Mastery", WheelMajor_t::CRITICAL_DMG_2);
 		skillLevel += m_wheelPlayer.getMajorStatConditional("Ballistic Mastery", WheelMajor_t::CRITICAL_DMG);
 		skillLevel += m_wheelPlayer.checkAvatarSkill(WheelAvatarSkill_t::CRITICAL_DAMAGE);
 		skillLevel += m_weaponProficiency.getGeneralCritical().damage * 10000;
@@ -7536,6 +7658,24 @@ uint16_t Player::getSkillLevel(skills_t skill) const {
 	const int32_t avatarCritChance = m_wheelPlayer.checkAvatarSkill(WheelAvatarSkill_t::CRITICAL_CHANCE);
 	if (skill == SKILL_CRITICAL_HIT_CHANCE && avatarCritChance > 0) {
 		skillLevel = avatarCritChance; // 100%
+	}
+
+	uint32_t stanceMultiplier = 100;
+	if (isStanceActive(133) && (skill == SKILL_SWORD || skill == SKILL_AXE || skill == SKILL_CLUB)) {
+		stanceMultiplier = 125;
+	} else if (isStanceActive(132) && skill == SKILL_SHIELD) {
+		stanceMultiplier = 130;
+	} else if (isStanceActive(313) && skill == SKILL_DISTANCE) {
+		stanceMultiplier = 132;
+	}
+	if (stanceMultiplier != 100) {
+		const uint64_t boostedSkill = static_cast<uint64_t>(skillLevel) * stanceMultiplier / 100;
+		skillLevel = static_cast<uint16_t>(std::min<uint64_t>(boostedSkill, std::numeric_limits<uint16_t>::max()));
+	}
+
+	if (skill == SKILL_FIST && isStanceActive(275)) {
+		const uint64_t bonus = static_cast<uint64_t>(getBaseSkill(SKILL_FIST)) * (hasCondition(CONDITION_SERENE) ? 16 : 8) / 100;
+		skillLevel = static_cast<uint16_t>(std::min<uint64_t>(static_cast<uint64_t>(skillLevel) + bonus, std::numeric_limits<uint16_t>::max()));
 	}
 
 	return std::min<uint16_t>(std::numeric_limits<uint16_t>::max(), std::max<uint16_t>(0, static_cast<uint16_t>(skillLevel)));
@@ -7588,10 +7728,7 @@ int32_t Player::getPerfectShotDamage(uint8_t range, bool useCharges) const {
 		result = it->second;
 	}
 
-	const auto &perfectShotBonus = weaponProficiency().getPerfectShotBonus();
-	if (perfectShotBonus.range == range) {
-		result += static_cast<int32_t>(std::lround(perfectShotBonus.damage));
-	}
+	result += static_cast<int32_t>(std::lround(weaponProficiency().getPerfectShotBonus(range)));
 
 	for (const auto &item : getEquippedItems()) {
 		const ItemType &itemType = Item::items[item->getID()];
@@ -7627,6 +7764,12 @@ int32_t Player::getSpecializedMagicLevel(CombatType_t combat, bool useCharges) c
 	int32_t result = specializedMagicLevel[combatTypeToIndex(combat)];
 	result += m_wheelPlayer.getSpecializedMagic(combat);
 	result += m_weaponProficiency.getSpecializedMagic(combat);
+	if (isStanceActive(314) && (combat == COMBAT_HOLYDAMAGE || combat == COMBAT_HEALING)) {
+		result += getSkillLevel(SKILL_DISTANCE) * 6 / 100;
+	}
+	if (isStanceActive(319) && (combat == COMBAT_ICEDAMAGE || combat == COMBAT_EARTHDAMAGE)) {
+		result += getMagicLevel() * 10 / 100;
+	}
 	for (const auto &item : getEquippedItems()) {
 		const ItemType &itemType = Item::items[item->getID()];
 		if (!itemType.abilities) {
@@ -7896,16 +8039,17 @@ void Player::sendUnjustifiedPoints() const {
 		double weekKills = 0;
 		double monthKills = 0;
 
+		const bool expert = ExpertPvp::isEnabled();
 		for (const auto &kill : unjustifiedKills) {
 			const auto diff = time(nullptr) - kill.time;
 			if (diff <= 24 * 60 * 60) {
-				dayKills += 1;
+				dayKills += expert ? kill.weight : 1.0;
 			}
 			if (diff <= 7 * 24 * 60 * 60) {
-				weekKills += 1;
+				weekKills += expert ? kill.weight : 1.0;
 			}
 			if (diff <= 30 * 24 * 60 * 60) {
-				monthKills += 1;
+				monthKills += expert ? kill.weight : 1.0;
 			}
 		}
 
@@ -7921,9 +8065,14 @@ void Player::sendUnjustifiedPoints() const {
 		const uint8_t dayProgress = static_cast<uint8_t>(std::min(dayProgressRaw, 100.0));
 		const uint8_t weekProgress = static_cast<uint8_t>(std::min(weekProgressRaw, 100.0));
 		const uint8_t monthProgress = static_cast<uint8_t>(std::min(monthProgressRaw, 100.0));
-		const uint8_t dayLeft = static_cast<uint8_t>(std::min(dayMax > 0 ? std::max(dayMax - dayKills, 0.0) : 0.0, 255.0));
-		const uint8_t weekLeft = static_cast<uint8_t>(std::min(weekMax > 0 ? std::max(weekMax - weekKills, 0.0) : 0.0, 255.0));
-		const uint8_t monthLeft = static_cast<uint8_t>(std::min(monthMax > 0 ? std::max(monthMax - monthKills, 0.0) : 0.0, 255.0));
+		// Round up, so a fraction of a frag still left is not shown as zero.
+		const auto killsLeft = [](double max, double kills) {
+			constexpr double tolerance = 1e-9;
+			return static_cast<uint8_t>(std::clamp(max > 0 ? std::ceil(max - kills - tolerance) : 0.0, 0.0, 255.0));
+		};
+		const uint8_t dayLeft = killsLeft(dayMax, dayKills);
+		const uint8_t weekLeft = killsLeft(weekMax, weekKills);
+		const uint8_t monthLeft = killsLeft(monthMax, monthKills);
 		const auto info = computeSkullTimeFromLastKill();
 		client->sendUnjustifiedPoints(dayProgress, dayLeft, weekProgress, weekLeft, monthProgress, monthLeft, info.remainingDays);
 	}
@@ -7931,7 +8080,15 @@ void Player::sendUnjustifiedPoints() const {
 
 void Player::sendOpenPvpSituations() {
 	if (client) {
-		client->sendOpenPvpSituations(static_cast<uint8_t>(std::min(attackedSet.size(), static_cast<size_t>(std::numeric_limits<uint8_t>::max()))));
+		auto count = attackedSet.size();
+		if (ExpertPvp::isEnabled()) {
+			for (const auto guid : attackerSet) {
+				if (!attackedSet.contains(guid)) {
+					++count;
+				}
+			}
+		}
+		client->sendOpenPvpSituations(static_cast<uint8_t>(std::min(count, static_cast<size_t>(std::numeric_limits<uint8_t>::max()))));
 	}
 }
 
@@ -8128,6 +8285,10 @@ bool Player::hasMount(const std::shared_ptr<Mount> &mount) const {
 		return false;
 	}
 
+	return hasOwnedMount(mount);
+}
+
+bool Player::hasOwnedMount(const std::shared_ptr<Mount> &mount) const {
 	const uint8_t tmpMountId = mount->id - 1;
 
 	const int32_t value = getStorageValue(PSTRG_MOUNTS_RANGE_START + (tmpMountId / 31));
@@ -8381,9 +8542,9 @@ uint16_t Player::getHelpers() const {
 	return 0u;
 }
 
-void Player::sendImbuementResult(const std::string &message) const {
+void Player::sendImbuementResult(const std::string &message, ShowMessageDialogType messageType) const {
 	if (client) {
-		client->sendImbuementResult(message);
+		client->sendImbuementResult(message, messageType);
 	}
 }
 
@@ -8543,9 +8704,9 @@ void Player::sendHighscoresNoData() const {
 	}
 }
 
-void Player::sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, uint16_t page, uint16_t pages, uint32_t updateTimer) const {
+void Player::sendHighscores(const std::vector<HighscoreCharacter> &characters, uint8_t categoryId, uint32_t vocationId, const std::vector<HighscoreWorldType_t> &worldTypes, HighscoreBattlEyeType_t battlEyeType, uint16_t page, uint16_t pages, uint32_t updateTimer) const {
 	if (client) {
-		client->sendHighscores(characters, categoryId, vocationId, page, pages, updateTimer);
+		client->sendHighscores(characters, categoryId, vocationId, worldTypes, battlEyeType, page, pages, updateTimer);
 	}
 }
 
@@ -8604,25 +8765,42 @@ void Player::sendTakeScreenshot(Screenshot_t screenshotType, uint8_t skillId, ui
 	}
 }
 
+void Player::sendClientEventSpellUnlocked(uint32_t spellId) const {
+	if (client) {
+		client->sendClientEventSpellUnlocked(spellId);
+	}
+}
+
 namespace {
-	bool hasVisiblePartyMember(Player &player) {
+	bool isEligiblePartyMember(const Player &player, const std::shared_ptr<Player> &member) {
+		return member && member.get() != &player && !member->isRemoved() && !member->isLifeless();
+	}
+
+	bool isInGameWindow(const Player &viewer, const Player &target) {
+		const auto &viewerPosition = viewer.getPosition();
+		const auto &targetPosition = target.getPosition();
+		if (viewerPosition.z != targetPosition.z) {
+			return false;
+		}
+
+		const int32_t offsetX = static_cast<int32_t>(targetPosition.x) - static_cast<int32_t>(viewerPosition.x);
+		const int32_t offsetY = static_cast<int32_t>(targetPosition.y) - static_cast<int32_t>(viewerPosition.y);
+		return offsetX >= -MAP_MAX_CLIENT_VIEW_PORT_X && offsetX <= MAP_MAX_CLIENT_VIEW_PORT_X + 1
+			&& offsetY >= -MAP_MAX_CLIENT_VIEW_PORT_Y && offsetY <= MAP_MAX_CLIENT_VIEW_PORT_Y + 1;
+	}
+
+	bool isVisiblePartyMember(const Player &player, const std::shared_ptr<Player> &member) {
+		return isEligiblePartyMember(player, member) && isInGameWindow(player, *member);
+	}
+
+	bool hasVisiblePartyMember(const Player &player) {
 		const auto &party = player.getParty();
 		if (!party) {
 			return false;
 		}
 
-		const Position &playerPosition = player.getPosition();
 		for (const auto &member : party->getPlayers()) {
-			if (!member || member.get() == &player) {
-				continue;
-			}
-			const Position &memberPosition = member->getPosition();
-			if (Position::getDistanceZ(playerPosition, memberPosition) > 0) {
-				continue;
-			}
-			const auto offsetX = Position::getDistanceX(playerPosition, memberPosition);
-			const auto offsetY = Position::getDistanceY(playerPosition, memberPosition);
-			if (offsetX <= MAP_MAX_CLIENT_VIEW_PORT_X && offsetY <= MAP_MAX_CLIENT_VIEW_PORT_Y) {
+			if (isVisiblePartyMember(player, member)) {
 				return true;
 			}
 		}
@@ -8630,19 +8808,18 @@ namespace {
 		return false;
 	}
 
-	bool hasTooManyCreaturesNearby(Player &player) {
+	bool hasTooManyMonstersNearby(Player &player) {
 		Spectators spectators;
 		auto nearbyCreatures = spectators.find<Creature>(player.getPosition(), false, 1, 1, 1, 1);
 		int count = 0;
 
 		for (const auto &creature : nearbyCreatures) {
-			if (creature.get() == &player) {
+			const auto &monster = creature->getMonster();
+			if (!monster || monster->getMaster()) {
 				continue;
 			}
-			if (creature->getType() == CREATURETYPE_NPC) {
-				continue;
-			}
-			if (++count >= 6) {
+			// Monk Adjustments (Tibia news, 01/09/2026): Serene holds with up to 7 adjacent creatures (was 5).
+			if (++count >= 8) {
 				return true;
 			}
 		}
@@ -8658,8 +8835,8 @@ void Player::updateSerenityState() {
 
 	bool isSerene = hasCondition(CONDITION_SERENE);
 	const bool visiblePartyMember = hasVisiblePartyMember(*this);
-	const bool tooManyCreaturesNearby = visiblePartyMember && hasTooManyCreaturesNearby(*this);
-	const bool checkSerenity = !(visiblePartyMember && tooManyCreaturesNearby);
+	const bool tooManyMonstersNearby = visiblePartyMember && hasTooManyMonstersNearby(*this);
+	const bool checkSerenity = !(visiblePartyMember && tooManyMonstersNearby);
 
 	if (isSerene != checkSerenity) {
 		setSerene(!isSerene);
@@ -9428,7 +9605,7 @@ ReturnValue Player::addItemFromStash(uint16_t itemId, uint32_t itemCount) {
 	uint32_t retrievableCount = std::min(maxRetrievableByWeight, itemCount);
 
 	if (retrievableCount == 0) {
-		sendMessageDialog("Not enough capacity. You could not retrieve any items.");
+		sendMessageDialog("Not enough capacity. You could not retrieve any items.", ShowMessageDialogType::RetrieveError);
 		return RETURNVALUE_NOTENOUGHROOM;
 	}
 
@@ -9494,7 +9671,7 @@ ReturnValue Player::addItemFromStash(uint16_t itemId, uint32_t itemCount) {
 	}
 
 	if (!canAddItems) {
-		sendMessageDialog("Not enough space. You could not retrieve any items.");
+		sendMessageDialog("Not enough space. You could not retrieve any items.", ShowMessageDialogType::RetrieveError);
 		return RETURNVALUE_NOTENOUGHROOM;
 	}
 
@@ -9629,9 +9806,9 @@ ReturnValue Player::addItemFromStash(uint16_t itemId, uint32_t itemCount) {
 	bool limitedBySlots = (addedItemCount < retrievableCount) && !limitedByCapacity;
 
 	if (limitedByCapacity) {
-		sendMessageDialog("Not enough capacity. You could not retrieve all items.");
+		sendMessageDialog("Not enough capacity. You could not retrieve all items.", ShowMessageDialogType::RetrieveError);
 	} else if (limitedBySlots) {
-		sendMessageDialog("Not enough space. You could not retrieve all items.");
+		sendMessageDialog("Not enough space. You could not retrieve all items.", ShowMessageDialogType::RetrieveError);
 	}
 
 	return addedItemCount > 0 ? RETURNVALUE_NOERROR : RETURNVALUE_NOTENOUGHROOM;
@@ -11816,14 +11993,28 @@ void Player::forgeResourceConversion(ForgeAction_t actionType) {
 		history.cost = cost;
 		history.gained = 1;
 	} else {
-		auto dustLevel = getForgeDustLevel();
-		if (dustLevel >= g_configManager().getNumber(FORGE_MAX_DUST)) {
+		const auto dustLevel = getForgeDustLevel();
+		const auto configuredMaximum = static_cast<uint64_t>(g_configManager().getNumber(FORGE_MAX_DUST));
+		if (configuredMaximum > ForgeDustLimit::MAXIMUM
+		    || dustLevel < ForgeDustLimit::BASE
+		    || dustLevel > configuredMaximum
+		    || (dustLevel - ForgeDustLimit::BASE) % ForgeDustLimit::INCREASE != 0) {
+			g_logger().error(
+				"[{}] Invalid forge dust capacity configuration/state: maximum {}, current {}",
+				__FUNCTION__, configuredMaximum, dustLevel
+			);
+			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
+			return;
+		}
+
+		if (dustLevel + ForgeDustLimit::INCREASE > configuredMaximum) {
 			g_logger().error("[{}] Maximum level reached", __FUNCTION__);
 			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
 			return;
 		}
 
-		const auto upgradeCost = dustLevel - 75;
+		const auto completedUpgrades = (dustLevel - ForgeDustLimit::BASE) / ForgeDustLimit::INCREASE;
+		const auto upgradeCost = ForgeDustLimit::BASE_UPGRADE_COST + completedUpgrades;
 		if (const auto dusts = getForgeDusts();
 		    upgradeCost > dusts) {
 			g_logger().error("[{}] Not enough dust", __FUNCTION__);
@@ -11832,18 +12023,22 @@ void Player::forgeResourceConversion(ForgeAction_t actionType) {
 		}
 
 		history.cost = upgradeCost;
-		history.gained = dustLevel;
+		history.gained = dustLevel + ForgeDustLimit::INCREASE;
 		removeForgeDusts(upgradeCost);
-		addForgeDustLevel(1);
+		addForgeDustLevel(ForgeDustLimit::INCREASE);
 	}
 
 	history.createdAt = getTimeMsNow();
 	registerForgeHistoryDescription(history);
-	sendForgingData();
+	if (actionType == ForgeAction_t::INCREASELIMIT) {
+		sendOpenForge();
+	} else {
+		sendForgingData();
+	}
 }
 
-void Player::forgeHistory(uint8_t page) const {
-	sendForgeHistory(page);
+void Player::forgeHistory(uint16_t page, uint8_t entriesPerPage) const {
+	sendForgeHistory(page, entriesPerPage);
 }
 
 void Player::sendOpenForge() const {
@@ -11864,9 +12059,9 @@ void Player::sendForgeResult(ForgeAction_t actionType, uint16_t leftItemId, uint
 	}
 }
 
-void Player::sendForgeHistory(uint8_t page) const {
+void Player::sendForgeHistory(uint16_t page, uint8_t entriesPerPage) const {
 	if (client) {
-		client->sendForgeHistory(page);
+		client->sendForgeHistory(page, entriesPerPage);
 	}
 }
 
@@ -12062,7 +12257,7 @@ void Player::registerForgeHistoryDescription(ForgeHistory history) {
 		detailsResponse << fmt::format("Converted {:d} slivers to {:d} exalted core.", history.cost, history.gained);
 	} else if (history.actionType == ForgeAction_t::INCREASELIMIT) {
 		history.actionType = ForgeAction_t::DUSTTOSLIVERS;
-		detailsResponse << fmt::format("Spent {:d} dust to increase the dust limit to {:d}.", history.cost, history.gained + 1);
+		detailsResponse << fmt::format("Spent {:d} dust to increase the dust limit to {:d}.", history.cost, history.gained);
 	} else {
 		detailsResponse << "(unknown)";
 	}
@@ -12659,9 +12854,9 @@ bool Player::canAutoWalk(const Position &toPosition, const std::function<void()>
 	return false;
 }
 
-void Player::sendMessageDialog(const std::string &message) const {
+void Player::sendMessageDialog(const std::string &message, ShowMessageDialogType messageType) const {
 	if (client) {
-		client->sendMessageDialog(message);
+		client->sendMessageDialog(message, messageType);
 	}
 }
 
@@ -13299,17 +13494,300 @@ Virtue_t Player::getVirtue() const {
 	return virtue;
 }
 
-void Player::setVirtue(Virtue_t newVirtue, bool notifyClient /* = true */) {
-	if (virtue == newVirtue) {
+bool Player::hasVirtuePartyBonus(Vocation_t vocation) const {
+	return getVirtuePartyBonusPercent(vocation) != 0;
+}
+
+uint8_t Player::getVirtuePartyBonusPercent(Vocation_t vocation) const {
+	uint8_t bonusPercent;
+	switch (vocation) {
+		case VOCATION_KNIGHT_CIP:
+			bonusPercent = 3;
+			break;
+		case VOCATION_PALADIN_CIP:
+		case VOCATION_SORCERER_CIP:
+			bonusPercent = 6;
+			break;
+		case VOCATION_DRUID_CIP:
+			bonusPercent = 12;
+			break;
+		default:
+			return 0;
+	}
+
+	const auto &party = getParty();
+	if (!party) {
+		return 0;
+	}
+
+	// Guiding Presence raises the passive percentages by a third (3/6/6/12 to 4/8/8/16). Monks do not stack:
+	// the strongest eligible Monk source decides the value.
+	const uint8_t guidingPresencePercent = bonusPercent * 4 / 3;
+	bool hasBonus = false;
+	const auto playerVocation = getPlayerVocationEnum();
+	if (playerVocation == vocation) {
+		for (const auto &member : party->getPlayers()) {
+			if (isEligiblePartyMember(*this, member)
+			    && member->getPlayerVocationEnum() == VOCATION_MONK_CIP
+			    && member->getVirtue() != Virtue_t::None
+			    && isInGameWindow(*member, *this)) {
+				if (member->wheel().getInstant(WheelInstant_t::GUIDING_PRESENCE)) {
+					return guidingPresencePercent;
+				}
+				hasBonus = true;
+			}
+		}
+		return hasBonus ? bonusPercent : 0;
+	}
+
+	if (playerVocation != VOCATION_MONK_CIP || getVirtue() == Virtue_t::None || !hasCondition(CONDITION_SERENE)) {
+		return 0;
+	}
+
+	for (const auto &member : party->getPlayers()) {
+		if (isVisiblePartyMember(*this, member) && member->getPlayerVocationEnum() == vocation) {
+			if (wheel().getInstant(WheelInstant_t::GUIDING_PRESENCE)) {
+				return guidingPresencePercent;
+			}
+			hasBonus = true;
+		}
+	}
+	return hasBonus ? bonusPercent : 0;
+}
+
+void Player::setVirtue(Virtue_t newVirtue) {
+	uint16_t spellId = 0;
+	switch (newVirtue) {
+		case Virtue_t::Harmony:
+			spellId = 274;
+			break;
+		case Virtue_t::Justice:
+			spellId = 275;
+			break;
+		case Virtue_t::Sustain:
+			spellId = 276;
+			break;
+		case Virtue_t::None:
+			break;
+	}
+
+	if (spellId != 0) {
+		updateStance(spellId, false, true, true);
 		return;
 	}
 
-	virtue = newVirtue;
-
-	if (notifyClient) {
-		sendSkills();
-		sendMonkData(MonkData_t::Virtue, enumToValue(virtue));
+	const auto standard = activeStances.find(StanceSlot_t::Standard);
+	if (standard == activeStances.end() || standard->second < 274 || standard->second > 276) {
+		return;
 	}
+
+	activeStances.erase(standard);
+	refreshStanceState(true);
+}
+
+bool Player::toggleStance(uint16_t spellId) {
+	return updateStance(spellId, true, true, true);
+}
+
+ElementalSpellCastSnapshot Player::createElementalSpellCastSnapshot(CombatType_t intrinsicType) const {
+	ElementalSpellCastSnapshot snapshot;
+	snapshot.intrinsicType = intrinsicType;
+	snapshot.resolvedType = intrinsicType;
+	snapshot.stateRevision = elementalStanceRevision;
+
+	if (intrinsicType == COMBAT_NONE || getPlayerVocationEnum() != VOCATION_SORCERER_CIP) {
+		return snapshot;
+	}
+
+	const auto stance = activeStances.find(StanceSlot_t::Elemental);
+	if (stance == activeStances.end()) {
+		return snapshot;
+	}
+
+	const auto stanceType = getElementalStanceType(stance->second);
+	if (stanceType == COMBAT_NONE) {
+		return snapshot;
+	}
+
+	if (intrinsicType == stanceType) {
+		snapshot.stanceSpellId = stance->second;
+	} else if (pendingElementalSpell == stanceType) {
+		snapshot.stanceSpellId = stance->second;
+		snapshot.resolvedType = stanceType;
+		snapshot.converted = true;
+	} else {
+		return snapshot;
+	}
+
+	applyElementalStanceBonuses(snapshot);
+	return snapshot;
+}
+
+void Player::applyElementalStanceBonuses(ElementalSpellCastSnapshot &snapshot) const {
+	const uint8_t lordOfDestructionStage = wheel().getStage(WheelStage_t::DRAIN_BODY);
+	const int32_t elementalBonus = getLordOfDestructionElementalBonus(lordOfDestructionStage);
+	const int32_t decayBonus = getLordOfDestructionDecayBonus(lordOfDestructionStage);
+
+	switch (snapshot.stanceSpellId) {
+		case MASTER_OF_FLAMES_SPELL_ID:
+			snapshot.damageMultiplier = 4 + elementalBonus;
+			break;
+		case MASTER_OF_THUNDER_SPELL_ID:
+			snapshot.criticalChance = (4 + elementalBonus) * 100;
+			break;
+		case MASTER_OF_DECAY_SPELL_ID:
+			snapshot.criticalDamage = 3000 + decayBonus;
+			break;
+		default:
+			break;
+	}
+}
+
+void Player::commitElementalSpellCast(const ElementalSpellCastSnapshot &snapshot) {
+	if (snapshot.stanceSpellId == 0 || snapshot.stateRevision != elementalStanceRevision) {
+		return;
+	}
+
+	const auto stance = activeStances.find(StanceSlot_t::Elemental);
+	if (stance == activeStances.end() || stance->second != snapshot.stanceSpellId) {
+		return;
+	}
+
+	const auto stanceType = getElementalStanceType(stance->second);
+	if (stanceType == COMBAT_NONE || snapshot.resolvedType != stanceType) {
+		return;
+	}
+
+	if (snapshot.converted) {
+		if (pendingElementalSpell != stanceType) {
+			return;
+		}
+		pendingElementalSpell = COMBAT_NONE;
+	} else {
+		if (snapshot.intrinsicType != stanceType) {
+			return;
+		}
+		pendingElementalSpell = stanceType;
+	}
+
+	++elementalStanceRevision;
+}
+
+void Player::clearPendingElementalSpell() {
+	pendingElementalSpell = COMBAT_NONE;
+	++elementalStanceRevision;
+}
+
+bool Player::updateStance(uint16_t spellId, bool toggle, bool notifyClient, bool replaceSlot) {
+	const auto &spell = g_spells().getInstantSpellById(spellId);
+	if (!spell || spell->getStanceSlot() == StanceSlot_t::None) {
+		return false;
+	}
+
+	const auto &vocMap = spell->getVocMap();
+	if (!vocMap.empty() && !vocMap.contains(getVocationId())) {
+		return false;
+	}
+
+	const auto slot = spell->getStanceSlot();
+	const auto current = activeStances.find(slot);
+	if (current != activeStances.end()) {
+		if (current->second == spellId) {
+			if (!toggle) {
+				return true;
+			}
+			if (slot == StanceSlot_t::Elemental) {
+				clearPendingElementalSpell();
+			}
+			activeStances.erase(current);
+			refreshStanceState(notifyClient);
+			return true;
+		}
+
+		if (!replaceSlot) {
+			return false;
+		}
+	}
+
+	if (slot == StanceSlot_t::Elemental) {
+		clearPendingElementalSpell();
+	}
+	activeStances[slot] = spellId;
+	refreshStanceState(notifyClient);
+	return true;
+}
+
+void Player::restoreStance(uint16_t spellId) {
+	updateStance(spellId, false, false, false);
+}
+
+void Player::refreshStanceState(bool notifyClient) {
+	virtue = Virtue_t::None;
+	if (const auto standard = activeStances.find(StanceSlot_t::Standard); standard != activeStances.end()) {
+		switch (standard->second) {
+			case 274:
+				virtue = Virtue_t::Harmony;
+				break;
+			case 275:
+				virtue = Virtue_t::Justice;
+				break;
+			case 276:
+				virtue = Virtue_t::Sustain;
+				break;
+			default:
+				break;
+		}
+	}
+
+	if (!notifyClient) {
+		return;
+	}
+
+	sendStats();
+	sendSkills();
+	if (client) {
+		client->sendVocationSpecificActiveSpells(getActiveStanceSpellIds());
+	}
+}
+
+void Player::pruneStances() {
+	bool changed = false;
+	for (auto it = activeStances.begin(); it != activeStances.end();) {
+		const auto &spell = g_spells().getInstantSpellById(it->second);
+		const bool invalidSpell = !spell || spell->getStanceSlot() != it->first;
+		const bool invalidVocation = spell && !spell->getVocMap().empty() && !spell->getVocMap().contains(getVocationId());
+		if (invalidSpell || invalidVocation) {
+			if (it->first == StanceSlot_t::Elemental) {
+				clearPendingElementalSpell();
+			}
+			it = activeStances.erase(it);
+			changed = true;
+		} else {
+			++it;
+		}
+	}
+
+	if (changed) {
+		refreshStanceState(true);
+	}
+}
+
+bool Player::isStanceActive(uint16_t spellId) const {
+	for (const auto &entry : activeStances) {
+		if (entry.second == spellId) {
+			return true;
+		}
+	}
+	return false;
+}
+
+std::vector<uint16_t> Player::getActiveStanceSpellIds() const {
+	std::vector<uint16_t> spellIds;
+	spellIds.reserve(activeStances.size());
+	for (const auto &entry : activeStances) {
+		spellIds.emplace_back(entry.second);
+	}
+	return spellIds;
 }
 
 void Player::setSerene(bool b, int32_t ticks /* = -1 */) {
@@ -13385,10 +13863,12 @@ double_t Player::getHarmonyBonus() {
 		return 1;
 	}
 
-	double_t harmonyBaseBonus = 8.;
+	// Monk Adjustments (Tibia news, 01/09/2026): the base bonus scales with level, 7% + 0.005% per level, and
+	// Virtue of Harmony raises that base by 50% (100% while Serene). Each further Harmony point still doubles it.
+	double_t harmonyBaseBonus = 7. + 0.005 * static_cast<double_t>(level);
 
 	if (virtue == Virtue_t::Harmony) {
-		harmonyBaseBonus += hasCondition(CONDITION_SERENE) ? 8. : 4.;
+		harmonyBaseBonus *= hasCondition(CONDITION_SERENE) ? 2. : 1.5;
 	}
 
 	harmonyBaseBonus += m_wheelPlayer.getStage(WheelStage_t::ASCETIC);
@@ -13412,21 +13892,53 @@ std::pair<uint64_t, uint64_t> Player::getHarmonyDamage(double min, double max) {
 	return std::make_pair(min * harmonyBonus, max * harmonyBonus);
 }
 
-void Player::updateAimAtTargetSpells(uint16_t spellId, uint8_t state) {
-	if (state) {
+void Player::updateAimAtTargetSpells(uint16_t spellId, bool enabled) {
+	if (enabled) {
 		aimAtTargetSpellIds.insert(spellId);
 	} else {
 		aimAtTargetSpellIds.erase(spellId);
 	}
 }
 
-std::unordered_set<uint16_t> Player::getAimAtTargetSpells() const {
+const std::unordered_set<uint16_t> &Player::getAimAtTargetSpells() const {
 	return aimAtTargetSpellIds;
 }
 
-void Player::healFromHarmony(uint8_t charges /* = 1 */) {
-	auto thisPlayer = getPlayer();
-	auto targetPlayer = thisPlayer;
+uint32_t Player::beginInstantSpellCast(uint32_t originalTargetId) {
+	++nextInstantSpellCastToken;
+	if (nextInstantSpellCastToken == 0) {
+		++nextInstantSpellCastToken;
+	}
+
+	if (pendingInstantSpellCasts.size() >= MAX_PENDING_INSTANT_SPELL_CASTS) {
+		pendingInstantSpellCasts.pop_front();
+	}
+	// Delayed Lua combat keeps this token after the casting callback returns.
+	// Bound unconsumed tokens so failed or non-combat casts cannot grow state indefinitely.
+	pendingInstantSpellCasts.emplace_back(InstantSpellCastContext {
+		.token = nextInstantSpellCastToken,
+		.originalTargetId = originalTargetId,
+	});
+	return nextInstantSpellCastToken;
+}
+
+std::optional<uint32_t> Player::consumeHomingMissileRoll(uint32_t castToken) {
+	if (castToken == 0) {
+		return std::nullopt;
+	}
+
+	const auto castIt = std::ranges::find(pendingInstantSpellCasts, castToken, &InstantSpellCastContext::token);
+	if (castIt == pendingInstantSpellCasts.end()) {
+		return std::nullopt;
+	}
+
+	const uint32_t originalTargetId = castIt->originalTargetId;
+	pendingInstantSpellCasts.erase(castIt);
+	return originalTargetId;
+}
+
+std::shared_ptr<Player> Player::getHarmonyHealAlly() const {
+	std::shared_ptr<Player> targetPlayer = nullptr;
 
 	// Check if the player is in a party
 	if (const auto &party = getParty()) {
@@ -13441,19 +13953,33 @@ void Player::healFromHarmony(uint8_t charges /* = 1 */) {
 			}
 
 			// Skip members that are outside the player's visible screen range
-			if (!Position::areInRange<MAP_MAX_CLIENT_VIEW_PORT_X, MAP_MAX_CLIENT_VIEW_PORT_Y, 0>(getPosition(), partyMember->getPosition())) {
+			if (!isInGameWindow(*this, *partyMember)) {
 				continue;
 			}
 
-			// Select the most injured visible party member over self
-			if (partyMember->getHealth() < targetPlayer->getHealth()) {
+			// A member with a small health pool must not take the heal from an injured one
+			if (partyMember->getHealth() >= partyMember->getMaxHealth()) {
+				continue;
+			}
+
+			// Select the injured visible party member with the lowest health
+			if (!targetPlayer || partyMember->getHealth() < targetPlayer->getHealth()) {
 				targetPlayer = partyMember;
 			}
 		}
 	}
 
-	// Apply Harmony healing to the selected target
-	Combat::harmonyHeal(thisPlayer, targetPlayer, charges);
+	return targetPlayer;
+}
+
+void Player::healFromHarmony(uint8_t charges /* = 1 */) {
+	// Monk Adjustments (Tibia news, 01/09/2026): the Virtue heals the monk and its lowest health visible party
+	// member, instead of only the lowest of the two.
+	const auto thisPlayer = getPlayer();
+	Combat::harmonyHeal(thisPlayer, thisPlayer, charges);
+	if (const auto targetPlayer = getHarmonyHealAlly()) {
+		Combat::harmonyHeal(thisPlayer, targetPlayer, charges);
+	}
 }
 
 void Player::sendSpellCooldowns() {
@@ -13499,11 +14025,11 @@ const Player::ExivaRestrictions &Player::getExivaRestrictions() const {
 	return exivaRestrictions;
 }
 
-void Player::sendWeaponProficiency(uint16_t weaponId /* = 0 */) {
-	if (weaponId == 0) {
-		weaponId = getWeaponId(true);
-	}
+void Player::sendWeaponProficiency() {
+	sendWeaponProficiency(getWeaponId(true));
+}
 
+void Player::sendWeaponProficiency(uint16_t weaponId) {
 	if (client) {
 		client->sendWeaponProficiency(weaponId);
 	}

@@ -554,6 +554,9 @@ void CanaryServer::initializeDatabase() {
 	}
 
 	DatabaseManager::updateDatabase();
+	if (!Database::getInstance().storeQuery("SHOW COLUMNS FROM `player_kills` LIKE 'weight'")) {
+		throw FailedToInitializeCanary("Missing player_kills.weight. Verify migration 61 before starting Canary.");
+	}
 
 	if (g_configManager().getBoolean(OPTIMIZE_DATABASE)
 	    && !DatabaseManager::optimizeTables()) {

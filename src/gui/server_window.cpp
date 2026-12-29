@@ -125,11 +125,13 @@ namespace gui {
 		}
 
 		/** Returns the option that was picked now, if any. */
-		std::optional<size_t> choice(const char* label, std::span<const char* const> options, size_t current) {
+		std::optional<size_t> choice(const char* label, std::span<const char* const> options, size_t current, float width) {
 			std::optional<size_t> picked;
+			// Keeps the box under its label when the choice is not at the left edge.
+			ImGui::BeginGroup();
 			textUnformatted(label);
 			ImGui::PushID(label);
-			ImGui::SetNextItemWidth(px(288.0F));
+			ImGui::SetNextItemWidth(px(width));
 			if (ImGui::BeginCombo("##choice", options[current])) {
 				for (size_t index = 0; index < options.size(); ++index) {
 					if (ImGui::Selectable(options[index], index == current)) {
@@ -139,6 +141,7 @@ namespace gui {
 				ImGui::EndCombo();
 			}
 			ImGui::PopID();
+			ImGui::EndGroup();
 			return picked;
 		}
 
@@ -336,11 +339,11 @@ namespace gui {
 		ImGui::Begin("##server", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
 		ImGui::PopStyleVar(3);
 
-		// A theme only arranges the same pieces.
-		if (settings.theme == Theme::Modern) {
-			drawModern();
+		// A layout only arranges the same pieces.
+		if (settings.layout == Layout::Sidebar) {
+			drawSidebar();
 		} else {
-			drawClassic();
+			drawPanels();
 		}
 
 		drawBroadcastPopup();
@@ -349,7 +352,7 @@ namespace gui {
 		ImGui::End();
 	}
 
-	void ServerWindow::drawClassic() {
+	void ServerWindow::drawPanels() {
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0F));
 		const float headerHeight = px(64.0F);
 		beginPanel("##header", { 0.0F, headerHeight }, palette().bar, { px(12.0F), px(10.0F) });
@@ -385,7 +388,7 @@ namespace gui {
 		ImGui::EndChild();
 	}
 
-	void ServerWindow::drawModern() {
+	void ServerWindow::drawSidebar() {
 		beginPanel("##rail", { px(216.0F), 0.0F }, palette().bar, { px(8.0F), px(12.0F) });
 		const bool isShort = ImGui::GetWindowHeight() < px(500.0F);
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8.0F), px(isShort ? 2.0F : 4.0F)));
@@ -423,7 +426,7 @@ namespace gui {
 
 		ImGui::SameLine(0.0F, 0.0F);
 		beginPanel("##main", {}, palette().window, { px(12.0F), px(9.0F) });
-		drawModernTabs();
+		drawTabs();
 		if (showPlayers && !state->startupFailed) {
 			ImGui::Separator();
 			drawPlayers();
@@ -435,10 +438,10 @@ namespace gui {
 		ImGui::EndChild();
 	}
 
-	void ServerWindow::drawModernTabs() {
+	void ServerWindow::drawTabs() {
 		const bool isShowingPlayers = showPlayers && !state->startupFailed;
 		const auto drawTab = [this, isShowingPlayers](const char* label, bool isPlayers) {
-			if (button({ .label = label, .id = isPlayers ? "players" : "log", .tone = Tone::Quiet })) {
+			if (button({ .label = label, .id = isPlayers ? "players" : "log", .tone = Tone::Plain })) {
 				showPlayers = isPlayers;
 			}
 			if (isShowingPlayers == isPlayers) {
@@ -488,7 +491,7 @@ namespace gui {
 			} else {
 				coloredText(color, tr(status.label));
 			}
-			if (settings.theme == Theme::Classic) {
+			if (settings.layout == Layout::Panels) {
 				ImGui::SameLine(0.0F, px(14.0F));
 				clippedText(palette().muted, fmt::format("{} {}", tr(Text::Uptime), formatUptime(snapshot->uptimeSeconds)), right);
 			}
@@ -518,18 +521,18 @@ namespace gui {
 
 	bool ServerWindow::actionButton(Text label, const char* icon, bool isDanger) const {
 		// The side bar has one action per line, and the header has them side by side.
-		const bool isModern = settings.theme == Theme::Modern;
+		const bool isSidebar = settings.layout == Layout::Sidebar;
 		return button({
 			.label = tr(label),
-			.icon = isModern || label == Text::Settings ? icon : nullptr,
-			.tone = isDanger ? Tone::Danger : (isModern ? Tone::Quiet : Tone::Normal),
-			.isIconOnly = !isModern && label == Text::Settings,
-			.fillsLine = isModern,
+			.icon = isSidebar || label == Text::Settings ? icon : nullptr,
+			.tone = isDanger ? Tone::Danger : (isSidebar ? Tone::Plain : Tone::Normal),
+			.isIconOnly = !isSidebar && label == Text::Settings,
+			.fillsLine = isSidebar,
 		});
 	}
 
 	void ServerWindow::nextAction() const {
-		if (settings.theme == Theme::Classic) {
+		if (settings.layout == Layout::Panels) {
 			ImGui::SameLine();
 		}
 	}
@@ -658,16 +661,27 @@ namespace gui {
 		}
 
 		auto newSettings = settings;
-		const std::array themes { tr(Text::ThemeClassic), tr(Text::ThemeModern) };
+		// Side by side, so that the dialog fits in the smallest window.
+		constexpr float HalfWidth = 190.0F;
+		constexpr float HalfGap = 8.0F;
+		const auto start = ImGui::GetCursorScreenPos();
+		const std::array themes { tr(Text::ThemeDark), tr(Text::ThemeLight) };
 		static_assert(themes.size() == static_cast<size_t>(Theme::Last));
-		if (const auto picked = choice(tr(Text::Theme), themes, static_cast<size_t>(settings.theme))) {
+		if (const auto picked = choice(tr(Text::Theme), themes, static_cast<size_t>(settings.theme), HalfWidth)) {
 			newSettings.theme = static_cast<Theme>(*picked);
+		}
+		// SameLine would lower the label to the text of the box beside it.
+		ImGui::SetCursorScreenPos({ start.x + px(HalfWidth + HalfGap), start.y });
+		const std::array layouts { tr(Text::LayoutPanels), tr(Text::LayoutSidebar) };
+		static_assert(layouts.size() == static_cast<size_t>(Layout::Last));
+		if (const auto picked = choice(tr(Text::Layout), layouts, static_cast<size_t>(settings.layout), HalfWidth)) {
+			newSettings.layout = static_cast<Layout>(*picked);
 		}
 
 		// Each language goes by its own name, so whoever picked the wrong one finds the way back.
 		const std::array languages { tr(Text::LanguageAutomatic), "English", "Português" };
 		static_assert(languages.size() == static_cast<size_t>(Language::Last) + 1);
-		if (const auto picked = choice(tr(Text::Language), languages, settings.language ? static_cast<size_t>(*settings.language) + 1 : 0)) {
+		if (const auto picked = choice(tr(Text::Language), languages, settings.language ? static_cast<size_t>(*settings.language) + 1 : 0, HalfWidth * 2.0F + HalfGap)) {
 			newSettings.language = *picked == 0 ? std::nullopt : std::optional(static_cast<Language>(*picked - 1));
 		}
 
@@ -695,7 +709,7 @@ namespace gui {
 	}
 
 	void ServerWindow::drawLogToolbar() {
-		if (settings.theme == Theme::Modern) {
+		if (settings.layout == Layout::Sidebar) {
 			sameLineIfFits(px(190.0F));
 		}
 		searchField(tr(Text::SearchLog), Icon::Search, searchText.data(), searchText.size(), px(ImGui::GetWindowWidth() < px(620.0F) ? 140.0F : 190.0F));
@@ -835,7 +849,7 @@ namespace gui {
 	}
 
 	void ServerWindow::drawPlayers() const {
-		const bool hasTotals = settings.theme == Theme::Classic;
+		const bool hasTotals = settings.layout == Layout::Panels;
 		if (hasTotals) {
 			ImGui::Dummy({ 0.0F, px(4.0F) });
 			ImGui::PushFont(fonts().semibold, SubheadingSize);

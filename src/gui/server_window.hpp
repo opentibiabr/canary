@@ -72,11 +72,11 @@ namespace gui {
 		[[nodiscard]] std::string format(Text text, const Args &... args) const;
 
 		void draw();
-		void drawClassic();
-		void drawModern();
+		void drawPanels();
+		void drawSidebar();
 		void drawIdentity(float symbolSize, float right) const;
 		void drawStateLine() const;
-		void drawModernTabs();
+		void drawTabs();
 		[[nodiscard]] bool actionButton(Text label, const char* icon, bool isDanger = false) const;
 		void nextAction() const;
 		void drawServerActions();

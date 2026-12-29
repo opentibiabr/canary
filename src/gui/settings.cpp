@@ -33,8 +33,10 @@ namespace gui {
 				settings.language = Language::English;
 			} else if (line == "language=pt") {
 				settings.language = Language::Portuguese;
-			} else if (line == "theme=modern") {
-				settings.theme = Theme::Modern;
+			} else if (line == "theme=light") {
+				settings.theme = Theme::Light;
+			} else if (line == "layout=sidebar") {
+				settings.layout = Layout::Sidebar;
 			} else if (line == "askBeforeReload=false") {
 				settings.askBeforeReload = false;
 			} else if (line == "askBeforeClose=false") {
@@ -51,7 +53,7 @@ namespace gui {
 		if (settings.language) {
 			language = *settings.language == Language::Portuguese ? "pt" : "en";
 		}
-		return fmt::format("language={}\ntheme={}\naskBeforeReload={}\naskBeforeClose={}\nfollowLog={}\n", language, settings.theme == Theme::Modern ? "modern" : "classic", settings.askBeforeReload, settings.askBeforeClose, settings.followLog);
+		return fmt::format("language={}\ntheme={}\nlayout={}\naskBeforeReload={}\naskBeforeClose={}\nfollowLog={}\n", language, settings.theme == Theme::Light ? "light" : "dark", settings.layout == Layout::Sidebar ? "sidebar" : "panels", settings.askBeforeReload, settings.askBeforeClose, settings.followLog);
 	}
 
 	std::filesystem::path getSettingsPath() {

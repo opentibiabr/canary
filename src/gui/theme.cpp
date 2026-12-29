@@ -58,6 +58,7 @@ namespace gui {
 				.buttons = { {
 					{ rgb(0x41353E), rgb(0x4E414A), rgb(0x5C4D57), rgb(0xF3ECF0) },
 					{ Transparent, rgb(0x41353E), rgb(0x4E414A), rgb(0xB3A5AE) },
+					{ Transparent, rgb(0x41353E), rgb(0x4E414A), rgb(0xF3ECF0) },
 					{ rgb(0xFFC93C), rgb(0xFFD565), rgb(0xE8B22A), rgb(0x231C22) },
 					{ rgb(0x54232F), rgb(0x6E2C3B), rgb(0x84364A), rgb(0xFFC4CA) },
 					{ rgb(0xB4304A), rgb(0xC63C57), rgb(0x9C263E), rgb(0xFFFFFF) },
@@ -67,7 +68,7 @@ namespace gui {
 				.isDark = false,
 				.window = rgb(0xFBF8F9),
 				.bar = rgb(0xE9E1E4),
-				.log = rgb(0xFBF8F9),
+				.log = rgb(0xFFFFFF),
 				.popup = rgb(0xFFFFFF),
 				.popupBorder = rgb(0xC3B4BC),
 				.line = rgb(0xD9CDD3),
@@ -87,7 +88,8 @@ namespace gui {
 				.onCritical = rgb(0xFFFFFF),
 				.criticalRow = rgb(0xB4304A),
 				.buttons = { {
-					{ rgb(0xEEE6EA), rgb(0xE3D8DD), rgb(0xD7CAD0), rgb(0x2C2128) },
+					{ rgb(0xD9CDD3), rgb(0xCDBFC6), rgb(0xC1B1B9), rgb(0x2C2128) },
+					{ Transparent, rgb(0xDCD1D6), rgb(0xD0C3C9), rgb(0x2C2128) },
 					{ Transparent, rgb(0xDCD1D6), rgb(0xD0C3C9), rgb(0x2C2128) },
 					{ rgb(0xB3264A), rgb(0xC23759), rgb(0x9A1C3C), rgb(0xFFFFFF) },
 					{ rgb(0xF6D3D9), rgb(0xF0BFC8), rgb(0xE8ABB7), rgb(0x8E1830) },

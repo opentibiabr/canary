@@ -24,6 +24,8 @@ namespace gui {
 		Normal,
 		/** No background until the mouse is over it. */
 		Quiet,
+		/** Quiet, with the main text color: actions of the side bar and tabs. */
+		Plain,
 		/** Main choice of a dialog. */
 		Accent,
 		/** Leads to a question that ends something. */
@@ -43,7 +45,7 @@ namespace gui {
 	struct Palette {
 		bool isDark;
 		ImVec4 window;
-		/** Header or side bar, and the title bar of the window. */
+		/** Header or side bar, and the title bar of the window. The normal buttons have to stand out on it. */
 		ImVec4 bar;
 		ImVec4 log;
 		ImVec4 popup;

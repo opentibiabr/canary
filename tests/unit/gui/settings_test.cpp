@@ -21,12 +21,20 @@ TEST(GuiSettingsTest, RoundTripsEveryLanguage) {
 	EXPECT_EQ(gui::Settings {}, gui::parseSettings(gui::formatSettings({})));
 }
 
-TEST(GuiSettingsTest, RoundTripsEveryTheme) {
-	for (const auto theme : { gui::Theme::Classic, gui::Theme::Modern }) {
-		const gui::Settings settings { .theme = theme };
-		EXPECT_EQ(settings, gui::parseSettings(gui::formatSettings(settings)));
+TEST(GuiSettingsTest, RoundTripsEveryThemeWithEveryLayout) {
+	for (const auto theme : { gui::Theme::Dark, gui::Theme::Light }) {
+		for (const auto layout : { gui::Layout::Panels, gui::Layout::Sidebar }) {
+			const gui::Settings settings { .theme = theme, .layout = layout };
+			EXPECT_EQ(settings, gui::parseSettings(gui::formatSettings(settings)));
+		}
 	}
-	EXPECT_EQ(gui::Theme::Classic, gui::parseSettings("theme=unknown\n").theme);
+}
+
+TEST(GuiSettingsTest, ReadsThemeAndLayoutSeparately) {
+	EXPECT_EQ((gui::Settings { .theme = gui::Theme::Light }), gui::parseSettings("theme=light\n"));
+	EXPECT_EQ((gui::Settings { .layout = gui::Layout::Sidebar }), gui::parseSettings("layout=sidebar\n"));
+	EXPECT_EQ((gui::Settings { .layout = gui::Layout::Sidebar }), gui::parseSettings("theme=unknown\nlayout=sidebar\n"));
+	EXPECT_EQ((gui::Settings { .theme = gui::Theme::Light }), gui::parseSettings("theme=light\nlayout=unknown\n"));
 }
 
 TEST(GuiSettingsTest, KeepsAskingWhenTheFileIsDamaged) {

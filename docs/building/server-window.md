@@ -5,9 +5,9 @@ server status and the online players, and offers the usual maintenance actions. 
 the server with `--no-gui` to use the console, or [build without it](#build-without-it).
 Other systems do not have the window.
 
-| Classic theme | Modern theme |
+| Dark theme, Panels layout | Light theme, Sidebar layout |
 | --- | --- |
-| ![Dark window with the log and the online players side by side](images/server-window.png) | ![Light window with a side bar and the log](images/server-window-modern.png) |
+| ![Dark window with the log and the online players side by side](images/server-window.png) | ![Light window with a side bar and the log](images/server-window-light.png) |
 
 ## Build without it
 
@@ -51,9 +51,10 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
 - The X of the window asks to shut down. It never ends the process by itself.
 - **Don't ask again** skips the question of Reload or Close server from then on.
   Settings brings it back. Shutting down always asks.
-- **Settings** has two themes. **Classic** is dark, with the log and the players side by
-  side. **Modern** is light, with a side bar and the players in a tab. Both have the same
-  functions, and the change is immediate.
+- **Settings** has the theme and the layout, and any theme works with any layout. The
+  theme is **Dark**, the default, or **Light**. The **Panels** layout, the default, has the
+  log and the players side by side. **Sidebar** has the actions in a side bar and the
+  players in a tab. Both have the same functions, and the change is immediate.
 - **Settings** also changes the language, English or Portuguese, which follows
   Windows by default. The server log is not translated. The preferences belong to
   the Windows user and are kept in `%LOCALAPPDATA%\Canary\server-window.ini`.
@@ -77,7 +78,7 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
 | --- | --- |
 | ![Question before a reload, with the option not to ask again](images/server-window-reload.png) | ![Settings with the theme and the language](images/server-window-settings.png) |
 
-The players in the Modern theme, in Portuguese:
+The players in the Sidebar layout, in Portuguese:
 
 ![Tab with the online players, in Portuguese](images/server-window-portuguese.png)
 
@@ -106,8 +107,9 @@ The code is in `src/gui/`. The rest of the server only installs the log sink
   thread pool first. Then `ServerGui` stops and joins the window thread and closes
   the buffer, which disables the sink. The sink stays in the spdlog list because
   that list cannot be changed safely while other threads log.
-- **A theme only arranges.** The log, the players, the buttons and the dialogs exist once.
-  `drawClassic` and `drawModern` place them, and `theme.cpp` has the colors of each theme.
+- **A layout only arranges, and a theme only colors.** The log, the players, the buttons
+  and the dialogs exist once. `drawPanels` and `drawSidebar` place them, and `theme.cpp`
+  has the colors of each theme.
   The symbol comes from the icon of the program, and the icons and fonts from Windows.
 - **Win32 and Direct3D 11.** Both are part of Windows, so Dear ImGui is the only
   dependency, and Direct3D falls back to software rendering (WARP) on servers

@@ -9,6 +9,7 @@ continues in more messages.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -151,9 +152,14 @@ def send(webhook: str, payload: dict | None, message_id: str = "") -> str:
             return json.load(response)["id"] if payload else message_id
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", "replace")[:500]
+        if method == "DELETE" and error.code == 404 and "Unknown Message" in detail:
+            return message_id
         raise SystemExit(f"Discord refused the announcement: HTTP {error.code} {detail}") from None
-    except urllib.error.URLError as error:
-        raise SystemExit(f"Discord could not be reached: {error.reason}") from None
+    except (OSError, http.client.HTTPException) as error:
+        raise SystemExit(
+            f"No answer from Discord: {error}. The message can already be in the channel. "
+            "Look for it before another run, and put its id in edit_messages."
+        ) from None
 
 
 def main() -> int:
@@ -166,8 +172,8 @@ def main() -> int:
     if role_id and not role_id.isdigit():
         raise SystemExit("DISCORD_RELEASE_ROLE_ID must be the numeric id of the role.")
     sent = [message_id.strip() for message_id in args.edit.split(",") if message_id.strip()]
-    if not all(re.fullmatch(r"\d+", message_id, re.ASCII) for message_id in sent):
-        raise SystemExit("--edit must have only message ids separated by commas.")
+    if len(set(sent)) != len(sent) or not all(re.fullmatch(r"\d+", message_id, re.ASCII) for message_id in sent):
+        raise SystemExit("--edit must have only different message ids separated by commas.")
     messages = build_messages(json.load(sys.stdin), role_id)
     if args.dry_run:
         print(json.dumps(messages, indent=2))

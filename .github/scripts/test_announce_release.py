@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import http.client
 import io
 import json
 import re
@@ -136,8 +137,26 @@ class SendTest(unittest.TestCase):
         self.assertEqual(requests, self.run_main("--edit", "1,2,3,4"))
 
     def test_refuses_wrong_ids(self) -> None:
-        with self.assertRaises(SystemExit):
-            self.run_main("--edit", "../7")
+        for ids in ("../7", "1,2,3,1"):
+            with self.assertRaises(SystemExit):
+                self.run_main("--edit", ids)
+
+    def test_only_an_absent_message_counts_as_deleted(self) -> None:
+        for answer, deleted in ((b'{"message": "Unknown Message"}', True), (b'{"message": "Unknown Webhook"}', False)):
+            error = urllib.error.HTTPError(self.WEBHOOK, 404, "Not Found", None, io.BytesIO(answer))
+            with mock.patch("urllib.request.urlopen", side_effect=error):
+                if deleted:
+                    self.assertEqual("7", announce_release.send(self.WEBHOOK, None, "7"))
+                else:
+                    with self.assertRaises(SystemExit):
+                        announce_release.send(self.WEBHOOK, None, "7")
+
+    def test_lost_answer_asks_to_look_in_the_channel(self) -> None:
+        for error in (TimeoutError("timed out"), urllib.error.URLError("no route"), http.client.IncompleteRead(b"")):
+            with mock.patch("urllib.request.urlopen", side_effect=error), self.assertRaises(SystemExit) as raised:
+                announce_release.send(self.WEBHOOK, {"content": "x"})
+            self.assertIn("already be in the channel", str(raised.exception))
+            self.assertNotIn("not-a-real-token", str(raised.exception))
 
 
 if __name__ == "__main__":

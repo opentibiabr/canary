@@ -132,20 +132,20 @@ def build_messages(release: dict, role_id: str = "") -> list[dict]:
     return messages
 
 
-def send(webhook: str, payload: dict, message_id: str = "") -> str:
-    """Post a message, or edit the one with the given id. Returns the id of the message."""
+def send(webhook: str, payload: dict | None, message_id: str = "") -> str:
+    """Post a message, or edit the one with the given id. Without a payload, delete it. Returns the id of the message."""
     # The URL is a credential, so it never goes to the log.
     if not WEBHOOK_RE.fullmatch(webhook):
         raise SystemExit("DISCORD_RELEASE_WEBHOOK is not a Discord webhook URL.")
     request = urllib.request.Request(
         f"{webhook}/messages/{message_id}" if message_id else f"{webhook}?wait=true",
-        data=json.dumps(payload).encode("utf-8"),
+        data=json.dumps(payload).encode("utf-8") if payload else None,
         headers={"Content-Type": "application/json", "User-Agent": "canary-release-announcement"},
-        method="PATCH" if message_id else "POST",
+        method=("PATCH" if payload else "DELETE") if message_id else "POST",
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            return json.load(response)["id"]
+            return json.load(response)["id"] if payload else message_id
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", "replace")[:500]
         raise SystemExit(f"Discord refused the announcement: HTTP {error.code} {detail}") from None
@@ -156,7 +156,7 @@ def send(webhook: str, payload: dict, message_id: str = "") -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="print the messages and send nothing")
-    parser.add_argument("--edit", default="", help="ids of messages already sent, separated by commas, to edit in this order")
+    parser.add_argument("--edit", default="", help="ids of messages already sent, separated by commas, to edit in this order. The ones left over are deleted")
     args = parser.parse_args()
 
     role_id = os.environ.get("DISCORD_RELEASE_ROLE_ID", "").strip()
@@ -174,14 +174,16 @@ def main() -> int:
     if not webhook:
         print("::notice::DISCORD_RELEASE_WEBHOOK is not set. The release was not announced.")
         return 0
-    if len(sent) > len(messages):
-        raise SystemExit(f"--edit has {len(sent)} ids, but the announcement has {len(messages)} messages.")
     for index, message in enumerate(messages):
         if index:
             time.sleep(1)  # Discord limits how fast a webhook can post.
         edited = sent[index] if index < len(sent) else ""
         message_id = send(webhook, message, edited)
         print(f"Message {index + 1} of {len(messages)} {'edited' if edited else 'sent'}: {message_id}", flush=True)
+    # The new text can need fewer messages than the old one.
+    for message_id in sent[len(messages) :]:
+        time.sleep(1)
+        print(f"Message deleted: {send(webhook, None, message_id)}", flush=True)
     print("Release announced in Discord.")
     return 0
 

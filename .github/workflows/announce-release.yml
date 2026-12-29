@@ -30,7 +30,7 @@ on:
         type: boolean
         default: true
       edit_messages:
-        description: Ids of messages already sent, separated by commas. They are edited instead of posted again.
+        description: Ids of messages already sent, separated by commas. They are edited, and the ones left over are deleted.
         required: false
         type: string
         default: ""

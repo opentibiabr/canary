@@ -295,7 +295,8 @@ messages.
 
 To correct messages already sent, or to continue after a failure, put their ids
 in `edit_messages`, in order and separated by commas. The log of each run shows
-the ids. Those messages are edited and only the missing ones are posted.
+the ids. Those messages are edited, the missing ones are posted and the ones left
+over are deleted.
 
 ## Assets
 

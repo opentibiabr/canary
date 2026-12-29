@@ -112,7 +112,7 @@ class SendTest(unittest.TestCase):
 
         def urlopen(request, timeout):
             requests.append((request.get_method(), request.full_url.removeprefix(self.WEBHOOK)))
-            return io.BytesIO(b'{"id": "9"}')
+            return io.BytesIO(b"" if request.get_method() == "DELETE" else b'{"id": "9"}')
 
         with (
             mock.patch.dict("os.environ", {"DISCORD_RELEASE_WEBHOOK": self.WEBHOOK, "DISCORD_RELEASE_ROLE_ID": ""}),
@@ -131,10 +131,13 @@ class SendTest(unittest.TestCase):
     def test_edits_the_messages_already_sent(self) -> None:
         self.assertEqual([("PATCH", "/messages/7"), ("POST", "?wait=true"), ("POST", "?wait=true")], self.run_main("--edit", "7"))
 
+    def test_deletes_the_messages_left_over(self) -> None:
+        requests = [("PATCH", "/messages/1"), ("PATCH", "/messages/2"), ("PATCH", "/messages/3"), ("DELETE", "/messages/4")]
+        self.assertEqual(requests, self.run_main("--edit", "1,2,3,4"))
+
     def test_refuses_wrong_ids(self) -> None:
-        for ids in ("../7", "1,2,3,4"):
-            with self.assertRaises(SystemExit):
-                self.run_main("--edit", ids)
+        with self.assertRaises(SystemExit):
+            self.run_main("--edit", "../7")
 
 
 if __name__ == "__main__":

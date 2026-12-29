@@ -355,14 +355,8 @@ void ConditionAttributes::endCondition(std::shared_ptr<Creature> creature) {
 		}
 	}
 	for (uint8_t i = 0; i < COMBAT_COUNT; i++) {
-		auto value = absorbs[i];
-		if (value) {
-			creature->setAbsorbPercent(indexToCombatType(i), -value);
-		}
-		auto increaseValue = increases[i];
-		if (increaseValue != 0) {
-			creature->setIncreasePercent(indexToCombatType(i), -increaseValue);
-		}
+		creature->setAbsorbPercent(indexToCombatType(i), -absorbs[i]);
+		creature->setIncreasePercent(indexToCombatType(i), -increases[i]);
 	}
 
 	if (creature->getMonster() && needUpdateIcons) {

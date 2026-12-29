@@ -381,7 +381,7 @@ TEST_F(ConditionEffectsTest, OutfitIsAppliedAndRestored) {
 }
 
 TEST_F(ConditionEffectsTest, MonsterOutfitCanReturnToAPreviousOne) {
-	const std::map<std::string, uint16_t> monsterItems { { "condition outfit a", 3031 }, { "condition outfit b", 3035 } };
+	const std::vector<std::pair<std::string, uint16_t>> monsterItems { { "condition outfit a", 3031 }, { "condition outfit b", 3035 } };
 	for (const auto &[name, itemId] : monsterItems) {
 		const auto monsterType = std::make_shared<MonsterType>(name);
 		monsterType->info.outfit.lookTypeEx = itemId;

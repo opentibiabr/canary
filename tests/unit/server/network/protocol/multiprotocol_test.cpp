@@ -406,10 +406,15 @@ TEST(ProtocolProfileRegistryTest, CriticalChanceEventBonusIsCurrentOfficialOnly)
 }
 
 TEST(ProtocolGameRecvbyteRoutingTest, KeepsLegacyContainerRefreshSeparateFromModernExiva) {
-	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(true, false, 0));
-	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(false, true, 0));
-	EXPECT_TRUE(protocol_game_detail::usesLegacyContainerRefresh(false, false, 1));
-	EXPECT_FALSE(protocol_game_detail::usesLegacyContainerRefresh(false, false, 0));
+	EXPECT_TRUE(protocol_game_detail::isContainerRefresh(true, false, 0, 1));
+	EXPECT_TRUE(protocol_game_detail::isContainerRefresh(false, true, 0, 1));
+	EXPECT_TRUE(protocol_game_detail::isContainerRefresh(false, false, 1, 1));
+	EXPECT_FALSE(protocol_game_detail::isContainerRefresh(false, false, 0, 1));
+
+	// OTClient also sends the exiva restrictions here, always with more than one byte.
+	EXPECT_FALSE(protocol_game_detail::isContainerRefresh(false, true, 0, 14));
+	EXPECT_FALSE(protocol_game_detail::isContainerRefresh(false, false, 1, 14));
+	EXPECT_FALSE(protocol_game_detail::isContainerRefresh(true, false, 0, 0));
 }
 
 TEST(ProtocolGameRecvbyteRoutingTest, PreservesSharedHirelingOutfitRequestFlow) {

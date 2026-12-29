@@ -2182,11 +2182,9 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 			parseGetTransactionDetails(msg);
 			break;
 		case 0xCA:
-			if (protocol_game_detail::usesLegacyContainerRefresh(oldProtocol, isOTC, otclientV8)) {
-				if (getUnreadBytes(msg) == UPDATE_CONTAINER_PAYLOAD_SIZE) {
-					parseUpdateContainer(msg);
-				}
-			} else if (g_game().getWorldType() == WORLD_TYPE_NO_PVP) {
+			if (protocol_game_detail::isContainerRefresh(oldProtocol, isOTC, otclientV8, getUnreadBytes(msg))) {
+				parseUpdateContainer(msg);
+			} else if (!oldProtocol && g_game().getWorldType() == WORLD_TYPE_NO_PVP) {
 				parseExivaRestrictions(msg);
 			}
 			break;

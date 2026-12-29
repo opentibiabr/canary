@@ -24,9 +24,9 @@ namespace gui {
 	/**
 	 * Native window and renderer under Dear ImGui.
 	 *
-	 * This is the only platform-specific part of the server window: another platform
-	 * needs one more source file that implements this class. Create, use and destroy
-	 * it on a single thread, with a Dear ImGui context active.
+	 * Another platform needs its own implementation of this class, and of the other
+	 * parts listed in docs/building/server-window.md. Create, use and destroy it on a
+	 * single thread, with a Dear ImGui context active.
 	 */
 	class WindowBackend {
 	public:

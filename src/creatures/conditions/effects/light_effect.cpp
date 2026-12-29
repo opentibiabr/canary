@@ -59,7 +59,8 @@ namespace conditions {
 		m_sinceLastChange = saturate<uint32_t>(int64_t { m_sinceLastChange } + elapsed);
 		if (m_sinceLastChange >= m_interval) {
 			m_sinceLastChange = 0;
-			if (const LightInfo light = context.creature()->getCreatureLight(); light.level > 0) {
+			// The light of the creature itself. A player can show the one of an item instead.
+			if (const LightInfo light = context.creature()->Creature::getCreatureLight(); light.level > 0) {
 				show(context, LightInfo(light.level - 1, light.color));
 			}
 		}

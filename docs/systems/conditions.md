@@ -298,7 +298,7 @@ An amount of `0` means that it was not chosen, and it comes from the formula whe
 
 A paralysis from the formula never leaves the base speed below 40. A creature whose base speed is already lower goes up to 40.
 
-**Refresh:** any new duration is accepted, even a shorter one, except a positive duration over a permanent condition. The
+**Refresh:** any new duration is accepted, even a shorter one, except that only another permanent one changes a permanent condition. The
 difference between the new and the old amount is applied.
 
 **Paralysis deflection.** This happens when a player who wears boots with this imbuement receives a new paralysis with the
@@ -343,7 +343,7 @@ At each execution, when the creature has fewer than two steps to walk, a new pat
 When no neighbor tile is free the search stops until the next execution. A tile is free when the creature can enter it, no
 visible creature is there, and it has no field that deals damage.
 
-The walk starts right after the execution. It happens even when the condition ends in that same execution.
+The walk starts right after the execution, only if the player still has fear.
 
 When the walk starts, the current walk stops, the target and the follow are cancelled, and the login protection and the
 idle time are reset. When a feared player finishes a walk, the search runs again at once with no elapsed time. That does
@@ -399,8 +399,8 @@ script is level `0` and color `0`.
 - The light loses one level at a regular interval, so that it ends with the condition. The interval is the duration
   divided by the level, and a level of `0` counts as 1. An execution removes one level at most, and then the time is counted
   again from `0`.
-- Each step takes the light the creature shows now, lowers it by one and makes it the light of the creature. For a player,
-  the light shown is the one of an item when that is equal or stronger.
+- Each step lowers the light of the creature by one. The light of an item of a player does not change it, even when it is
+  stronger and is the one shown.
 - A permanent light does not lose levels.
 - The saved level is the original one, so after login the light starts again at full level.
 - On end the creature returns to its normal light.

@@ -104,10 +104,10 @@ namespace conditions {
 			};
 		}
 
-		// The walk happens even when the time of the condition ends in this execution.
+		// The path starts after this execution, and the fear can end before that.
 		void scheduleWalk(const std::shared_ptr<Player> &player, std::vector<Direction> path) {
 			g_dispatcher().addEvent(
-				[playerId = player->getID(), path = std::move(path)] { g_game().forcePlayerAutoWalk(playerId, path); },
+				[playerId = player->getID(), path = std::move(path)] { FearEffect::walk(playerId, path); },
 				"FearEffect::tick"
 			);
 		}
@@ -150,6 +150,14 @@ namespace conditions {
 			}
 		}
 		return Clock::Runs;
+	}
+
+	void FearEffect::walk(uint32_t playerId, const std::vector<Direction> &path) {
+		// It does not ask hasCondition, which says no while the time between two conditions of this type did not pass.
+		const auto player = g_game().getPlayerByID(playerId);
+		if (player && !player->getConditionsByType(CONDITION_FEARED).empty()) {
+			g_game().forcePlayerAutoWalk(playerId, path);
+		}
 	}
 
 	void FearEffect::end(const EffectContext &context) {

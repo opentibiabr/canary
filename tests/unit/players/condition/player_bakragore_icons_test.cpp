@@ -1,0 +1,53 @@
+/**
+ * Canary - A free and open-source MMORPG server emulator
+ * Copyright (©) 2019–present OpenTibiaBR <opentibiabr@outlook.com>
+ * Repository: https://github.com/opentibiabr/canary
+ * License: https://github.com/opentibiabr/canary/blob/main/LICENSE
+ * Contributors: https://github.com/opentibiabr/canary/graphs/contributors
+ * Website: https://docs.opentibiabr.com/
+ */
+
+#include "creatures/conditions/condition.hpp"
+#include "creatures/players/grouping/groups.hpp"
+#include "creatures/players/player.hpp"
+#include "enums/player_icons.hpp"
+#include "utils/tools.hpp"
+
+class PlayerBakragoreIconsTest : public ::testing::Test {
+protected:
+	void SetUp() override {
+		UPDATE_OTSYS_TIME();
+		player->setGroup(std::make_shared<Group>());
+		for (const auto icon : { IconBakragore::Taint1, IconBakragore::Taint2, IconBakragore::Taint3 }) {
+			// The same condition the /bakragoreicon talkaction adds.
+			ASSERT_TRUE(player->addCondition(Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, -1, 0, false, enumToValue(icon), true)));
+			ASSERT_TRUE(hasIcon(icon));
+		}
+	}
+
+	bool hasIcon(IconBakragore icon) const {
+		return player->hasCondition(CONDITION_BAKRAGORE, enumToValue(icon));
+	}
+
+	std::shared_ptr<Player> player = std::make_shared<Player>();
+};
+
+TEST_F(PlayerBakragoreIconsTest, RemovingOneIconKeepsTheOthers) {
+	player->removeBakragoreIcon(IconBakragore::Taint2);
+
+	EXPECT_TRUE(hasIcon(IconBakragore::Taint1));
+	EXPECT_FALSE(hasIcon(IconBakragore::Taint2));
+	EXPECT_TRUE(hasIcon(IconBakragore::Taint3));
+}
+
+TEST_F(PlayerBakragoreIconsTest, RemovingAnIconThePlayerDoesNotHaveChangesNothing) {
+	player->removeBakragoreIcon(IconBakragore::Taint4);
+
+	EXPECT_EQ(3U, player->getConditionsByType(CONDITION_BAKRAGORE).size());
+}
+
+TEST_F(PlayerBakragoreIconsTest, RemovingAllIconsLeavesNone) {
+	player->removeBakragoreIcons();
+
+	EXPECT_TRUE(player->getConditionsByType(CONDITION_BAKRAGORE).empty());
+}

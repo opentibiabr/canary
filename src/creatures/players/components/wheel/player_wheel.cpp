@@ -3457,7 +3457,7 @@ void PlayerWheel::onThink(bool force /* = false*/) {
 
 void PlayerWheel::reduceAllSpellsCooldownTimer(int32_t value) const {
 	// Spells can share a secondary group. Its cooldown is reduced only once.
-	std::set<SpellGroup_t> reducedGroups;
+	std::bitset<std::numeric_limits<uint8_t>::max() + 1> reducedGroups;
 	for (const auto &condition : m_player.getConditionsByType(CONDITION_SPELLCOOLDOWN)) {
 		const auto spellId = condition->getSubId();
 		const auto &spell = g_spells().getInstantSpellById(spellId);
@@ -3468,7 +3468,8 @@ void PlayerWheel::reduceAllSpellsCooldownTimer(int32_t value) const {
 		const auto spellSecondaryGroup = spell->getSecondaryGroup();
 		const auto &secondCondition = m_player.getCondition(CONDITION_SPELLGROUPCOOLDOWN, CONDITIONID_DEFAULT, spellSecondaryGroup);
 
-		if (secondCondition && reducedGroups.insert(spellSecondaryGroup).second) {
+		if (secondCondition && !reducedGroups[spellSecondaryGroup]) {
+			reducedGroups.set(spellSecondaryGroup);
 			if (secondCondition->getTicks() <= value) {
 				m_player.sendSpellGroupCooldown(spellSecondaryGroup, 0);
 				m_player.removeCondition(secondCondition);

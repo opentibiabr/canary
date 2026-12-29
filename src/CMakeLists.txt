@@ -46,8 +46,9 @@ if(CANARY_BUILD_TESTS)
         if(MSVC)
             target_sources(
                 ${PROJECT_NAME}
-                PRIVATE ../cmake/canary.rc
-                        $<$<BOOL:${FEATURE_GUI}>:${PROJECT_SOURCE_DIR}/cmake/server_window.manifest>
+                PRIVATE
+                    ../cmake/canary.rc
+                    $<$<BOOL:${FEATURE_GUI}>:${PROJECT_SOURCE_DIR}/cmake/server_window.manifest>
             )
         endif()
 
@@ -75,8 +76,9 @@ else()
     if(MSVC)
         target_sources(
             ${PROJECT_NAME}
-            PRIVATE ../cmake/canary.rc
-                    $<$<BOOL:${FEATURE_GUI}>:${PROJECT_SOURCE_DIR}/cmake/server_window.manifest>
+            PRIVATE
+                ../cmake/canary.rc
+                $<$<BOOL:${FEATURE_GUI}>:${PROJECT_SOURCE_DIR}/cmake/server_window.manifest>
         )
     endif()
 

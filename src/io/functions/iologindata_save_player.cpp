@@ -859,7 +859,8 @@ bool IOLoginDataSave::savePlayerStorage(const std::shared_ptr<Player> &player) {
 }
 
 void IOLoginDataSave::savePlayerSystems(const std::shared_ptr<Player> &player) {
-	if (!player) {
+	// A player loaded offline (mail, beds, bank, market) does not load these values, so saving would erase them.
+	if (!player || player->isOffline()) {
 		return;
 	}
 

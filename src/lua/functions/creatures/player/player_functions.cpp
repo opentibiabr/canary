@@ -2990,12 +2990,16 @@ int PlayerFunctions::luaPlayerRemoveOutfitAddon(lua_State* L) {
 }
 
 int PlayerFunctions::luaPlayerHasOutfit(lua_State* L) {
-	// player:hasOutfit(lookType[, addon = 0])
+	// player:hasOutfit(lookType[, addon = 0[, ownedOnly = false]])
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
 	if (player) {
 		const uint16_t lookType = Lua::getNumber<uint16_t>(L, 2);
 		const auto addon = Lua::getNumber<uint8_t>(L, 3, 0);
-		Lua::pushBoolean(L, player->canWear(lookType, addon));
+		if (Lua::getBoolean(L, 4, false)) {
+			Lua::pushBoolean(L, player->hasOwnedOutfit(lookType, addon));
+		} else {
+			Lua::pushBoolean(L, player->canWear(lookType, addon));
+		}
 	} else {
 		lua_pushnil(L);
 	}
@@ -3061,7 +3065,7 @@ int PlayerFunctions::luaPlayerRemoveMount(lua_State* L) {
 }
 
 int PlayerFunctions::luaPlayerHasMount(lua_State* L) {
-	// player:hasMount(mountId or mountName)
+	// player:hasMount(mountId or mountName[, ownedOnly = false])
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
 	if (!player) {
 		lua_pushnil(L);
@@ -3076,7 +3080,11 @@ int PlayerFunctions::luaPlayerHasMount(lua_State* L) {
 	}
 
 	if (mount) {
-		Lua::pushBoolean(L, player->hasMount(mount));
+		if (Lua::getBoolean(L, 3, false)) {
+			Lua::pushBoolean(L, player->hasOwnedMount(mount));
+		} else {
+			Lua::pushBoolean(L, player->hasMount(mount));
+		}
 	} else {
 		lua_pushnil(L);
 	}

@@ -6881,6 +6881,12 @@ void Player::setSpecialMenuAvailable(bool stashBool, bool marketMenuBool, bool d
 	}
 }
 
+bool Player::hasOwnedOutfit(uint16_t lookType, uint8_t addons) const {
+	return std::ranges::any_of(outfits, [lookType, addons](const auto &entry) {
+		return entry.lookType == lookType && (entry.addons & addons) == addons;
+	});
+}
+
 void Player::addOutfit(uint16_t lookType, uint8_t addons) {
 	for (auto &outfitEntry : outfits) {
 		if (outfitEntry.lookType == lookType) {
@@ -8198,6 +8204,10 @@ bool Player::hasMount(const std::shared_ptr<Mount> &mount) const {
 		return false;
 	}
 
+	return hasOwnedMount(mount);
+}
+
+bool Player::hasOwnedMount(const std::shared_ptr<Mount> &mount) const {
 	const uint8_t tmpMountId = mount->id - 1;
 
 	const int32_t value = getStorageValue(PSTRG_MOUNTS_RANGE_START + (tmpMountId / 31));

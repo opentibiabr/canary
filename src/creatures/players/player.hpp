@@ -318,6 +318,8 @@ public:
 	bool tameMount(uint8_t mountId);
 	bool untameMount(uint8_t mountId);
 	bool hasMount(const std::shared_ptr<Mount> &mount) const;
+	/// True when the player owns the mount, ignoring premium and access.
+	bool hasOwnedMount(const std::shared_ptr<Mount> &mount) const;
 	bool hasAnyMount() const;
 	uint8_t getRandomMountId() const;
 	void dismount();
@@ -959,6 +961,8 @@ public:
 	void checkSkullTicks(int64_t ticks);
 
 	bool canWear(uint16_t lookType, uint8_t addons) const;
+	/// True when the player owns the outfit with the addons, ignoring sex, premium and access.
+	bool hasOwnedOutfit(uint16_t lookType, uint8_t addons) const;
 	void addOutfit(uint16_t lookType, uint8_t addons);
 	bool removeOutfit(uint16_t lookType);
 	bool removeOutfitAddon(uint16_t lookType, uint8_t addons);

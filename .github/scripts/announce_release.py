@@ -19,7 +19,8 @@ import urllib.request
 WEBHOOK_RE = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+", re.ASCII)
 CONTRIBUTOR_RE = re.compile(r"^\* @(?P<name>\S+) made their first contribution in ")
 CLIENT_RE = re.compile(r"\[(?P<label>Download Tibia Client [^\]]+)\]\((?P<url>https://[^)]+)\)")
-TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?:\([^)]*\))?!?:\s*(?P<text>\S.*)$")
+# Changes in the release process itself, such as "feat(release): ...", only count as other changes.
+TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?!\(release\))(?:\([^)]*\))?!?:\s*(?P<text>\S.*)$")
 
 # Commit type, heading and space of each list. Discord accepts 4096 characters in the whole description.
 SECTIONS = (
@@ -47,6 +48,10 @@ def list_changes(entries: list[str], limit: int) -> str:
     return "\n".join(lines)
 
 
+def pull_number(url: str) -> int:
+    return int(url.rpartition("/")[2])
+
+
 def parse_change(line: str) -> tuple[str, str] | None:
     """Split "* title by @author in URL" into the title and the URL of the pull request."""
     if not line.startswith("* "):
@@ -62,7 +67,7 @@ def format_change(text: str, url: str) -> str:
     text = text[0].upper() + text[1:]
     if len(text) > MAX_TITLE:
         text = text[: MAX_TITLE - 3].rstrip() + "..."
-    return f"- {text} ([#{url.rpartition('/')[2]}]({url}))"
+    return f"- {text} ([#{pull_number(url)}]({url}))"
 
 
 def welcome(contributors: list[str]) -> str:
@@ -87,16 +92,18 @@ def build_links(release: dict) -> str:
 def build_payload(release: dict, role_id: str = "") -> dict:
     changes: dict[str, list[str]] = {kind: [] for kind, _, _ in SECTIONS}
     contributors: list[str] = []
+    pulls: list[tuple[str, str]] = []
     others = 0
     for line in release["body"].splitlines():
         line = line.strip()
         if contributor := CONTRIBUTOR_RE.match(line):
             contributors.append(contributor["name"])
             continue
-        change = parse_change(line)
-        if not change:
-            continue
-        title, url = change
+        if change := parse_change(line):
+            pulls.append(change)
+
+    # The notes group the pull requests by label. The newest ones come first here, so a full list hides the oldest.
+    for title, url in sorted(pulls, key=lambda pull: pull_number(pull[1]), reverse=True):
         typed = TYPE_RE.match(title)
         if typed and typed["type"] in changes:
             changes[typed["type"]].append(format_change(typed["text"], url))

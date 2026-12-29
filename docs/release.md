@@ -233,6 +233,25 @@ If you also need to update a local ignored runtime config, pass
 `--include-local-config`. That option is for local operator files only; it is not
 used by CI.
 
+## Release From An Older Commit
+
+When `main` already supports a newer client, release the older one from a
+branch such as `release/15.25`:
+
+1. Create the branch from the last `main` commit with that client. The oldest
+   base tested with these steps is `4958a65ec7` (client 15.25). An older commit
+   can also need files that the current workflows read, such as `.mise.toml` and
+   the presets in `CMakePresets.json`.
+2. Cherry-pick the fixes you want and keep the `(#N)` at the end of each commit
+   title.
+3. Bring the whole `.github` folder from `main`. A tag runs the workflows of its
+   own commit.
+4. Commit, push the branch and run the `CI` workflow manually on it.
+5. When it passes, push the tag from the branch.
+
+The release notes list the cherry-picked pull requests under **Also in this
+release**.
+
 ## Validation
 
 The release workflow validates the materialized metadata before it builds

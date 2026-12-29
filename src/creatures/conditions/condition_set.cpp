@@ -108,6 +108,8 @@ bool ConditionSet::add(const std::shared_ptr<Creature> &creature, const std::sha
 		condition->end(creature, *this);
 		if (auto* newer = findEqual()) {
 			newer->restore(creature, *this);
+		} else {
+			restore(creature, type);
 		}
 		return !starting.cancelled;
 	}
@@ -178,13 +180,17 @@ void ConditionSet::remove(const std::shared_ptr<Creature> &creature, const std::
 }
 
 bool ConditionSet::restore(const std::shared_ptr<Creature> &creature, ConditionType_t type) {
-	const auto condition = get(type);
-	if (!creature || !condition) {
+	if (!creature || !contains(type)) {
 		return false;
 	}
 	const Pass pass(*this, creature);
-	condition->restore(pass.creature(), *this);
-	return true;
+	for (size_t position = m_places.size(); position-- > 0;) {
+		if (isAlive(m_places[position]) && m_places[position]->getType() == type) {
+			m_places[position]->restore(pass.creature(), *this);
+			return true;
+		}
+	}
+	return false;
 }
 
 void ConditionSet::clear(const std::shared_ptr<Creature> &creature) {

@@ -93,10 +93,10 @@ protected:
 		return Condition::create(CONDITIONID_COMBAT, type, ticks, param, false, subId);
 	}
 
-	static std::shared_ptr<Condition> createOutfit(uint16_t itemId) {
+	static std::shared_ptr<Condition> createOutfit(uint16_t itemId, uint32_t subId = 0) {
 		Outfit_t outfit;
 		outfit.lookTypeEx = itemId;
-		const auto condition = create(CONDITION_OUTFIT, 5000);
+		const auto condition = create(CONDITION_OUTFIT, 5000, 0, subId);
 		condition->setLook(outfit);
 		return condition;
 	}
@@ -620,6 +620,38 @@ TEST_F(ConditionEffectsTest, OutfitRemovedWhileItIsRefreshedDoesNotStay) {
 	EXPECT_FALSE(monster->getCondition(CONDITION_OUTFIT));
 	EXPECT_EQ(0, monster->getCurrentOutfit().lookTypeEx);
 	EXPECT_EQ(original, monster->getCurrentOutfit().lookType);
+}
+
+TEST_F(ConditionEffectsTest, NewestOutfitReturnsWhenTheStartIsCancelled) {
+	const auto monster = createMonster();
+
+	OnceScriptInterface script;
+	script.action = [&] {
+		monster->removeCondition(CONDITION_OUTFIT);
+		EXPECT_TRUE(monster->addCondition(createOutfit(3035, 1)));
+		EXPECT_TRUE(monster->addCondition(createOutfit(3043, 2)));
+	};
+	EXPECT_FALSE(addWithOutfitEvent(monster, createOutfit(3031), script));
+
+	EXPECT_EQ(2u, monster->getConditionsByType(CONDITION_OUTFIT).size());
+	EXPECT_EQ(3043, monster->getCurrentOutfit().lookTypeEx);
+}
+
+TEST_F(ConditionEffectsTest, OutfitAddedWhileTheDefaultReturnsStays) {
+	const auto monster = createMonster();
+	ASSERT_TRUE(monster->addCondition(createOutfit(3031)));
+
+	OnceScriptInterface script;
+	const auto addAnother = [&] { EXPECT_TRUE(monster->addCondition(createOutfit(3043, 1))); };
+	script.action = [&] {
+		// The next event is the end of the removed condition. The one after it brings the default look.
+		script.action = [&] { script.action = addAnother; };
+		monster->removeCondition(CONDITION_OUTFIT);
+	};
+	addWithOutfitEvent(monster, createOutfit(3035), script);
+
+	EXPECT_EQ(1u, monster->getConditionsByType(CONDITION_OUTFIT).size());
+	EXPECT_EQ(3043, monster->getCurrentOutfit().lookTypeEx);
 }
 
 TEST_F(ConditionEffectsTest, MonsterOutfitCanReturnToAPreviousOne) {

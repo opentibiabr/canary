@@ -93,7 +93,7 @@ public:
 	void remove(const std::shared_ptr<Creature> &creature, ConditionType_t type, ConditionId_t id, bool forced = false);
 	// Removes this one at once, if it is here.
 	void remove(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Condition> &condition);
-	// Gives again what a condition of the type gave, after another one took it away. Returns false when none is left.
+	// Gives again what the newest condition of the type gave, after another one took it away. Returns false when none is left.
 	bool restore(const std::shared_ptr<Creature> &creature, ConditionType_t type);
 	void clear(const std::shared_ptr<Creature> &creature);
 	// Removes what the creature loses when it dies.

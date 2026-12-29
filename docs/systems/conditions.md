@@ -565,7 +565,8 @@ safe:
 - When the start of a condition adds an equal one, the newer stays and the older is undone. If that takes away what the newer
   gave, as with an outfit, the effect gives it again in `restore`.
 - The outfit event runs before the look changes. If a script of the event removes the outfit condition, its look does not
-  stay: the creature gets the look of an outfit condition that is left, or its default look.
+  stay: the creature gets the look of the newest outfit condition that is left, or its default look. This is another change of
+  outfit, so a script of the event can refuse it, and then the look does not change.
 - A condition that is on a creature cannot be added to another one. Use `clone`.
 
 ### Adding a new type

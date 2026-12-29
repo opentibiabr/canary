@@ -56,8 +56,14 @@ namespace conditions {
 			return;
 		}
 		// The outfit event runs before the look changes, and it removed this condition. Take the look back.
-		if (!context.set() || !context.set()->restore(context.creature(), context.type())) {
-			end(context);
+		auto* set = context.set();
+		if (set && set->restore(context.creature(), context.type())) {
+			return;
+		}
+		end(context);
+		// The event of the default look can add another outfit condition.
+		if (set) {
+			set->restore(context.creature(), context.type());
 		}
 	}
 

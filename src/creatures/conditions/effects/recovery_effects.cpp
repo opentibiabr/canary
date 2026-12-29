@@ -122,7 +122,8 @@ namespace conditions {
 				return 0;
 			}
 			gain.waited = 0;
-			return static_cast<int32_t>(gain.amount * times);
+			// Doubling a very large gain must not turn it into a loss.
+			return saturate<int32_t>(int64_t { static_cast<int32_t>(gain.amount) } * times);
 		};
 
 		if (const int32_t gained = collect(health, 2, 5); gained != 0) {

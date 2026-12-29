@@ -87,10 +87,10 @@ local function previewItemId(itemtype)
 end
 
 local function addStoreProducts(msg, player, products)
-	local client = player:getClient()
-	-- The native 15.25 reader consumes an appearance per product, including
-	-- four colour bytes for outfits. Legacy/OTClient readers do not all do so.
-	local native = client.version == 1525 and (client.os == 4 or client.os == 5 or client.os == 6)
+	-- The CipSoft client reads one appearance per product, with four colour bytes
+	-- for outfits. OTClient reads a fixed layout without them, so it gets no list.
+	local os = player:getClient().os
+	local native = os >= CLIENTOS_NEW_LINUX and os <= CLIENTOS_NEW_MAC
 	if not native or not products then
 		msg:addU16(0)
 		return
@@ -176,7 +176,7 @@ local function sendShowStoreOffers(playerId, category, redirectId)
 		if canBuy.disabled == 1 then
 			for index, disableTable in ipairs(disableReasons) do
 				if canBuy.disabledReason == disableTable.reason then
-					offer.disabledReadonIndex = index
+					offer.disabledReadonIndex = index - 1 -- The client counts reasons from 0
 				end
 			end
 
@@ -599,7 +599,7 @@ local function sendHomePage(playerId)
 		if canBuy.disabled == 1 then
 			for index, disableTable in ipairs(disableReasons) do
 				if canBuy.disabledReason == disableTable.reason then
-					offer.disabledReadonIndex = index
+					offer.disabledReadonIndex = index - 1 -- The client counts reasons from 0
 				end
 			end
 

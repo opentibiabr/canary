@@ -1,8 +1,11 @@
 local bundles = {}
 
+-- The newest bundle looks and items were added in client 15.20.
+local MIN_CLIENT_VERSION = 1520
+
 function bundles.unavailableReason(player, offer)
-	if player:getClient().version < 1525 then
-		return "This bundle requires client 15.25 or newer."
+	if player:getClient().version < MIN_CLIENT_VERSION then
+		return "This bundle requires client 15.20 or newer."
 	end
 	if not offer.sexId or not offer.mountId or not Mount(offer.mountId) or not offer.decorations or #offer.decorations == 0 then
 		return "This bundle is unavailable."

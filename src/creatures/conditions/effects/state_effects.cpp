@@ -13,10 +13,6 @@
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"
 
-#ifndef USE_PRECOMPILED_HEADERS
-	#include <limits>
-#endif
-
 namespace conditions {
 	namespace {
 		void sendSerenity(const EffectContext &context, bool active) {
@@ -36,10 +32,8 @@ namespace conditions {
 			}
 			const auto time = static_cast<uint32_t>(context.duration());
 			if (context.type() == CONDITION_SPELLCOOLDOWN) {
-				if (subId <= std::numeric_limits<uint16_t>::max()) {
-					player->sendSpellCooldown(static_cast<uint16_t>(subId), time);
-				}
-			} else if (subId <= std::numeric_limits<uint8_t>::max()) {
+				player->sendSpellCooldown(static_cast<uint16_t>(subId), time);
+			} else {
 				player->sendSpellGroupCooldown(static_cast<SpellGroup_t>(subId), time);
 			}
 		}

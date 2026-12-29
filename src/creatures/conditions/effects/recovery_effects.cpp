@@ -119,23 +119,24 @@ namespace conditions {
 		const float rate = isPlayerBuff ? g_configManager().getFloat(RATE_SPELL_COOLDOWN) : 1.f;
 		const bool isProtected = creature->getZoneType() == ZONE_PROTECTION;
 
-		// Returns what is gained now. When something can be gained, the count returns to 0. A negative amount is a loss.
-		const auto collect = [&](Gain &gain, double streakToGain, double streakToDouble) {
+		// Returns nothing while the time has not come. When something can be gained, the count returns to 0. A negative
+		// amount is a loss, and a gain of 0 still counts because it updates the stats of the player.
+		const auto collect = [&](Gain &gain, double streakToGain, double streakToDouble) -> std::optional<int32_t> {
 			if (gain.waited < scaledInterval(gain.interval, rate)) {
-				return int32_t { 0 };
+				return std::nullopt;
 			}
 			const uint32_t times = isProtected ? gainsInProtectionZone(player, streakToGain, streakToDouble) : 1;
 			if (times == 0) {
-				return int32_t { 0 };
+				return std::nullopt;
 			}
 			gain.waited = 0;
 			// Doubling a very large gain must not turn it into a loss.
 			return saturate<int32_t>(int64_t { static_cast<int32_t>(gain.amount) } * times);
 		};
 
-		if (const int32_t gained = collect(m_health, 2, 5); gained != 0) {
+		if (const auto gained = collect(m_health, 2, 5)) {
 			const int64_t before = creature->getHealth();
-			creature->changeHealth(gained);
+			creature->changeHealth(*gained);
 			const int64_t difference = creature->getHealth() - before;
 			if (isPlayerBuff && difference > 0) {
 				announceHealing(player, saturate<int32_t>(difference));
@@ -144,8 +145,8 @@ namespace conditions {
 		if (!context.running()) {
 			return Clock::Runs;
 		}
-		if (const int32_t gained = collect(m_mana, 3, 6); gained != 0) {
-			creature->changeMana(gained);
+		if (const auto gained = collect(m_mana, 3, 6)) {
+			creature->changeMana(*gained);
 		}
 		return Clock::Runs;
 	}
@@ -187,9 +188,7 @@ namespace conditions {
 			return Clock::Runs;
 		}
 		m_soul.waited = 0;
-		if (m_soul.amount > 0) {
-			player->changeSoul(static_cast<int32_t>(m_soul.amount));
-		}
+		player->changeSoul(static_cast<int32_t>(m_soul.amount));
 		return Clock::Runs;
 	}
 

@@ -911,14 +911,14 @@ std::shared_ptr<Inbox> Player::getInbox() const {
 std::unordered_set<PlayerIcon> Player::getClientIcons() {
 	constexpr size_t maximum = 9;
 	auto icons = PlayerConditions(*this).icons(maximum);
-	if (icons.size() >= maximum) {
+	if (icons.size() == maximum) {
 		return icons;
 	}
 
 	const auto &tile = getTile();
 	const bool isResting = tile && tile->hasFlag(TILESTATE_PROTECTIONZONE);
 	client->sendRestingStatus(isResting ? 1 : 0);
-	if (pzLocked) {
+	if (pzLocked && icons.size() < maximum) {
 		icons.insert(PlayerIcon::RedSwords);
 	}
 	if (isResting) {

@@ -615,6 +615,7 @@ safe:
 - After a call that can come back, an effect asks `context.running()` before it does more.
 - The iterators of `ConditionSet` are only for reading. A loop that adds or removes conditions uses `all()`, which returns a
   copy of the list.
+- When a call removes the type of a condition that is still starting, that condition is undone and not added.
 - When the start of a condition adds an equal one, the newer stays and the older is undone. If that takes away what the newer
   gave, as with an outfit, the effect gives it again in `restore`.
 - The outfit event runs before the look changes. If a script of the event removes the outfit condition, its look does not

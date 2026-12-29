@@ -325,6 +325,8 @@ namespace conditions {
 			Modifier &modifier = m_modifiers[position];
 			const int32_t amount = modifier.applied.take();
 			if (amount == 0) {
+				// A small percent of a skill can round to 0, and the player is still told.
+				changes.skillsOrStats = changes.skillsOrStats || (modifier.group == Skill && modifier.percent != 0);
 				continue;
 			}
 			changes.buffs = changes.buffs || modifier.group == Buff;

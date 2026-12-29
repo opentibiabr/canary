@@ -319,7 +319,8 @@ std::unordered_set<PlayerIcon> PlayerConditions::icons(size_t maximum) const {
 				shown.insert(static_cast<PlayerIcon>(number));
 			}
 		}
-		if (shown.size() >= maximum) {
+		// One condition can add two icons and pass the maximum, and then the search goes on.
+		if (shown.size() == maximum) {
 			break;
 		}
 	}

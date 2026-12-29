@@ -360,6 +360,43 @@ TEST_F(ConditionEffectsTest, OutfitIsAppliedAndRestored) {
 	EXPECT_EQ(original, monster->getCurrentOutfit().lookType);
 }
 
+TEST_F(ConditionEffectsTest, MonsterOutfitCanReturnToAPreviousOne) {
+	const std::map<std::string, uint16_t> monsterItems { { "condition outfit a", 3031 }, { "condition outfit b", 3035 } };
+	for (const auto &[name, itemId] : monsterItems) {
+		const auto monsterType = std::make_shared<MonsterType>(name);
+		monsterType->info.outfit.lookTypeEx = itemId;
+		g_monsters().monsters[name] = monsterType;
+	}
+
+	const auto monster = createMonster();
+	int32_t ticks = 5000;
+	const auto wear = [&](const std::string &monsterName, uint16_t itemId = 0) {
+		const auto condition = create(CONDITION_OUTFIT, ticks += 1000)->static_self_cast<ConditionOutfit>();
+		condition->setLazyMonsterOutfit(monsterName);
+		Outfit_t outfit;
+		outfit.lookTypeEx = itemId;
+		condition->setOutfit(outfit);
+		EXPECT_TRUE(monster->addCondition(condition));
+		return monster->getCurrentOutfit().lookTypeEx;
+	};
+	EXPECT_EQ(3031, wear("condition outfit a"));
+	EXPECT_EQ(3035, wear("condition outfit b"));
+	EXPECT_EQ(3031, wear("condition outfit a"));
+	EXPECT_EQ(3031, wear("condition outfit a"));
+
+	// An outfit without a monster is also replaced by the previous monster.
+	EXPECT_EQ(3043, wear("", 3043));
+	EXPECT_EQ(3031, wear("condition outfit a"));
+
+	// A monster that does not exist keeps the current outfit.
+	EXPECT_EQ(3031, wear("missing condition monster"));
+	EXPECT_EQ(3035, wear("condition outfit b"));
+
+	for (const auto &[name, itemId] : monsterItems) {
+		g_monsters().monsters.erase(name);
+	}
+}
+
 TEST_F(ConditionEffectsTest, UnknownMonsterOutfitDoesNotStart) {
 	const auto condition = create(CONDITION_OUTFIT, 5000)->static_self_cast<ConditionOutfit>();
 	condition->setLazyMonsterOutfit("missing condition monster");

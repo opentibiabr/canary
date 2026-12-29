@@ -422,6 +422,33 @@ TEST_F(ConditionEffectsTest, MonsterOutfitCanReturnToAPreviousOne) {
 	}
 }
 
+TEST_F(ConditionEffectsTest, UnregisteredMonsterOutfitIsBlocked) {
+	const std::string monsterName = "unregistered condition outfit";
+	const auto monsterType = std::make_shared<MonsterType>(monsterName);
+	monsterType->info.outfit.lookType = 65000;
+	g_monsters().monsters[monsterName] = monsterType;
+	ASSERT_FALSE(g_game().isLookTypeRegistered(monsterType->info.outfit.lookType));
+
+	const auto createUnregistered = [&monsterName] {
+		const auto condition = create(CONDITION_OUTFIT, 9000)->static_self_cast<ConditionOutfit>();
+		condition->setLazyMonsterOutfit(monsterName);
+		return condition;
+	};
+	EXPECT_FALSE(createMonster()->addCondition(createUnregistered()));
+
+	const auto monster = createMonster();
+	Outfit_t outfit;
+	outfit.lookTypeEx = 3031;
+	const auto condition = create(CONDITION_OUTFIT, 5000)->static_self_cast<ConditionOutfit>();
+	condition->setOutfit(outfit);
+	ASSERT_TRUE(monster->addCondition(condition));
+	monster->addCondition(createUnregistered());
+	EXPECT_EQ(3031, monster->getCurrentOutfit().lookTypeEx);
+	EXPECT_EQ(5000, condition->getTicks());
+
+	g_monsters().monsters.erase(monsterName);
+}
+
 TEST_F(ConditionEffectsTest, UnknownMonsterOutfitDoesNotStart) {
 	const auto condition = create(CONDITION_OUTFIT, 5000)->static_self_cast<ConditionOutfit>();
 	condition->setLazyMonsterOutfit("missing condition monster");

@@ -48,7 +48,7 @@ TEST(PlayerFearWalkTest, QueuedFleePathNeedsTheFear) {
 	player->setParent(tile);
 	g_game().addPlayer(player);
 
-	const std::vector<Direction> path { DIRECTION_SOUTH, DIRECTION_SOUTH, DIRECTION_SOUTH };
+	const std::vector path { DIRECTION_SOUTH, DIRECTION_SOUTH, DIRECTION_SOUTH };
 	ASSERT_TRUE(player->addCondition(Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 6000 })));
 	conditions::FearEffect::walk(player->getID(), path);
 	EXPECT_EQ(3, player->getWalkSize());

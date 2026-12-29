@@ -59,6 +59,11 @@ poisoned.`, and in the same way `drowning`, `paralyzed`, `drunk`, `hexed` (the t
 
 The time is recorded for poison, fire, energy, bleeding, paralysis, drown, freezing and cursed.
 
+### Cleansing
+
+A cleanse can remove poison, fire, energy, freezing, cursed, dazzled, bleeding, paralysis, rooted and fear, in the order they
+were added. No other type is offered to it.
+
 ### Suppression
 
 A player suppresses a type while an equipped item suppresses it, and also during the first `minDelayBetweenConditions`

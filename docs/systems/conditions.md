@@ -214,8 +214,9 @@ change. The list comes from one of these:
 
 **Periodic.** The same value again and again, at each interval. Adding hits with `-1` rounds sets the value and the
 interval, and makes the duration permanent. The periodic value parameter sets only the value, so the script must also set
-the duration, and the interval if the default of 2000 is not wanted. While the periodic value is not `0` the list is
-ignored. Adding hits is refused only when it is above `0`.
+the duration, and the interval if the default of 2000 is not wanted. The interval parameter has no minimum here: there is at
+most one hit for each execution, so `0` hits in all of them. While the periodic value is not `0` the list is ignored. Adding
+hits is refused only when it is above `0`.
 
 Generating the list:
 
@@ -454,7 +455,8 @@ limited to `0` to `255`.
 
 A script creates a condition with the type, the source (default `0`, combat), the sub id (default `0`) and the persistent
 mark (default false). The duration starts at `0`. A type that cannot be created gives `nil`. Agony (37) is reserved and
-cannot be created. In parameters, true counts as 1 and false as 0.
+cannot be created. Type `0` is a mistake of the script: the server reports an error, and the result is the last argument of
+the call, not a condition. In parameters, true counts as 1 and false as 0.
 
 Besides the parameters, a script can clone a condition, read its id, sub id, type, icons, end time and duration, set the
 duration, add damage hits, set the speed formula and set the outfit. The formula receives mina, minb, maxa and maxb. Hits are

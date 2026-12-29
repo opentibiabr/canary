@@ -243,7 +243,7 @@ function Condition:getType() end
 ---@return boolean|nil
 function Condition:setFormula(mina, minb, maxa, maxb) end
 
----@param outfit table|number
+---@param outfitOrLookTypeEx table|number
 ---@param lookType? number
 ---@param lookHead? number
 ---@param lookBody? number
@@ -261,7 +261,7 @@ function Condition:setFormula(mina, minb, maxa, maxb) end
 ---@param lookEffect? number
 ---@param lookShader? number
 ---@return boolean|nil
-function Condition:setOutfit(outfit, lookType, lookHead, lookBody, lookLegs, lookFeet, lookAddons, lookMount, lookMountHead, lookMountBody, lookMountLegs, lookMountFeet, lookFamiliarsType, lookWing, lookAura, lookEffect, lookShader) end
+function Condition:setOutfit(outfitOrLookTypeEx, lookType, lookHead, lookBody, lookLegs, lookFeet, lookAddons, lookMount, lookMountHead, lookMountBody, lookMountLegs, lookMountFeet, lookFamiliarsType, lookWing, lookAura, lookEffect, lookShader) end
 
 ---@param key integer
 ---@param value boolean|number

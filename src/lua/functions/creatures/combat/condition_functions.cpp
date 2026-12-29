@@ -215,7 +215,7 @@ void ConditionFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Condition", "setFormula", conditionSetFormula);
 	/***
 	 * @function Condition:setOutfit
-	 * @param outfit table|number
+	 * @param outfitOrLookTypeEx table|number
 	 * @param lookType? number
 	 * @param lookHead? number
 	 * @param lookBody? number

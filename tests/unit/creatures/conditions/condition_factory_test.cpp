@@ -193,10 +193,17 @@ TEST(ConditionFactoryTest, RegenerationOfAnItemIsPermanent) {
 	EXPECT_EQ(8, condition->getId());
 	EXPECT_TRUE(condition->isPermanent());
 
-	// An interval of 0 is the default one, as when a script does not give it.
+	// The interval of the mana was not given, so it is the default one, as in a script.
 	const auto expected = Condition::create(static_cast<ConditionId_t>(8), CONDITION_REGENERATION, -1);
 	expected->setParameter(CONDITION_PARAM_HEALTHGAIN, 3);
 	expected->setParameter(CONDITION_PARAM_HEALTHTICKS, 2000);
 	expected->setParameter(CONDITION_PARAM_MANAGAIN, 4);
 	EXPECT_EQ(condition_test::save(expected), condition_test::save(condition));
+
+	// The same for the interval of the health.
+	const auto withoutIntervals = Condition::createRegeneration(CONDITIONID_COMBAT, { .health = 3, .healthInterval = 0, .mana = 4, .manaInterval = 0 });
+	const auto standard = Condition::create(CONDITIONID_COMBAT, CONDITION_REGENERATION, -1);
+	standard->setParameter(CONDITION_PARAM_HEALTHGAIN, 3);
+	standard->setParameter(CONDITION_PARAM_MANAGAIN, 4);
+	EXPECT_EQ(condition_test::save(standard), condition_test::save(withoutIntervals));
 }

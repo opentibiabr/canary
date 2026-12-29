@@ -299,7 +299,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/combat/condition_functions.cpp`
 
-#### `Condition:setOutfit(outfit: table|number, lookType?: number, lookHead?: number, lookBody?: number, lookLegs?: number, lookFeet?: number, lookAddons?: number, lookMount?: number, lookMountHead?: number, lookMountBody?: number, lookMountLegs?: number, lookMountFeet?: number, lookFamiliarsType?: number, lookWing?: number, lookAura?: number, lookEffect?: number, lookShader?: number)`
+#### `Condition:setOutfit(outfitOrLookTypeEx: table|number, lookType?: number, lookHead?: number, lookBody?: number, lookLegs?: number, lookFeet?: number, lookAddons?: number, lookMount?: number, lookMountHead?: number, lookMountBody?: number, lookMountLegs?: number, lookMountFeet?: number, lookFamiliarsType?: number, lookWing?: number, lookAura?: number, lookEffect?: number, lookShader?: number)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/combat/condition_functions.cpp`

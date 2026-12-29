@@ -419,7 +419,7 @@
       {
         "name": "setOutfit",
         "params": [
-          "outfit: table|number",
+          "outfitOrLookTypeEx: table|number",
           "lookType?: number",
           "lookHead?: number",
           "lookBody?: number",

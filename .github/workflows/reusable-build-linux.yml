@@ -34,7 +34,7 @@ on:
         required: false
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 jobs:
@@ -148,34 +148,13 @@ jobs:
       - name: Check generated Lua API docs are current
         if: matrix.buildtype == 'linux-release'
         shell: bash
-        env:
-          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          CURRENT_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           build/${{ matrix.buildtype }}/bin/canary --generate-lua-api-docs-only
-          if [[ "${{ github.event_name }}" == "pull_request" ]] && [[ "$PR_HEAD_REPO" == "$CURRENT_REPO" ]]; then
-            if [[ ! "$PR_HEAD_REF" =~ ^[-A-Za-z0-9_./]+$ ]]; then
-              echo "Unsafe pull request branch name: $PR_HEAD_REF" >&2
-              exit 1
-            fi
-            if ! git diff --quiet -- docs/lua-api; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add docs/lua-api
-              git commit -m "ci(lua-docs): regenerate lua api docs"
-              if ! git push origin "HEAD:$PR_HEAD_REF"; then
-                echo "Initial docs push failed, retrying after fetch/rebase..."
-                git fetch origin "$PR_HEAD_REF"
-                git rebase "origin/$PR_HEAD_REF"
-                if ! git push origin "HEAD:$PR_HEAD_REF"; then
-                  echo "Docs push still failed after retry (likely concurrent push). Continuing without failing this step."
-                fi
-              fi
-            fi
+          if ! git diff --exit-code -- docs/lua-api; then
+            echo "::error title=Lua API docs are not current::Run canary with --generate-lua-api-docs-only and commit docs/lua-api. If a type became weaker, write the signature in a docblock next to the function."
+            exit 1
           fi
-          git diff --exit-code -- docs/lua-api
 
       - name: Smoke test Canary datapack runtime
         if: inputs.run_canary_smoke

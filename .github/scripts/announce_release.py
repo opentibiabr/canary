@@ -19,7 +19,7 @@ import urllib.request
 WEBHOOK_RE = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+")
 CONTRIBUTOR_RE = re.compile(r"^\* @(?P<name>\S+) made their first contribution in ")
 CLIENT_RE = re.compile(r"\[(?P<label>Download Tibia Client [^\]]+)\]\((?P<url>https://[^)]+)\)")
-TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?:\([^)]*\))?!?:\s*(?P<text>.+)$")
+TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?:\([^)]*\))?!?:\s*(?P<text>\S.*)$")
 
 # Commit type, heading and space of each list. Discord accepts 4096 characters in the whole description.
 SECTIONS = (
@@ -64,6 +64,12 @@ def format_change(text: str, url: str) -> str:
     return f"- {text} ([#{url.rpartition('/')[2]}]({url}))"
 
 
+def welcome(contributors: list[str]) -> str:
+    text = "Welcome to our new contributors: " + ", ".join(contributors[:MAX_CONTRIBUTORS])
+    hidden = len(contributors) - MAX_CONTRIBUTORS
+    return f"{text} and {hidden} more" if hidden > 0 else text
+
+
 def build_payload(release: dict, role_id: str = "") -> dict:
     changes: dict[str, list[str]] = {kind: [] for kind, _, _ in SECTIONS}
     contributors: list[str] = []
@@ -87,9 +93,7 @@ def build_payload(release: dict, role_id: str = "") -> dict:
     if others:
         parts.append(f"Other changes: {others}")
     if contributors:
-        names = ", ".join(contributors[:MAX_CONTRIBUTORS])
-        hidden = len(contributors) - MAX_CONTRIBUTORS
-        parts.append(f"Welcome to our new contributors: {names}" + (f" and {hidden} more" if hidden > 0 else ""))
+        parts.append(welcome(contributors))
 
     links = [f"[Release and downloads]({release['url']})"]
     if client := CLIENT_RE.search(release["body"]):

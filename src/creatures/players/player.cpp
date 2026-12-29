@@ -17,7 +17,7 @@
 #include "creatures/combat/combat.hpp"
 #include "creatures/conditions/condition.hpp"
 #include "creatures/conditions/player_conditions.hpp"
-#include "creatures/interactions/chat.hpp"
+#include "creatures/interactions/chat/chat.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npc.hpp"

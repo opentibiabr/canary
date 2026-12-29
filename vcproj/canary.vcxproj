@@ -53,7 +53,11 @@
     <ClInclude Include="..\src\creatures\conditions\player_conditions.hpp" />
     <ClInclude Include="..\src\creatures\creature.hpp" />
     <ClInclude Include="..\src\creatures\creatures_definitions.hpp" />
-    <ClInclude Include="..\src\creatures\interactions\chat.hpp" />
+    <ClInclude Include="..\src\creatures\interactions\chat\channel_presence.hpp" />
+    <ClInclude Include="..\src\creatures\interactions\chat\channel_rules.hpp" />
+    <ClInclude Include="..\src\creatures\interactions\chat\channel_script.hpp" />
+    <ClInclude Include="..\src\creatures\interactions\chat\chat.hpp" />
+    <ClInclude Include="..\src\creatures\interactions\chat\chat_channel.hpp" />
     <ClInclude Include="..\src\creatures\monsters\monster.hpp" />
     <ClInclude Include="..\src\creatures\monsters\monster_combat_intention.hpp" />
     <ClInclude Include="..\src\creatures\monsters\monster_pathfinding.hpp" />
@@ -347,7 +351,10 @@
     <ClCompile Include="..\src\creatures\conditions\monster_conditions.cpp" />
     <ClCompile Include="..\src\creatures\conditions\player_conditions.cpp" />
     <ClCompile Include="..\src\creatures\creature.cpp" />
-    <ClCompile Include="..\src\creatures\interactions\chat.cpp" />
+    <ClCompile Include="..\src\creatures\interactions\chat\channel_presence.cpp" />
+    <ClCompile Include="..\src\creatures\interactions\chat\channel_script.cpp" />
+    <ClCompile Include="..\src\creatures\interactions\chat\chat.cpp" />
+    <ClCompile Include="..\src\creatures\interactions\chat\chat_channel.cpp" />
     <ClCompile Include="..\src\creatures\monsters\monster.cpp" />
     <ClCompile Include="..\src\creatures\monsters\monster_combat_intention.cpp" />
     <ClCompile Include="..\src\creatures\monsters\monster_pathfinding.cpp" />

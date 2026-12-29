@@ -11,7 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/creature.hpp"
-#include "creatures/interactions/chat.hpp"
+#include "creatures/interactions/chat/chat.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "creatures/players/components/wheel/player_wheel.hpp"
@@ -19,6 +19,11 @@
 #include "game/movement/position.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
 #include "lua/creature/events.hpp"
+
+uint32_t Party::nextNumber() {
+	static uint32_t lastNumber = 0;
+	return ++lastNumber;
+}
 
 std::shared_ptr<Party> Party::create(const std::shared_ptr<Player> &leader) {
 	auto party = std::make_shared<Party>();
@@ -105,9 +110,9 @@ void Party::disband() {
 
 	const auto &currentLeader = getLeader();
 
-	// The players and the channel can be the last owners of the party, and they release it below.
+	// The players can be the last owners of the party, and they release it below.
 	const auto self = getParty();
-	g_chat().deletePartyChannel(self);
+	g_chat().deletePartyChannel(m_number);
 
 	m_leader.reset();
 	m_mantraHolder.reset();

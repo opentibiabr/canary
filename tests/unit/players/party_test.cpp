@@ -17,7 +17,8 @@
 #include "creatures/players/grouping/party.hpp"
 #undef private
 
-#include "creatures/interactions/chat.hpp"
+#include "creatures/interactions/chat/chat.hpp"
+#include "creatures/interactions/chat/chat_channel.hpp"
 #include "creatures/players/grouping/guild.hpp"
 #include "creatures/players/player.hpp"
 #include "items/item.hpp"

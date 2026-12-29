@@ -4,6 +4,7 @@ System documentation covers cross-cutting server features that span multiple
 modules, message handlers, scripts, database state, or external integration
 points.
 
+- [Chat channels](chat-channels.md)
 - [Client 15.25 compatibility update](client-15-25-compatibility-update.md)
 - [Conditions](conditions.md)
 - [Expert PvP porting plan](expert-pvp-porting-plan.md)

@@ -49,6 +49,21 @@ TEST_F(ChatTest, APrivateChannelTakesTheLowestFreeId) {
 	EXPECT_EQ(fourth->getId(), 100);
 }
 
+TEST_F(ChatTest, ThePrivateIdsEndAt9999) {
+	// One object with a new id from the database for each channel, because this many players would take long to create.
+	const auto player = createPremiumPlayer(1, "Owner");
+	std::shared_ptr<ChatChannel> last;
+	for (uint32_t id = 100; id <= 9999; ++id) {
+		player->setGUID(id);
+		last = g_chat().createPrivateChannel(player);
+		ASSERT_NE(last, nullptr) << id;
+	}
+	EXPECT_EQ(last->getId(), 9999);
+
+	player->setGUID(10000);
+	EXPECT_EQ(g_chat().createPrivateChannel(player), nullptr);
+}
+
 TEST_F(ChatTest, OnlyTheOwnerAndTheInvitedUseAPrivateChannel) {
 	const auto owner = createPremiumPlayer(2, "Owner");
 	const auto guest = createPlayer(1, "Guest");

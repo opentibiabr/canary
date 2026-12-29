@@ -150,7 +150,7 @@ TEST_F(PartyTest, DisbandedPartyIsReleasedWithItsChannel) {
 	const std::weak_ptr<ChatChannel> weakChannel = channel;
 	channel.reset();
 
-	// As in a logout, only the players and the channel own the party while it is disbanded.
+	// As in a logout, only the players own the party while it is disbanded.
 	auto* const partyOfTheLeader = party.get();
 	party.reset();
 	EXPECT_TRUE(partyOfTheLeader->leaveParty(leader));

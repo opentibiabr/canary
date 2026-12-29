@@ -9,8 +9,6 @@
 
 #pragma once
 
-#include "utils/const.hpp"
-
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
 	#include <compare>
@@ -21,7 +19,9 @@
 	#include <magic_enum/magic_enum.hpp>
 #endif
 
-// The order is the one in which a player leaves the channels at logout.
+#include "utils/const.hpp"
+
+// The order is the one in which a player leaves all the channels, see Chat::removeUserFromAllChannels.
 enum class ChannelKind : uint8_t {
 	// Comes from the XML file.
 	Configured,
@@ -37,7 +37,16 @@ struct ChannelKey {
 	ChannelKind kind = ChannelKind::Configured;
 	uint32_t number = 0;
 
-	auto operator<=>(const ChannelKey &) const = default;
+	bool operator==(const ChannelKey &) const = default;
+	// By kind and then by number, in one comparison because every search uses it.
+	constexpr auto operator<=>(const ChannelKey &other) const {
+		return getOrder() <=> other.getOrder();
+	}
+
+private:
+	[[nodiscard]] constexpr uint64_t getOrder() const {
+		return static_cast<uint64_t>(kind) << 32 | number;
+	}
 };
 
 // Which class the text of a player gets.

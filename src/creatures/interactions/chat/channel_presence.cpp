@@ -40,7 +40,11 @@ void ChannelPresence::remove(uint32_t playerGuid, const ChannelKey &channel, Cha
 	}
 
 	entries.erase(entry);
-	if (entries.empty()) {
+}
+
+void ChannelPresence::release(uint32_t playerGuid) {
+	const auto player = m_players.find(playerGuid);
+	if (player != m_players.end() && player->second.empty()) {
 		m_players.erase(player);
 	}
 }

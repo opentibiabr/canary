@@ -32,6 +32,8 @@ class ChannelPresence {
 public:
 	void add(uint32_t playerGuid, const ChannelKey &channel, ChannelTie tie);
 	void remove(uint32_t playerGuid, const ChannelKey &channel, ChannelTie tie);
+	// Releases the memory of a player who left the game, if no tie is left.
+	void release(uint32_t playerGuid);
 
 	// The first channel of the player after this one, in the order of the keys. A walk with it stays correct when a channel
 	// enters or leaves between two steps.
@@ -42,9 +44,10 @@ public:
 private:
 	struct Entry {
 		ChannelKey channel;
-		std::bitset<magic_enum::enum_count<ChannelTie>()> ties;
+		std::bitset<magic_enum::enum_count<ChannelTie>()> ties {};
 	};
 
-	// The entries of a player are sorted by channel, and none is without ties. A player without entries is not here.
+	// The entries of a player are sorted by channel, and none is without ties. The list of a player stays when it is empty,
+	// because who closes a channel often opens another.
 	std::unordered_map<uint32_t, std::vector<Entry>> m_players;
 };

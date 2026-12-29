@@ -22,6 +22,8 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <string_view>
 	#include <utility>
+
+	#include <pugixml.hpp>
 #endif
 
 namespace {
@@ -125,7 +127,10 @@ std::shared_ptr<ChatChannel> Chat::getChannel(const std::shared_ptr<Player> &pla
 	if (!channel) {
 		channel = find({ ChannelKind::Private, channelId });
 	}
-	return channel && channel->admits(player) ? channel : nullptr;
+	if (channel && !channel->admits(player)) {
+		channel.reset();
+	}
+	return channel;
 }
 
 std::shared_ptr<ChatChannel> Chat::getChannelById(uint16_t channelId) const {
@@ -175,8 +180,10 @@ std::shared_ptr<ChatChannel> Chat::obtainGroupChannel(const Player &player, Chan
 		return nullptr;
 	}
 
-	auto channel = find(group->key);
-	return channel ? channel : add(group->key, std::string(group->channelName));
+	if (auto channel = find(group->key)) {
+		return channel;
+	}
+	return add(group->key, std::string(group->channelName));
 }
 
 std::shared_ptr<ChatChannel> Chat::createPrivateChannel(const std::shared_ptr<Player> &player) {
@@ -226,14 +233,19 @@ void Chat::closeIfOwner(ChatChannel &channel, uint32_t playerGuid) {
 
 std::shared_ptr<ChatChannel> Chat::addUserToChannel(const std::shared_ptr<Player> &player, uint16_t channelId) {
 	const auto kind = getKindOfSharedId(channelId);
-	const auto channel = kind ? obtainGroupChannel(*player, *kind) : getChannel(player, channelId);
-	return channel && channel->addUser(player) ? channel : nullptr;
+	auto channel = kind ? obtainGroupChannel(*player, *kind) : getChannel(player, channelId);
+	if (channel && !channel->addUser(player)) {
+		channel.reset();
+	}
+	return channel;
 }
 
 bool Chat::removeUserFromChannel(const std::shared_ptr<Player> &player, uint16_t channelId) {
 	// The script can refuse a player who entered before, and this player must still be able to leave.
-	const auto usable = getChannel(player, channelId);
-	const auto channel = usable ? usable : getChannelById(channelId);
+	auto channel = getChannel(player, channelId);
+	if (!channel) {
+		channel = getChannelById(channelId);
+	}
 
 	const bool hasLeft = channel && channel->removeUser(player);
 	if (hasLeft) {
@@ -245,6 +257,7 @@ bool Chat::removeUserFromChannel(const std::shared_ptr<Player> &player, uint16_t
 void Chat::removeUserFromAllChannels(const std::shared_ptr<Player> &player) {
 	// The walk starts after this key, and nobody can enter a channel of the XML file with the id 0.
 	constexpr ChannelKey beforeAll {};
+	static_assert(static_cast<uint8_t>(ChannelKind::Configured) == 0, "the walk does not see a kind before this one");
 
 	const auto playerGuid = player->getGUID();
 	for (auto key = m_presence.getNext(playerGuid, beforeAll); key; key = m_presence.getNext(playerGuid, *key)) {
@@ -257,6 +270,7 @@ void Chat::removeUserFromAllChannels(const std::shared_ptr<Player> &player) {
 		channel->removeUser(player);
 		closeIfOwner(*channel, playerGuid);
 	}
+	m_presence.release(playerGuid);
 }
 
 bool Chat::talkToChannel(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &text, uint16_t channelId) const {

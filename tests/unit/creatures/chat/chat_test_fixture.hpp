@@ -26,6 +26,7 @@
 #include "creatures/players/grouping/guild.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/player.hpp"
+#include "game/scheduling/dispatcher.hpp"
 #include "injection_fixture.hpp"
 #include "items/item.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
@@ -49,6 +50,9 @@ protected:
 		}
 
 		m_directory = std::filesystem::current_path() / "canary_chat_test";
+		// A run that was stopped can leave its files.
+		std::error_code error;
+		std::filesystem::remove_all(m_directory, error);
 		std::filesystem::create_directories(m_directory / "chatchannels" / "scripts");
 		const auto config = m_directory / "config.lua";
 		std::ofstream(config) << "coreDirectory = \"" << m_directory.generic_string() << "\"\nluaScriptBytecodeCache = false\n";
@@ -64,6 +68,7 @@ protected:
 		lua_register(m_lua, "openChannel", luaOpenChannel);
 		lua_register(m_lua, "closeChannel", luaCloseChannel);
 		lua_register(m_lua, "reloadChannels", luaReloadChannels);
+		m_luaStackSize = lua_gettop(m_lua);
 	}
 
 	void TearDown() override {
@@ -74,6 +79,7 @@ protected:
 		m_players.clear();
 		// The scripts can still hold players that they received.
 		if (m_lua) {
+			EXPECT_EQ(lua_gettop(m_lua), m_luaStackSize) << "a callback left something in the Lua stack";
 			lua_gc(m_lua, LUA_GCCOLLECT, 0);
 		}
 		Item::items.getItems().resize(m_originalItemCount);
@@ -161,6 +167,18 @@ protected:
 		return ids;
 	}
 
+	// How many messages of the day wait to be sent.
+	[[nodiscard]] static size_t countScheduledMotds() {
+		size_t count = 0;
+		for (const auto &[eventId, task] : g_dispatcher().scheduledTasksRef) {
+			if (task->getContext() == "Game::sendGuildMotd") {
+				EXPECT_EQ(task->getDelay(), 150U);
+				++count;
+			}
+		}
+		return count;
+	}
+
 	[[nodiscard]] static bool hasLog(const std::string &level, const std::string &text) {
 		return dynamic_cast<const InMemoryLogger &>(g_logger()).hasLogEntry(level, text);
 	}
@@ -230,4 +248,5 @@ private:
 	std::vector<std::shared_ptr<Player>> m_players;
 	size_t m_originalItemCount = 0;
 	lua_State* m_lua = nullptr;
+	int m_luaStackSize = 0;
 };

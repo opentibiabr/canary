@@ -37,6 +37,28 @@ TEST_F(ChatTest, TheGuildIdMeansTheGuildOfThePlayer) {
 	EXPECT_EQ(g_chat().addUserToChannel(loner, CHANNEL_GUILD), nullptr);
 }
 
+TEST_F(ChatTest, OnlyTheGuildChannelSchedulesTheMessageOfTheDay) {
+	const auto player = createPlayer(1, "Knight");
+	const auto guild = createGuild(10, "Red");
+	player->setGuild(guild);
+	player->setParty(std::make_shared<Party>());
+	writeChannels(R"(<channel id="4" name="Four" />)");
+	ASSERT_TRUE(g_chat().load());
+	const auto before = countScheduledMotds();
+
+	// Without a message there is nothing to send.
+	ASSERT_NE(g_chat().addUserToChannel(player, CHANNEL_GUILD), nullptr);
+	EXPECT_EQ(countScheduledMotds(), before);
+	ASSERT_TRUE(g_chat().removeUserFromChannel(player, CHANNEL_GUILD));
+
+	guild->setMotd("Hunt at eight.");
+	ASSERT_NE(g_chat().addUserToChannel(player, CHANNEL_PARTY), nullptr);
+	ASSERT_NE(g_chat().addUserToChannel(player, 4), nullptr);
+	EXPECT_EQ(countScheduledMotds(), before);
+	ASSERT_NE(g_chat().addUserToChannel(player, CHANNEL_GUILD), nullptr);
+	EXPECT_EQ(countScheduledMotds(), before + 1);
+}
+
 TEST_F(ChatTest, TheGuildChannelStaysWithoutMembers) {
 	const auto player = createPlayer(1, "Knight");
 	player->setGuild(createGuild(10, "Red"));

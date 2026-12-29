@@ -15,6 +15,8 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <string_view>
+
+	#include <fmt/format.h>
 #endif
 
 namespace {
@@ -56,10 +58,11 @@ bool ChannelScript::load(LuaScriptInterface &lua, const std::string &file, const
 	}
 
 	m_lua = &lua;
+	// The metrics give the name of the script only from the second callback on, and onSpeak has no metrics.
+	m_onSpeak = lua.getEvent("onSpeak");
 	m_canJoin = lua.getEvent("canJoin");
 	m_onJoin = lua.getEvent("onJoin");
 	m_onLeave = lua.getEvent("onLeave");
-	m_onSpeak = lua.getEvent("onSpeak");
 	return true;
 }
 
@@ -81,6 +84,7 @@ bool ChannelScript::onJoin(const std::shared_ptr<Player> &player, const std::str
 	}
 
 	if (!beginCall(*m_lua, m_onJoin, player)) {
+		// This line never had the full stop, and who searches the log for it still finds it.
 		reportNesting("OnJoinChannelEvent", describe(*player, channelName), "");
 		return false;
 	}

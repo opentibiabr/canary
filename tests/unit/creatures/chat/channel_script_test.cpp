@@ -222,6 +222,26 @@ TEST_F(ChatTest, ReloadMakesTheMembersEnterAgain) {
 	EXPECT_EQ(takePackets(first), Packets {});
 }
 
+TEST_F(ChatTest, ReloadChangesTheVisibility) {
+	const auto first = createPlayer(1, "First");
+	const auto second = createPlayer(2, "Second");
+	writeChannels(R"(<channel id="4" name="Four" public="1" />)");
+	ASSERT_TRUE(g_chat().load());
+	ASSERT_NE(g_chat().addUserToChannel(first, 4), nullptr);
+	ASSERT_NE(g_chat().addUserToChannel(second, 4), nullptr);
+	EXPECT_EQ(takePackets(first), Packets {});
+
+	writeChannels(R"(<channel id="4" name="Four" />)");
+	ASSERT_TRUE(g_chat().load());
+	EXPECT_FALSE(g_chat().getChannelById(4)->isPublicChannel());
+	EXPECT_EQ(takePackets(first), Packets({ "join 4 Second" }));
+
+	writeChannels(R"(<channel id="4" name="Four" public="1" />)");
+	ASSERT_TRUE(g_chat().load());
+	EXPECT_TRUE(g_chat().getChannelById(4)->isPublicChannel());
+	EXPECT_EQ(takePackets(first), Packets {});
+}
+
 TEST_F(ChatTest, ReloadKeepsWhatTheFileDoesNotReplace) {
 	writeScript("test.lua", "function canJoin(player) return false end");
 	writeChannels(std::string(scriptedChannel) + R"(<channel id="5" name="Removed" />)");

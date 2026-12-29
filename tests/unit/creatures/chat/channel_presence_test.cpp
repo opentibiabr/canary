@@ -68,3 +68,17 @@ TEST(ChannelPresenceTest, AnInvitationDoesNotMakeAnOwner) {
 	presence.remove(playerGuid + 1, help, ChannelTie::Member);
 	EXPECT_EQ(presence.getNext(playerGuid, {}), ownChannel);
 }
+
+TEST(ChannelPresenceTest, ReleaseKeepsAPlayerWithTies) {
+	ChannelPresence presence;
+	presence.release(playerGuid);
+	presence.add(playerGuid, help, ChannelTie::Member);
+	presence.release(playerGuid);
+	EXPECT_EQ(presence.getNext(playerGuid, {}), help);
+
+	presence.remove(playerGuid, help, ChannelTie::Member);
+	presence.release(playerGuid);
+	EXPECT_EQ(presence.getNext(playerGuid, {}), std::nullopt);
+	presence.add(playerGuid, party, ChannelTie::Member);
+	EXPECT_EQ(presence.getNext(playerGuid, {}), party);
+}

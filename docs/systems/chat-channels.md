@@ -18,7 +18,7 @@ The same id can be a different channel for each player: `0` is always the guild 
 list, "Private Chat Channel", for a premium player who does not own a private channel.
 
 When a configured channel and a private channel have the same id, the configured one hides the other. Do not use the ids `0`,
-`1`, `65535` and `100` to `9999` in the file.
+`1`, `65534`, `65535` and `100` to `9999` in the file. The id `65534` is the tab of the livestream, which another system handles.
 
 ## What the server does
 
@@ -29,8 +29,9 @@ When a configured channel and a private channel have the same id, the configured
 - **Talk**: the text goes to every member, the speaker too. Who is not a member cannot talk.
 - **Invite**: the target can open the private channel, but does not become a member.
 - **Exclude**: the target loses the invitation, leaves the channel, and the tab closes.
-- **Leave the game, or connect again with the same character**: the player leaves every channel in the order configured, party,
-  guild and private, and loses the invitations.
+- **Connect again with the same character**: the player leaves every channel in the order configured, party, guild and private,
+  and loses the invitations.
+- **Leave the game**: the same, but the player leaves the party before, and the channel of the party with it.
 
 Members are always visited in the order of their creature id. The others see who enters and leaves, except in a public channel.
 
@@ -116,16 +117,19 @@ reason:
 
 ## Adding a kind of channel
 
-1. Add the kind to `ChannelKind`. The place in the list is its turn in the logout.
-2. Add its row to `channelRules`. With a `sharedId`, all its channels use the same id with the client.
+1. Add the kind to `ChannelKind`, after `Configured`. The place in the list is its turn when a player leaves all the channels.
+2. Add its row to `channelRules`. A kind that belongs to a group of players needs a `sharedId`, with its own constant in
+   `utils/const.hpp`: all its channels use this id with the client. Without a `sharedId`, the id is the number of the channel, so
+   the number must fit in 16 bits and `Chat::getChannel` must look for the kind too.
 3. If the channel belongs to a group of players, as a guild does, add the group to `findGroup` in `chat.cpp`. It gives the number
    and the name. The number must not be used again by another group while the server runs.
 4. Add the kind to `Chat::getChannelList`, where it must appear.
-5. If it must end, call the end from the system that owns the group, as `Party::disband` does.
+5. If its channels must end, add a function to `Chat` as `deletePartyChannel`, which only ends the one of a party, and call it
+   from the system that owns the group, as `Party::disband` does.
 6. Add a test in `tests/unit/creatures/chat/`.
 
-For another difference between the kinds, add a field to `ChannelRule` and read it in the place that needs it. Do not compare
-kinds outside the table.
+For another difference between the kinds, add a field to `ChannelRule` and read it in the place that needs it. Compare kinds
+only where the code finds the group of a player.
 
 ## Adding a callback
 

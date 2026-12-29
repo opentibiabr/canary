@@ -326,6 +326,7 @@ private:
 	std::atomic<int64_t> queueLatencyLoggingStartedAt = 0;
 
 	friend class CanaryServer;
+	friend class ChatTest;
 	friend class ConnectionWriteDiagnosticsTest;
 	friend class DispatcherWakeTest;
 };

@@ -110,7 +110,7 @@ The code is in `src/gui/`. The rest of the server only installs the log sink
   for the main thread and the thread pool.
 - **The window cannot hold the game back.** The sink copies the message into a
   bounded `LogBuffer`; the window swaps the whole buffer out. When it is full, the
-  oldest lines are dropped and counted.
+  oldest entries are dropped and counted.
 - **The file is written right away.** `LogFile` flushes each line on the thread that
   logs, as the console does, so the last lines before a crash are in the file.
 - **The console is only closed once the window is open.** `ConsoleTakeover` acts when

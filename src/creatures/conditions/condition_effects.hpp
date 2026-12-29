@@ -62,14 +62,14 @@ namespace conditions {
 	// The position of an effect in the variant. The table of rules keeps this number.
 	template <typename T>
 	[[nodiscard]] consteval uint8_t effectIndex() {
-		return []<size_t... Index>(std::index_sequence<Index...>) {
+		// Counted from 1, so 0 means that it was not found.
+		constexpr uint8_t position = []<size_t... Index>(std::index_sequence<Index...>) {
 			uint8_t found = 0;
 			((std::is_same_v<std::variant_alternative_t<Index, Effect>, T> || std::is_same_v<std::variant_alternative_t<Index, Effect>, Boxed<T>> ? void(found = static_cast<uint8_t>(Index + 1)) : void()), ...);
-			if (found == 0) {
-				throw "this effect is not in the variant";
-			}
-			return static_cast<uint8_t>(found - 1);
+			return found;
 		}(std::make_index_sequence<std::variant_size_v<Effect>> {});
+		static_assert(position != 0, "this effect is not in the variant");
+		return static_cast<uint8_t>(position - 1);
 	}
 
 	// Creates the effect at a position of the variant, with its default values.

@@ -92,10 +92,7 @@ if(FEATURE_GUI)
         VCPKG_MANIFEST_FEATURES
         gui
     )
-    list(
-        REMOVE_DUPLICATES
-        VCPKG_MANIFEST_FEATURES
-    )
+    list(REMOVE_DUPLICATES VCPKG_MANIFEST_FEATURES)
 endif()
 
 include(cmake/SharedBuildCache.cmake)

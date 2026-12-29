@@ -423,7 +423,7 @@ bool Condition::acceptsDuration(int32_t duration) const {
 		case conditions::RefreshPolicy::Always:
 			return true;
 		case conditions::RefreshPolicy::AnyDuration:
-			return !isPermanent() || duration <= 0;
+			return !isPermanent() || duration < 0;
 		case conditions::RefreshPolicy::NotEarlier:
 			break;
 	}

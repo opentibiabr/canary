@@ -8,8 +8,10 @@
  */
 
 #include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/effects/fear_effect.hpp"
 #include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
+#include "game/game.hpp"
 #include "items/tile.hpp"
 #include "utils/tools.hpp"
 
@@ -33,4 +35,28 @@ TEST(PlayerFearWalkTest, FearEndDropsTheFleeStepsLeft) {
 
 	EXPECT_FALSE(player->hasCondition(CONDITION_FEARED));
 	EXPECT_EQ(0, player->getWalkSize());
+}
+
+TEST(PlayerFearWalkTest, QueuedFleePathNeedsTheFear) {
+	UPDATE_OTSYS_TIME();
+	const auto tile = std::make_shared<DynamicTile>(Position(100, 100, 7));
+	const auto player = std::make_shared<Player>();
+	player->setName("Queued Flee Path");
+	player->setGUID(910001);
+	player->setID();
+	player->setGroup(std::make_shared<Group>());
+	player->setParent(tile);
+	g_game().addPlayer(player);
+
+	const std::vector path { DIRECTION_SOUTH, DIRECTION_SOUTH, DIRECTION_SOUTH };
+	ASSERT_TRUE(player->addCondition(Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 6000 })));
+	conditions::FearEffect::walk(player->getID(), path);
+	EXPECT_EQ(3, player->getWalkSize());
+
+	// The fear ends between the search of the path and the walk.
+	player->removeCondition(CONDITION_FEARED);
+	conditions::FearEffect::walk(player->getID(), path);
+	EXPECT_EQ(0, player->getWalkSize());
+
+	g_game().removePlayer(player);
 }

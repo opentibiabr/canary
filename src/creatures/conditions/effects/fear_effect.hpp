@@ -14,6 +14,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <cstdint>
+	#include <vector>
 #endif
 
 namespace conditions {
@@ -25,5 +26,8 @@ namespace conditions {
 		bool start(const EffectContext &context);
 		Clock tick(const EffectContext &context, uint32_t elapsed);
 		void end(const EffectContext &context);
+
+		// Makes the player take the path, if there is still fear.
+		static void walk(uint32_t playerId, const std::vector<Direction> &path);
 	};
 } // namespace conditions

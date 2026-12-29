@@ -388,6 +388,22 @@ TEST_F(ConditionEffectsTest, SpeedIsReplacedByAnyDuration) {
 	EXPECT_EQ(base, player->getSpeed());
 }
 
+TEST_F(ConditionEffectsTest, PermanentSpeedIsOnlyReplacedByAPermanentOne) {
+	const auto base = player->getSpeed();
+	const auto condition = create(CONDITION_HASTE, -1, 40);
+	ASSERT_TRUE(player->addCondition(condition));
+
+	for (const int32_t duration : { 0, 5000 }) {
+		player->addCondition(create(CONDITION_HASTE, duration, 25));
+		EXPECT_EQ(base + 40, player->getSpeed());
+		EXPECT_TRUE(condition->isPermanent());
+	}
+
+	player->addCondition(create(CONDITION_HASTE, -1, 25));
+	EXPECT_EQ(base + 25, player->getSpeed());
+	EXPECT_TRUE(condition->isPermanent());
+}
+
 TEST_F(ConditionEffectsTest, SpeedFormulaUsesTheBaseSpeed) {
 	player->setBaseSpeed(140);
 	player->setSpeed(0);
@@ -429,6 +445,30 @@ TEST_F(ConditionEffectsTest, LightDimsUntilTheConditionEnds) {
 
 	monster->removeCondition(CONDITION_LIGHT);
 	EXPECT_EQ(0, monster->getCreatureLight().level);
+}
+
+TEST_F(ConditionEffectsTest, LightOfAnItemDoesNotChangeTheOneOfTheCondition) {
+	auto &types = Item::items.getItems();
+	const auto typesBefore = types.size();
+	types.resize(std::max<size_t>(typesBefore, 2));
+	const auto lightBefore = types[1].lightLevel;
+	types[1].lightLevel = 10;
+
+	std::static_pointer_cast<Cylinder>(player)->internalAddThing(CONST_SLOT_AMMO, std::make_shared<Item>(1));
+	player->updateState();
+	ASSERT_TRUE(player->addCondition(create(CONDITION_LIGHT, 6000, (180 << 8) | 6)));
+	EXPECT_EQ(10, player->getCreatureLight().level);
+	player->executeConditions(1000);
+
+	// Without the light of the item, the one of the condition is seen again, one level lower.
+	types[1].lightLevel = 0;
+	player->updateState();
+	EXPECT_EQ(5, player->getCreatureLight().level);
+	EXPECT_EQ(180, player->getCreatureLight().color);
+
+	types[1].lightLevel = lightBefore;
+	player.reset();
+	types.resize(typesBefore);
 }
 
 TEST_F(ConditionEffectsTest, LightWithoutLevelStarts) {

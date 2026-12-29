@@ -1,0 +1,71 @@
+/**
+ * Canary - A free and open-source MMORPG server emulator
+ * Copyright (©) 2019–present OpenTibiaBR <opentibiabr@outlook.com>
+ * Repository: https://github.com/opentibiabr/canary
+ * License: https://github.com/opentibiabr/canary/blob/main/LICENSE
+ * Contributors: https://github.com/opentibiabr/canary/graphs/contributors
+ * Website: https://docs.opentibiabr.com/
+ */
+
+#include <gtest/gtest.h>
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <filesystem>
+	#include <fstream>
+	#include <memory>
+#endif
+
+#include "game/game.hpp"
+#include "lib/logging/in_memory_logger.hpp"
+#include "lua/creature/raids.hpp"
+#include "lua/test_lua_environment.hpp"
+
+namespace {
+	class RaidsTest : public ::testing::Test {
+	protected:
+		void SetUp() override {
+			previousTestContainer = DI::getTestContainer();
+			injector = std::make_unique<di::extension::injector<>>();
+			InMemoryLogger::install(*injector);
+			TestLuaEnvironment::install(*injector);
+			DI::setTestContainer(injector.get());
+			g_luaEnvironment().getLuaState();
+
+			file = std::filesystem::temp_directory_path() / "canary_raids_test.xml";
+			std::ofstream(file) << R"(<raid><announce delay="1000" type="event" message="The raid starts." /></raid>)";
+		}
+
+		void TearDown() override {
+			std::filesystem::remove(file);
+			DI::setTestContainer(previousTestContainer);
+			injector.reset();
+		}
+
+		std::filesystem::path file;
+
+	private:
+		di::extension::injector<>* previousTestContainer = nullptr;
+		std::unique_ptr<di::extension::injector<>> injector;
+	};
+}
+
+// A raid that does not repeat leaves the list when it starts, and then only the running raid keeps it.
+TEST_F(RaidsTest, ReloadStopsTheRunningRaidThatIsNotInTheList) {
+	auto &raids = g_game().raids;
+	auto raid = std::make_shared<Raid>("Test", 60, 0, false);
+	ASSERT_TRUE(raid->loadFromXml(file.string()));
+	const std::weak_ptr<RaidEvent> event = raid->getNextRaidEvent();
+	const std::weak_ptr<Raid> weakRaid = raid;
+
+	raids.setRunning(raid);
+	raid->startRaid();
+	raid.reset();
+	ASSERT_FALSE(weakRaid.expired());
+
+	raids.clear();
+
+	EXPECT_EQ(raids.getRunning(), nullptr);
+	EXPECT_TRUE(weakRaid.expired());
+	// The scheduled call keeps the event, so it is only released if the call was cancelled.
+	EXPECT_TRUE(event.expired());
+}

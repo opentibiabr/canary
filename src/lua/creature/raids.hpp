@@ -101,7 +101,7 @@ private:
 	bool started = false;
 };
 
-class Raid {
+class Raid final : public std::enable_shared_from_this<Raid> {
 public:
 	Raid(std::string initName, uint32_t initInterval, uint32_t initMarginTime, bool initRepeat) :
 		name(std::move(initName)), interval(initInterval), margin(initMarginTime), repeat(initRepeat) { }

@@ -147,7 +147,6 @@ namespace gui {
 				case WM_DPICHANGED: {
 					const auto* suggested = reinterpret_cast<const RECT*>(lParam);
 					scale = static_cast<float>(LOWORD(wParam)) / USER_DEFAULT_SCREEN_DPI;
-					ImGui::GetStyle().FontScaleDpi = scale;
 					SetWindowPos(target, nullptr, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
 					return 0;
 				}
@@ -192,10 +191,6 @@ namespace gui {
 				return describe("CreateWindowEx", HRESULT_FROM_WIN32(GetLastError()));
 			}
 
-			// Older Windows versions ignore the attribute and keep the light title bar.
-			constexpr DWORD useDarkTitleBar = 20;
-			const BOOL enabled = TRUE;
-			(void)DwmSetWindowAttribute(window, useDarkTitleBar, &enabled, sizeof(enabled));
 			return {};
 		}
 
@@ -292,6 +287,55 @@ namespace gui {
 		ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 	}
 
+	std::vector<uint8_t> WindowBackend::loadSymbol(int size) {
+		const auto icon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), IconResource, IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
+		if (!icon) {
+			return {};
+		}
+
+		std::vector<uint8_t> pixels(static_cast<size_t>(size) * static_cast<size_t>(size) * 4);
+		ICONINFO info {};
+		bool isRead = false;
+		if (GetIconInfo(icon, &info)) {
+			BITMAPINFO description {};
+			description.bmiHeader.biSize = sizeof(description.bmiHeader);
+			description.bmiHeader.biWidth = size;
+			// Negative: from the top.
+			description.bmiHeader.biHeight = -size;
+			description.bmiHeader.biPlanes = 1;
+			description.bmiHeader.biBitCount = 32;
+			const auto screen = GetDC(nullptr);
+			isRead = GetDIBits(screen, info.hbmColor, 0, static_cast<UINT>(size), pixels.data(), &description, DIB_RGB_COLORS) == size;
+			ReleaseDC(nullptr, screen);
+			DeleteObject(info.hbmColor);
+			DeleteObject(info.hbmMask);
+		}
+		DestroyIcon(icon);
+		if (!isRead) {
+			return {};
+		}
+		// Windows gives BGRA.
+		for (size_t pixel = 0; pixel < pixels.size(); pixel += 4) {
+			std::swap(pixels[pixel], pixels[pixel + 2]);
+		}
+		return pixels;
+	}
+
+	float WindowBackend::scale() const {
+		return impl->scale;
+	}
+
+	void WindowBackend::setTitleBar(bool isDark, uint32_t background, uint32_t text) {
+		// Newer than some of the supported SDKs, so without their names.
+		constexpr DWORD useDarkTitleBar = 20;
+		constexpr DWORD captionColor = 35;
+		constexpr DWORD textColor = 36;
+		const BOOL dark = isDark;
+		(void)DwmSetWindowAttribute(impl->window, useDarkTitleBar, &dark, sizeof(dark));
+		(void)DwmSetWindowAttribute(impl->window, captionColor, &background, sizeof(background));
+		(void)DwmSetWindowAttribute(impl->window, textColor, &text, sizeof(text));
+	}
+
 	std::string WindowBackend::open(const std::string &title) {
 		if (!canShowWindows()) {
 			return "this session has no screen";
@@ -303,7 +347,6 @@ namespace gui {
 		if (auto failure = impl->createWindow(title); !failure.empty()) {
 			return failure;
 		}
-		ImGui::GetStyle().FontScaleDpi = impl->scale;
 
 		impl->win32Ready = ImGui_ImplWin32_Init(impl->window);
 		if (!impl->win32Ready) {

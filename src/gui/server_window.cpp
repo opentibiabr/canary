@@ -13,61 +13,60 @@
 #include "gui/local_time.hpp"
 #include "gui/log_sink.hpp"
 #include "gui/shared_state.hpp"
+#include "gui/widgets.hpp"
 #include "gui/window_backend.hpp"
-
-#include <imgui.h>
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <cctype>
+	#include <span>
 	#include <string>
 	#include <string_view>
 	#include <utility>
 
 	#include <fmt/format.h>
 	#include <magic_enum/magic_enum.hpp>
-	#ifdef _WIN32
-		#ifndef NOMINMAX
-			#define NOMINMAX
-		#endif
-		#include <Windows.h>
-	#endif
 #endif
 
 namespace gui {
 	namespace {
 		constexpr size_t LogHistoryCapacity = 10000;
-		constexpr float FontSize = 16.0F;
-		constexpr float MonospaceFontSize = 14.0F;
 		constexpr auto PollInterval = std::chrono::milliseconds(100);
 		constexpr auto ActivePollInterval = std::chrono::milliseconds(10);
 		/** Frames drawn after an event, for Dear ImGui to settle hover, focus and layout. */
 		constexpr int FramesAfterEvent = 4;
 
-		constexpr ImVec4 rgb(uint32_t color, float alpha = 1.0F) {
-			return { static_cast<float>(color >> 16 & 0xFF) / 255.0F, static_cast<float>(color >> 8 & 0xFF) / 255.0F, static_cast<float>(color & 0xFF) / 255.0F, alpha };
+		namespace Icon {
+			// Characters of the icon fonts of Windows, in UTF-8.
+			constexpr auto Search = "\xEE\x9C\xA1";
+			constexpr auto Copy = "\xEE\xA3\x88";
+			constexpr auto Clear = "\xEE\x9D\x8D";
+			constexpr auto OpenFile = "\xEE\xA3\xA5";
+			constexpr auto Settings = "\xEE\x9C\x93";
+			constexpr auto Save = "\xEE\x9D\x8E";
+			constexpr auto Reload = "\xEE\x9C\xAC";
+			constexpr auto Broadcast = "\xEE\x9E\x89";
+			constexpr auto Lock = "\xEE\x9C\xAE";
+			constexpr auto Unlock = "\xEE\x9E\x85";
+			constexpr auto Power = "\xEE\x9F\xA8";
 		}
-
-		constexpr auto ColorText = rgb(0xE3E6EA);
-		constexpr auto ColorMuted = rgb(0x949CA8);
-		constexpr auto ColorGreen = rgb(0x5BC98A);
-		constexpr auto ColorYellow = rgb(0xE6B450);
-		constexpr auto ColorRed = rgb(0xF0716A);
-		constexpr auto ColorMagenta = rgb(0xE58AE0);
 
 		struct LevelStyle {
 			Text label;
 			const char* tag;
-			ImVec4 color;
+			Shape shape;
+			ImVec4 Palette::*color;
+			/** Null leaves the row as the rest of the log. */
+			ImVec4 Palette::*row;
 		};
 
 		const LevelStyle &styleOf(LogLevel level) {
 			static constexpr std::array<LevelStyle, static_cast<size_t>(LogLevel::Last)> styles { {
-				{ Text::Debug, "debug", ColorMuted },
-				{ Text::Info, "info", ColorGreen },
-				{ Text::Warning, "warning", ColorYellow },
-				{ Text::Error, "error", ColorRed },
-				{ Text::Error, "critical", ColorMagenta },
+				{ Text::Debug, "debug", Shape::Circle, &Palette::muted, nullptr },
+				{ Text::Info, "info", Shape::Circle, &Palette::text, nullptr },
+				{ Text::Warning, "warning", Shape::Triangle, &Palette::warning, &Palette::warningRow },
+				{ Text::Error, "error", Shape::Diamond, &Palette::error, &Palette::errorRow },
+				{ Text::Error, "critical", Shape::Diamond, &Palette::onCritical, &Palette::criticalRow },
 			} };
 			return styles[static_cast<size_t>(level)];
 		}
@@ -84,114 +83,71 @@ namespace gui {
 			return name;
 		}
 
-		void textUnformatted(std::string_view text) {
-			ImGui::TextUnformatted(text.data(), text.data() + text.size());
+		/** Centered question or form, with the title as a heading. */
+		bool beginDialog(const char* name, bool &open, std::string_view title) {
+			if (std::exchange(open, false)) {
+				ImGui::OpenPopup(name);
+			}
+			const auto* viewport = ImGui::GetMainViewport();
+			ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5F, 0.5F));
+			ImGui::SetNextWindowSizeConstraints({ px(440.0F), 0.0F }, viewport->WorkSize);
+			if (!ImGui::BeginPopupModal(name, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove)) {
+				return false;
+			}
+			ImGui::PushFont(fonts().semibold, HeadingSize);
+			textUnformatted(title);
+			ImGui::PopFont();
+			return true;
 		}
 
-		void coloredText(const ImVec4 &color, std::string_view text) {
-			ImGui::PushStyleColor(ImGuiCol_Text, color);
-			textUnformatted(text);
-			ImGui::PopStyleColor();
+		/** Leaves the dialog without doing anything, like Escape does. */
+		void dismissButton(const char* label) {
+			if (button({ .label = label }) || (ImGui::IsWindowFocused() && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
+				ImGui::CloseCurrentPopup();
+			}
 		}
 
-		void drawCounter(const char* label, const std::string &value) {
-			ImGui::SameLine(0.0F, ImGui::GetFontSize() * 1.75F);
-			coloredText(ColorMuted, label);
-			ImGui::SameLine(0.0F, ImGui::GetFontSize() * 0.4F);
-			textUnformatted(value);
-		}
-
-		bool dangerButton(const char* label, const ImVec2 &size = {}) {
-			ImGui::PushStyleColor(ImGuiCol_Button, rgb(0x7A2E2E));
-			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, rgb(0x963838));
-			ImGui::PushStyleColor(ImGuiCol_ButtonActive, rgb(0xAD4242));
-			const bool pressed = ImGui::Button(label, size);
-			ImGui::PopStyleColor(3);
+		/** The action and the way out of it, at the bottom right. Returns whether the action was chosen. */
+		bool dialogButtons(const ButtonSpec &action, const char* cancel, bool isEnabled, bool focusCancel) {
+			ImGui::Spacing();
+			alignRight(buttonWidth(action) + ImGui::GetStyle().ItemSpacing.x + buttonWidth({ .label = cancel }));
+			ImGui::BeginDisabled(!isEnabled);
+			const bool pressed = button(action);
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			if (focusCancel && ImGui::IsWindowAppearing()) {
+				ImGui::SetKeyboardFocusHere();
+			}
+			dismissButton(cancel);
 			return pressed;
 		}
 
-		float checkboxWidth(const char* label) {
-			return ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(label).x;
-		}
-
-		/** Keeps the next item in this line if it fits, or lets it start another one. */
-		void sameLineIfFits(float width) {
-			const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
-			if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= right) {
-				ImGui::SameLine();
-			}
-		}
-
-		/** Places the next item so that it ends at the right edge. */
-		void alignRight(float width) {
-			ImGui::SameLine();
-			ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - width));
-		}
-
-		float buttonWidth(const char* label) {
-			return ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0F;
-		}
-
-		bool beginCenteredPopup(const char* name) {
-			const auto* viewport = ImGui::GetMainViewport();
-			ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
-			return ImGui::BeginPopupModal(name, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
-		}
-
-		void applyStyle() {
-			ImGui::StyleColorsDark();
-			auto &style = ImGui::GetStyle();
-			style.FontSizeBase = FontSize;
-			style.WindowPadding = { 14.0F, 12.0F };
-			style.FramePadding = { 10.0F, 5.0F };
-			style.ItemSpacing = { 8.0F, 8.0F };
-			style.CellPadding = { 8.0F, 3.0F };
-			style.FrameRounding = 4.0F;
-			style.ChildRounding = 4.0F;
-			style.PopupRounding = 6.0F;
-			style.WindowBorderSize = 0.0F;
-
-			auto* colors = style.Colors;
-			colors[ImGuiCol_Text] = ColorText;
-			colors[ImGuiCol_TextDisabled] = ColorMuted;
-			colors[ImGuiCol_WindowBg] = rgb(0x1B1E24);
-			colors[ImGuiCol_ChildBg] = rgb(0x14161B);
-			colors[ImGuiCol_PopupBg] = rgb(0x242831);
-			colors[ImGuiCol_Border] = rgb(0x333843);
-			colors[ImGuiCol_TitleBgActive] = rgb(0x2B303A);
-			colors[ImGuiCol_FrameBg] = rgb(0x3A414E);
-			colors[ImGuiCol_FrameBgHovered] = rgb(0x465060);
-			colors[ImGuiCol_FrameBgActive] = rgb(0x525D70);
-			colors[ImGuiCol_Button] = rgb(0x303641);
-			colors[ImGuiCol_ButtonHovered] = rgb(0x3D4553);
-			colors[ImGuiCol_ButtonActive] = rgb(0x4A5364);
-			colors[ImGuiCol_Header] = rgb(0x313742);
-			colors[ImGuiCol_HeaderHovered] = rgb(0x3D4553);
-			colors[ImGuiCol_HeaderActive] = rgb(0x4A5364);
-			colors[ImGuiCol_CheckMark] = ColorText;
-			colors[ImGuiCol_TableHeaderBg] = rgb(0x22262E);
-			colors[ImGuiCol_TableBorderLight] = rgb(0x2B303A);
-			colors[ImGuiCol_TableBorderStrong] = rgb(0x333843);
-			colors[ImGuiCol_TableRowBgAlt] = rgb(0xFFFFFF, 0.02F);
-			colors[ImGuiCol_ModalWindowDimBg] = rgb(0x000000, 0.55F);
-		}
-
-		/** Uses a font of the operating system, so none has to be shipped. */
-		ImFont* loadSystemFont(const char* fileName, float size) {
-			auto* fonts = ImGui::GetIO().Fonts;
-#ifdef _WIN32
-			std::array<char, MAX_PATH> windowsDirectory {};
-			if (GetWindowsDirectoryA(windowsDirectory.data(), static_cast<UINT>(windowsDirectory.size())) > 0) {
-				const auto path = std::filesystem::path(windowsDirectory.data()) / "Fonts" / fileName;
-				std::error_code error;
-				if (std::filesystem::is_regular_file(path, error)) {
-					if (auto* font = fonts->AddFontFromFileTTF(path.string().c_str(), size)) {
-						return font;
+		/** Returns the option that was picked now, if any. */
+		std::optional<size_t> choice(const char* label, std::span<const char* const> options, size_t current) {
+			std::optional<size_t> picked;
+			textUnformatted(label);
+			ImGui::PushID(label);
+			ImGui::SetNextItemWidth(px(288.0F));
+			if (ImGui::BeginCombo("##choice", options[current])) {
+				for (size_t index = 0; index < options.size(); ++index) {
+					if (ImGui::Selectable(options[index], index == current)) {
+						picked = index;
 					}
 				}
+				ImGui::EndCombo();
 			}
-#endif
-			return fonts->AddFontDefault();
+			ImGui::PopID();
+			return picked;
+		}
+
+		/** Keeps the style and the title bar in step with the theme and the monitor. */
+		void updateTheme(WindowBackend &backend, Theme theme) {
+			if (isThemeApplied(theme, backend.scale())) {
+				return;
+			}
+			applyTheme(theme, backend.scale());
+			const auto toColor = [](const ImVec4 &color) { return ImGui::ColorConvertFloat4ToU32(color) & 0xFFFFFF; };
+			backend.setTitleBar(palette().isDark, toColor(palette().bar), toColor(palette().text));
 		}
 
 		/** Creates the context before the backend and destroys it after. */
@@ -222,14 +178,13 @@ namespace gui {
 		io.IniFilename = nullptr;
 		io.LogFilename = nullptr;
 		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-		applyStyle();
-		loadSystemFont("segoeui.ttf", FontSize);
-		monospaceFont = loadSystemFont("consola.ttf", MonospaceFontSize);
+		loadFonts();
 
 		WindowBackend backend;
 		if (auto failure = backend.open(fmt::format("Canary Server {}", SERVER_RELEASE_VERSION)); !failure.empty()) {
 			return failure;
 		}
+		loadSymbol(backend.scale());
 		onOpen();
 
 		// Draws only after an event or an update, so an idle window costs almost nothing.
@@ -248,6 +203,7 @@ namespace gui {
 
 			if (framesToDraw > 0) {
 				--framesToDraw;
+				updateTheme(backend, settings.theme);
 				if (backend.beginFrame()) {
 					draw();
 					backend.endFrame();
@@ -327,24 +283,40 @@ namespace gui {
 		return snapshot->status == ServerStatus::Online || snapshot->status == ServerStatus::Closed || snapshot->status == ServerStatus::Maintenance;
 	}
 
+	ServerWindow::StatusStyle ServerWindow::statusStyle() const {
+		if (shutdownRequested || snapshot->status == ServerStatus::ShuttingDown) {
+			return { Text::ShuttingDown, &Palette::warning };
+		}
+		if (state->startupFailed) {
+			return { Text::FailedToStart, &Palette::error };
+		}
+		switch (snapshot->status) {
+			case ServerStatus::Online:
+				return { Text::Online, &Palette::online };
+			case ServerStatus::Closed:
+				return { Text::Closed, &Palette::error };
+			case ServerStatus::Maintenance:
+				return { Text::Maintenance, &Palette::warning };
+			default:
+				return { Text::Starting, &Palette::warning };
+		}
+	}
+
 	void ServerWindow::draw() {
 		const auto* viewport = ImGui::GetMainViewport();
 		ImGui::SetNextWindowPos(viewport->WorkPos);
 		ImGui::SetNextWindowSize(viewport->WorkSize);
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2());
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0F);
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
 		ImGui::Begin("##server", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
+		ImGui::PopStyleVar(3);
 
-		drawStatus();
-		drawActions();
-
-		if (ImGui::BeginTable("##content", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV, ImGui::GetContentRegionAvail())) {
-			ImGui::TableSetupColumn("Log", ImGuiTableColumnFlags_WidthStretch, 0.68F);
-			ImGui::TableSetupColumn("Players", ImGuiTableColumnFlags_WidthStretch, 0.32F);
-			ImGui::TableNextColumn();
-			drawLogToolbar();
-			drawLog();
-			ImGui::TableNextColumn();
-			drawPlayers();
-			ImGui::EndTable();
+		// A theme only arranges the same pieces.
+		if (settings.theme == Theme::Modern) {
+			drawModern();
+		} else {
+			drawClassic();
 		}
 
 		drawBroadcastPopup();
@@ -353,68 +325,213 @@ namespace gui {
 		ImGui::End();
 	}
 
-	void ServerWindow::drawStatus() const {
-		std::pair<const char*, ImVec4> status { tr(Text::Starting), ColorYellow };
-		if (shutdownRequested || snapshot->status == ServerStatus::ShuttingDown) {
-			status = { tr(Text::ShuttingDown), ColorYellow };
-		} else if (state->startupFailed) {
-			status = { tr(Text::FailedToStart), ColorRed };
-		} else if (snapshot->status == ServerStatus::Online) {
-			status = { tr(Text::Online), ColorGreen };
-		} else if (snapshot->status == ServerStatus::Closed) {
-			status = { tr(Text::Closed), ColorRed };
-		} else if (snapshot->status == ServerStatus::Maintenance) {
-			status = { tr(Text::Maintenance), ColorYellow };
-		}
+	void ServerWindow::drawClassic() {
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0F));
+		const float headerHeight = px(64.0F);
+		beginPanel("##header", { 0.0F, headerHeight }, palette().bar, { px(12.0F), px(10.0F) });
+		const float actionsLeft = ImGui::GetWindowWidth() - px(12.0F) - actionsWidth;
+		drawIdentity(SmallSymbol, ImGui::GetWindowPos().x + actionsLeft - px(12.0F));
+		ImGui::SetCursorPos({ actionsLeft, (headerHeight - ImGui::GetFrameHeight()) / 2.0F });
+		ImGui::BeginGroup();
+		drawServerActions();
+		ImGui::SameLine(0.0F, px(16.0F));
+		drawWindowActions();
+		ImGui::EndGroup();
+		actionsWidth = ImGui::GetItemRectSize().x;
+		ImGui::EndChild();
+		drawStateLine();
+		ImGui::PopStyleVar();
 
-		const float radius = ImGui::GetFontSize() * 0.3F;
-		const auto position = ImGui::GetCursorScreenPos();
-		ImGui::GetWindowDrawList()->AddCircleFilled({ position.x + radius, position.y + ImGui::GetTextLineHeight() * 0.55F }, radius, ImGui::GetColorU32(status.second));
-		ImGui::Dummy({ radius * 2.0F, ImGui::GetTextLineHeight() });
-		ImGui::SameLine();
-		coloredText(status.second, status.first);
-		if (!snapshot->serverName.empty()) {
-			ImGui::SameLine();
-			textUnformatted(snapshot->serverName);
+		beginPanel("##body", {}, palette().window, { px(12.0F), px(10.0F) });
+		if (state->startupFailed) {
+			// Nobody is online, and the errors need the space.
+			drawLog();
+		} else if (ImGui::BeginTable("##content", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_NoPadOuterX, ImGui::GetContentRegionAvail())) {
+			ImGui::TableSetupColumn("Log", ImGuiTableColumnFlags_WidthStretch, 0.68F);
+			ImGui::TableSetupColumn("Players", ImGuiTableColumnFlags_WidthStretch, 0.32F);
+			// The panels already have their margins.
+			ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(ImGui::GetStyle().CellPadding.x, 0.0F));
+			ImGui::TableNextColumn();
+			ImGui::PopStyleVar();
+			drawLog();
+			ImGui::TableNextColumn();
+			drawPlayers();
+			ImGui::EndTable();
 		}
-
-		drawCounter(tr(Text::Uptime), formatUptime(snapshot->uptimeSeconds));
-		drawCounter(tr(Text::Players), format(Text::PlayersValue, snapshot->players, snapshot->playersRecord));
-		drawCounter(tr(Text::Monsters), std::to_string(snapshot->monsters));
-		drawCounter("NPCs", std::to_string(snapshot->npcs));
+		ImGui::EndChild();
 	}
 
-	void ServerWindow::drawActions() {
-		const bool isClosed = snapshot->status != ServerStatus::Online;
+	void ServerWindow::drawModern() {
+		beginPanel("##rail", { px(216.0F), 0.0F }, palette().bar, { px(8.0F), px(12.0F) });
+		const bool isShort = ImGui::GetWindowHeight() < px(500.0F);
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8.0F), px(isShort ? 2.0F : 4.0F)));
+		const float right = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - px(12.0F);
+		ImGui::Indent(px(8.0F));
+		drawIdentity(isShort ? SmallSymbol : LargeSymbol, right);
+		ImGui::Unindent(px(8.0F));
 
+		const auto drawCounter = [right, this](Text label, const std::string &value) {
+			ImGui::Indent(px(8.0F));
+			coloredText(palette().muted, tr(label));
+			ImGui::SameLine();
+			ImGui::SetCursorScreenPos({ right - ImGui::CalcTextSize(value.c_str()).x - px(4.0F), ImGui::GetCursorScreenPos().y });
+			textUnformatted(value);
+			ImGui::Unindent(px(8.0F));
+		};
+		const auto drawDivider = [isShort] {
+			ImGui::Dummy({ 0.0F, px(isShort ? 1.0F : 6.0F) });
+			ImGui::Separator();
+			ImGui::Dummy({ 0.0F, px(isShort ? 1.0F : 6.0F) });
+		};
+		drawDivider();
+		drawCounter(Text::Uptime, formatUptime(snapshot->uptimeSeconds));
+		drawCounter(Text::Players, format(Text::PlayersValue, snapshot->players, snapshot->playersRecord));
+		drawCounter(Text::Monsters, std::to_string(snapshot->monsters));
+		drawCounter(Text::Npcs, std::to_string(snapshot->npcs));
+		drawDivider();
+		drawServerActions();
+		// The last two stay at the bottom.
+		const float height = ImGui::GetFrameHeight() * 2.0F + ImGui::GetStyle().ItemSpacing.y;
+		ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY(), ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y - height));
+		drawWindowActions();
+		ImGui::PopStyleVar();
+		ImGui::EndChild();
+
+		ImGui::SameLine(0.0F, 0.0F);
+		beginPanel("##main", {}, palette().window, { px(12.0F), px(9.0F) });
+		drawModernTabs();
+		if (showPlayers) {
+			ImGui::Separator();
+			drawPlayers();
+		} else {
+			drawLogToolbar();
+			ImGui::Separator();
+			drawLogLines();
+		}
+		ImGui::EndChild();
+	}
+
+	void ServerWindow::drawModernTabs() {
+		const auto drawTab = [this](const char* label, bool isPlayers) {
+			if (button({ .label = label, .id = isPlayers ? "players" : "log", .tone = Tone::Quiet })) {
+				showPlayers = isPlayers;
+			}
+			if (showPlayers == isPlayers) {
+				const auto corner = ImGui::GetItemRectMax();
+				ImGui::GetWindowDrawList()->AddRectFilled({ ImGui::GetItemRectMin().x, corner.y }, { corner.x, corner.y + px(3.0F) }, ImGui::GetColorU32(palette().accent));
+			}
+		};
+		drawTab(tr(Text::Log), false);
+		ImGui::SameLine();
+		drawTab(fmt::format("{} {}", tr(Text::Players), snapshot->players).c_str(), true);
+	}
+
+	void ServerWindow::drawIdentity(float symbolSize, float right) const {
+		const bool isBeside = symbolSize == SmallSymbol;
+		const auto status = statusStyle();
+		const auto &color = palette().*status.color;
+
+		drawSymbol(symbolSize, status.label == Text::Online);
+		if (isBeside) {
+			ImGui::SameLine(0.0F, px(12.0F));
+		}
+		ImGui::BeginGroup();
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8.0F), 0.0F));
+		const bool hasFailed = status.label == Text::FailedToStart;
+		ImGui::PushFont(fonts().semibold, HeadingSize);
+		clippedText(hasFailed ? color : palette().text, hasFailed ? tr(status.label) : std::string_view(snapshot->serverName.empty() ? "Canary" : snapshot->serverName), right);
+		ImGui::PopFont();
+		if (hasFailed) {
+			if (isBeside) {
+				clippedText(palette().muted, tr(Text::FailedToStartHint), right);
+			} else {
+				ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + right - ImGui::GetCursorScreenPos().x);
+				coloredText(palette().muted, tr(Text::FailedToStartHint));
+				ImGui::PopTextWrapPos();
+			}
+		} else {
+			const auto position = ImGui::GetCursorScreenPos();
+			drawMarker({ .shape = Shape::Circle, .color = color }, { position.x + px(5.0F), position.y + ImGui::GetTextLineHeight() * 0.55F });
+			ImGui::Dummy({ px(9.0F), ImGui::GetTextLineHeight() });
+			ImGui::SameLine();
+			coloredText(color, tr(status.label));
+			if (settings.theme == Theme::Classic) {
+				ImGui::SameLine(0.0F, px(14.0F));
+				clippedText(palette().muted, fmt::format("{} {}", tr(Text::Uptime), formatUptime(snapshot->uptimeSeconds)), right);
+			}
+		}
+		ImGui::PopStyleVar();
+		ImGui::EndGroup();
+	}
+
+	void ServerWindow::drawStateLine() const {
+		const auto status = statusStyle();
+		const auto start = ImGui::GetCursorScreenPos();
+		const ImVec2 size { ImGui::GetContentRegionAvail().x, px(2.0F) };
+		auto* drawList = ImGui::GetWindowDrawList();
+		if (status.label == Text::Online) {
+			// The gradient of the symbol.
+			constexpr auto left = IM_COL32(0xFF, 0xD0, 0x00, 0xFF);
+			constexpr auto middle = IM_COL32(0xFF, 0x98, 0x44, 0xFF);
+			constexpr auto right = IM_COL32(0xFF, 0x41, 0x6D, 0xFF);
+			const float center = start.x + size.x * 0.45F;
+			drawList->AddRectFilledMultiColor(start, { center, start.y + size.y }, left, middle, middle, left);
+			drawList->AddRectFilledMultiColor({ center, start.y }, { start.x + size.x, start.y + size.y }, middle, right, right, middle);
+		} else {
+			drawList->AddRectFilled(start, { start.x + size.x, start.y + size.y }, ImGui::GetColorU32(palette().*status.color));
+		}
+		ImGui::Dummy(size);
+	}
+
+	bool ServerWindow::actionButton(Text label, const char* icon, bool isDanger) const {
+		// The side bar has one action per line, and the header has them side by side.
+		const bool isModern = settings.theme == Theme::Modern;
+		return button({
+			.label = tr(label),
+			.icon = isModern || label == Text::Settings ? icon : nullptr,
+			.tone = isDanger ? Tone::Danger : (isModern ? Tone::Quiet : Tone::Normal),
+			.isIconOnly = !isModern && label == Text::Settings,
+			.fillsLine = isModern,
+		});
+	}
+
+	void ServerWindow::nextAction() const {
+		if (settings.theme == Theme::Classic) {
+			ImGui::SameLine();
+		}
+	}
+
+	void ServerWindow::drawServerActions() {
 		ImGui::BeginDisabled(!isServerRunning());
-		if (ImGui::Button(tr(Text::Save))) {
+		if (actionButton(Text::Save, Icon::Save)) {
 			send({ .type = ActionType::Save });
 		}
-		ImGui::SameLine();
+		nextAction();
 		drawReloadMenu();
-		ImGui::SameLine();
-		if (ImGui::Button(tr(Text::BroadcastMenu))) {
+		nextAction();
+		if (actionButton(Text::BroadcastMenu, Icon::Broadcast)) {
 			openBroadcast = true;
 		}
-		ImGui::SameLine();
-		if (isClosed) {
-			if (ImGui::Button(tr(Text::OpenServer))) {
+		nextAction();
+		if (snapshot->status != ServerStatus::Online) {
+			if (actionButton(Text::OpenServer, Icon::Unlock)) {
 				send({ .type = ActionType::Open });
 			}
-		} else if (ImGui::Button(tr(Text::CloseServer))) {
+		} else if (actionButton(Text::CloseServer, Icon::Lock)) {
 			askConfirmation(Text::CloseServer, format(Text::CloseServerQuestion, snapshot->players), { .type = ActionType::Close }, &Settings::askBeforeClose);
 		}
 		ImGui::EndDisabled();
+	}
 
-		const char* label = tr(state->startupFailed ? Text::Exit : Text::ShutDown);
-		alignRight(buttonWidth(tr(Text::Settings)) + ImGui::GetStyle().ItemSpacing.x + buttonWidth(label));
-		if (ImGui::Button(tr(Text::Settings))) {
+	void ServerWindow::drawWindowActions() {
+		if (actionButton(Text::Settings, Icon::Settings)) {
 			openSettings = true;
 		}
-		ImGui::SameLine();
+		nextAction();
 		ImGui::BeginDisabled(shutdownRequested || snapshot->status == ServerStatus::ShuttingDown);
-		if (dangerButton(label)) {
+		// After a failed start nothing is running, so there is no danger.
+		const bool pressed = state->startupFailed ? actionButton(Text::Exit, Icon::Power) : actionButton(Text::ShutDown, Icon::Power, true);
+		if (pressed) {
 			handleCloseRequest();
 		}
 		ImGui::EndDisabled();
@@ -422,7 +539,7 @@ namespace gui {
 
 	void ServerWindow::drawReloadMenu() {
 		ImGui::BeginDisabled(!snapshot->reloadAllowed);
-		if (ImGui::Button(tr(Text::ReloadMenu))) {
+		if (actionButton(Text::ReloadMenu, Icon::Reload)) {
 			ImGui::OpenPopup("##reload");
 		}
 		ImGui::EndDisabled();
@@ -430,6 +547,7 @@ namespace gui {
 			ImGui::SetTooltip("%s", tr(Text::ReloadDisabled));
 		}
 
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(12.0F), px(10.0F)));
 		if (ImGui::BeginPopup("##reload")) {
 			for (const auto type : magic_enum::enum_values<Reload_t>()) {
 				if (type == Reload_t::RELOAD_TYPE_NONE || type == Reload_t::RELOAD_TYPE_LAST) {
@@ -442,13 +560,11 @@ namespace gui {
 			}
 			ImGui::EndPopup();
 		}
+		ImGui::PopStyleVar();
 	}
 
 	void ServerWindow::drawBroadcastPopup() {
-		if (std::exchange(openBroadcast, false)) {
-			ImGui::OpenPopup("###broadcast");
-		}
-		if (!beginCenteredPopup(fmt::format("{}###broadcast", tr(Text::Broadcast)).c_str())) {
+		if (!beginDialog("##broadcast", openBroadcast, tr(Text::Broadcast))) {
 			return;
 		}
 
@@ -456,41 +572,42 @@ namespace gui {
 		if (ImGui::IsWindowAppearing()) {
 			ImGui::SetKeyboardFocusHere();
 		}
-		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 28.0F);
+		ImGui::SetNextItemWidth(px(504.0F));
 		const bool submitted = ImGui::InputText("##message", broadcastText.data(), broadcastText.size(), ImGuiInputTextFlags_EnterReturnsTrue);
 
 		const std::string_view text(broadcastText.data());
 		const bool canSend = isServerRunning() && text.find_first_not_of(' ') != std::string_view::npos;
-		ImGui::BeginDisabled(!canSend);
-		const bool pressed = ImGui::Button(tr(Text::SendToAll));
-		ImGui::EndDisabled();
+		const bool pressed = dialogButtons({ .label = tr(Text::SendToAll), .tone = Tone::Accent }, tr(Text::Cancel), canSend, false);
 		if (canSend && (submitted || pressed)) {
 			send({ .type = ActionType::Broadcast, .text = std::string(text) });
 			broadcastText.fill('\0');
-			ImGui::CloseCurrentPopup();
-		}
-		ImGui::SameLine();
-		if (ImGui::Button(tr(Text::Cancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::EndPopup();
 	}
 
 	void ServerWindow::drawConfirmationPopup() {
-		if (std::exchange(openConfirmation, false)) {
-			ImGui::OpenPopup("###confirmation");
+		if (!confirmation) {
+			return;
 		}
-		if (!confirmation || !beginCenteredPopup(fmt::format("{}###confirmation", tr(confirmation->title)).c_str())) {
+		// The question is the title, and what happens then comes after an empty line.
+		constexpr std::string_view separator = "\n\n";
+		const std::string_view message(confirmation->message);
+		const auto end = message.find(separator);
+		if (!beginDialog("##confirmation", openConfirmation, message.substr(0, end))) {
 			return;
 		}
 
-		textUnformatted(confirmation->message);
+		if (end != std::string_view::npos) {
+			textUnformatted(message.substr(end + separator.size()));
+		}
 		if (confirmation->setting) {
 			ImGui::Spacing();
-			ImGui::Checkbox(tr(Text::DoNotAskAgain), &doNotAskAgain);
+			toggle(tr(Text::DoNotAskAgain), doNotAskAgain);
 		}
-		ImGui::Spacing();
-		if (dangerButton(tr(confirmation->title))) {
+		const auto tone = confirmation->action.type == ActionType::Reload ? Tone::Accent : Tone::DangerConfirm;
+		// The harmless choice gets the focus, so that Enter alone never confirms.
+		if (dialogButtons({ .label = tr(confirmation->title), .tone = tone }, tr(Text::Cancel), true, true)) {
 			if (confirmation->setting && doNotAskAgain) {
 				auto newSettings = settings;
 				newSettings.*confirmation->setting = false;
@@ -499,65 +616,57 @@ namespace gui {
 			send(std::move(confirmation->action));
 			ImGui::CloseCurrentPopup();
 		}
-		ImGui::SameLine();
-		// The harmless choice gets the focus, so that Enter alone never confirms.
-		if (ImGui::IsWindowAppearing()) {
-			ImGui::SetKeyboardFocusHere();
-		}
-		if (ImGui::Button(tr(Text::Cancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
-			ImGui::CloseCurrentPopup();
-		}
 		ImGui::EndPopup();
 	}
 
 	void ServerWindow::drawSettingsPopup() {
-		if (std::exchange(openSettings, false)) {
-			ImGui::OpenPopup("###settings");
-		}
-		if (!beginCenteredPopup(fmt::format("{}###settings", tr(Text::Settings)).c_str())) {
+		if (!beginDialog("##settings", openSettings, tr(Text::Settings))) {
 			return;
 		}
 
 		auto newSettings = settings;
+		const std::array themes { tr(Text::ThemeClassic), tr(Text::ThemeModern) };
+		static_assert(themes.size() == static_cast<size_t>(Theme::Last));
+		if (const auto picked = choice(tr(Text::Theme), themes, static_cast<size_t>(settings.theme))) {
+			newSettings.theme = static_cast<Theme>(*picked);
+		}
+
 		// Each language goes by its own name, so whoever picked the wrong one finds the way back.
-		constexpr std::array languageNames { "English", "Português" };
-		static_assert(languageNames.size() == static_cast<size_t>(Language::Last));
-		textUnformatted(tr(Text::Language));
-		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16.0F);
-		if (ImGui::BeginCombo("##language", settings.language ? languageNames[static_cast<size_t>(*settings.language)] : tr(Text::LanguageAutomatic))) {
-			if (ImGui::Selectable(tr(Text::LanguageAutomatic), !settings.language)) {
-				newSettings.language.reset();
-			}
-			for (size_t index = 0; index < languageNames.size(); ++index) {
-				const auto language = static_cast<Language>(index);
-				if (ImGui::Selectable(languageNames[index], settings.language == language)) {
-					newSettings.language = language;
-				}
-			}
-			ImGui::EndCombo();
+		const std::array languages { tr(Text::LanguageAutomatic), "English", "Português" };
+		static_assert(languages.size() == static_cast<size_t>(Language::Last) + 1);
+		if (const auto picked = choice(tr(Text::Language), languages, settings.language ? static_cast<size_t>(*settings.language) + 1 : 0)) {
+			newSettings.language = *picked == 0 ? std::nullopt : std::optional(static_cast<Language>(*picked - 1));
 		}
 
 		ImGui::Spacing();
-		ImGui::Checkbox(tr(Text::AskBeforeReload), &newSettings.askBeforeReload);
-		ImGui::Checkbox(tr(Text::AskBeforeClose), &newSettings.askBeforeClose);
-		coloredText(ColorMuted, tr(Text::ShutDownAlwaysAsks));
+		toggle(tr(Text::AskBeforeReload), newSettings.askBeforeReload);
+		toggle(tr(Text::AskBeforeClose), newSettings.askBeforeClose);
+		coloredText(palette().muted, tr(Text::ShutDownAlwaysAsks));
 		changeSettings(newSettings);
 		if (!areSettingsSaved) {
-			coloredText(ColorYellow, tr(Text::SettingsNotSaved));
+			coloredText(palette().warning, tr(Text::SettingsNotSaved));
 		}
 
 		ImGui::Spacing();
-		if (ImGui::Button(tr(Text::Done)) || (ImGui::IsWindowFocused() && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
-			ImGui::CloseCurrentPopup();
-		}
+		alignRight(buttonWidth({ .label = tr(Text::Done) }));
+		dismissButton(tr(Text::Done));
 		ImGui::EndPopup();
 	}
 
+	void ServerWindow::drawLog() {
+		beginPanel("##logpanel", {}, palette().log, { px(8.0F), px(8.0F) }, ImGui::GetStyle().ChildRounding);
+		drawLogToolbar();
+		ImGui::Separator();
+		drawLogLines();
+		ImGui::EndChild();
+	}
+
 	void ServerWindow::drawLogToolbar() {
-		ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0F);
-		if (ImGui::InputTextWithHint("##search", tr(Text::SearchLog), searchText.data(), searchText.size())) {
-			filter.search = searchText.data();
+		if (settings.theme == Theme::Modern) {
+			sameLineIfFits(px(190.0F));
 		}
+		searchField(tr(Text::SearchLog), Icon::Search, searchText.data(), searchText.size(), px(ImGui::GetWindowWidth() < px(620.0F) ? 140.0F : 190.0F));
+		filter.search = searchText.data();
 
 #if defined(DEBUG_LOG)
 		constexpr auto firstLevel = LogLevel::Debug;
@@ -567,38 +676,54 @@ namespace gui {
 		// Critical follows Error: they are the same question for who reads the log.
 		for (auto level = static_cast<size_t>(firstLevel); level <= static_cast<size_t>(LogLevel::Error); ++level) {
 			const auto &style = styleOf(static_cast<LogLevel>(level));
-			sameLineIfFits(checkboxWidth(tr(style.label)));
-			ImGui::PushStyleColor(ImGuiCol_Text, filter.levels[level] ? style.color : ColorMuted);
-			ImGui::Checkbox(tr(style.label), &filter.levels[level]);
-			ImGui::PopStyleColor();
+			bool &isShown = filter.levels[level];
+			const ButtonSpec chip {
+				.label = tr(style.label),
+				.tone = isShown ? Tone::Normal : Tone::Quiet,
+				.marker = Marker { .shape = style.shape, .color = style.row ? palette().*style.color : palette().muted, .isFilled = isShown },
+			};
+			sameLineIfFits(buttonWidth(chip));
+			if (button(chip)) {
+				isShown = !isShown;
+			}
 		}
 		filter.levels[static_cast<size_t>(LogLevel::Critical)] = filter.levels[static_cast<size_t>(LogLevel::Error)];
 		history.setFilter(filter);
 
-		sameLineIfFits(checkboxWidth(tr(Text::Follow)));
-		ImGui::Checkbox(tr(Text::Follow), &followLog);
-		sameLineIfFits(buttonWidth(tr(Text::Copy)));
-		if (ImGui::Button(tr(Text::Copy))) {
+		sameLineIfFits(toggleWidth(tr(Text::Follow)));
+		toggle(tr(Text::Follow), followLog);
+
+		const auto tool = [this](Text label, const char* icon) {
+			return ButtonSpec { .label = tr(label), .icon = icon, .tone = Tone::Quiet, .isIconOnly = true };
+		};
+		const auto copy = tool(Text::Copy, Icon::Copy);
+		const auto clear = tool(Text::Clear, Icon::Clear);
+		const auto openFile = tool(Text::OpenLogFile, Icon::OpenFile);
+		const float toolsWidth = buttonWidth(copy) + buttonWidth(clear) + buttonWidth(openFile) + ImGui::GetStyle().ItemSpacing.x * 2.0F;
+		if (sameLineIfFits(toolsWidth)) {
+			alignRight(toolsWidth);
+		}
+		if (button(copy)) {
 			std::string text;
 			for (const auto* entry : history.visible()) {
 				text += fmt::format("[{}] [{}] {}\n", formatTime(entry->time), styleOf(entry->level).tag, entry->text);
 			}
 			ImGui::SetClipboardText(text.c_str());
 		}
-		sameLineIfFits(buttonWidth(tr(Text::Clear)));
-		if (ImGui::Button(tr(Text::Clear))) {
+		ImGui::SameLine();
+		if (button(clear)) {
 			history.clear();
 		}
-		sameLineIfFits(buttonWidth(tr(Text::OpenLogFile)));
+		ImGui::SameLine();
 		ImGui::BeginDisabled(logFilePath.empty());
-		if (ImGui::Button(tr(Text::OpenLogFile))) {
+		if (button(openFile)) {
 			WindowBackend::openFile(logFilePath);
 		}
 		ImGui::EndDisabled();
 	}
 
-	void ServerWindow::drawLog() {
-		if (ImGui::BeginChild("##log", ImGui::GetContentRegionAvail(), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_HorizontalScrollbar)) {
+	void ServerWindow::drawLogLines() {
+		if (ImGui::BeginChild("##log", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar)) {
 			// Scrolling up, by wheel or scroll bar, pauses the log. Going back to the end resumes it.
 			const bool isAtEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
 			// Holding the bar or clicking its track, which moves the log without a drag.
@@ -611,20 +736,14 @@ namespace gui {
 				followLog = true;
 			}
 
-			ImGui::PushFont(monospaceFont, MonospaceFontSize);
-			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 2.0F));
+			ImGui::PushFont(fonts().monospace, MonospaceSize);
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8.0F), px(2.0F)));
 			const auto &entries = history.visible();
 			ImGuiListClipper clipper;
 			clipper.Begin(static_cast<int>(entries.size()));
 			while (clipper.Step()) {
 				for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-					const auto &entry = *entries[static_cast<size_t>(row)];
-					const auto &style = styleOf(entry.level);
-					coloredText(ColorMuted, formatTime(entry.time));
-					ImGui::SameLine();
-					coloredText(style.color, fmt::format("{:<8}", style.tag));
-					ImGui::SameLine();
-					coloredText(entry.level == LogLevel::Info ? ColorText : style.color, entry.text);
+					drawLogEntry(*entries[static_cast<size_t>(row)]);
 				}
 			}
 			ImGui::PopStyleVar();
@@ -637,35 +756,80 @@ namespace gui {
 		ImGui::EndChild();
 	}
 
+	void ServerWindow::drawLogEntry(const LogEntry &entry) const {
+		const auto &style = styleOf(entry.level);
+		const auto &color = palette().*style.color;
+		const float height = ImGui::GetTextLineHeightWithSpacing();
+		if (style.row) {
+			const ImVec2 start { ImGui::GetWindowPos().x, ImGui::GetCursorScreenPos().y - px(1.0F) };
+			ImGui::GetWindowDrawList()->AddRectFilled(start, { start.x + ImGui::GetWindowWidth(), start.y + height }, ImGui::GetColorU32(palette().*style.row));
+		}
+
+		ImGui::Indent(px(4.0F));
+		coloredText(entry.level == LogLevel::Critical ? color : palette().muted, formatTime(entry.time));
+		ImGui::Unindent(px(4.0F));
+		ImGui::SameLine();
+		const auto position = ImGui::GetCursorScreenPos();
+		ImGui::Dummy({ px(14.0F), ImGui::GetTextLineHeight() });
+		if (style.row) {
+			drawMarker({ .shape = style.shape, .color = color }, { position.x + px(6.0F), position.y + ImGui::GetTextLineHeight() / 2.0F });
+			ImGui::SetItemTooltip("%s", style.tag);
+		}
+		ImGui::SameLine();
+		coloredText(color, entry.text);
+	}
+
 	void ServerWindow::drawPlayers() const {
+		const bool hasTotals = settings.theme == Theme::Classic;
+		if (hasTotals) {
+			ImGui::Dummy({ 0.0F, px(4.0F) });
+			ImGui::PushFont(fonts().semibold, SubheadingSize);
+			textUnformatted(tr(Text::Players));
+			ImGui::PopFont();
+			ImGui::SameLine();
+			coloredText(palette().muted, format(Text::PlayersValue, snapshot->players, snapshot->playersRecord));
+		}
+
 		const auto &players = snapshot->playerRows;
-		constexpr auto flags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_Resizable;
-		if (!ImGui::BeginTable("##players", 4, flags, ImGui::GetContentRegionAvail())) {
-			return;
-		}
+		constexpr auto flags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_NoBordersInBody | ImGuiTableFlags_Resizable;
+		const float footerHeight = hasTotals ? ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y : 0.0F;
+		if (ImGui::BeginTable("##players", 4, flags, { 0.0F, ImGui::GetContentRegionAvail().y - footerHeight })) {
+			ImGui::TableSetupScrollFreeze(0, 1);
+			ImGui::TableSetupColumn(tr(Text::Player), ImGuiTableColumnFlags_WidthStretch, 0.31F);
+			ImGui::TableSetupColumn(tr(Text::Level), ImGuiTableColumnFlags_WidthStretch, 0.16F);
+			ImGui::TableSetupColumn(tr(Text::Vocation), ImGuiTableColumnFlags_WidthStretch, 0.24F);
+			ImGui::TableSetupColumn(tr(Text::Position), ImGuiTableColumnFlags_WidthStretch, 0.29F);
+			ImGui::PushStyleColor(ImGuiCol_Text, palette().muted);
+			ImGui::TableHeadersRow();
+			ImGui::PopStyleColor();
 
-		ImGui::TableSetupScrollFreeze(0, 1);
-		ImGui::TableSetupColumn(tr(Text::Player), ImGuiTableColumnFlags_WidthStretch, 0.32F);
-		ImGui::TableSetupColumn(tr(Text::Level), ImGuiTableColumnFlags_WidthStretch, 0.15F);
-		ImGui::TableSetupColumn(tr(Text::Vocation), ImGuiTableColumnFlags_WidthStretch, 0.27F);
-		ImGui::TableSetupColumn(tr(Text::Position), ImGuiTableColumnFlags_WidthStretch, 0.26F);
-		ImGui::TableHeadersRow();
-
-		ImGuiListClipper clipper;
-		clipper.Begin(static_cast<int>(players.size()));
-		while (clipper.Step()) {
-			for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-				const auto &player = players[static_cast<size_t>(row)];
-				ImGui::TableNextColumn();
-				textUnformatted(player.name);
-				ImGui::TableNextColumn();
-				ImGui::Text("%u", player.level);
-				ImGui::TableNextColumn();
-				textUnformatted(player.vocation);
-				ImGui::TableNextColumn();
-				ImGui::Text("%u, %u, %u", player.x, player.y, static_cast<unsigned>(player.z));
+			ImGuiListClipper clipper;
+			clipper.Begin(static_cast<int>(players.size()));
+			while (clipper.Step()) {
+				for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+					const auto &player = players[static_cast<size_t>(row)];
+					ImGui::TableNextColumn();
+					textUnformatted(player.name);
+					ImGui::TableNextColumn();
+					ImGui::Text("%u", player.level);
+					ImGui::TableNextColumn();
+					coloredText(palette().muted, player.vocation);
+					ImGui::TableNextColumn();
+					coloredText(palette().muted, fmt::format("{}, {}, {}", player.x, player.y, player.z));
+				}
 			}
+			ImGui::EndTable();
 		}
-		ImGui::EndTable();
+
+		if (hasTotals) {
+			ImGui::Separator();
+			coloredText(palette().muted, tr(Text::Monsters));
+			ImGui::SameLine();
+			textUnformatted(std::to_string(snapshot->monsters));
+			ImGui::SameLine(0.0F, px(20.0F));
+			coloredText(palette().muted, tr(Text::Npcs));
+			ImGui::SameLine();
+			textUnformatted(std::to_string(snapshot->npcs));
+		}
 	}
 }

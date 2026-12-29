@@ -23,9 +23,10 @@
 	#include <string>
 #endif
 
-struct ImFont;
+struct ImVec4;
 
 namespace gui {
+	struct Palette;
 	struct ServerSnapshot;
 	struct SharedState;
 
@@ -61,16 +62,30 @@ namespace gui {
 		[[nodiscard]] std::string format(Text text, const Args &... args) const;
 
 		void draw();
-		void drawStatus() const;
-		void drawActions();
+		void drawClassic();
+		void drawModern();
+		void drawIdentity(float symbolSize, float right) const;
+		void drawStateLine() const;
+		void drawModernTabs();
+		[[nodiscard]] bool actionButton(Text label, const char* icon, bool isDanger = false) const;
+		void nextAction() const;
+		void drawServerActions();
+		void drawWindowActions();
 		void drawReloadMenu();
 		void drawBroadcastPopup();
 		void drawConfirmationPopup();
 		void drawSettingsPopup();
 		void drawLog();
 		void drawLogToolbar();
+		void drawLogLines();
+		void drawLogEntry(const LogEntry &entry) const;
 		void drawPlayers() const;
 
+		struct StatusStyle {
+			Text label;
+			ImVec4 Palette::*color;
+		};
+		[[nodiscard]] StatusStyle statusStyle() const;
 		[[nodiscard]] bool isServerRunning() const;
 
 		std::shared_ptr<SharedState> state;
@@ -84,7 +99,9 @@ namespace gui {
 		std::array<char, 128> searchText {};
 		std::array<char, 256> broadcastText {};
 		std::optional<Confirmation> confirmation;
-		ImFont* monospaceFont = nullptr;
+		/** Measured in the last frame, to place them at the right edge. */
+		float actionsWidth = 0.0F;
+		bool showPlayers = false;
 		bool openConfirmation = false;
 		bool openBroadcast = false;
 		bool openSettings = false;

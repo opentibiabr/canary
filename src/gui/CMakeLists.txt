@@ -16,7 +16,9 @@ target_sources(
             server_window.cpp
             settings.cpp
             text_encoding.cpp
+            theme.cpp
             translations.cpp
+            widgets.cpp
             window_backend_win32.cpp
 )
 
@@ -25,6 +27,8 @@ target_sources(
 set_source_files_properties(
     console_takeover_win32.cpp
     server_window.cpp
+    theme.cpp
+    widgets.cpp
     window_backend_win32.cpp
     TARGET_DIRECTORY
     ${CORE_TARGET_NAME}

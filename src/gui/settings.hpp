@@ -19,10 +19,20 @@
 #endif
 
 namespace gui {
+	/** Colors and arrangement of the window. */
+	enum class Theme : uint8_t {
+		/** Dark, with the log and the players side by side. */
+		Classic,
+		/** Light, with a side bar and the players in a tab. */
+		Modern,
+		Last
+	};
+
 	/** Preferences of whoever uses the window. They do not change the server. */
 	struct Settings {
 		/** Empty follows the language of the operating system. */
 		std::optional<Language> language;
+		Theme theme = Theme::Classic;
 		bool askBeforeReload = true;
 		bool askBeforeClose = true;
 

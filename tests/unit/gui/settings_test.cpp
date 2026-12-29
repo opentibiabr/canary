@@ -21,6 +21,14 @@ TEST(GuiSettingsTest, RoundTripsEveryLanguage) {
 	EXPECT_EQ(gui::Settings {}, gui::parseSettings(gui::formatSettings({})));
 }
 
+TEST(GuiSettingsTest, RoundTripsEveryTheme) {
+	for (const auto theme : { gui::Theme::Classic, gui::Theme::Modern }) {
+		const gui::Settings settings { .theme = theme };
+		EXPECT_EQ(settings, gui::parseSettings(gui::formatSettings(settings)));
+	}
+	EXPECT_EQ(gui::Theme::Classic, gui::parseSettings("theme=unknown\n").theme);
+}
+
 TEST(GuiSettingsTest, KeepsAskingWhenTheFileIsDamaged) {
 	EXPECT_EQ(gui::Settings {}, gui::parseSettings("language=xx\naskBeforeReload=\nfalse\n\0garbage"));
 	EXPECT_EQ(gui::Settings {}, gui::parseSettings(""));

@@ -711,7 +711,9 @@
     <ClInclude Include="..\src\gui\settings.hpp" />
     <ClInclude Include="..\src\gui\shared_state.hpp" />
     <ClInclude Include="..\src\gui\text_encoding.hpp" />
+    <ClInclude Include="..\src\gui\theme.hpp" />
     <ClInclude Include="..\src\gui\translations.hpp" />
+    <ClInclude Include="..\src\gui\widgets.hpp" />
     <ClInclude Include="..\src\gui\window_backend.hpp" />
     <ClCompile Include="..\src\gui\console_takeover_win32.cpp">
       <IncludeInUnityFile>false</IncludeInUnityFile>
@@ -729,7 +731,15 @@
     </ClCompile>
     <ClCompile Include="..\src\gui\settings.cpp" />
     <ClCompile Include="..\src\gui\text_encoding.cpp" />
+    <ClCompile Include="..\src\gui\theme.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
     <ClCompile Include="..\src\gui\translations.cpp" />
+    <ClCompile Include="..\src\gui\widgets.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
     <ClCompile Include="..\src\gui\window_backend_win32.cpp">
       <IncludeInUnityFile>false</IncludeInUnityFile>
       <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>

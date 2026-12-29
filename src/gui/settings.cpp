@@ -33,6 +33,8 @@ namespace gui {
 				settings.language = Language::English;
 			} else if (line == "language=pt") {
 				settings.language = Language::Portuguese;
+			} else if (line == "theme=modern") {
+				settings.theme = Theme::Modern;
 			} else if (line == "askBeforeReload=false") {
 				settings.askBeforeReload = false;
 			} else if (line == "askBeforeClose=false") {
@@ -47,7 +49,7 @@ namespace gui {
 		if (settings.language) {
 			language = *settings.language == Language::Portuguese ? "pt" : "en";
 		}
-		return fmt::format("language={}\naskBeforeReload={}\naskBeforeClose={}\n", language, settings.askBeforeReload, settings.askBeforeClose);
+		return fmt::format("language={}\ntheme={}\naskBeforeReload={}\naskBeforeClose={}\n", language, settings.theme == Theme::Modern ? "modern" : "classic", settings.askBeforeReload, settings.askBeforeClose);
 	}
 
 	std::filesystem::path getSettingsPath() {

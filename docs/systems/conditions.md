@@ -17,8 +17,11 @@ Three values identify a condition on a creature:
 | Sub id | A number chosen by the script to keep apart conditions of the same type. The default is `0`. |
 
 A creature holds at most one condition for each combination of the three. Adding another one with the same combination
-refreshes the existing one, and the new one is discarded. Conditions with a different source or sub id live side by side,
-and their effects add up.
+refreshes the existing one, and the new one is discarded. Conditions with a different source or sub id live side by side.
+
+Effects that are amounts, such as speed, bonuses, damage and regeneration, add up. The outfit, the light and the capacity of
+the mana shield are one value of the creature: the last one applied replaces the others, and the end of any of them returns
+the creature to its normal state, even while another one is active.
 
 ## Life of a condition
 

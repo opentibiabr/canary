@@ -263,7 +263,7 @@ bool Condition::setLook(const Outfit_t &look) {
 	return effect != nullptr;
 }
 
-bool Condition::setMonsterLook(const std::string &monsterName) {
+bool Condition::setMonsterLook(std::string_view monsterName) {
 	auto* effect = conditions::effectAs<conditions::LookEffect>(m_effect);
 	if (effect) {
 		effect->m_monsterName = monsterName;

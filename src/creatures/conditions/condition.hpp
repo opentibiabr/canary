@@ -18,7 +18,7 @@
 	#include <cstdint>
 	#include <memory>
 	#include <optional>
-	#include <string>
+	#include <string_view>
 	#include <vector>
 #endif
 
@@ -122,7 +122,7 @@ public:
 	bool setCasterPosition(const Position &position);
 	bool setSpeedFormula(float minimumFactor, float minimumBonus, float maximumFactor, float maximumBonus);
 	bool setLook(const Outfit_t &look);
-	bool setMonsterLook(const std::string &monsterName);
+	bool setMonsterLook(std::string_view monsterName);
 	// With -1 rounds the same hit repeats for ever.
 	bool addDamage(int32_t rounds, int32_t interval, int32_t value);
 	// Adds the hits that spread a total damage, from the first hit down to 1. The numbers are positive.

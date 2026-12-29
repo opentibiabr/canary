@@ -65,16 +65,17 @@ class ConditionLifecycleTest : public ::testing::Test {
 protected:
 	void SetUp() override {
 		UPDATE_OTSYS_TIME();
-		tile = std::make_shared<DynamicTile>(Position(100, 100, 7));
+		m_tile = std::make_shared<DynamicTile>(Position(100, 100, 7));
 	}
 
 	std::shared_ptr<Monster> createMonster() const {
 		auto monster = std::make_shared<Monster>(std::make_shared<MonsterType>("condition owner"));
-		monster->setParent(tile);
+		monster->setParent(m_tile);
 		return monster;
 	}
 
-	std::shared_ptr<DynamicTile> tile;
+private:
+	std::shared_ptr<DynamicTile> m_tile;
 };
 
 TEST_F(ConditionLifecycleTest, StartSetsTheEndTime) {

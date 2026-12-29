@@ -17,23 +17,28 @@ class PlayerBakragoreIconsTest : public ::testing::Test {
 protected:
 	void SetUp() override {
 		UPDATE_OTSYS_TIME();
-		player->setGroup(std::make_shared<Group>());
+		m_player->setGroup(std::make_shared<Group>());
 		for (const auto icon : { IconBakragore::Taint1, IconBakragore::Taint2, IconBakragore::Taint3 }) {
 			// The same condition the /bakragoreicon talkaction adds.
-			ASSERT_TRUE(player->addCondition(Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, -1, 0, false, enumToValue(icon), true)));
+			ASSERT_TRUE(m_player->addCondition(Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, -1, 0, false, enumToValue(icon), true)));
 			ASSERT_TRUE(hasIcon(icon));
 		}
 	}
 
 	bool hasIcon(IconBakragore icon) const {
-		return player->hasCondition(CONDITION_BAKRAGORE, enumToValue(icon));
+		return m_player->hasCondition(CONDITION_BAKRAGORE, enumToValue(icon));
 	}
 
-	std::shared_ptr<Player> player = std::make_shared<Player>();
+	Player &player() const {
+		return *m_player;
+	}
+
+private:
+	std::shared_ptr<Player> m_player = std::make_shared<Player>();
 };
 
 TEST_F(PlayerBakragoreIconsTest, RemovingOneIconKeepsTheOthers) {
-	player->removeBakragoreIcon(IconBakragore::Taint2);
+	player().removeBakragoreIcon(IconBakragore::Taint2);
 
 	EXPECT_TRUE(hasIcon(IconBakragore::Taint1));
 	EXPECT_FALSE(hasIcon(IconBakragore::Taint2));
@@ -41,13 +46,13 @@ TEST_F(PlayerBakragoreIconsTest, RemovingOneIconKeepsTheOthers) {
 }
 
 TEST_F(PlayerBakragoreIconsTest, RemovingAnIconThePlayerDoesNotHaveChangesNothing) {
-	player->removeBakragoreIcon(IconBakragore::Taint4);
+	player().removeBakragoreIcon(IconBakragore::Taint4);
 
-	EXPECT_EQ(3U, player->getConditionsByType(CONDITION_BAKRAGORE).size());
+	EXPECT_EQ(3U, player().getConditionsByType(CONDITION_BAKRAGORE).size());
 }
 
 TEST_F(PlayerBakragoreIconsTest, RemovingAllIconsLeavesNone) {
-	player->removeBakragoreIcons();
+	player().removeBakragoreIcons();
 
-	EXPECT_TRUE(player->getConditionsByType(CONDITION_BAKRAGORE).empty());
+	EXPECT_TRUE(player().getConditionsByType(CONDITION_BAKRAGORE).empty());
 }

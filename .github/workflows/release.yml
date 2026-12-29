@@ -451,6 +451,18 @@ jobs:
             echo "Release creation, asset upload, publish, and metadata PR were skipped."
           } >> "$GITHUB_STEP_SUMMARY"
 
+  announce:
+    name: Announce Release
+    needs: [validate, publish]
+    if: github.event_name != 'workflow_dispatch' || inputs.dry_run == false
+    permissions:
+      contents: read
+    uses: ./.github/workflows/announce-release.yml
+    with:
+      tag: ${{ needs.validate.outputs.tag }}
+    secrets:
+      DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+
   open-metadata-pr:
     name: Open Release Metadata PR
     needs: [prepare-tag, validate, publish]

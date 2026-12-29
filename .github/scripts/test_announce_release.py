@@ -27,6 +27,7 @@ class BuildPayloadTest(unittest.TestCase):
                 f"* fix: stop a crash by @two in {PULLS}/2",
                 f"* docs: explain a thing by @two in {PULLS}/3",
                 f"* A title without a type by @two in {PULLS}/4",
+                f"* feat(release): change the workflow by @two in {PULLS}/5",
                 "## New Contributors",
                 f"* @one made their first contribution in {PULLS}/1",
             )
@@ -35,7 +36,7 @@ class BuildPayloadTest(unittest.TestCase):
         self.assertEqual("Canary 3.7.0 is available", embed["title"])
         self.assertEqual(
             f"**New**\n- Add bundles ([#1]({PULLS}/1))\n\n**Fixed**\n- Stop a crash ([#2]({PULLS}/2))\n\n"
-            "Other changes: 2\n\nWelcome to our new contributors: one",
+            "Other changes: 3\n\nWelcome to our new contributors: one",
             embed["description"],
         )
         self.assertIn("[Download Tibia Client 15.32](https://example.com/client)", embed["fields"][0]["value"])
@@ -47,6 +48,13 @@ class BuildPayloadTest(unittest.TestCase):
         self.assertLessEqual(len(embed["description"]), 4096)
         self.assertLessEqual(len(embed["fields"][0]["value"]), 1024)
         self.assertIn("and 40 more", embed["description"])
+
+    def test_newest_changes_come_first(self) -> None:
+        lines = [f"* feat: change {n} {'x' * 90} by @a in {PULLS}/{n}" for n in range(1000, 1050)]
+        changes = announce_release.build_payload(release(*lines))["embeds"][0]["description"].splitlines()
+        self.assertIn("Change 1049 ", changes[1])
+        self.assertIn("Change 1048 ", changes[2])
+        self.assertRegex(changes[-1], r"^- and \d+ more$")
 
     def test_long_client_link_is_left_out(self) -> None:
         body = release(f"[Download Tibia Client 15.32](https://example.com/{'x' * 1000})")

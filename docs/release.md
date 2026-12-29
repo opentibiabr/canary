@@ -233,6 +233,14 @@ If you also need to update a local ignored runtime config, pass
 `--include-local-config`. That option is for local operator files only; it is not
 used by CI.
 
+## Release From An Older Commit
+
+When `main` already supports a newer client, release the older one from a
+branch such as `release/15.25`. Create it from the last `main` commit with that
+client, cherry-pick the fixes you want and keep the `(#N)` at the end of each
+commit title. Then push the tag from that branch. The release notes list the
+cherry-picked pull requests under **Also in this release**.
+
 ## Validation
 
 The release workflow validates the materialized metadata before it builds

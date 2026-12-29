@@ -19,7 +19,8 @@ import urllib.request
 WEBHOOK_RE = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+", re.ASCII)
 CONTRIBUTOR_RE = re.compile(r"^\* @(?P<name>\S+) made their first contribution in ")
 CLIENT_RE = re.compile(r"\[(?P<label>Download Tibia Client [^\]]+)\]\((?P<url>https://[^)]+)\)")
-TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?:\([^)]*\))?!?:\s*(?P<text>\S.*)$")
+# Changes in the release process itself, such as "feat(release): ...", only count as other changes.
+TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?!\(release\))(?:\([^)]*\))?!?:\s*(?P<text>\S.*)$")
 
 # Commit type, heading and space of each list. Discord accepts 4096 characters in the whole description.
 SECTIONS = (
@@ -34,9 +35,10 @@ EMBED_COLOR = 0xF5A623
 
 
 def list_changes(entries: list[str], limit: int) -> str:
+    """Keep the newest changes when the list does not fit."""
     lines: list[str] = []
     used = 0
-    for entry in entries:
+    for entry in reversed(entries):
         if used + len(entry) + 1 > limit:
             break
         lines.append(entry)

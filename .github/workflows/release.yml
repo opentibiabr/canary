@@ -272,6 +272,7 @@ jobs:
     permissions:
       actions: read
       contents: write
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ needs.validate.outputs.tag }}
@@ -325,6 +326,24 @@ jobs:
 
           EOF_NOTES
           printf '%s\n' "${generated_notes}" >> release-notes.md
+
+          # GitHub does not list pull requests cherry-picked to a release branch.
+          if [[ -n "${PREVIOUS_TAG}" ]]; then
+            git log --reverse --format=%s "${PREVIOUS_TAG}..${RELEASE_COMMIT_SHA}" \
+              | sed -nE 's/^.*\(#([0-9]+)\)$/\1/p' > pull-requests.txt
+            while read -r number; do
+              if ! grep -qE "/pull/${number}([^0-9]|$)" <<<"${generated_notes}"; then
+                gh pr view "${number}" \
+                  --repo "${GITHUB_REPOSITORY}" \
+                  --json title,author,url \
+                  --jq '"* \(.title) by @\(.author.login) in \(.url)"' </dev/null
+              fi
+            done < pull-requests.txt > cherry-picks.md
+            if [[ -s cherry-picks.md ]]; then
+              printf '\n## Also in this release\n' >> release-notes.md
+              cat cherry-picks.md >> release-notes.md
+            fi
+          fi
 
       - name: Download Action artifact zips
         shell: bash

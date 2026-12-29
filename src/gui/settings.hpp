@@ -10,6 +10,7 @@
 #pragma once
 
 #include "gui/translations.hpp"
+#include "gui/window_backend.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <filesystem>
@@ -44,6 +45,8 @@ namespace gui {
 		bool askBeforeReload = true;
 		bool askBeforeClose = true;
 		bool followLog = true;
+		/** Empty until the window was opened once. */
+		std::optional<WindowPlacement> placement;
 
 		bool operator==(const Settings &) const = default;
 	};

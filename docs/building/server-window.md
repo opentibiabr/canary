@@ -58,6 +58,8 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
 - **Settings** also changes the language, English or Portuguese, which follows
   Windows by default. The server log is not translated. The preferences belong to
   the Windows user and are kept in `%LOCALAPPDATA%\Canary\server-window.ini`.
+- The window opens with the size and position it had, maximized or not. If that place is
+  no longer on a screen, it opens with the default size.
 - **Follow** keeps the newest lines in view, and the choice is kept for the next start.
   Scrolling up only pauses it, until you go back to the end or click it.
 - The window keeps the last 10,000 log lines. The complete log is in `logs/canary.log`,
@@ -76,7 +78,7 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
 
 | Reload question | Settings |
 | --- | --- |
-| ![Question before a reload, with the option not to ask again](images/server-window-reload.png) | ![Settings with the theme and the language](images/server-window-settings.png) |
+| ![Question before a reload, with the option not to ask again](images/server-window-reload.png) | ![Settings with the theme, the layout and the language](images/server-window-settings.png) |
 
 The players in the Sidebar layout, in Portuguese:
 

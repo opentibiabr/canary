@@ -66,6 +66,7 @@ namespace gui {
 		void send(Action action);
 		void askConfirmation(Text title, std::string message, Action action, bool Settings::*setting = nullptr);
 		void changeSettings(const Settings &newSettings);
+		void rememberPlacement(const WindowBackend &backend);
 
 		[[nodiscard]] const char* tr(Text text) const;
 		template <typename... Args>

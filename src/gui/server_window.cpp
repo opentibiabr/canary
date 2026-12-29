@@ -186,7 +186,7 @@ namespace gui {
 		loadFonts();
 
 		WindowBackend backend;
-		if (auto failure = backend.open(fmt::format("Canary Server {}", SERVER_RELEASE_VERSION)); !failure.empty()) {
+		if (auto failure = backend.open(fmt::format("Canary Server {}", SERVER_RELEASE_VERSION), settings.placement); !failure.empty()) {
 			return failure;
 		}
 		loadSymbol(backend.scale());
@@ -217,7 +217,12 @@ namespace gui {
 			if (backend.isLost()) {
 				return "the graphics device was lost";
 			}
+			if (framesToDraw == 0) {
+				// The window settled. Not only at the end, which a crash would skip.
+				rememberPlacement(backend);
+			}
 		}
+		rememberPlacement(backend);
 		return {};
 	}
 
@@ -301,6 +306,12 @@ namespace gui {
 			settings = newSettings;
 			areSettingsSaved = saveSettings(settingsPath, settings);
 		}
+	}
+
+	void ServerWindow::rememberPlacement(const WindowBackend &backend) {
+		auto newSettings = settings;
+		newSettings.placement = backend.placement();
+		changeSettings(newSettings);
 	}
 
 	bool ServerWindow::isServerRunning() const {

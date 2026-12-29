@@ -26,6 +26,7 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <array>
+	#include <optional>
 	#include <utility>
 
 	#include <fmt/format.h>
@@ -162,7 +163,7 @@ namespace gui {
 			return DefWindowProcW(target, message, wParam, lParam);
 		}
 
-		std::string createWindow(const std::string &title) {
+		std::string createWindow(const std::string &title, const std::optional<WindowPlacement> &placement) {
 			const auto instance = GetModuleHandleW(nullptr);
 			WNDCLASSEXW description {};
 			description.cbSize = sizeof(description);
@@ -177,21 +178,56 @@ namespace gui {
 				return describe("RegisterClassEx", HRESULT_FROM_WIN32(GetLastError()));
 			}
 
-			const auto monitor = MonitorFromPoint({ 0, 0 }, MONITOR_DEFAULTTOPRIMARY);
+			// The title bar has to be on a screen: without it the window could not be moved back.
+			const RECT titleBar = placement ? RECT { placement->left, placement->top, placement->left + placement->width, placement->top + 1 } : RECT {};
+			const auto placementMonitor = placement ? MonitorFromRect(&titleBar, MONITOR_DEFAULTTONULL) : nullptr;
+			const auto monitor = placementMonitor ? placementMonitor : MonitorFromPoint({ 0, 0 }, MONITOR_DEFAULTTOPRIMARY);
 			scale = ImGui_ImplWin32_GetDpiScaleForMonitor(monitor);
 			MONITORINFO monitorInfo {};
 			monitorInfo.cbSize = sizeof(monitorInfo);
 			GetMonitorInfoW(monitor, &monitorInfo);
 			const auto &area = monitorInfo.rcWork;
-			const int width = std::min(static_cast<int>(InitialWidth * scale), static_cast<int>(area.right - area.left));
-			const int height = std::min(static_cast<int>(InitialHeight * scale), static_cast<int>(area.bottom - area.top));
+			int left = CW_USEDEFAULT;
+			int top = CW_USEDEFAULT;
+			int width = std::min(static_cast<int>(InitialWidth * scale), static_cast<int>(area.right - area.left));
+			int height = std::min(static_cast<int>(InitialHeight * scale), static_cast<int>(area.bottom - area.top));
+			if (placementMonitor) {
+				// Created there, and not moved there later, so that the scale of that monitor does not resize it.
+				left = placement->left;
+				top = placement->top;
+				width = placement->width;
+				height = placement->height;
+			}
 
-			window = CreateWindowExW(0, WindowClassName, toWide(title).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width, height, nullptr, nullptr, instance, this);
+			window = CreateWindowExW(0, WindowClassName, toWide(title).c_str(), WS_OVERLAPPEDWINDOW, left, top, width, height, nullptr, nullptr, instance, this);
 			if (!window) {
 				return describe("CreateWindowEx", HRESULT_FROM_WIN32(GetLastError()));
 			}
 
 			return {};
+		}
+
+		void show(bool isMaximized) const {
+			STARTUPINFOW startup {};
+			startup.cb = sizeof(startup);
+			GetStartupInfoW(&startup);
+			const bool isMinimized = (startup.dwFlags & STARTF_USESHOWWINDOW) != 0 && (startup.wShowWindow == SW_SHOWMINIMIZED || startup.wShowWindow == SW_MINIMIZE || startup.wShowWindow == SW_SHOWMINNOACTIVE);
+			// Whoever starts the server can ask for a minimized window. The first call would use that request.
+			ShowWindow(window, SW_SHOWDEFAULT);
+			if (!isMaximized) {
+				return;
+			}
+			if (!isMinimized) {
+				ShowWindow(window, SW_SHOWMAXIMIZED);
+				return;
+			}
+			WINDOWPLACEMENT native {};
+			native.length = sizeof(native);
+			if (GetWindowPlacement(window, &native)) {
+				native.flags = WPF_RESTORETOMAXIMIZED;
+				native.showCmd = SW_SHOWMINNOACTIVE;
+				SetWindowPlacement(window, &native);
+			}
 		}
 
 		HRESULT createDevice(D3D_DRIVER_TYPE driverType) {
@@ -336,7 +372,7 @@ namespace gui {
 		(void)DwmSetWindowAttribute(impl->window, textColor, &text, sizeof(text));
 	}
 
-	std::string WindowBackend::open(const std::string &title) {
+	std::string WindowBackend::open(const std::string &title, const std::optional<WindowPlacement> &placement) {
 		if (!canShowWindows()) {
 			return "this session has no screen";
 		}
@@ -344,7 +380,7 @@ namespace gui {
 		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 		enableThreadDpiAwareness();
 
-		if (auto failure = impl->createWindow(title); !failure.empty()) {
+		if (auto failure = impl->createWindow(title, placement); !failure.empty()) {
 			return failure;
 		}
 
@@ -356,9 +392,31 @@ namespace gui {
 			return failure;
 		}
 
-		ShowWindow(impl->window, SW_SHOWDEFAULT);
+		impl->show(placement && placement->isMaximized);
 		UpdateWindow(impl->window);
 		return {};
+	}
+
+	WindowPlacement WindowBackend::placement() const {
+		WINDOWPLACEMENT native {};
+		native.length = sizeof(native);
+		GetWindowPlacement(impl->window, &native);
+		const bool isMinimized = IsIconic(impl->window) != FALSE;
+		const bool isMaximized = isMinimized ? (native.flags & WPF_RESTORETOMAXIMIZED) != 0 : IsZoomed(impl->window) != FALSE;
+
+		RECT area = native.rcNormalPosition;
+		if (isMinimized || isMaximized) {
+			// Windows gives this one relative to the area without the taskbar.
+			MONITORINFO monitor {};
+			monitor.cbSize = sizeof(monitor);
+			if (GetMonitorInfoW(MonitorFromRect(&area, MONITOR_DEFAULTTONEAREST), &monitor)) {
+				OffsetRect(&area, monitor.rcWork.left - monitor.rcMonitor.left, monitor.rcWork.top - monitor.rcMonitor.top);
+			}
+		} else {
+			// Also right for a window snapped to a side of the screen.
+			GetWindowRect(impl->window, &area);
+		}
+		return { area.left, area.top, area.right - area.left, area.bottom - area.top, isMaximized };
 	}
 
 	bool WindowBackend::processEvents(std::chrono::milliseconds timeout) {

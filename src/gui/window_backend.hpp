@@ -16,11 +16,23 @@
 	#include <cstdint>
 	#include <filesystem>
 	#include <memory>
+	#include <optional>
 	#include <string>
 	#include <vector>
 #endif
 
 namespace gui {
+	/** Where the window is, in pixels of the screen. While maximized, where it goes back to. */
+	struct WindowPlacement {
+		int left = 0;
+		int top = 0;
+		int width = 0;
+		int height = 0;
+		bool isMaximized = false;
+
+		bool operator==(const WindowPlacement &) const = default;
+	};
+
 	/**
 	 * Native window and renderer under Dear ImGui.
 	 *
@@ -50,8 +62,11 @@ namespace gui {
 		/** Colors as 0xBBGGRR. Older Windows versions only follow the dark one, or none. */
 		void setTitleBar(bool isDark, uint32_t background, uint32_t text);
 
-		/** Returns the reason of the failure, or an empty string when the window is open. */
-		[[nodiscard]] std::string open(const std::string &title);
+		/** Opens in the given place, unless that is no longer on a screen. Returns the reason of the failure, or an empty string when the window is open. */
+		[[nodiscard]] std::string open(const std::string &title, const std::optional<WindowPlacement> &placement);
+
+		/** Of an open window. Being minimized does not count. */
+		[[nodiscard]] WindowPlacement placement() const;
 
 		/** Handles the pending window events, waiting for the first one up to the timeout. Returns whether there was any. */
 		bool processEvents(std::chrono::milliseconds timeout);

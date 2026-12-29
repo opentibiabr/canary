@@ -37,6 +37,20 @@ TEST(GuiSettingsTest, ReadsThemeAndLayoutSeparately) {
 	EXPECT_EQ((gui::Settings { .theme = gui::Theme::Light }), gui::parseSettings("theme=light\nlayout=unknown\n"));
 }
 
+TEST(GuiSettingsTest, RoundTripsThePlacementOfTheWindow) {
+	for (const bool isMaximized : { false, true }) {
+		// Negative on a monitor at the left of the main one.
+		const gui::Settings settings { .placement = gui::WindowPlacement { -1200, 40, 1180, 720, isMaximized } };
+		EXPECT_EQ(settings, gui::parseSettings(gui::formatSettings(settings)));
+	}
+}
+
+TEST(GuiSettingsTest, IgnoresADamagedPlacement) {
+	for (const auto* text : { "placement=", "placement=1,2,3", "placement=1,2,3,4", "placement=1,2,3,4,1,", "placement=1,2,3,4,2", "placement=1,2,0,4,1", "placement=1,2,3,-4,1", "placement=1,2,a,4,1", "placement=1,2,99999999999,4,1", "placement=2000000,2,3,4,1" }) {
+		EXPECT_EQ(gui::Settings {}, gui::parseSettings(text)) << text;
+	}
+}
+
 TEST(GuiSettingsTest, KeepsAskingWhenTheFileIsDamaged) {
 	EXPECT_EQ(gui::Settings {}, gui::parseSettings("language=xx\naskBeforeReload=\nfalse\n\0garbage"));
 	EXPECT_EQ(gui::Settings {}, gui::parseSettings(""));

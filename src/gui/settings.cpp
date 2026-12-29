@@ -11,6 +11,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
+	#include <charconv>
 	#include <cstdlib>
 	#include <fstream>
 	#include <iterator>
@@ -19,6 +20,31 @@
 #endif
 
 namespace gui {
+	namespace {
+		/** Reads "left,top,width,height,maximized". Empty if any part is missing or makes no sense. */
+		std::optional<WindowPlacement> parsePlacement(std::string_view text) {
+			constexpr int Limit = 100000;
+			std::array<int, 5> values {};
+			const auto* position = text.data();
+			const auto* const end = position + text.size();
+			for (size_t index = 0; index < values.size(); ++index) {
+				if (index > 0 && (position == end || *position++ != ',')) {
+					return std::nullopt;
+				}
+				const auto [next, error] = std::from_chars(position, end, values[index]);
+				if (error != std::errc() || values[index] < -Limit || values[index] > Limit) {
+					return std::nullopt;
+				}
+				position = next;
+			}
+			const auto [left, top, width, height, maximized] = values;
+			if (position != end || width <= 0 || height <= 0 || (maximized != 0 && maximized != 1)) {
+				return std::nullopt;
+			}
+			return WindowPlacement { left, top, width, height, maximized == 1 };
+		}
+	}
+
 	Settings parseSettings(std::string_view text) {
 		Settings settings;
 		while (!text.empty()) {
@@ -43,6 +69,8 @@ namespace gui {
 				settings.askBeforeClose = false;
 			} else if (line == "followLog=false") {
 				settings.followLog = false;
+			} else if (constexpr std::string_view placement = "placement="; line.starts_with(placement)) {
+				settings.placement = parsePlacement(line.substr(placement.size()));
 			}
 		}
 		return settings;
@@ -53,7 +81,12 @@ namespace gui {
 		if (settings.language) {
 			language = *settings.language == Language::Portuguese ? "pt" : "en";
 		}
-		return fmt::format("language={}\ntheme={}\nlayout={}\naskBeforeReload={}\naskBeforeClose={}\nfollowLog={}\n", language, settings.theme == Theme::Light ? "light" : "dark", settings.layout == Layout::Sidebar ? "sidebar" : "panels", settings.askBeforeReload, settings.askBeforeClose, settings.followLog);
+		auto text = fmt::format("language={}\ntheme={}\nlayout={}\naskBeforeReload={}\naskBeforeClose={}\nfollowLog={}\n", language, settings.theme == Theme::Light ? "light" : "dark", settings.layout == Layout::Sidebar ? "sidebar" : "panels", settings.askBeforeReload, settings.askBeforeClose, settings.followLog);
+		if (settings.placement) {
+			const auto &[left, top, width, height, isMaximized] = *settings.placement;
+			text += fmt::format("placement={},{},{},{},{:d}\n", left, top, width, height, isMaximized);
+		}
+		return text;
 	}
 
 	std::filesystem::path getSettingsPath() {

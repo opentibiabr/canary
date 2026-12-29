@@ -69,6 +69,9 @@ public:
 	// The icons to show, in the order of the conditions. It stops at the first condition that reaches the maximum.
 	[[nodiscard]] std::unordered_set<PlayerIcon> icons(size_t maximum) const;
 
+	// The player yells, and the wait for the next yell starts. Game masters do not wait. Returns false when the player still
+	// has to wait.
+	[[nodiscard]] bool startYell() const;
 	// Each mute is longer than the one before.
 	void mute() const;
 	[[nodiscard]] uint32_t mutedSeconds() const;

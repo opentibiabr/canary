@@ -14,6 +14,7 @@
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/appearance/attached_effects/attached_effects.hpp"
 #include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/player_conditions.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/creature.hpp"
 #include "creatures/interactions/chat.hpp"
@@ -7840,14 +7841,9 @@ bool Game::playerYell(const std::shared_ptr<Player> &player, const std::string &
 		return false;
 	}
 
-	if (player->hasCondition(CONDITION_YELLTICKS)) {
+	if (!PlayerConditions(*player).startYell()) {
 		player->sendCancelMessage(RETURNVALUE_YOUAREEXHAUSTED);
 		return false;
-	}
-
-	if (player->getAccountType() < AccountType::ACCOUNT_TYPE_GAMEMASTER) {
-		constexpr int32_t timeBetweenYells = 30000;
-		player->addCondition(Condition::create(CONDITION_YELLTICKS, { .source = CONDITIONID_DEFAULT, .duration = timeBetweenYells }));
 	}
 
 	internalCreatureSay(player, TALKTYPE_YELL, asUpperCaseString(text), false);

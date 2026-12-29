@@ -290,14 +290,12 @@ void Creature::onCreatureWalk() {
 }
 
 void Creature::onWalk(Direction &dir) {
-	if (hasCondition(CONDITION_DRUNK)) {
-		uint32_t r = uniform_random(0, 60);
-		if (r <= DIRECTION_DIAGONAL_MASK) {
-			if (r < DIRECTION_DIAGONAL_MASK) {
-				dir = static_cast<Direction>(r);
-			}
-			g_game().internalCreatureSay(static_self_cast<Creature>(), TALKTYPE_MONSTER_SAY, "Hicks!", false);
-		}
+	if (!hasCondition(CONDITION_DRUNK)) {
+		return;
+	}
+	if (const auto stumble = conditions::drunkStep(dir, uniform_random(0, conditions::lastDrunkRoll))) {
+		dir = *stumble;
+		g_game().internalCreatureSay(static_self_cast<Creature>(), TALKTYPE_MONSTER_SAY, "Hicks!", false);
 	}
 }
 

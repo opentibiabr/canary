@@ -12,6 +12,21 @@
 #include "creatures/monsters/monsters.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 
+namespace {
+	// Fills these numbers of the spell with the arguments of the call, in order.
+	template <auto... Numbers>
+	int setNumbers(lua_State* L) {
+		if (const auto spell = Lua::getUserdataShared<MonsterSpell>(L, 1, "MonsterSpell")) {
+			int argument = 1;
+			((*spell.*Numbers = Lua::getNumber<int32_t>(L, ++argument)), ...);
+			Lua::pushBoolean(L, true);
+		} else {
+			lua_pushnil(L);
+		}
+		return 1;
+	}
+}
+
 void MonsterSpellFunctions::init(lua_State* L) {
 	Lua::registerSharedClass<MonsterSpell>(L, "", MonsterSpellFunctions::luaCreateMonsterSpell);
 
@@ -214,52 +229,22 @@ int MonsterSpellFunctions::luaMonsterSpellSetConditionType(lua_State* L) {
 
 int MonsterSpellFunctions::luaMonsterSpellSetConditionDamage(lua_State* L) {
 	// monsterSpell:setConditionDamage(min, max, start)
-	const auto &spell = Lua::getUserdataShared<MonsterSpell>(L, 1, "MonsterSpell");
-	if (spell) {
-		spell->conditionMinDamage = Lua::getNumber<int32_t>(L, 2);
-		spell->conditionMaxDamage = Lua::getNumber<int32_t>(L, 3);
-		spell->conditionStartDamage = Lua::getNumber<int32_t>(L, 4);
-		Lua::pushBoolean(L, true);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+	return setNumbers<&MonsterSpell::conditionMinDamage, &MonsterSpell::conditionMaxDamage, &MonsterSpell::conditionStartDamage>(L);
 }
 
 int MonsterSpellFunctions::luaMonsterSpellSetConditionSpeedChange(lua_State* L) {
 	// monsterSpell:setConditionSpeedChange(speed)
-	const auto &spell = Lua::getUserdataShared<MonsterSpell>(L, 1, "MonsterSpell");
-	if (spell) {
-		spell->speedChange = Lua::getNumber<int32_t>(L, 2);
-		Lua::pushBoolean(L, true);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+	return setNumbers<&MonsterSpell::speedChange>(L);
 }
 
 int MonsterSpellFunctions::luaMonsterSpellSetConditionDuration(lua_State* L) {
 	// monsterSpell:setConditionDuration(duration)
-	const auto &spell = Lua::getUserdataShared<MonsterSpell>(L, 1, "MonsterSpell");
-	if (spell) {
-		spell->duration = Lua::getNumber<int32_t>(L, 2);
-		Lua::pushBoolean(L, true);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+	return setNumbers<&MonsterSpell::duration>(L);
 }
 
 int MonsterSpellFunctions::luaMonsterSpellSetConditionTickInterval(lua_State* L) {
 	// monsterSpell:setConditionTickInterval(interval)
-	const auto &spell = Lua::getUserdataShared<MonsterSpell>(L, 1, "MonsterSpell");
-	if (spell) {
-		spell->tickInterval = Lua::getNumber<int32_t>(L, 2);
-		Lua::pushBoolean(L, true);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+	return setNumbers<&MonsterSpell::tickInterval>(L);
 }
 
 int MonsterSpellFunctions::luaMonsterSpellSetCombatShootEffect(lua_State* L) {

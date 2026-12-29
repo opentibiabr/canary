@@ -393,3 +393,17 @@ TEST_F(ConditionLifecycleTest, StrongerDamageReplacesTheCurrentOne) {
 	condition->refresh(monster, *forced);
 	EXPECT_EQ(1, condition->getTotalDamage());
 }
+
+TEST_F(ConditionLifecycleTest, OnlyTheFirstRollsMakeADrunkCreatureStumble) {
+	constexpr std::array sides { DIRECTION_NORTH, DIRECTION_EAST, DIRECTION_SOUTH, DIRECTION_WEST };
+	for (int32_t roll = 0; roll <= conditions::lastDrunkRoll; ++roll) {
+		const auto step = conditions::drunkStep(DIRECTION_SOUTHEAST, roll);
+		if (roll < 4) {
+			EXPECT_EQ(sides[roll], step) << roll;
+		} else if (roll == 4) {
+			EXPECT_EQ(DIRECTION_SOUTHEAST, step);
+		} else {
+			EXPECT_FALSE(step.has_value()) << roll;
+		}
+	}
+}

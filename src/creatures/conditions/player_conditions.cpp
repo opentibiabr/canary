@@ -310,6 +310,17 @@ std::unordered_set<PlayerIcon> PlayerConditions::icons(size_t maximum) const {
 	return shown;
 }
 
+bool PlayerConditions::startYell() const {
+	if (m_player.hasCondition(CONDITION_YELLTICKS)) {
+		return false;
+	}
+	if (m_player.getAccountType() < AccountType::ACCOUNT_TYPE_GAMEMASTER) {
+		constexpr int32_t wait = 30000;
+		m_player.addCondition(Condition::create(CONDITION_YELLTICKS, { .source = CONDITIONID_DEFAULT, .duration = wait }));
+	}
+	return true;
+}
+
 void PlayerConditions::mute() const {
 	uint32_t &nextOffense = Player::muteCountMap.try_emplace(m_player.getGUID(), 1).first->second;
 	const uint32_t offense = nextOffense++;

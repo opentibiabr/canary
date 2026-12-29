@@ -22,6 +22,7 @@
 	#include <optional>
 	#include <string>
 	#include <utility>
+	#include <fmt/format.h>
 #endif
 
 namespace conditions {
@@ -56,7 +57,7 @@ namespace conditions {
 
 		void announceHealing(const std::shared_ptr<Player> &player, int32_t gained) {
 			const Position &position = player->getPosition();
-			const std::string healed = "healed for " + std::to_string(gained) + (gained == 1 ? " hitpoint." : " hitpoints.");
+			const std::string healed = fmt::format("healed for {} {}.", gained, gained == 1 ? "hitpoint" : "hitpoints");
 			player->sendTextMessage(healingMessage(MESSAGE_HEALED, "You were " + healed, position, gained));
 
 			// Most of the time nobody is near, so the other text is made only for the first one who reads it.

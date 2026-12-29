@@ -26,6 +26,7 @@
 	#include <algorithm>
 	#include <limits>
 	#include <string>
+	#include <fmt/format.h>
 #endif
 
 void PlayerConditions::entered(ConditionType_t type) const {

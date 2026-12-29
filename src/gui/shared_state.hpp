@@ -17,9 +17,16 @@
 	#include <condition_variable>
 	#include <memory>
 	#include <mutex>
+	#include <optional>
+	#include <utility>
 #endif
 
 namespace gui {
+	struct ActionReport {
+		ActionType type;
+		ActionResult result;
+	};
+
 	/** Everything the window thread and the server share. None of it refers to a game object. */
 	struct SharedState {
 		explicit SharedState(std::shared_ptr<LogBuffer> logs) :
@@ -49,7 +56,19 @@ namespace gui {
 			return windowGone;
 		}
 
+		void report(ActionReport newReport) {
+			std::scoped_lock lock(mutex);
+			lastReport = newReport;
+		}
+		/** Returns what the last action did, once. */
+		[[nodiscard]] std::optional<ActionReport> takeReport() {
+			std::scoped_lock lock(mutex);
+			return std::exchange(lastReport, std::nullopt);
+		}
+
 	private:
+		std::optional<ActionReport> lastReport;
+
 		void set(bool &flag) {
 			{
 				std::scoped_lock lock(mutex);

@@ -46,6 +46,8 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
 - The window replaces the console that Windows opens for a double click, and its log
   also shows what scripts write with `print`. Started from a terminal or a script,
   the server keeps that console open and shows both.
+- For a few seconds after Save, Reload and Broadcast, the place of the server status says
+  how it went.
 - The X of the window asks to shut down. It never ends the process by itself.
 - **Don't ask again** skips the question of Reload or Close server from then on.
   Settings brings it back. Shutting down always asks.
@@ -55,7 +57,8 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
 - **Settings** also changes the language, English or Portuguese, which follows
   Windows by default. The server log is not translated. The preferences belong to
   the Windows user and are kept in `%LOCALAPPDATA%\Canary\server-window.ini`.
-- Scrolling up stops following the log; **Follow** or scrolling back down resumes.
+- **Follow** keeps the newest lines in view, and the choice is kept for the next start.
+  Scrolling up only pauses it, until you go back to the end or click it.
 - The window keeps the last 10,000 log lines. The complete log is in `logs/canary.log`,
   in the server folder, and **Open file** shows it. It continues from one run to the
   next. A file above 50 MB gets the date in its name when the server starts, and a new

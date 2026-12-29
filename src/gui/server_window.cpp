@@ -35,6 +35,8 @@ namespace gui {
 		constexpr auto ActivePollInterval = std::chrono::milliseconds(10);
 		/** Frames drawn after an event, for Dear ImGui to settle hover, focus and layout. */
 		constexpr int FramesAfterEvent = 4;
+		constexpr auto NoticeDuration = std::chrono::seconds(6);
+		constexpr auto FailureNoticeDuration = std::chrono::seconds(20);
 
 		namespace Icon {
 			// Characters of the icon fonts of Windows, in UTF-8.
@@ -224,7 +226,27 @@ namespace gui {
 		auto latest = state->snapshots.latest();
 		const bool hasSnapshot = latest != snapshot;
 		snapshot = std::move(latest);
-		return hasLogs || hasSnapshot;
+
+		const auto report = state->takeReport();
+		if (report) {
+			showReport(*report);
+		}
+		const bool hasExpired = notice && std::chrono::steady_clock::now() >= notice->end;
+		if (hasExpired) {
+			notice.reset();
+		}
+		return hasLogs || hasSnapshot || report || hasExpired;
+	}
+
+	void ServerWindow::showReport(const ActionReport &report) {
+		const bool isFailure = report.result == ActionResult::Failed;
+		auto text = Text::MessageSent;
+		if (report.type == ActionType::Save) {
+			text = isFailure ? Text::SaveFailed : (report.result == ActionResult::Started ? Text::SaveStarted : Text::Saved);
+		} else if (report.type == ActionType::Reload) {
+			text = isFailure ? Text::ReloadFailed : Text::Reloaded;
+		}
+		notice.emplace(format(text, formatTime(std::chrono::system_clock::now())), isFailure, std::chrono::steady_clock::now() + (isFailure ? FailureNoticeDuration : NoticeDuration));
 	}
 
 	void ServerWindow::handleCloseRequest() {
@@ -459,7 +481,11 @@ namespace gui {
 			drawMarker({ .shape = Shape::Circle, .color = color }, { position.x + px(5.0F), position.y + ImGui::GetTextLineHeight() * 0.55F });
 			ImGui::Dummy({ px(9.0F), ImGui::GetTextLineHeight() });
 			ImGui::SameLine();
-			coloredText(color, tr(status.label));
+			if (notice && isServerRunning()) {
+				clippedText(notice->isFailure ? palette().error : palette().text, notice->text, right);
+			} else {
+				coloredText(color, tr(status.label));
+			}
 			if (settings.theme == Theme::Classic) {
 				ImGui::SameLine(0.0F, px(14.0F));
 				clippedText(palette().muted, fmt::format("{} {}", tr(Text::Uptime), formatUptime(snapshot->uptimeSeconds)), right);
@@ -548,7 +574,7 @@ namespace gui {
 			ImGui::OpenPopup("##reload");
 		}
 		ImGui::EndDisabled();
-		if (!snapshot->reloadAllowed && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+		if (isServerRunning() && !snapshot->reloadAllowed && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 			ImGui::SetTooltip("%s", tr(Text::ReloadDisabled));
 		}
 
@@ -696,7 +722,16 @@ namespace gui {
 		history.setFilter(filter);
 
 		sameLineIfFits(toggleWidth(tr(Text::Follow)));
-		toggle(tr(Text::Follow), followLog);
+		const bool wasFollowing = settings.followLog && !isLogPaused;
+		bool isFollowing = wasFollowing;
+		toggle(tr(Text::Follow), isFollowing);
+		ImGui::SetItemTooltip("%s", tr(Text::FollowHint));
+		if (isFollowing != wasFollowing) {
+			auto newSettings = settings;
+			newSettings.followLog = isFollowing;
+			changeSettings(newSettings);
+			isLogPaused = false;
+		}
 
 		const auto tool = [this](Text label, const char* icon) {
 			return ButtonSpec { .label = tr(label), .icon = icon, .tone = Tone::Quiet, .isIconOnly = true };
@@ -729,21 +764,13 @@ namespace gui {
 
 	void ServerWindow::drawLogLines() {
 		if (ImGui::BeginChild("##log", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar)) {
-			// Scrolling up, by wheel or scroll bar, pauses the log. Going back to the end resumes it.
-			const bool isAtEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
-			// Holding the bar or clicking its track, which moves the log without a drag.
-			const float scrollBarLeft = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - ImGui::GetStyle().ScrollbarSize;
-			const bool isUsingScrollBar = ImGui::IsWindowFocused() && ImGui::IsMouseDown(ImGuiMouseButton_Left) && ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left].x >= scrollBarLeft;
-			const float wheel = ImGui::IsWindowHovered() ? ImGui::GetIO().MouseWheel : 0.0F;
-			if (wheel > 0.0F || (isUsingScrollBar && !isAtEnd)) {
-				followLog = false;
-			} else if (isAtEnd && (wheel < 0.0F || isUsingScrollBar)) {
-				followLog = true;
-			}
-
+			updateFollowLog();
 			ImGui::PushFont(fonts().monospace, MonospaceSize);
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8.0F), px(2.0F)));
 			const auto &entries = history.visible();
+			if (entries.empty() && history.size() > 0) {
+				coloredText(palette().muted, tr(Text::NoMatchingLines));
+			}
 			ImGuiListClipper clipper;
 			clipper.Begin(static_cast<int>(entries.size()));
 			while (clipper.Step()) {
@@ -754,11 +781,32 @@ namespace gui {
 			ImGui::PopStyleVar();
 			ImGui::PopFont();
 
-			if (followLog) {
+			if (settings.followLog && !isLogPaused) {
 				ImGui::SetScrollY(ImGui::GetScrollMaxY());
 			}
 		}
 		ImGui::EndChild();
+	}
+
+	void ServerWindow::updateFollowLog() {
+		// Scrolling up, by wheel, scroll bar or keyboard, pauses the log. Going back to the end resumes it.
+		const auto isAnyPressed = [](std::initializer_list<ImGuiKey> keys) {
+			return ImGui::IsWindowFocused() && std::ranges::any_of(keys, [](ImGuiKey key) { return ImGui::IsKeyPressed(key); });
+		};
+		const bool isAtEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
+		// Holding the bar or clicking its track, which moves the log without a drag.
+		const auto start = ImGui::GetWindowPos();
+		const ImVec2 end { start.x + ImGui::GetWindowWidth(), start.y + ImGui::GetWindowHeight() };
+		const auto clicked = ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left];
+		const bool hasClickedBar = clicked.x >= end.x - ImGui::GetStyle().ScrollbarSize && clicked.x < end.x && clicked.y >= start.y && clicked.y < end.y;
+		const bool isUsingScrollBar = hasClickedBar && ImGui::IsWindowFocused() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+		const float wheel = ImGui::IsWindowHovered() ? ImGui::GetIO().MouseWheel : 0.0F;
+		const bool canScroll = ImGui::GetScrollMaxY() > 0.0F;
+		if (canScroll && (wheel > 0.0F || (isUsingScrollBar && !isAtEnd) || isAnyPressed({ ImGuiKey_PageUp, ImGuiKey_UpArrow, ImGuiKey_Home }))) {
+			isLogPaused = true;
+		} else if (isAtEnd && (wheel < 0.0F || isUsingScrollBar || isAnyPressed({ ImGuiKey_PageDown, ImGuiKey_DownArrow, ImGuiKey_End }))) {
+			isLogPaused = false;
+		}
 	}
 
 	void ServerWindow::drawLogEntry(const LogEntry &entry) const {
@@ -808,19 +856,19 @@ namespace gui {
 			ImGui::TableHeadersRow();
 			ImGui::PopStyleColor();
 
+			const auto drawCell = [](const ImVec4 &color, std::string_view text) {
+				ImGui::TableNextColumn();
+				clippedText(color, text, ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x);
+			};
 			ImGuiListClipper clipper;
 			clipper.Begin(static_cast<int>(players.size()));
 			while (clipper.Step()) {
 				for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
 					const auto &player = players[static_cast<size_t>(row)];
-					ImGui::TableNextColumn();
-					textUnformatted(player.name);
-					ImGui::TableNextColumn();
-					ImGui::Text("%u", player.level);
-					ImGui::TableNextColumn();
-					coloredText(palette().muted, player.vocation);
-					ImGui::TableNextColumn();
-					coloredText(palette().muted, fmt::format("{}, {}, {}", player.x, player.y, player.z));
+					drawCell(palette().text, player.name);
+					drawCell(palette().text, std::to_string(player.level));
+					drawCell(palette().muted, player.vocation);
+					drawCell(palette().muted, fmt::format("{}, {}, {}", player.x, player.y, player.z));
 				}
 			}
 			ImGui::EndTable();

@@ -35,6 +35,7 @@ namespace gui {
 		Theme theme = Theme::Classic;
 		bool askBeforeReload = true;
 		bool askBeforeClose = true;
+		bool followLog = true;
 
 		bool operator==(const Settings &) const = default;
 	};

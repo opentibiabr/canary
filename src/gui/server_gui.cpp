@@ -72,6 +72,13 @@ namespace gui {
 			return snapshot;
 		}
 
+		void runAction(const Action &action, const std::weak_ptr<SharedState> &weakState) {
+			const auto result = executeAction(action);
+			if (const auto state = weakState.lock(); state && result != ActionResult::NotReported) {
+				state->report({ .type = action.type, .result = result });
+			}
+		}
+
 		/** Runs on the dispatcher for as long as it does. */
 		void scheduleUpdates(const std::shared_ptr<SharedState> &state) {
 			g_dispatcher().cycleEvent(
@@ -84,7 +91,7 @@ namespace gui {
 
 					const auto now = OTSYS_TIME();
 					auto actions = state->actions.drain();
-					while (!actions.empty() && g_dispatcher().addEvent([action = actions.front()] { executeAction(action); }, "ServerGui::executeAction")) {
+					while (!actions.empty() && g_dispatcher().addEvent([action = actions.front(), weakState] { runAction(action, weakState); }, "ServerGui::executeAction")) {
 						if (actions.front().type == ActionType::Shutdown) {
 							nextShutdown = now + ShutdownRetryInterval;
 						}

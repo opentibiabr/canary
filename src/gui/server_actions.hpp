@@ -29,6 +29,14 @@ namespace gui {
 		Shutdown
 	};
 
+	enum class ActionResult : uint8_t {
+		/** The status of the server already shows what happened. */
+		NotReported,
+		Started,
+		Done,
+		Failed
+	};
+
 	struct Action {
 		ActionType type = ActionType::Save;
 		Reload_t reloadType = Reload_t::RELOAD_TYPE_NONE;
@@ -56,5 +64,5 @@ namespace gui {
 	};
 
 	/** Dispatcher thread only. */
-	void executeAction(const Action &action);
+	ActionResult executeAction(const Action &action);
 }

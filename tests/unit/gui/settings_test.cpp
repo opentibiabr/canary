@@ -15,7 +15,7 @@
 
 TEST(GuiSettingsTest, RoundTripsEveryLanguage) {
 	for (const auto language : { std::optional<gui::Language> {}, std::optional(gui::Language::English), std::optional(gui::Language::Portuguese) }) {
-		const gui::Settings settings { .language = language, .askBeforeReload = false, .askBeforeClose = false };
+		const gui::Settings settings { .language = language, .askBeforeReload = false, .askBeforeClose = false, .followLog = false };
 		EXPECT_EQ(settings, gui::parseSettings(gui::formatSettings(settings)));
 	}
 	EXPECT_EQ(gui::Settings {}, gui::parseSettings(gui::formatSettings({})));

@@ -39,6 +39,8 @@ namespace gui {
 				settings.askBeforeReload = false;
 			} else if (line == "askBeforeClose=false") {
 				settings.askBeforeClose = false;
+			} else if (line == "followLog=false") {
+				settings.followLog = false;
 			}
 		}
 		return settings;
@@ -49,7 +51,7 @@ namespace gui {
 		if (settings.language) {
 			language = *settings.language == Language::Portuguese ? "pt" : "en";
 		}
-		return fmt::format("language={}\ntheme={}\naskBeforeReload={}\naskBeforeClose={}\n", language, settings.theme == Theme::Modern ? "modern" : "classic", settings.askBeforeReload, settings.askBeforeClose);
+		return fmt::format("language={}\ntheme={}\naskBeforeReload={}\naskBeforeClose={}\nfollowLog={}\n", language, settings.theme == Theme::Modern ? "modern" : "classic", settings.askBeforeReload, settings.askBeforeClose, settings.followLog);
 	}
 
 	std::filesystem::path getSettingsPath() {

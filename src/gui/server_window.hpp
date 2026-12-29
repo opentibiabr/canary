@@ -16,6 +16,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
+	#include <chrono>
 	#include <functional>
 	#include <memory>
 	#include <optional>
@@ -26,6 +27,7 @@
 struct ImVec4;
 
 namespace gui {
+	struct ActionReport;
 	struct Palette;
 	struct ServerSnapshot;
 	struct SharedState;
@@ -51,7 +53,15 @@ namespace gui {
 			bool Settings::*setting;
 		};
 
+		/** Takes the place of the server status for a moment. */
+		struct Notice {
+			std::string text;
+			bool isFailure;
+			std::chrono::steady_clock::time_point end;
+		};
+
 		[[nodiscard]] bool receiveUpdates();
+		void showReport(const ActionReport &report);
 		void handleCloseRequest();
 		void send(Action action);
 		void askConfirmation(Text title, std::string message, Action action, bool Settings::*setting = nullptr);
@@ -78,6 +88,7 @@ namespace gui {
 		void drawLog();
 		void drawLogToolbar();
 		void drawLogLines();
+		void updateFollowLog();
 		void drawLogEntry(const LogEntry &entry) const;
 		void drawPlayers() const;
 
@@ -99,6 +110,7 @@ namespace gui {
 		std::array<char, 128> searchText {};
 		std::array<char, 256> broadcastText {};
 		std::optional<Confirmation> confirmation;
+		std::optional<Notice> notice;
 		/** Measured in the last frame, to place them at the right edge. */
 		float actionsWidth = 0.0F;
 		bool showPlayers = false;
@@ -108,6 +120,7 @@ namespace gui {
 		bool doNotAskAgain = false;
 		bool areSettingsSaved = true;
 		bool shutdownRequested = false;
-		bool followLog = true;
+		/** The operator scrolled up. Unlike turning off Follow, it is not a preference. */
+		bool isLogPaused = false;
 	};
 }

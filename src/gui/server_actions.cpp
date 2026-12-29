@@ -58,28 +58,34 @@ namespace gui {
 			return saved;
 		}
 
+		struct SaveResult {
+			bool server;
+			bool hirelings;
+		};
+
 		/** Same sequence as the /save and /reload talkactions. */
-		bool saveServer() {
+		SaveResult saveServer() {
 			g_globalEvents().save();
-			g_saveManager().scheduleAll();
-			return saveHirelings();
+			const bool saved = g_saveManager().scheduleAll();
+			return { .server = saved, .hirelings = saveHirelings() };
 		}
 
-		void reload(Reload_t reloadType) {
+		ActionResult reload(Reload_t reloadType) {
 			if (!g_configManager().getBoolean(ALLOW_RELOAD)) {
 				g_logger().warn("[Server window] Reload is disabled, set allowReload in {} to use it", g_configManager().getConfigFileLua());
-				return;
+				return ActionResult::Failed;
 			}
 
 			// Same sequence as the /reload talkaction.
 			g_logger().info("[Server window] Reloading {}...", magic_enum::enum_name(reloadType));
-			if (!saveServer()) {
+			if (!saveServer().hirelings) {
 				// A Core reload clears the hirelings in memory, with whatever was not saved.
 				g_logger().error("[Server window] Reload cancelled: the hirelings were not saved");
-				return;
+				return ActionResult::Failed;
 			}
-			GameReload::init(reloadType);
+			const bool reloaded = GameReload::init(reloadType);
 			lua_gc(g_luaEnvironment().getLuaState(), LUA_GCCOLLECT, 0);
+			return reloaded ? ActionResult::Done : ActionResult::Failed;
 		}
 	}
 
@@ -99,20 +105,23 @@ namespace gui {
 		actions = std::move(pending);
 	}
 
-	void executeAction(const Action &action) {
+	ActionResult executeAction(const Action &action) {
 		if (!isServerRunning()) {
 			g_logger().warn("[Server window] Ignored {}: the server is not running", magic_enum::enum_name(action.type));
-			return;
+			return ActionResult::NotReported;
 		}
 
 		switch (action.type) {
-			case ActionType::Save:
+			case ActionType::Save: {
 				g_logger().info("[Server window] Saving the server...");
-				(void)saveServer();
-				break;
+				const auto saved = saveServer();
+				if (!saved.server || !saved.hirelings) {
+					return ActionResult::Failed;
+				}
+				return g_configManager().getBoolean(TOGGLE_SAVE_ASYNC) ? ActionResult::Started : ActionResult::Done;
+			}
 			case ActionType::Reload:
-				reload(action.reloadType);
-				break;
+				return reload(action.reloadType);
 			case ActionType::Open:
 				g_logger().info("[Server window] Opening the server");
 				g_game().setGameState(GAME_STATE_NORMAL);
@@ -123,7 +132,7 @@ namespace gui {
 				break;
 			case ActionType::Broadcast:
 				g_game().broadcastMessage(utf8ToLatin1(action.text), MESSAGE_GAME_HIGHLIGHT);
-				break;
+				return ActionResult::Done;
 			case ActionType::Shutdown:
 				// Takes the Ctrl+C path. The signal waits in the io_service when the main thread
 				// has not reached ServiceManager::run() yet; setting the game state directly at
@@ -132,5 +141,6 @@ namespace gui {
 				std::raise(SIGTERM);
 				break;
 		}
+		return ActionResult::NotReported;
 	}
 }

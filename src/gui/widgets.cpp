@@ -192,7 +192,7 @@ namespace gui {
 		const float middle = corner.y + height / 2.0F;
 		const float radius = px(8.0F);
 		auto* drawList = ImGui::GetWindowDrawList();
-		drawList->AddRectFilled({ corner.x, middle - radius }, { corner.x + px(28.0F), middle + radius }, ImGui::GetColorU32(value ? colors.accent : colors.scrollbar), radius);
+		drawList->AddRectFilled({ corner.x, middle - radius }, { corner.x + px(28.0F), middle + radius }, ImGui::GetColorU32(value ? colors.accent : colors.muted), radius);
 		drawList->AddCircleFilled({ corner.x + (value ? px(20.0F) : radius), middle }, px(6.0F), ImGui::GetColorU32(value ? colors.onAccent : colors.window));
 		drawList->AddText({ corner.x + px(28.0F + IconGap), middle - ImGui::GetFontSize() / 2.0F }, ImGui::GetColorU32(colors.text), label);
 	}

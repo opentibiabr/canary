@@ -68,6 +68,20 @@ TEST_F(WheelCooldownReductionTest, CooldownsThatReachZeroAreRemoved) {
 	EXPECT_FALSE(player->hasCondition(CONDITION_SPELLGROUPCOOLDOWN, SPELLGROUP_CRIPPLING));
 }
 
+TEST_F(WheelCooldownReductionTest, SharedGroupIsReducedOnce) {
+	constexpr uint16_t thirdSpell = 60003;
+	registerSpell(thirdSpell, "wheel cooldown third", SPELLGROUP_CRIPPLING);
+	addCooldown(CONDITION_SPELLCOOLDOWN, firstSpell, 6000);
+	addCooldown(CONDITION_SPELLCOOLDOWN, thirdSpell, 6000);
+	addCooldown(CONDITION_SPELLGROUPCOOLDOWN, SPELLGROUP_CRIPPLING, 5000);
+
+	player->wheel().reduceAllSpellsCooldownTimer(3000);
+
+	const auto group = player->getCondition(CONDITION_SPELLGROUPCOOLDOWN, CONDITIONID_DEFAULT, SPELLGROUP_CRIPPLING);
+	ASSERT_TRUE(group);
+	EXPECT_EQ(2000, group->getTicks());
+}
+
 TEST_F(WheelCooldownReductionTest, OtherCooldownsOnlyGetShorter) {
 	addCooldown(CONDITION_SPELLCOOLDOWN, firstSpell, 1000);
 	addCooldown(CONDITION_SPELLGROUPCOOLDOWN, SPELLGROUP_CRIPPLING, 8000);

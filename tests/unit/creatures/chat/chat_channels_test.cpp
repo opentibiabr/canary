@@ -149,9 +149,7 @@ TEST_F(ChatTest, EachKindChoosesTheTextClass) {
 	for (const uint16_t channelId : { CHANNEL_GUILD, CHANNEL_PARTY, 4 }) {
 		ASSERT_NE(g_chat().addUserToChannel(player, channelId), nullptr);
 	}
-	const auto privateChannel = g_chat().createChannel(player, CHANNEL_PRIVATE);
-	ASSERT_NE(privateChannel, nullptr);
-	ASSERT_TRUE(privateChannel->addUser(player));
+	ASSERT_NE(g_chat().createPrivateChannel(player), nullptr);
 
 	for (const uint16_t channelId : { CHANNEL_GUILD, CHANNEL_PARTY, 4, 100 }) {
 		EXPECT_TRUE(g_chat().talkToChannel(player, TALKTYPE_CHANNEL_R1, "hi", channelId));
@@ -191,13 +189,13 @@ TEST_F(ChatTest, TheListHasAFixedOrder) {
 	player->setGuild(createGuild(10, "Red"));
 	player->setParty(std::make_shared<Party>());
 	const auto friendOfKnight = createPremiumPlayer(2, "Friend");
-	const auto friendChannel = g_chat().createChannel(friendOfKnight, CHANNEL_PRIVATE);
+	const auto friendChannel = g_chat().createPrivateChannel(friendOfKnight);
 	ASSERT_NE(friendChannel, nullptr);
 	friendChannel->invitePlayer(friendOfKnight, player);
 	EXPECT_EQ(getListedIds(player), std::vector<uint16_t>({ 0, 1, 3, 5, 100, CHANNEL_PRIVATE }));
 
 	// The offer of a private channel is only for who does not have one.
-	ASSERT_NE(g_chat().createChannel(player, CHANNEL_PRIVATE), nullptr);
+	ASSERT_NE(g_chat().createPrivateChannel(player), nullptr);
 	EXPECT_EQ(getListedIds(player), std::vector<uint16_t>({ 0, 1, 3, 5, 100, 101 }));
 
 	// The list makes nobody a member.
@@ -231,18 +229,18 @@ TEST_F(ChatTest, LogoutLeavesOnlyTheChannelsOfThePlayerAndInOrder) {
 		player->setParty(party);
 	}
 
-	const auto watcherChannel = g_chat().createChannel(watcher, CHANNEL_PRIVATE);
-	const auto leaverChannel = g_chat().createChannel(leaver, CHANNEL_PRIVATE);
+	const auto watcherChannel = g_chat().createPrivateChannel(watcher);
+	const auto leaverChannel = g_chat().createPrivateChannel(leaver);
 	ASSERT_NE(watcherChannel, nullptr);
 	ASSERT_NE(leaverChannel, nullptr);
 	watcherChannel->invitePlayer(watcher, leaver);
 	leaverChannel->invitePlayer(leaver, watcher);
 
-	for (const uint16_t channelId : { 3, 4, 5, 0, 1, 100, 101 }) {
+	for (const uint16_t channelId : { 3, 4, 5, 0, 1, 101 }) {
 		ASSERT_NE(g_chat().addUserToChannel(watcher, channelId), nullptr) << channelId;
 	}
 	// In another order, and without the channel 4.
-	for (const uint16_t channelId : { 101, 100, 0, 1, 5, 3 }) {
+	for (const uint16_t channelId : { 100, 0, 1, 5, 3 }) {
 		ASSERT_NE(g_chat().addUserToChannel(leaver, channelId), nullptr) << channelId;
 	}
 	(void)takePackets(watcher);
@@ -267,11 +265,11 @@ TEST_F(ChatTest, LogoutReleasesThePlayer) {
 	ASSERT_TRUE(g_chat().load());
 	const auto owner = createPremiumPlayer(1, "Owner");
 	auto player = createPremiumPlayer(2, "Leaver");
-	const auto channel = g_chat().createChannel(owner, CHANNEL_PRIVATE);
+	const auto channel = g_chat().createPrivateChannel(owner);
 	ASSERT_NE(channel, nullptr);
 	channel->invitePlayer(owner, player);
-	ASSERT_NE(g_chat().createChannel(player, CHANNEL_PRIVATE), nullptr);
-	for (const uint16_t channelId : { 3, 100, 101 }) {
+	ASSERT_NE(g_chat().createPrivateChannel(player), nullptr);
+	for (const uint16_t channelId : { 3, 100 }) {
 		ASSERT_NE(g_chat().addUserToChannel(player, channelId), nullptr) << channelId;
 	}
 

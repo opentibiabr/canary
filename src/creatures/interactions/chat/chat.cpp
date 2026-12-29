@@ -163,20 +163,10 @@ ChannelList Chat::getChannelList(const std::shared_ptr<Player> &player) {
 		}
 	}
 
-	if (!m_presence.getOwned(playerGuid) && player->isPremium()) {
+	if (canCreatePrivateChannel(*player)) {
 		list.push_back(m_privateChannelOffer);
 	}
 	return list;
-}
-
-std::shared_ptr<ChatChannel> Chat::createChannel(const std::shared_ptr<Player> &player, uint16_t channelId) {
-	if (getChannel(player, channelId)) {
-		return nullptr;
-	}
-	if (const auto kind = getKindOfSharedId(channelId)) {
-		return obtainGroupChannel(*player, *kind);
-	}
-	return channelId == CHANNEL_PRIVATE ? createPrivateChannel(player) : nullptr;
 }
 
 std::shared_ptr<ChatChannel> Chat::obtainGroupChannel(const Player &player, ChannelKind kind) {
@@ -190,18 +180,20 @@ std::shared_ptr<ChatChannel> Chat::obtainGroupChannel(const Player &player, Chan
 }
 
 std::shared_ptr<ChatChannel> Chat::createPrivateChannel(const std::shared_ptr<Player> &player) {
-	if (!player->isPremium() || m_presence.getOwned(player->getGUID())) {
-		return nullptr;
-	}
-
-	const auto channelId = findFreePrivateId();
+	// The file can have a channel with the id of the offer, and who can use that one cannot create another.
+	const bool isOffered = !getChannel(player, CHANNEL_PRIVATE) && canCreatePrivateChannel(*player);
+	const auto channelId = isOffered ? findFreePrivateId() : std::nullopt;
 	if (!channelId) {
 		return nullptr;
 	}
 
 	auto channel = add({ ChannelKind::Private, *channelId }, player->getName() + "'s Channel");
 	channel->setOwner(player);
-	return channel;
+	return channel->addUser(player) ? channel : nullptr;
+}
+
+bool Chat::canCreatePrivateChannel(const Player &player) const {
+	return player.isPremium() && !m_presence.getOwned(player.getGUID());
 }
 
 std::optional<uint32_t> Chat::findFreePrivateId() const {
@@ -221,14 +213,14 @@ void Chat::deletePartyChannel(uint32_t partyNumber) {
 	}
 }
 
-void Chat::closePrivateChannel(const ChannelKey &key) {
-	const auto channel = m_channels.extract(key);
-	if (!channel) {
+void Chat::closeIfOwner(ChatChannel &channel, uint32_t playerGuid) {
+	if (!channel.isOwner(playerGuid)) {
 		return;
 	}
 
-	for (const auto &[memberId, member] : channel.mapped()->releaseEverybody()) {
-		member->sendClosePrivate(channel.mapped()->getId());
+	m_channels.erase(channel.getKey());
+	for (const auto &[memberId, member] : channel.releaseEverybody()) {
+		member->sendClosePrivate(channel.getId());
 	}
 }
 
@@ -239,19 +231,15 @@ std::shared_ptr<ChatChannel> Chat::addUserToChannel(const std::shared_ptr<Player
 }
 
 bool Chat::removeUserFromChannel(const std::shared_ptr<Player> &player, uint16_t channelId) {
-	auto channel = getChannel(player, channelId);
-	if (!channel) {
-		// The script can refuse a player who entered before, and this player must still be able to leave.
-		channel = getChannelById(channelId);
-	}
-	if (!channel || !channel->removeUser(player)) {
-		return false;
-	}
+	// The script can refuse a player who entered before, and this player must still be able to leave.
+	const auto usable = getChannel(player, channelId);
+	const auto channel = usable ? usable : getChannelById(channelId);
 
-	if (channel->isOwner(player->getGUID())) {
-		closePrivateChannel(channel->getKey());
+	const bool hasLeft = channel && channel->removeUser(player);
+	if (hasLeft) {
+		closeIfOwner(*channel, player->getGUID());
 	}
-	return true;
+	return hasLeft;
 }
 
 void Chat::removeUserFromAllChannels(const std::shared_ptr<Player> &player) {
@@ -267,9 +255,7 @@ void Chat::removeUserFromAllChannels(const std::shared_ptr<Player> &player) {
 
 		channel->removeInvite(playerGuid);
 		channel->removeUser(player);
-		if (channel->isOwner(playerGuid)) {
-			closePrivateChannel(*key);
-		}
+		closeIfOwner(*channel, playerGuid);
 	}
 }
 

@@ -117,9 +117,8 @@ TEST_F(PartyTest, LeavingThePartyLeavesItsChannel) {
 	party->memberList = { member, otherMember };
 
 	leader->setParty(party);
-	const auto channel = g_chat().createChannel(leader, CHANNEL_PARTY);
+	const auto channel = g_chat().addUserToChannel(leader, CHANNEL_PARTY);
 	ASSERT_NE(channel, nullptr);
-	ASSERT_TRUE(channel->addUser(leader));
 	for (const auto &player : { member, otherMember }) {
 		player->setParty(party);
 		ASSERT_EQ(g_chat().addUserToChannel(player, CHANNEL_PARTY), channel);
@@ -143,9 +142,8 @@ TEST_F(PartyTest, DisbandedPartyIsReleasedWithItsChannel) {
 
 	leader->setParty(party);
 	member->setParty(party);
-	auto channel = g_chat().createChannel(leader, CHANNEL_PARTY);
+	auto channel = g_chat().addUserToChannel(leader, CHANNEL_PARTY);
 	ASSERT_NE(channel, nullptr);
-	ASSERT_TRUE(channel->addUser(leader));
 	ASSERT_TRUE(channel->addUser(member));
 
 	const std::weak_ptr<Party> weakParty = party;

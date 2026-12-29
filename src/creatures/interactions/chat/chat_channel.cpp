@@ -18,6 +18,7 @@
 #include "utils/utils_definitions.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <string_view>
 	#include <utility>
 #endif
 
@@ -25,21 +26,15 @@ namespace {
 	// Enough for the client to receive the open channel first.
 	constexpr uint32_t guildMotdDelay = 150;
 
-	void scheduleGuildMotd(const Player &player) {
+	[[nodiscard]] bool hasGuildMotd(const Player &player) {
 		const auto guild = player.getGuild();
-		if (!guild || guild->getMotd().empty()) {
-			return;
-		}
-
-		g_dispatcher().scheduleEvent(
-			guildMotdDelay, [playerId = player.getID()] { g_game().sendGuildMotd(playerId); }, "Game::sendGuildMotd"
-		);
+		return guild && !guild->getMotd().empty();
 	}
 
-	void sendEvent(const UsersMap &members, uint16_t channelId, const std::string &playerName, ChannelEvent_t event) {
-		for (const auto &[memberId, member] : members) {
-			member->sendChannelEvent(channelId, playerName, event);
-		}
+	// Takes only the id, because the player can leave the game before the message.
+	void scheduleGuildMotd(uint32_t playerId) {
+		const auto sendMotd = [playerId] { g_game().sendGuildMotd(playerId); };
+		g_dispatcher().scheduleEvent(guildMotdDelay, sendMotd, "Game::sendGuildMotd");
 	}
 }
 
@@ -53,19 +48,29 @@ ChatChannel::ChatChannel(const ChannelKey &key, std::string name, ChannelPresenc
 	}
 }
 
+void ChatChannel::tellMembers(const auto &tell) const {
+	for (const auto &[memberId, member] : m_members) {
+		tell(*member);
+	}
+}
+
+void ChatChannel::announce(const Player &player, ChannelEvent_t event) const {
+	if (m_isPublic) {
+		return;
+	}
+	tellMembers([this, &player, event](Player &member) { member.sendChannelEvent(m_id, player.getName(), event); });
+}
+
 bool ChatChannel::addUser(const std::shared_ptr<Player> &player) {
 	if (hasUser(player) || !m_script.onJoin(player, m_name)) {
 		return false;
 	}
 
-	if (getChannelRule(m_key.kind).showsGuildMotd) {
-		scheduleGuildMotd(*player);
+	if (getChannelRule(m_key.kind).showsGuildMotd && hasGuildMotd(*player)) {
+		scheduleGuildMotd(player->getID());
 	}
 
-	if (!m_isPublic) {
-		sendEvent(m_members, m_id, player->getName(), CHANNELEVENT_JOIN);
-	}
-
+	announce(*player, CHANNELEVENT_JOIN);
 	m_members.insert_or_assign(player->getID(), player);
 	m_presence.add(player->getGUID(), m_key, ChannelTie::Member);
 	return true;
@@ -76,11 +81,7 @@ bool ChatChannel::removeUser(const std::shared_ptr<Player> &player) {
 		return false;
 	}
 	m_presence.remove(player->getGUID(), m_key, ChannelTie::Member);
-
-	if (!m_isPublic) {
-		sendEvent(m_members, m_id, player->getName(), CHANNELEVENT_LEAVE);
-	}
-
+	announce(*player, CHANNELEVENT_LEAVE);
 	m_script.onLeave(player, m_name);
 	return true;
 }
@@ -113,20 +114,15 @@ SpeakClasses ChatChannel::chooseSpeakClass(const Player &player, SpeakClasses ty
 bool ChatChannel::talk(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &text) const {
 	// The script runs first, also for a player that is not a member: some scripts answer to commands.
 	const auto speakClass = m_script.onSpeak(player, chooseSpeakClass(*player, type), text);
-	if (!speakClass || !hasUser(player)) {
-		return false;
+	const bool isHeard = speakClass && hasUser(player);
+	if (isHeard) {
+		tellMembers([this, &player, &speakClass, &text](Player &member) { member.sendToChannel(player, *speakClass, text, m_id); });
 	}
-
-	for (const auto &[memberId, member] : m_members) {
-		member->sendToChannel(player, *speakClass, text, m_id);
-	}
-	return true;
+	return isHeard;
 }
 
 void ChatChannel::sendToAll(const std::string &message, SpeakClasses type) const {
-	for (const auto &[memberId, member] : m_members) {
-		member->sendChannelMessage("", message, type, m_id);
-	}
+	tellMembers([this, &message, type](Player &member) { member.sendChannelMessage("", message, type, m_id); });
 }
 
 void ChatChannel::setOwner(const std::shared_ptr<Player> &player) {
@@ -147,33 +143,40 @@ bool ChatChannel::isInvited(uint32_t playerGuid) const {
 }
 
 void ChatChannel::invitePlayer(const std::shared_ptr<Player> &owner, const std::shared_ptr<Player> &target) {
-	if (!m_ownership || !m_ownership->guests.try_emplace(target->getGUID(), target).second) {
-		return;
+	if (addInvite(target)) {
+		target->sendTextMessage(MESSAGE_PARTY_MANAGEMENT, fmt::format("{} invites you to {} private chat channel.", owner->getName(), owner->getPossessivePronoun()));
+		confirmGuestChange(*owner, *target, CHANNELEVENT_INVITE);
 	}
-	m_presence.add(target->getGUID(), m_key, ChannelTie::Invited);
-
-	target->sendTextMessage(MESSAGE_PARTY_MANAGEMENT, fmt::format("{} invites you to {} private chat channel.", owner->getName(), owner->getPossessivePronoun()));
-	owner->sendTextMessage(MESSAGE_PARTY_MANAGEMENT, fmt::format("{} has been invited.", target->getName()));
-	sendEvent(m_members, m_id, target->getName(), CHANNELEVENT_INVITE);
 }
 
 void ChatChannel::excludePlayer(const std::shared_ptr<Player> &owner, const std::shared_ptr<Player> &target) {
-	if (!removeInvite(target->getGUID())) {
-		return;
+	if (removeInvite(target->getGUID())) {
+		removeUser(target);
+		target->sendClosePrivate(m_id);
+		confirmGuestChange(*owner, *target, CHANNELEVENT_EXCLUDE);
 	}
-	removeUser(target);
+}
 
-	owner->sendTextMessage(MESSAGE_PARTY_MANAGEMENT, fmt::format("{} has been excluded.", target->getName()));
-	target->sendClosePrivate(m_id);
-	sendEvent(m_members, m_id, target->getName(), CHANNELEVENT_EXCLUDE);
+void ChatChannel::confirmGuestChange(Player &owner, const Player &target, ChannelEvent_t event) const {
+	const std::string_view change = event == CHANNELEVENT_INVITE ? "invited" : "excluded";
+	owner.sendTextMessage(MESSAGE_PARTY_MANAGEMENT, fmt::format("{} has been {}.", target.getName(), change));
+	announce(target, event);
+}
+
+bool ChatChannel::addInvite(const std::shared_ptr<Player> &player) {
+	const bool isNew = m_ownership && m_ownership->guests.try_emplace(player->getGUID(), player).second;
+	if (isNew) {
+		m_presence.add(player->getGUID(), m_key, ChannelTie::Invited);
+	}
+	return isNew;
 }
 
 bool ChatChannel::removeInvite(uint32_t playerGuid) {
-	if (!m_ownership || m_ownership->guests.erase(playerGuid) == 0) {
-		return false;
+	const bool wasInvited = m_ownership && m_ownership->guests.erase(playerGuid) != 0;
+	if (wasInvited) {
+		m_presence.remove(playerGuid, m_key, ChannelTie::Invited);
 	}
-	m_presence.remove(playerGuid, m_key, ChannelTie::Invited);
-	return true;
+	return wasInvited;
 }
 
 void ChatChannel::setNameAndVisibility(std::string name, bool isPublic) {

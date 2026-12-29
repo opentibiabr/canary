@@ -4638,12 +4638,9 @@ void Game::playerCreatePrivateChannel(uint32_t playerId) {
 		return;
 	}
 
-	const auto &channel = g_chat().createChannel(player, CHANNEL_PRIVATE);
-	if (!channel || !channel->addUser(player)) {
-		return;
+	if (const auto channel = g_chat().createPrivateChannel(player)) {
+		player->sendCreatePrivateChannel(channel->getId(), channel->getName());
 	}
-
-	player->sendCreatePrivateChannel(channel->getId(), channel->getName());
 }
 
 void Game::playerChannelInvite(uint32_t playerId, const std::string &name) {

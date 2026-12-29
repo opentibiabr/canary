@@ -9,18 +9,11 @@
 
 #include "chat_test_fixture.hpp"
 
-namespace {
-	std::shared_ptr<ChatChannel> openPrivateChannel(const std::shared_ptr<Player> &owner) {
-		auto channel = g_chat().createChannel(owner, CHANNEL_PRIVATE);
-		return channel && channel->addUser(owner) ? channel : nullptr;
-	}
-}
-
 TEST_F(ChatTest, APremiumPlayerCreatesOnePrivateChannel) {
 	const auto owner = createPremiumPlayer(1, "Owner");
 	EXPECT_EQ(g_chat().getPrivateChannel(owner), nullptr);
 
-	const auto channel = openPrivateChannel(owner);
+	const auto channel = g_chat().createPrivateChannel(owner);
 	ASSERT_NE(channel, nullptr);
 	EXPECT_EQ(channel->getId(), 100);
 	EXPECT_EQ(channel->getName(), "Owner's Channel");
@@ -30,9 +23,10 @@ TEST_F(ChatTest, APremiumPlayerCreatesOnePrivateChannel) {
 	EXPECT_TRUE(channel->getInvitedUsers()->empty());
 	EXPECT_EQ(g_chat().getPrivateChannel(owner), channel);
 
-	EXPECT_EQ(g_chat().createChannel(owner, CHANNEL_PRIVATE), nullptr);
-	EXPECT_EQ(g_chat().createChannel(createPlayer(2, "Free"), CHANNEL_PRIVATE), nullptr);
-	EXPECT_EQ(g_chat().createChannel(createPremiumPlayer(3, "Other"), 100), nullptr);
+	EXPECT_TRUE(channel->hasUser(owner));
+
+	EXPECT_EQ(g_chat().createPrivateChannel(owner), nullptr);
+	EXPECT_EQ(g_chat().createPrivateChannel(createPlayer(2, "Free")), nullptr);
 }
 
 TEST_F(ChatTest, APrivateChannelTakesTheLowestFreeId) {
@@ -40,17 +34,17 @@ TEST_F(ChatTest, APrivateChannelTakesTheLowestFreeId) {
 	const auto second = createPremiumPlayer(2, "Second");
 	const auto third = createPremiumPlayer(3, "Third");
 	for (const auto &player : { first, second, third }) {
-		ASSERT_NE(openPrivateChannel(player), nullptr);
+		ASSERT_NE(g_chat().createPrivateChannel(player), nullptr);
 	}
 	EXPECT_EQ(g_chat().getPrivateChannel(third)->getId(), 102);
 
 	EXPECT_TRUE(g_chat().removeUserFromChannel(second, 101));
-	const auto channel = openPrivateChannel(second);
+	const auto channel = g_chat().createPrivateChannel(second);
 	ASSERT_NE(channel, nullptr);
 	EXPECT_EQ(channel->getId(), 101);
 
 	EXPECT_TRUE(g_chat().removeUserFromChannel(first, 100));
-	const auto fourth = openPrivateChannel(createPremiumPlayer(4, "Fourth"));
+	const auto fourth = g_chat().createPrivateChannel(createPremiumPlayer(4, "Fourth"));
 	ASSERT_NE(fourth, nullptr);
 	EXPECT_EQ(fourth->getId(), 100);
 }
@@ -58,7 +52,7 @@ TEST_F(ChatTest, APrivateChannelTakesTheLowestFreeId) {
 TEST_F(ChatTest, OnlyTheOwnerAndTheInvitedUseAPrivateChannel) {
 	const auto owner = createPremiumPlayer(2, "Owner");
 	const auto guest = createPlayer(1, "Guest");
-	const auto channel = openPrivateChannel(owner);
+	const auto channel = g_chat().createPrivateChannel(owner);
 	ASSERT_NE(channel, nullptr);
 	EXPECT_EQ(g_chat().getChannel(owner, 100), channel);
 	EXPECT_EQ(g_chat().addUserToChannel(guest, 100), nullptr);
@@ -87,7 +81,7 @@ TEST_F(ChatTest, ExcludingTakesTheGuestOut) {
 	const auto member = createPlayer(2, "Member");
 	const auto absent = createPlayer(3, "Absent");
 	const auto stranger = createPlayer(4, "Stranger");
-	const auto channel = openPrivateChannel(owner);
+	const auto channel = g_chat().createPrivateChannel(owner);
 	ASSERT_NE(channel, nullptr);
 	channel->invitePlayer(owner, member);
 	channel->invitePlayer(owner, absent);
@@ -114,7 +108,7 @@ TEST_F(ChatTest, ExcludingTakesTheGuestOut) {
 TEST_F(ChatTest, AGuestWhoClosesStaysInvited) {
 	const auto owner = createPremiumPlayer(1, "Owner");
 	const auto guest = createPlayer(2, "Guest");
-	const auto channel = openPrivateChannel(owner);
+	const auto channel = g_chat().createPrivateChannel(owner);
 	ASSERT_NE(channel, nullptr);
 	channel->invitePlayer(owner, guest);
 	ASSERT_NE(g_chat().addUserToChannel(guest, 100), nullptr);
@@ -130,7 +124,7 @@ TEST_F(ChatTest, APrivateChannelEndsWhenTheOwnerCloses) {
 	const auto guest = createPlayer(2, "Guest");
 	std::weak_ptr<ChatChannel> weakChannel;
 	{
-		const auto channel = openPrivateChannel(owner);
+		const auto channel = g_chat().createPrivateChannel(owner);
 		ASSERT_NE(channel, nullptr);
 		channel->invitePlayer(owner, guest);
 		ASSERT_NE(g_chat().addUserToChannel(guest, 100), nullptr);
@@ -145,14 +139,14 @@ TEST_F(ChatTest, APrivateChannelEndsWhenTheOwnerCloses) {
 	EXPECT_TRUE(weakChannel.expired());
 
 	// The invitation does not pass to the next channel with the same id.
-	ASSERT_NE(openPrivateChannel(owner), nullptr);
+	ASSERT_NE(g_chat().createPrivateChannel(owner), nullptr);
 	EXPECT_EQ(g_chat().addUserToChannel(guest, 100), nullptr);
 	EXPECT_EQ(getListedIds(guest), std::vector<uint16_t> {});
 }
 
 TEST_F(ChatTest, AnIdOfTheFileHidesThePrivateChannel) {
 	const auto owner = createPremiumPlayer(1, "Owner");
-	const auto channel = openPrivateChannel(owner);
+	const auto channel = g_chat().createPrivateChannel(owner);
 	ASSERT_NE(channel, nullptr);
 
 	writeScript("refuse.lua", "function canJoin(player) return false end");
@@ -160,4 +154,18 @@ TEST_F(ChatTest, AnIdOfTheFileHidesThePrivateChannel) {
 	ASSERT_TRUE(g_chat().load());
 	EXPECT_EQ(g_chat().getChannel(owner, 100), nullptr);
 	EXPECT_EQ(g_chat().getPrivateChannel(owner), channel);
+}
+
+TEST_F(ChatTest, AChannelOfTheFileCanTakeThePlaceOfTheOffer) {
+	writeScript("refuse.lua", "function canJoin(player) return false end");
+	writeChannels(R"(<channel id="65535" name="Taken" />)");
+	ASSERT_TRUE(g_chat().load());
+	const auto player = createPremiumPlayer(1, "Player");
+	EXPECT_EQ(g_chat().createPrivateChannel(player), nullptr);
+	EXPECT_EQ(g_chat().getPrivateChannel(player), nullptr);
+
+	// Who cannot use that channel can create one.
+	writeChannels(R"(<channel id="65535" name="Taken" script="refuse.lua" />)");
+	ASSERT_TRUE(g_chat().load());
+	EXPECT_NE(g_chat().createPrivateChannel(player), nullptr);
 }

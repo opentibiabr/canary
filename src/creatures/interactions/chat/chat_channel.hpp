@@ -22,6 +22,8 @@
 
 class ChannelPresence;
 
+enum ChannelEvent_t : uint8_t;
+
 using UsersMap = std::map<uint32_t, std::shared_ptr<Player>>;
 using InvitedMap = std::map<uint32_t, std::shared_ptr<Player>>;
 
@@ -91,6 +93,15 @@ private:
 		uint32_t ownerGuid = 0;
 		InvitedMap guests;
 	};
+
+	// Calls it with each member, in order. It must not run a script.
+	void tellMembers(const auto &tell) const;
+	// Tells the members what happened to the player. A public channel stays silent.
+	void announce(const Player &player, ChannelEvent_t event) const;
+	// The owner receives a text and all the members receive the event.
+	void confirmGuestChange(Player &owner, const Player &target, ChannelEvent_t event) const;
+	// False when the player already is a guest.
+	[[nodiscard]] bool addInvite(const std::shared_ptr<Player> &player);
 
 	[[nodiscard]] UsersMap releaseMembers();
 	[[nodiscard]] SpeakClasses chooseSpeakClass(const Player &player, SpeakClasses type) const;

@@ -41,13 +41,12 @@ namespace {
 
 	// True keeps the class, a number replaces it, and anything else blocks the text.
 	[[nodiscard]] std::optional<SpeakClasses> readSpeakResult(lua_State* L, SpeakClasses type) {
-		if (Lua::isBoolean(L, -1)) {
-			return Lua::getBoolean(L, -1) ? std::optional(type) : std::nullopt;
-		}
 		if (lua_isnumber(L, -1)) {
 			return Lua::getNumber<SpeakClasses>(L, -1);
 		}
-		return std::nullopt;
+
+		const bool accepted = Lua::isBoolean(L, -1) && Lua::getBoolean(L, -1);
+		return accepted ? std::optional(type) : std::nullopt;
 	}
 }
 

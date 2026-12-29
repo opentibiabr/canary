@@ -59,8 +59,8 @@ public:
 	// What the client shows to choose from, in this order. It creates the channels of the guild and of the party.
 	[[nodiscard]] ChannelList getChannelList(const std::shared_ptr<Player> &player);
 
-	// Null when the player already has a channel with this id or cannot create it. Nobody enters it here.
-	[[nodiscard]] std::shared_ptr<ChatChannel> createChannel(const std::shared_ptr<Player> &player, uint16_t channelId);
+	// The player becomes the owner and enters. Null when the player cannot have one now.
+	std::shared_ptr<ChatChannel> createPrivateChannel(const std::shared_ptr<Player> &player);
 	// Ends the channel of a party without telling its members.
 	void deletePartyChannel(uint32_t partyNumber);
 
@@ -81,9 +81,11 @@ private:
 
 	// The channel of the guild or party of the player, created when it does not exist. Null without a guild or party.
 	[[nodiscard]] std::shared_ptr<ChatChannel> obtainGroupChannel(const Player &player, ChannelKind kind);
-	[[nodiscard]] std::shared_ptr<ChatChannel> createPrivateChannel(const std::shared_ptr<Player> &player);
+	// Only a premium player, and only one channel for each.
+	[[nodiscard]] bool canCreatePrivateChannel(const Player &player) const;
 	[[nodiscard]] std::optional<uint32_t> findFreePrivateId() const;
-	void closePrivateChannel(const ChannelKey &key);
+	// A private channel ends with its owner, and its members are told. The caller keeps the channel alive.
+	void closeIfOwner(ChatChannel &channel, uint32_t playerGuid);
 
 	[[nodiscard]] bool loadScript(ChatChannel &channel, const std::string &scriptName);
 

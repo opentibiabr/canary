@@ -32,6 +32,7 @@ namespace gui {
 	class LogSelection {
 	public:
 		void start(const LogPosition &position);
+		/** Does nothing without a start, which a drag loses if its lines are dropped meanwhile. */
 		void extend(const LogPosition &position);
 		/** Selects the text between spaces around the position. */
 		void selectWord(const LogPosition &position, std::string_view text);

@@ -44,6 +44,17 @@ TEST(GuiLogSelectionTest, SelectsAPartOfALineInBothDirections) {
 	EXPECT_EQ(Range(0, 0), selection.rangeIn(line));
 }
 
+TEST(GuiLogSelectionTest, DoesNotExtendAfterLosingItsStart) {
+	gui::LogSelection selection;
+	selection.start({ 5, 0 });
+	selection.extend({ 6, 2 });
+	selection.clear();
+
+	selection.extend({ 9, 4 });
+	EXPECT_TRUE(selection.isEmpty());
+	EXPECT_FALSE(selection.contains(makeLine(8, "survivor")));
+}
+
 TEST(GuiLogSelectionTest, SelectsWholeLinesAcrossSeveralLines) {
 	gui::LogSelection selection;
 	selection.start({ 7, 3 });

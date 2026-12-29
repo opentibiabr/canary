@@ -22,7 +22,9 @@ namespace gui {
 	}
 
 	void LogSelection::extend(const LogPosition &position) {
-		end = position;
+		if (hasStart()) {
+			end = position;
+		}
 	}
 
 	void LogSelection::selectWord(const LogPosition &position, std::string_view text) {

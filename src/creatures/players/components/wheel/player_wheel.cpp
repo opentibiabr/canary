@@ -26,6 +26,11 @@
 #include "server/network/protocol/protocolgame.hpp"
 #include "creatures/players/components/wheel/wheel_definitions.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <bitset>
+	#include <limits>
+#endif
+
 static PlayerWheelGem emptyGem = {};
 
 const std::array<int32_t, COMBAT_COUNT> m_resistance = { 0 };

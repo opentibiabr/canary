@@ -8,6 +8,8 @@
  */
 
 #include "canary_server.hpp"
+#include "world/world_runtime.hpp"
+#include "world/world_behaviors.hpp"
 
 #include "core.hpp"
 #include "config/configmanager.hpp"
@@ -19,6 +21,7 @@
 #include "declarations.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
+#include "game/scheduling/save_manager.hpp"
 #include "game/scheduling/events_scheduler.hpp"
 #include "game/scheduling/monster_compute_service.hpp"
 #include "game/zones/zone.hpp"
@@ -40,6 +43,10 @@
 #include "creatures/players/components/weapon_proficiency.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "utils/benchmark.hpp"
+
+#ifdef FEATURE_EXTENSIONS
+	#include "extensions/extensions.hpp"
+#endif
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <string_view>
@@ -155,6 +162,7 @@ int CanaryServer::generateLuaApiDocsOnly() {
 		g_monsterComputeService().shutdown();
 		g_dispatcher().shutdown();
 		g_threadPool().shutdown();
+		g_saveManager().clearAuctionTransfers();
 	};
 
 	try {
@@ -205,9 +213,35 @@ int CanaryServer::run() {
 #endif
 				rsa.start();
 				initializeDatabase();
+				g_game().ensureMainMapAvailable(g_configManager().getString(MAP_NAME));
+				if (!g_game().worldLayers().prepare()) {
+					throw FailedToInitializeCanary("Cannot prepare world project");
+				}
+#ifdef FEATURE_EXTENSIONS
+				try {
+					loadExtensions(g_extensions());
+				} catch (const std::exception &err) {
+					throw FailedToInitializeCanary(fmt::format("[extensions] an extension entry point threw: {}", err.what()));
+				} catch (...) {
+					throw FailedToInitializeCanary("[extensions] an extension entry point threw an unknown exception");
+				}
+#endif
 				loadModules();
+				if (!g_game().worldLayers().behaviors().load()) {
+					throw FailedToInitializeCanary("Cannot load World behavior implementations");
+				}
 				setWorldType();
 				loadMaps();
+				if (!g_game().worldLayers().readyForStartup()) {
+					throw FailedToInitializeCanary("Cannot resolve World base selections");
+				}
+#ifdef FEATURE_EXTENSIONS
+				try {
+					g_extensions().runStartup();
+				} catch (const std::exception &err) {
+					throw FailedToInitializeCanary(fmt::format("[extensions] startup failed: {}", err.what()));
+				}
+#endif
 
 				MonsterComputeConfig monsterComputeConfig;
 				monsterComputeConfig.configuredThreads = static_cast<uint32_t>(std::max<int32_t>(0, g_configManager().getNumber(MONSTER_COMPUTE_THREADS)));
@@ -224,6 +258,9 @@ int CanaryServer::run() {
 				logger.info("Initializing gamestate...");
 				g_game().setGameState(GAME_STATE_INIT);
 
+				if (!g_game().worldLayers().apply()) {
+					throw FailedToInitializeCanary("Cannot apply world project");
+				}
 				setupHousesRent();
 				g_game().transferHouseItemsToDepot();
 
@@ -256,6 +293,11 @@ int CanaryServer::run() {
 					loaderCV.notify_all();
 				}
 			} catch (FailedToInitializeCanary &err) {
+#ifdef FEATURE_EXTENSIONS
+				// Still on the dispatcher thread: run the onShutdown callbacks here, before the main thread
+			    // starts tearing the server down (runShutdown() is idempotent).
+				g_extensions().runShutdown();
+#endif
 				{
 					std::scoped_lock lock(loaderMutex);
 					loaderStatus = LoaderStatus::FAILED;
@@ -498,6 +540,9 @@ void CanaryServer::initializeDatabase() {
 	}
 
 	DatabaseManager::updateDatabase();
+	if (!Database::getInstance().storeQuery("SHOW COLUMNS FROM `player_kills` LIKE 'weight'")) {
+		throw FailedToInitializeCanary("Missing player_kills.weight. Verify migration 61 before starting Canary.");
+	}
 
 	if (g_configManager().getBoolean(OPTIMIZE_DATABASE)
 	    && !DatabaseManager::optimizeTables()) {
@@ -512,6 +557,16 @@ void CanaryServer::loadModules() {
 	if (!g_luaEnvironment().getLuaState()) {
 		g_luaEnvironment().initState();
 	}
+	g_luaEnvironment().applyShellAccessSetting();
+#ifdef FEATURE_EXTENSIONS
+	try {
+		g_extensions().runLuaInit(g_luaEnvironment().getLuaState());
+	} catch (const std::exception &err) {
+		throw FailedToInitializeCanary(fmt::format("[extensions] onLuaInit threw: {}", err.what()));
+	} catch (...) {
+		throw FailedToInitializeCanary("[extensions] onLuaInit threw an unknown exception");
+	}
+#endif
 
 	logger.info("Loading modules and scripts...");
 	const auto startupLoadTelemetry = g_configManager().getBoolean(LUA_STARTUP_LOAD_TELEMETRY);
@@ -601,6 +656,11 @@ void CanaryServer::loadModules() {
 	timedLoad("npc", [] {
 		return g_npcs().load(false, true);
 	});
+#ifdef FEATURE_EXTENSIONS
+	timedLoad("extensions scripts", [] {
+		return g_extensions().loadScripts(false);
+	});
+#endif
 
 	// It needs to be loaded after the revscript is read in order to use the scripting interface.
 	timedLoad("json/eventscheduler/events.json", [] {
@@ -630,6 +690,7 @@ void CanaryServer::shutdown() {
 	g_dispatcher().shutdown();
 	g_metrics().shutdown();
 	g_threadPool().shutdown();
+	g_saveManager().clearAuctionTransfers();
 
 	// Cached snapshots own creatures and must release them while gameplay services are still alive.
 	Spectators::clearCache();

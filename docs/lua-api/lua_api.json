@@ -1286,6 +1286,21 @@
         "source": "src/lua/functions/core/game/game_functions.cpp"
       },
       {
+        "name": "canApplyLegacyWorld",
+        "params": [
+          "file: string",
+          "tableName: string",
+          "entry: string",
+          "occurrence: string",
+          "responsibility: string",
+          "itemId: integer",
+          "position: Position",
+          "item?: Item"
+        ],
+        "return": "boolean",
+        "source": "src/lua/functions/core/game/game_functions.cpp"
+      },
+      {
         "name": "createBestiaryCharm",
         "params": [
           "id: number"
@@ -1503,9 +1518,7 @@
       },
       {
         "name": "getHouses",
-        "params": [
-          "...: any"
-        ],
+        "params": [],
         "return": "House[]",
         "source": "src/lua/functions/core/game/game_functions.cpp"
       },
@@ -1543,9 +1556,7 @@
       },
       {
         "name": "getMonsterTypes",
-        "params": [
-          "...: any"
-        ],
+        "params": [],
         "return": "table<string, MonsterType>",
         "source": "src/lua/functions/core/game/game_functions.cpp"
       },
@@ -1608,9 +1619,7 @@
       },
       {
         "name": "getPlayers",
-        "params": [
-          "...: any"
-        ],
+        "params": [],
         "return": "Player[]",
         "source": "src/lua/functions/core/game/game_functions.cpp"
       },
@@ -1670,9 +1679,7 @@
       },
       {
         "name": "getTowns",
-        "params": [
-          "...: any"
-        ],
+        "params": [],
         "return": "Town[]",
         "source": "src/lua/functions/core/game/game_functions.cpp"
       },
@@ -1701,6 +1708,14 @@
         "source": "src/lua/functions/core/game/game_functions.cpp"
       },
       {
+        "name": "isWorldObjectDeclared",
+        "params": [
+          "id: string"
+        ],
+        "return": "boolean",
+        "source": "src/lua/functions/core/game/game_functions.cpp"
+      },
+      {
         "name": "loadMap",
         "params": [
           "path: string"
@@ -1724,6 +1739,12 @@
           "monsterId: number"
         ],
         "return": "number",
+        "source": "src/lua/functions/core/game/game_functions.cpp"
+      },
+      {
+        "name": "processCyclopediaAndBazaarServerSave",
+        "params": [],
+        "return": "boolean",
         "source": "src/lua/functions/core/game/game_functions.cpp"
       },
       {
@@ -2658,6 +2679,12 @@
         "source": "src/lua/functions/items/item_type_functions.cpp"
       },
       {
+        "name": "getBuyPrice",
+        "params": [],
+        "return": "number|nil",
+        "source": "src/lua/functions/items/item_type_functions.cpp"
+      },
+      {
         "name": "getCapacity",
         "params": [],
         "return": "number|nil",
@@ -2745,6 +2772,12 @@
       },
       {
         "name": "getImbuementSlot",
+        "params": [],
+        "return": "number|nil",
+        "source": "src/lua/functions/items/item_type_functions.cpp"
+      },
+      {
+        "name": "getLowestBuyPrice",
         "params": [],
         "return": "number|nil",
         "source": "src/lua/functions/items/item_type_functions.cpp"
@@ -2933,6 +2966,12 @@
       },
       {
         "name": "isRune",
+        "params": [],
+        "return": "boolean|nil",
+        "source": "src/lua/functions/items/item_type_functions.cpp"
+      },
+      {
+        "name": "isShield",
         "params": [],
         "return": "boolean|nil",
         "source": "src/lua/functions/items/item_type_functions.cpp"
@@ -3603,6 +3642,14 @@
         "params": [
           "name: string",
           "nameDescription?: string"
+        ],
+        "return": "boolean",
+        "source": "src/lua/functions/creatures/monster/monster_functions.cpp"
+      },
+      {
+        "name": "setRaidMapMarker",
+        "params": [
+          "position?: Position"
         ],
         "return": "boolean",
         "source": "src/lua/functions/creatures/monster/monster_functions.cpp"
@@ -5917,7 +5964,8 @@
         "name": "addWeaponExperience",
         "params": [
           "experience: number",
-          "itemId: number"
+          "itemId?: number",
+          "applyMultiplier?: boolean"
         ],
         "return": "boolean",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -6963,7 +7011,8 @@
       {
         "name": "learnSpell",
         "params": [
-          "spellName: string"
+          "spellName: string",
+          "showBanner?: boolean"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -7305,6 +7354,14 @@
           "text: string",
           "type: any",
           "channelId: number"
+        ],
+        "return": "boolean|nil",
+        "source": "src/lua/functions/creatures/player/player_functions.cpp"
+      },
+      {
+        "name": "sendClientEventSpellUnlocked",
+        "params": [
+          "spellId: number"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
@@ -7883,6 +7940,15 @@
         "source": "src/lua/functions/creatures/player/player_functions.cpp"
       },
       {
+        "name": "updateConcoctionCooldown",
+        "params": [
+          "itemId: number",
+          "expiresAt: number"
+        ],
+        "return": "boolean|nil",
+        "source": "src/lua/functions/creatures/player/player_functions.cpp"
+      },
+      {
         "name": "updateFood",
         "params": [
           "itemId: number",
@@ -8242,6 +8308,14 @@
         "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
       },
       {
+        "name": "element",
+        "params": [
+          "combatType?: CombatType"
+        ],
+        "return": "boolean|CombatType",
+        "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
+      },
+      {
         "name": "group",
         "params": [
           "primaryGroup?: string",
@@ -8437,6 +8511,14 @@
         "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
       },
       {
+        "name": "optionalTarget",
+        "params": [
+          "value?: boolean"
+        ],
+        "return": "boolean",
+        "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
+      },
+      {
         "name": "range",
         "params": [
           "range?: number"
@@ -8472,6 +8554,14 @@
           "soul?: number"
         ],
         "return": "boolean|number|nil",
+        "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
+      },
+      {
+        "name": "stance",
+        "params": [
+          "slot: 'standard'|'elemental'|'crippling'"
+        ],
+        "return": "boolean",
         "source": "src/lua/functions/creatures/combat/spell_functions.cpp"
       },
       {
@@ -9226,6 +9316,104 @@
         "source": "src/lua/functions/core/network/webhook_functions.cpp"
       }
     ],
+    "World": [
+      {
+        "name": "fromItem",
+        "params": [
+          "item: Item"
+        ],
+        "return": "WorldObject|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      },
+      {
+        "name": "get",
+        "params": [
+          "id: string"
+        ],
+        "return": "WorldObject|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      },
+      {
+        "name": "resolve",
+        "params": [
+          "token: table"
+        ],
+        "return": "WorldObject|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      }
+    ],
+    "WorldBehavior": [
+      {
+        "name": "register",
+        "params": [],
+        "return": "boolean",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      }
+    ],
+    "WorldContext": [
+      {
+        "name": "object",
+        "params": [],
+        "return": "WorldObject|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      },
+      {
+        "name": "parameter",
+        "params": [
+          "name: string"
+        ],
+        "return": "boolean|integer|number|string|table|Position|WorldReference|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      },
+      {
+        "name": "relation",
+        "params": [
+          "name: string"
+        ],
+        "return": "WorldReference|WorldReference[]|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      }
+    ],
+    "WorldObject": [
+      {
+        "name": "getInitialItemId",
+        "params": [],
+        "return": "integer|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      },
+      {
+        "name": "getItem",
+        "params": [],
+        "return": "Item|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      },
+      {
+        "name": "getPosition",
+        "params": [],
+        "return": "Position|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      },
+      {
+        "name": "token",
+        "params": [],
+        "return": "table|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      }
+    ],
+    "WorldReference": [
+      {
+        "name": "getObject",
+        "params": [],
+        "return": "WorldObject|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      },
+      {
+        "name": "getPosition",
+        "params": [],
+        "return": "Position|nil",
+        "source": "src/lua/functions/core/game/world_functions.cpp"
+      }
+    ],
     "Zone": [
       {
         "name": "addArea",
@@ -9574,11 +9762,36 @@
       "y integer",
       "z integer",
       "stackpos integer"
+    ],
+    "WorldBehavior": [
+      "onUse fun(context: WorldContext, player: Player, item: Item, fromPosition: Position, target: Item|Creature|table, toPosition: Position, isHotkey: boolean): boolean",
+      "onStepIn fun(context: WorldContext, creature: Creature, item: Item, position: Position, fromPosition: Position): boolean",
+      "onStepOut fun(context: WorldContext, creature: Creature, item: Item, position: Position, fromPosition: Position): boolean",
+      "onAddItem fun(context: WorldContext, movingItem: Item, tileItem: Item|nil, position: Position): boolean",
+      "onRemoveItem fun(context: WorldContext, movingItem: Item, tileItem: Item|nil, position: Position): boolean"
     ]
   },
   "classOverloads": {
+    "Action": [
+      "fun(): Action"
+    ],
+    "Combat": [
+      "fun(): Combat"
+    ],
+    "Condition": [
+      "fun(conditionType: integer, conditionId?: integer, subId?: integer, isPersistent?: boolean): Condition?"
+    ],
+    "CreatureEvent": [
+      "fun(eventName: string): CreatureEvent"
+    ],
+    "GlobalEvent": [
+      "fun(name: string): GlobalEvent"
+    ],
     "MoveEvent": [
       "fun(): MoveEvent"
+    ],
+    "NetworkMessage": [
+      "fun(): NetworkMessage"
     ],
     "NpcType": [
       "fun(name: string): NpcType"
@@ -9592,6 +9805,18 @@
       "fun(): Position",
       "fun(x?: integer, y?: integer, z?: integer, stackpos?: integer): Position",
       "fun(position: Position): Position"
+    ],
+    "Spell": [
+      "fun(nameOrTypeOrId: string|integer): Spell?"
+    ],
+    "TalkAction": [
+      "fun(...: string): TalkAction"
+    ],
+    "Weapon": [
+      "fun(type: integer): Weapon?"
+    ],
+    "WorldBehavior": [
+      "fun(id: string, contractVersion: integer): WorldBehavior"
     ]
   },
   "globals": []

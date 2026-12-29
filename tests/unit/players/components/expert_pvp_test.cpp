@@ -168,6 +168,7 @@ TEST(ExpertPvpCombatDecisionTest, DoveAllowsDirectDefenseWithoutPzLock) {
 	context.subjectGuid = 200;
 	context.subjectIsPlayer = true;
 	context.directAttacker = true;
+	context.whiteSkull = true;
 
 	const auto decision = ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, context);
 
@@ -185,6 +186,7 @@ TEST(ExpertPvpCombatDecisionTest, WhiteProtectsPartyAndGuildMembers) {
 	context.subjectGuid = 200;
 	context.subjectIsPlayer = true;
 	context.protectedAllyAttacker = true;
+	context.whiteSkull = true;
 
 	const auto doveDecision = ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, context);
 	const auto whiteDecision = ExpertPvp::evaluateCombatAction(PVP_MODE_WHITE_HAND, ExpertPvpActionKind::DirectAttack, context);
@@ -208,7 +210,7 @@ TEST(ExpertPvpCombatDecisionTest, YellowRequiresSkullForProtectedAllyAttacker) {
 
 	EXPECT_FALSE(unskulledDecision.allowed);
 	EXPECT_TRUE(skulledDecision.allowed);
-	EXPECT_FALSE(skulledDecision.appliesPzLock);
+	EXPECT_TRUE(skulledDecision.appliesPzLock);
 }
 
 TEST(ExpertPvpCombatDecisionTest, DoveDeniesNeutralPlayerSummonCombat) {
@@ -519,7 +521,7 @@ TEST(ExpertPvpWalkthroughDecisionTest, RedLetsPartyAllyPass) {
 	EXPECT_EQ(ExpertPvpRelation::PartyAlly, decision.relation);
 }
 
-TEST(ExpertPvpFieldStepDecisionTest, RedFieldVictimWhoHasNotRetaliatedCanStep) {
+TEST(ExpertPvpFieldStepDecisionTest, RedWallBlocksBeforeRetaliation) {
 	const auto field = ExpertPvp::makeFieldContext(100, PVP_MODE_RED_FIST, ITEM_MAGICWALL, true);
 
 	ExpertPvpRelationContext context;
@@ -533,7 +535,7 @@ TEST(ExpertPvpFieldStepDecisionTest, RedFieldVictimWhoHasNotRetaliatedCanStep) {
 	const auto decision = ExpertPvp::evaluateFieldStep(field, context);
 
 	EXPECT_TRUE(decision.handled);
-	EXPECT_TRUE(decision.canStep);
+	EXPECT_FALSE(decision.canStep);
 	EXPECT_EQ(ExpertPvpRelation::DirectTarget, decision.relation);
 	EXPECT_EQ(ExpertPvpDecisionReason::DirectCombat, decision.reason);
 }
@@ -626,7 +628,7 @@ TEST(ExpertPvpFieldVisualDecisionTest, ActiveCombatPlayersSeeBlockingWallVisual)
 	EXPECT_EQ(ExpertPvpRelation::DirectAttacker, decision.relation);
 }
 
-TEST(ExpertPvpFieldVisualDecisionTest, RedFieldVictimWhoHasNotRetaliatedSeesSafeWallVisual) {
+TEST(ExpertPvpFieldVisualDecisionTest, RedWallShowsBlockingVisualBeforeRetaliation) {
 	const auto field = ExpertPvp::makeFieldContext(100, PVP_MODE_RED_FIST, ITEM_MAGICWALL_SAFE, true);
 
 	ExpertPvpRelationContext context;
@@ -640,7 +642,7 @@ TEST(ExpertPvpFieldVisualDecisionTest, RedFieldVictimWhoHasNotRetaliatedSeesSafe
 	const auto decision = ExpertPvp::getFieldClientId(field, context);
 
 	EXPECT_TRUE(decision.handled);
-	EXPECT_EQ(ITEM_MAGICWALL_SAFE, decision.clientItemId);
+	EXPECT_EQ(ITEM_MAGICWALL, decision.clientItemId);
 	EXPECT_EQ(ExpertPvpRelation::DirectTarget, decision.relation);
 }
 
@@ -659,4 +661,83 @@ TEST(ExpertPvpFieldVisualDecisionTest, ActiveCombatPlayersSeeBlockingWallVisualF
 	EXPECT_TRUE(decision.handled);
 	EXPECT_EQ(ITEM_MAGICWALL, decision.clientItemId);
 	EXPECT_EQ(ExpertPvpRelation::DirectAttacker, decision.relation);
+}
+
+TEST(TinRuleraPvp, DefensiveHandsAllowPersonalDefenseRegardlessOfSkull) {
+	ExpertPvpRelationContext facts;
+	facts.subjectIsPlayer = true;
+	facts.directAttacker = true;
+	for (const auto mode : { PVP_MODE_DOVE, PVP_MODE_WHITE_HAND }) {
+		for (const bool skulled : { false, true }) {
+			facts.skulledTarget = skulled;
+			const auto hit = ExpertPvp::evaluateCombatAction(mode, ExpertPvpActionKind::AreaSpell, facts);
+			EXPECT_TRUE(hit.allowed);
+			EXPECT_TRUE(hit.selfDefense);
+			EXPECT_TRUE(hit.startsFight);
+			EXPECT_FALSE(hit.appliesPzLock);
+			EXPECT_FALSE(hit.countsUnjustified);
+			EXPECT_EQ(ExpertPvpSkullAction::None, hit.skullAction);
+		}
+	}
+	facts.whiteSkull = true;
+	EXPECT_TRUE(ExpertPvp::evaluateCombatAction(PVP_MODE_YELLOW_HAND, ExpertPvpActionKind::DirectAttack, facts).appliesPzLock);
+}
+
+TEST(TinRuleraPvp, WhiteHandProtectsAlliesAgainstUnmarkedAttackersEvenWithFist) {
+	ExpertPvpRelationContext facts;
+	facts.subjectIsPlayer = true;
+	facts.protectedAllyAttacker = true;
+	EXPECT_FALSE(ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, facts).allowed);
+	for (const bool secure : { false, true }) {
+		facts.secureMode = secure;
+		facts.explicitTarget = !secure;
+		const auto hit = ExpertPvp::evaluateCombatAction(PVP_MODE_WHITE_HAND, ExpertPvpActionKind::DirectAttack, facts);
+		EXPECT_TRUE(hit.allowed);
+		EXPECT_FALSE(hit.selfDefense);
+		EXPECT_FALSE(hit.appliesPzLock);
+		EXPECT_FALSE(hit.countsUnjustified);
+		EXPECT_EQ(ExpertPvpSkullAction::None, hit.skullAction);
+	}
+}
+
+TEST(TinRuleraPvp, FistDoesNotAuthorizeBystandersOrAllies) {
+	ExpertPvpRelationContext facts;
+	facts.subjectIsPlayer = true;
+	facts.secureMode = false;
+	EXPECT_FALSE(ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::AreaSpell, facts).allowed);
+	facts.explicitTarget = true;
+	const auto hit = ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, facts);
+	EXPECT_TRUE(hit.allowed);
+	EXPECT_TRUE(hit.countsUnjustified);
+	facts.guildAlly = true;
+	EXPECT_FALSE(ExpertPvp::evaluateCombatAction(PVP_MODE_DOVE, ExpertPvpActionKind::DirectAttack, facts).allowed);
+}
+
+TEST(TinRuleraPvp, FireRetainsCastHand) {
+	ExpertPvpRelationContext facts;
+	facts.subjectIsPlayer = true;
+	facts.actorMode = PVP_MODE_RED_FIST;
+	facts.whiteSkull = true;
+	facts.protectedAllyAttacker = true;
+	const auto passive = ExpertPvp::makeFieldContext(100, PVP_MODE_WHITE_HAND, ITEM_FIREFIELD_PVP_FULL, true);
+	EXPECT_FALSE(ExpertPvp::evaluateFieldDamage(passive, facts).applyDamage);
+	facts.actorMode = PVP_MODE_WHITE_HAND;
+	const auto active = ExpertPvp::makeFieldContext(100, PVP_MODE_RED_FIST, ITEM_FIREFIELD_PVP_FULL, true);
+	EXPECT_TRUE(ExpertPvp::evaluateFieldDamage(active, facts).applyDamage);
+}
+
+TEST(TinRuleraPvp, BothSidesBlockAfterContact) {
+	ExpertPvpRelationContext facts;
+	facts.subjectIsPlayer = true;
+	facts.directTarget = true;
+	EXPECT_FALSE(ExpertPvp::evaluateWalkthrough(facts).canWalkThrough);
+	facts.partyAlly = true;
+	EXPECT_TRUE(ExpertPvp::evaluateWalkthrough(facts).canWalkThrough);
+}
+
+TEST(TinRuleraPvp, UnfairFightCapsAtFiveShares) {
+	EXPECT_EQ(1.0, ExpertPvp::fragWeight(1));
+	EXPECT_EQ(1.0, ExpertPvp::fragWeight(5));
+	EXPECT_EQ(5.0 / 6.0, ExpertPvp::fragWeight(6));
+	EXPECT_EQ(0.5, ExpertPvp::fragWeight(10));
 }

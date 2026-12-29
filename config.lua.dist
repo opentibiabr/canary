@@ -107,7 +107,8 @@ playerBaseCriticalDamage = 0.1
 -- Weapon Proficiency
 weaponProficiencyMaxLevels = 10
 weaponProficiencyMaxPerksPerLevel = 6
--- NOTE: weaponProficiencyGainMultiplier scales all Weapon Proficiency XP gain.
+-- NOTE: weaponProficiencyGainMultiplier scales normal Weapon Proficiency progression XP.
+-- Fixed-value sources, such as proficiency catalysts, can explicitly bypass this multiplier.
 -- NOTE: 1.0 = normal progression, 2.0 = 2x faster, 0.5 = half speed, 0 = disabled.
 -- NOTE: values below 1.0 reduce XP; values above 1.0 increase XP.
 -- For full documentation see: https://github.com/opentibiabr/canary/blob/main/docs/systems/weapon-proficiency.md
@@ -172,7 +173,8 @@ forgeMaxItemTier = 10
 forgeCostOneSliver = 20
 forgeSliverAmount = 3
 forgeCoreCost = 50
-forgeMaxDust = 225
+-- 15.30 capacity: 100 + upgrades * 20, up to 4600. The legacy 225 value is migrated on load.
+forgeMaxDust = 4600
 forgeFusionDustCost = 100
 forgeConvergenceFusionDustCost = 130
 forgeTransferDustCost = 100
@@ -337,6 +339,11 @@ teleportSummons = false
 -- This script forces a reload in the entire server, this means that everything that is stored in memory might stop to work properly and/or completely, this script should be used in test environments only
 allowReload = false
 
+-- NOTE: false removes os.execute, os.exit, io.popen, package.loadlib, native modules (package.cpath) and the LuaJIT ffi library from the scripts
+-- NOTE: scripts can then no longer start other programs or load native code; they can still read and write files with io.open
+-- NOTE: a config without this key keeps them (true); restart the server after changing it
+allowLuaShellAccess = false
+
 -- Stamina in Trainers
 staminaTrainer = false
 staminaTrainerDelay = 5
@@ -423,6 +430,11 @@ pushWhenAttacking = false
 toggleDownloadMap = true
 mapDownloadUrl = "https://github.com/opentibiabr/canary/releases/download/v3.6.1/otservbr.otbm"
 mapName = "otservbr"
+-- Select "legacy", "world", or "mixed". Changes require a restart.
+-- World JSON is authoritative. Old configs without this option keep legacy.
+worldConfiguration = "world"
+-- "auto": <datapack>/world/<mapName>.world.json. Required in world/mixed mode.
+worldProject = "auto"
 mapAuthor = "OpenTibiaBR"
 
 -- Party List limitations
@@ -686,3 +698,9 @@ OTCRFeatures = {
     disableFeature = {
     }
 }
+
+-- Enable the experimental official 15.25 Character Bazaar UI (requires MyAAC Bazaar schema).
+characterAuctionProbe = false
+
+-- External website custody account (0 accepts only the original seller as holder).
+characterAuctionCustodyAccount = 0

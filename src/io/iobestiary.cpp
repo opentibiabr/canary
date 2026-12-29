@@ -11,7 +11,7 @@
 #include "io/iobestiary.hpp"
 
 #include "creatures/combat/combat.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/speed.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/players/player.hpp"

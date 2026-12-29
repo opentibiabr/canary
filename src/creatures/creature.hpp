@@ -453,9 +453,9 @@ public:
 	 * @param damage Reference to the amount of damage inflicted, which will be reduced by the creature's mitigation factor.
 	 */
 	void mitigateDamage(const CombatType_t &combatType, BlockType_t &blockType, int32_t &damage) const;
-	virtual BlockType_t blockHit(const std::shared_ptr<Creature> &attacker, const CombatType_t &combatType, int32_t &damage, bool checkDefense = false, bool checkArmor = false, bool field = false);
+	virtual BlockType_t blockHit(const std::shared_ptr<Creature> &attacker, const CombatType_t &combatType, int32_t &damage, bool checkDefense = false, bool checkArmor = false, bool field = false, bool applyElementalPierce = true);
 
-	void applyAbsorbDamageModifications(const std::shared_ptr<Creature> &attacker, int32_t &damage, CombatType_t combatType) const;
+	void applyAbsorbDamageModifications(const std::shared_ptr<Creature> &attacker, int32_t &damage, CombatType_t combatType, bool applyElementalPierce = true) const;
 
 	bool setMaster(const std::shared_ptr<Creature> &newMaster, bool reloadCreature = false);
 
@@ -538,7 +538,7 @@ public:
 
 	void gainHealth(const std::shared_ptr<Creature> &attacker, int32_t healthGain);
 	virtual void drainHealth(const std::shared_ptr<Creature> &attacker, int32_t damage);
-	virtual void drainMana(const std::shared_ptr<Creature> &attacker, int32_t manaLoss);
+	virtual void drainMana(const std::shared_ptr<Creature> &attacker, int32_t manaLoss, int32_t creditedDamage = -1);
 
 	virtual bool challengeCreature(const std::shared_ptr<Creature> &, [[maybe_unused]] int targetChangeCooldown) {
 		return false;
@@ -815,6 +815,10 @@ public:
 	void setCombatDamage(const CombatDamage &damage);
 	CombatDamage getCombatDamage() const;
 
+	virtual bool isDead() const {
+		return false;
+	}
+
 protected:
 	enum FlagAsyncClass_t : uint8_t {
 		AsyncTaskRunning = 1 << 0,
@@ -826,9 +830,6 @@ protected:
 		CombatIntention = 1 << 6,
 	};
 
-	virtual bool isDead() const {
-		return false;
-	}
 	virtual bool isPlayerVisibleForScheduling() {
 		return true;
 	}

@@ -6,8 +6,8 @@ local area = createCombatArea(AREA_WAVE7, AREADIAGONAL_WAVE7)
 combat:setArea(area)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 2.8) + 16
-	local max = (level / 5) + (maglevel * 4.4) + 28 -- TODO: Formulas (TibiaWiki says ~Strong Flame Strike but we need more acurracy)
+	local min = player:calculateFlatDamageHealing() + (maglevel * 2.8) + 16
+	local max = player:calculateFlatDamageHealing() + (maglevel * 4.4) + 28 -- TODO: Formulas (TibiaWiki says ~Strong Flame Strike but we need more acurracy)
 	return -min, -max
 end
 
@@ -22,6 +22,7 @@ end
 spell:group("attack")
 spell:id(240)
 spell:name("Great Fire Wave")
+spell:element(COMBAT_FIREDAMAGE)
 spell:words("exevo gran flam hur")
 spell:castSound(SOUND_EFFECT_TYPE_SPELL_GREAT_FIRE_WAVE)
 spell:level(38)

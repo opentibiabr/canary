@@ -11,6 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
+#include "creatures/players/components/weapon_proficiency_augments.hpp"
 #include "game/game.hpp"
 #include "lua/creature/events.hpp"
 #include "creatures/players/vocations/vocation.hpp"
@@ -84,6 +85,18 @@ bool Weapons::registerLuaEvent(const WeaponShared_ptr &event, bool fromXML /*= f
 	return true;
 }
 
+void Weapons::restoreLuaWeapons(Items &items) const {
+	for (const auto &[id, weapon] : weapons) {
+		if (weapon->isFromXML() || id >= items.getItems().size()) {
+			continue;
+		}
+		auto &type = items.getItemType(id);
+		if (type.id == id) {
+			weapon->applyRequirements(type);
+		}
+	}
+}
+
 // Monsters
 int32_t Weapons::getMaxMeleeDamage(int32_t attackSkill, int32_t attackValue) {
 	// Returns maximum melee attack damage, rounding up
@@ -126,6 +139,16 @@ void Weapon::setScriptId(int32_t newScriptId) {
 
 bool Weapon::isLoadedScriptId() const {
 	return m_scriptId != 0;
+}
+
+void Weapon::applyRequirements(ItemType &it) const {
+	it.weaponType = weaponType;
+	if (getWieldInfo() != 0) {
+		it.wieldInfo = getWieldInfo();
+		it.vocationString = getVocationString();
+		it.minReqLevel = getReqLevel();
+		it.minReqMagicLevel = getReqMagLv();
+	}
 }
 
 void Weapon::configureWeapon(const ItemType &it) {
@@ -376,7 +399,7 @@ void Weapon::onUsedWeapon(const std::shared_ptr<Player> &player, const std::shar
 			break;
 
 		case WEAPONACTION_REMOVECHARGE: {
-			if (uint16_t charges = item->getCharges() != 0 && g_configManager().getBoolean(REMOVE_WEAPON_CHARGES)) {
+			if (uint16_t charges = item->getCharges(); charges != 0 && g_configManager().getBoolean(REMOVE_WEAPON_CHARGES)) {
 				g_game().transformItem(item, item->getID(), charges - 1);
 			}
 			break;
@@ -455,6 +478,7 @@ bool Weapon::calculateSkillFormula(const std::shared_ptr<Player> &player, int32_
 
 	std::shared_ptr<Item> item = nullptr;
 	attackValue = tool->getAttack();
+	attackValue += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::ATTACK_DAMAGE);
 	if (tool->getWeaponType() == WEAPON_AMMO) {
 		item = player->getWeapon(true);
 		if (item) {
@@ -692,8 +716,18 @@ bool WeaponDistance::useWeapon(const std::shared_ptr<Player> &player, const std:
 		const WeaponShared_ptr &mainWeapon = g_weapons().getWeapon(mainWeaponItem);
 		if (mainWeapon) {
 			damageModifier = mainWeapon->playerWeaponCheck(player, target, mainWeaponItem->getShootRange());
+			if (damageModifier == 0) {
+				return false;
+			}
+
+			const int32_t ammoModifier = playerWeaponCheck(player, target, mainWeaponItem->getShootRange());
+			if (ammoModifier == 0) {
+				return false;
+			}
+
+			damageModifier = (damageModifier * ammoModifier) / 100;
 		} else {
-			damageModifier = playerWeaponCheck(player, target, mainWeaponItem->getShootRange());
+			damageModifier = playerWeaponCheck(player, target, mainWeaponItem ? mainWeaponItem->getShootRange() : item->getShootRange());
 		}
 	} else {
 		damageModifier = playerWeaponCheck(player, target, item->getShootRange());
@@ -828,7 +862,9 @@ bool WeaponDistance::useWeapon(const std::shared_ptr<Player> &player, const std:
 		const auto &bow = player->getWeapon(true);
 		if (bow && bow->getHitChance() != 0) {
 			chance += bow->getHitChance();
-			chance += player->weaponProficiency().getStat(WeaponProficiencyBonus_t::RANGED_HIT_CHANCE);
+			chance += WeaponProficiencyAugments::scaleFractionToPercentagePoints(
+				player->weaponProficiency().getStat(WeaponProficiencyBonus_t::RANGED_HIT_CHANCE)
+			);
 		}
 	}
 

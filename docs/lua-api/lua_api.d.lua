@@ -9,6 +9,7 @@
 ---@alias TileState integer
 
 ---@class Action
+---@overload fun(): Action
 Action = {}
 
 ---@param aids number
@@ -161,6 +162,7 @@ function Charm:points(arg2) end
 function Charm:type(arg2) end
 
 ---@class Combat
+---@overload fun(): Combat
 ---@operator eq(Combat):boolean
 Combat = {}
 
@@ -200,6 +202,7 @@ function Combat:setOrigin(origin) end
 function Combat:setParameter(key, value) end
 
 ---@class Condition
+---@overload fun(conditionType: integer, conditionId?: integer, subId?: integer, isPersistent?: boolean): Condition?
 ---@operator eq(Condition):boolean
 Condition = {}
 
@@ -606,6 +609,7 @@ function Creature:teleportTo(position, pushMovement) end
 function Creature:unregisterEvent(name) end
 
 ---@class CreatureEvent
+---@overload fun(eventName: string): CreatureEvent
 CreatureEvent = {}
 
 ---@param callback fun(player: Player, skill: integer, oldLevel: integer, newLevel: integer): boolean
@@ -704,6 +708,17 @@ Game = {}
 ---@param stack? number
 ---@return boolean
 function Game.addInfluencedMonster(monster, stack) end
+
+---@param file string
+---@param tableName string
+---@param entry string
+---@param occurrence string
+---@param responsibility string
+---@param itemId integer
+---@param position Position
+---@param item? Item
+---@return boolean
+function Game.canApplyLegacyWorld(file, tableName, entry, occurrence, responsibility, itemId, position, item) end
 
 ---@param id number
 ---@return nil|Charm
@@ -823,9 +838,8 @@ function Game.getFiendishMonsters(...) end
 ---@return number
 function Game.getGameState(...) end
 
----@param ... any
 ---@return House[]
-function Game.getHouses(...) end
+function Game.getHouses() end
 
 ---@param ... any
 ---@return table
@@ -843,9 +857,8 @@ function Game.getMonsterCount(...) end
 ---@return boolean|MonsterType
 function Game.getMonsterTypeByName(name) end
 
----@param ... any
 ---@return table<string, MonsterType>
-function Game.getMonsterTypes(...) end
+function Game.getMonsterTypes() end
 
 ---@param stars number
 ---@return table
@@ -876,9 +889,8 @@ function Game.getOfflinePlayer(nameOrId) end
 ---@return number
 function Game.getPlayerCount(...) end
 
----@param ... any
 ---@return Player[]
-function Game.getPlayers(...) end
+function Game.getPlayers() end
 
 ---@param ... any
 ---@return table
@@ -910,9 +922,8 @@ function Game.getSpectators(position, multifloor, onlyPlayer, minRangeX, maxRang
 ---@return table
 function Game.getTalkActions(...) end
 
----@param ... any
 ---@return Town[]
-function Game.getTowns(...) end
+function Game.getTowns() end
 
 ---@param ... any
 ---@return number
@@ -925,6 +936,10 @@ function Game.hasDistanceEffect(effectId) end
 ---@param effectId number
 ---@return boolean
 function Game.hasEffect(effectId) end
+
+---@param id string
+---@return boolean
+function Game.isWorldObjectDeclared(id) end
 
 ---@param path string
 ---@return nil
@@ -939,6 +954,9 @@ function Game.loadMapChunk(path, position, remove) end
 ---@param monsterId number
 ---@return number
 function Game.makeFiendishMonster(monsterId) end
+
+---@return boolean
+function Game.processCyclopediaAndBazaarServerSave() end
 
 ---@param id number
 ---@param name string
@@ -974,6 +992,7 @@ function Game.setWorldType(type) end
 function Game.startRaid(raidName) end
 
 ---@class GlobalEvent
+---@overload fun(name: string): GlobalEvent
 GlobalEvent = {}
 
 ---@param interval number
@@ -1442,6 +1461,9 @@ function ItemType:getAttack() end
 function ItemType:getBaseSpeed() end
 
 ---@return number|nil
+function ItemType:getBuyPrice() end
+
+---@return number|nil
 function ItemType:getCapacity() end
 
 ---@return number|nil
@@ -1486,6 +1508,9 @@ function ItemType:getId() end
 
 ---@return number|nil
 function ItemType:getImbuementSlot() end
+
+---@return number|nil
+function ItemType:getLowestBuyPrice() end
 
 ---@return string|nil
 function ItemType:getName() end
@@ -1580,6 +1605,9 @@ function ItemType:isReadable() end
 
 ---@return boolean|nil
 function ItemType:isRune() end
+
+---@return boolean|nil
+function ItemType:isShield() end
 
 ---@return boolean|nil
 function ItemType:isStackable() end
@@ -1929,6 +1957,10 @@ function Monster:setMonsterForgeClassification(classication) end
 ---@param nameDescription? string
 ---@return boolean
 function Monster:setName(name, nameDescription) end
+
+---@param position? Position
+---@return boolean
+function Monster:setRaidMapMarker(position) end
 
 ---@param interval number
 ---@return boolean|nil
@@ -2537,6 +2569,7 @@ function MoveEvent:uid(ids) end
 function MoveEvent:vocation(vocName, showInDescription, lastVoc) end
 
 ---@class NetworkMessage
+---@overload fun(): NetworkMessage
 ---@operator eq(NetworkMessage):boolean
 NetworkMessage = {}
 
@@ -3147,9 +3180,10 @@ function Player:addTitle(id) end
 function Player:addTransferableCoins(coins) end
 
 ---@param experience number
----@param itemId number
+---@param itemId? number
+---@param applyMultiplier? boolean
 ---@return boolean
-function Player:addWeaponExperience(experience, itemId) end
+function Player:addWeaponExperience(experience, itemId, applyMultiplier) end
 
 ---@param item Item
 ---@param scrollItem Item
@@ -3682,8 +3716,9 @@ function Player:isVip() end
 function Player:kv() end
 
 ---@param spellName string
+---@param showBanner? boolean
 ---@return boolean|nil
-function Player:learnSpell(spellName) end
+function Player:learnSpell(spellName, showBanner) end
 
 ---@param force? boolean
 ---@return boolean|nil
@@ -3862,6 +3897,10 @@ function Player:sendBosstiaryCooldownTimer() end
 ---@param channelId number
 ---@return boolean|nil
 function Player:sendChannelMessage(author, text, type, channelId) end
+
+---@param spellId number
+---@return boolean|nil
+function Player:sendClientEventSpellUnlocked(spellId) end
 
 ---@param container Container
 ---@return boolean|nil
@@ -4168,6 +4207,11 @@ function Player:unlockAllCharmRunes() end
 function Player:updateConcoction(itemId, timeLeft) end
 
 ---@param itemId number
+---@param expiresAt number
+---@return boolean|nil
+function Player:updateConcoctionCooldown(itemId, expiresAt) end
+
+---@param itemId number
 ---@param timeLeft number
 ---@return boolean|nil
 function Player:updateFood(itemId, timeLeft) end
@@ -4347,6 +4391,7 @@ function Spdlog.info(text) end
 function Spdlog.warn(text) end
 
 ---@class Spell
+---@overload fun(nameOrTypeOrId: string|integer): Spell?
 ---@operator eq(Spell):boolean
 Spell = {}
 
@@ -4377,6 +4422,10 @@ function Spell:checkFloor(value) end
 ---@param cooldown? number
 ---@return boolean|number|nil
 function Spell:cooldown(cooldown) end
+
+---@param combatType? CombatType
+---@return boolean|CombatType
+function Spell:element(combatType) end
 
 ---@param primaryGroup? string
 ---@param secondaryGroup? string
@@ -4477,6 +4526,10 @@ function Spell:needWeapon(value) end
 ---@return boolean
 function Spell:onCastSpell(callback) end
 
+---@param value? boolean
+---@return boolean
+function Spell:optionalTarget(value) end
+
 ---@param range? number
 ---@return boolean|number|nil
 function Spell:range(range) end
@@ -4496,6 +4549,10 @@ function Spell:setPzLocked(value) end
 ---@return boolean|number|nil
 function Spell:soul(soul) end
 
+---@param slot 'standard'|'elemental'|'crippling'
+---@return boolean
+function Spell:stance(slot) end
+
 ---@param vocation any
 ---@return boolean|table|nil|Spell
 function Spell:vocation(vocation) end
@@ -4506,6 +4563,7 @@ function Spell:vocation(vocation) end
 function Spell:words(words, separator) end
 
 ---@class TalkAction
+---@overload fun(...: string): TalkAction
 TalkAction = {}
 
 ---@return boolean|string
@@ -4759,6 +4817,7 @@ function Vocation:getRequiredSkillTries(skillType, skillLevel) end
 function Vocation:getSoulGainTicks() end
 
 ---@class Weapon
+---@overload fun(type: integer): Weapon?
 Weapon = {}
 
 ---@param callback string
@@ -4900,6 +4959,71 @@ Webhook = {}
 ---@param url any
 ---@return nil
 function Webhook.sendMessage(title, message, color, url) end
+
+---@class World
+World = {}
+
+---@param item Item
+---@return WorldObject|nil
+function World.fromItem(item) end
+
+---@param id string
+---@return WorldObject|nil
+function World.get(id) end
+
+---@param token table
+---@return WorldObject|nil
+function World.resolve(token) end
+
+---@class WorldBehavior
+---@field onUse fun(context: WorldContext, player: Player, item: Item, fromPosition: Position, target: Item|Creature|table, toPosition: Position, isHotkey: boolean): boolean
+---@field onStepIn fun(context: WorldContext, creature: Creature, item: Item, position: Position, fromPosition: Position): boolean
+---@field onStepOut fun(context: WorldContext, creature: Creature, item: Item, position: Position, fromPosition: Position): boolean
+---@field onAddItem fun(context: WorldContext, movingItem: Item, tileItem: Item|nil, position: Position): boolean
+---@field onRemoveItem fun(context: WorldContext, movingItem: Item, tileItem: Item|nil, position: Position): boolean
+---@overload fun(id: string, contractVersion: integer): WorldBehavior
+WorldBehavior = {}
+
+---@return boolean
+function WorldBehavior:register() end
+
+---@class WorldContext
+WorldContext = {}
+
+---@return WorldObject|nil
+function WorldContext:object() end
+
+---@param name string
+---@return boolean|integer|number|string|table|Position|WorldReference|nil
+function WorldContext:parameter(name) end
+
+---@param name string
+---@return WorldReference|WorldReference[]|nil
+function WorldContext:relation(name) end
+
+---@class WorldObject
+WorldObject = {}
+
+---@return integer|nil
+function WorldObject:getInitialItemId() end
+
+---@return Item|nil
+function WorldObject:getItem() end
+
+---@return Position|nil
+function WorldObject:getPosition() end
+
+---@return table|nil
+function WorldObject:token() end
+
+---@class WorldReference
+WorldReference = {}
+
+---@return WorldObject|nil
+function WorldReference:getObject() end
+
+---@return Position|nil
+function WorldReference:getPosition() end
 
 ---@class Zone
 ---@operator eq(Zone):boolean

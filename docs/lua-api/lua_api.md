@@ -35,6 +35,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 ### Action
 
+- Overloads:
+  - `fun(): Action`
+
 #### `Action:aid(aids: number)`
 
 - Returns: `boolean`
@@ -203,6 +206,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 ### Combat
 
+- Overloads:
+  - `fun(): Combat`
+
 #### `Combat:addCondition(condition: Condition)`
 
 - Returns: `boolean|nil`
@@ -239,6 +245,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/creatures/combat/combat_functions.cpp`
 
 ### Condition
+
+- Overloads:
+  - `fun(conditionType: integer, conditionId?: integer, subId?: integer, isPersistent?: boolean): Condition?`
 
 #### `Condition:addDamage(rounds: number, time: number, value: number)`
 
@@ -753,6 +762,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 ### CreatureEvent
 
+- Overloads:
+  - `fun(eventName: string): CreatureEvent`
+
 #### `CreatureEvent:onAdvance(callback: fun(player: Player, skill: integer, oldLevel: integer, newLevel: integer): boolean)`
 
 - Returns: `boolean`
@@ -865,6 +877,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 ### Game
 
 #### `Game.addInfluencedMonster(monster: Monster, stack?: number)`
+
+- Returns: `boolean`
+- Source: `src/lua/functions/core/game/game_functions.cpp`
+
+#### `Game.canApplyLegacyWorld(file: string, tableName: string, entry: string, occurrence: string, responsibility: string, itemId: integer, position: Position, item?: Item)`
 
 - Returns: `boolean`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
@@ -991,7 +1008,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `number`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
 
-#### `Game.getHouses(...: any)`
+#### `Game.getHouses()`
 
 - Returns: `House[]`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
@@ -1016,7 +1033,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|MonsterType`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
 
-#### `Game.getMonsterTypes(...: any)`
+#### `Game.getMonsterTypes()`
 
 - Returns: `table<string, MonsterType>`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
@@ -1056,7 +1073,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `number`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
 
-#### `Game.getPlayers(...: any)`
+#### `Game.getPlayers()`
 
 - Returns: `Player[]`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
@@ -1091,7 +1108,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `table`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
 
-#### `Game.getTowns(...: any)`
+#### `Game.getTowns()`
 
 - Returns: `Town[]`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
@@ -1111,6 +1128,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
 
+#### `Game.isWorldObjectDeclared(id: string)`
+
+- Returns: `boolean`
+- Source: `src/lua/functions/core/game/game_functions.cpp`
+
 #### `Game.loadMap(path: string)`
 
 - Returns: `nil`
@@ -1124,6 +1146,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 #### `Game.makeFiendishMonster(monsterId: number)`
 
 - Returns: `number`
+- Source: `src/lua/functions/core/game/game_functions.cpp`
+
+#### `Game.processCyclopediaAndBazaarServerSave()`
+
+- Returns: `boolean`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
 
 #### `Game.registerAchievement(id: number, name: string, description: string, secret: boolean, grade: number, points: number)`
@@ -1162,6 +1189,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/core/game/game_functions.cpp`
 
 ### GlobalEvent
+
+- Overloads:
+  - `fun(name: string): GlobalEvent`
 
 #### `GlobalEvent:interval(interval: number)`
 
@@ -1787,6 +1817,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `number|nil`
 - Source: `src/lua/functions/items/item_type_functions.cpp`
 
+#### `ItemType:getBuyPrice()`
+
+- Returns: `number|nil`
+- Source: `src/lua/functions/items/item_type_functions.cpp`
+
 #### `ItemType:getCapacity()`
 
 - Returns: `number|nil`
@@ -1858,6 +1893,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/items/item_type_functions.cpp`
 
 #### `ItemType:getImbuementSlot()`
+
+- Returns: `number|nil`
+- Source: `src/lua/functions/items/item_type_functions.cpp`
+
+#### `ItemType:getLowestBuyPrice()`
 
 - Returns: `number|nil`
 - Source: `src/lua/functions/items/item_type_functions.cpp`
@@ -2013,6 +2053,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/items/item_type_functions.cpp`
 
 #### `ItemType:isRune()`
+
+- Returns: `boolean|nil`
+- Source: `src/lua/functions/items/item_type_functions.cpp`
+
+#### `ItemType:isShield()`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/items/item_type_functions.cpp`
@@ -2468,6 +2513,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/creatures/monster/monster_functions.cpp`
 
 #### `Monster:setName(name: string, nameDescription?: string)`
+
+- Returns: `boolean`
+- Source: `src/lua/functions/creatures/monster/monster_functions.cpp`
+
+#### `Monster:setRaidMapMarker(position?: Position)`
 
 - Returns: `boolean`
 - Source: `src/lua/functions/creatures/monster/monster_functions.cpp`
@@ -3220,6 +3270,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 ### NetworkMessage
 
+- Overloads:
+  - `fun(): NetworkMessage`
+
 #### `NetworkMessage:add16(value: number)`
 
 - Returns: `boolean|nil`
@@ -3945,7 +3998,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
 
-#### `Player:addWeaponExperience(experience: number, itemId: number)`
+#### `Player:addWeaponExperience(experience: number, itemId?: number, applyMultiplier?: boolean)`
 
 - Returns: `boolean`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
@@ -4705,7 +4758,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|KV`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
 
-#### `Player:learnSpell(spellName: string)`
+#### `Player:learnSpell(spellName: string, showBanner?: boolean)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
@@ -4921,6 +4974,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
 
 #### `Player:sendChannelMessage(author: string, text: string, type: any, channelId: number)`
+
+- Returns: `boolean|nil`
+- Source: `src/lua/functions/creatures/player/player_functions.cpp`
+
+#### `Player:sendClientEventSpellUnlocked(spellId: number)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
@@ -5265,6 +5323,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/player/player_functions.cpp`
 
+#### `Player:updateConcoctionCooldown(itemId: number, expiresAt: number)`
+
+- Returns: `boolean|nil`
+- Source: `src/lua/functions/creatures/player/player_functions.cpp`
+
 #### `Player:updateFood(itemId: number, timeLeft: number)`
 
 - Returns: `boolean|nil`
@@ -5461,6 +5524,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 ### Spell
 
+- Overloads:
+  - `fun(nameOrTypeOrId: string|integer): Spell?`
+
 #### `Spell:allowFarUse(value?: boolean)`
 
 - Returns: `boolean|nil`
@@ -5494,6 +5560,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 #### `Spell:cooldown(cooldown?: number)`
 
 - Returns: `boolean|number|nil`
+- Source: `src/lua/functions/creatures/combat/spell_functions.cpp`
+
+#### `Spell:element(combatType?: CombatType)`
+
+- Returns: `boolean|CombatType`
 - Source: `src/lua/functions/creatures/combat/spell_functions.cpp`
 
 #### `Spell:group(primaryGroup?: string, secondaryGroup?: string)`
@@ -5616,6 +5687,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean`
 - Source: `src/lua/functions/creatures/combat/spell_functions.cpp`
 
+#### `Spell:optionalTarget(value?: boolean)`
+
+- Returns: `boolean`
+- Source: `src/lua/functions/creatures/combat/spell_functions.cpp`
+
 #### `Spell:range(range?: number)`
 
 - Returns: `boolean|number|nil`
@@ -5641,6 +5717,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|number|nil`
 - Source: `src/lua/functions/creatures/combat/spell_functions.cpp`
 
+#### `Spell:stance(slot: 'standard'|'elemental'|'crippling')`
+
+- Returns: `boolean`
+- Source: `src/lua/functions/creatures/combat/spell_functions.cpp`
+
 #### `Spell:vocation(vocation: any)`
 
 - Returns: `boolean|table|nil|Spell`
@@ -5652,6 +5733,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Source: `src/lua/functions/creatures/combat/spell_functions.cpp`
 
 ### TalkAction
+
+- Overloads:
+  - `fun(...: string): TalkAction`
 
 #### `TalkAction:getDescription()`
 
@@ -6002,6 +6086,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 ### Weapon
 
+- Overloads:
+  - `fun(type: integer): Weapon?`
+
 #### `Weapon:action(callback: string)`
 
 - Returns: `boolean|nil`
@@ -6163,6 +6250,91 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 - Returns: `nil`
 - Source: `src/lua/functions/core/network/webhook_functions.cpp`
+
+### World
+
+#### `World.fromItem(item: Item)`
+
+- Returns: `WorldObject|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+#### `World.get(id: string)`
+
+- Returns: `WorldObject|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+#### `World.resolve(token: table)`
+
+- Returns: `WorldObject|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+### WorldBehavior
+
+- Fields:
+  - `onUse fun(context: WorldContext, player: Player, item: Item, fromPosition: Position, target: Item|Creature|table, toPosition: Position, isHotkey: boolean): boolean`
+  - `onStepIn fun(context: WorldContext, creature: Creature, item: Item, position: Position, fromPosition: Position): boolean`
+  - `onStepOut fun(context: WorldContext, creature: Creature, item: Item, position: Position, fromPosition: Position): boolean`
+  - `onAddItem fun(context: WorldContext, movingItem: Item, tileItem: Item|nil, position: Position): boolean`
+  - `onRemoveItem fun(context: WorldContext, movingItem: Item, tileItem: Item|nil, position: Position): boolean`
+
+- Overloads:
+  - `fun(id: string, contractVersion: integer): WorldBehavior`
+
+#### `WorldBehavior:register()`
+
+- Returns: `boolean`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+### WorldContext
+
+#### `WorldContext:object()`
+
+- Returns: `WorldObject|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+#### `WorldContext:parameter(name: string)`
+
+- Returns: `boolean|integer|number|string|table|Position|WorldReference|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+#### `WorldContext:relation(name: string)`
+
+- Returns: `WorldReference|WorldReference[]|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+### WorldObject
+
+#### `WorldObject:getInitialItemId()`
+
+- Returns: `integer|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+#### `WorldObject:getItem()`
+
+- Returns: `Item|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+#### `WorldObject:getPosition()`
+
+- Returns: `Position|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+#### `WorldObject:token()`
+
+- Returns: `table|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+### WorldReference
+
+#### `WorldReference:getObject()`
+
+- Returns: `WorldObject|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
+
+#### `WorldReference:getPosition()`
+
+- Returns: `Position|nil`
+- Source: `src/lua/functions/core/game/world_functions.cpp`
 
 ### Zone
 

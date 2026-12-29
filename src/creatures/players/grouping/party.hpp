@@ -44,9 +44,9 @@ public:
 	uint8_t getUniqueVocationsCount() const;
 
 	/**
-	 * @brief Applies the Guiding Presence effect by sharing half of the mantra value from the mantra holder to other party members.
+	 * @brief Applies the Guiding Presence effect by sharing the mantra holder's full value with other party members.
 	 *
-	 * If a mantra holder exists, their mantra value is halved and distributed as a temporary buff (BUFF_MANTRA)
+	 * If a mantra holder exists, their mantra value is distributed as a temporary buff (BUFF_MANTRA)
 	 * to all other members in the party. The holder themselves does not receive the shared buff.
 	 */
 	void applyGuidingPresence(const std::vector<std::shared_ptr<Player>> &members);

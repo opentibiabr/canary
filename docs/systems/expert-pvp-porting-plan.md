@@ -23,7 +23,7 @@ evidence of failure modes and missing contracts.
 
 ## Implementation Status
 
-This branch implements the roadmap through persistence: world-type selection,
+Canary implements the roadmap through persistence: world-type selection,
 the `ExpertPvp` and `PlayerPvp` components, hand-mode state, combat permission,
 secure-mode defense, body blocking, field context, MW/WG collision and visual
 selection, field damage, situation marks, and database persistence.
@@ -40,7 +40,7 @@ The stabilization pass also enforces these boundaries:
   snapshot.
 
 Protocol support remains profile-specific. Tibia 11.00 has a verified four-byte
-fight-mode layout in this branch and can select all hands. The current 15.25
+fight-mode layout and can select all hands. The current 15.25
 parser has a verified three-byte Set Tactics layout with no separate hand-mode
 byte; it therefore keeps Expert controls disabled and normalizes the server mode
 to Dove. Do not append a speculative byte to 15.25.
@@ -254,8 +254,9 @@ Useful conclusions:
 - Capture field owner mode and relation snapshots at cast time.
 - Keep player body blocking based on the blocker's hand mode, not merely on
   active situation membership.
-- Treat top-stack restrictions, caster-only wild-growth cutting, debug commands,
-  and unfair-frag weighting as separate product decisions.
+- Treat top-stack restrictions and debug commands as separate product decisions.
+  Caster-only wild-growth cutting and unfair-frag weighting were also decided
+  separately, and are now implemented.
 
 Rejected implementation shapes:
 
@@ -263,8 +264,7 @@ Rejected implementation shapes:
 - Do not make shared item identity viewer-specific.
 - Do not scatter field custom-attribute interpretation across combat, tile, and
   protocol code.
-- Do not mix `player_kills.weight`, debug talkactions, or frag sharing into this
-  implementation.
+- Do not mix debug talkactions into this implementation.
 - Do not infer packet tails from buffer length or old client code. The official
   15.25 parser confirms a three-byte Set Tactics payload; profiles without a
   verified hand-mode byte must default safely to Dove.
@@ -472,6 +472,13 @@ Tibia behavior:
 - Field owner mode is captured at cast time.
 - MW/WG runes are non-aggressive at cast time; aggression is handled only when
   the field actually blocks or damages a player.
+- A Red Fist field that blocks a neutral player is a real aggression: the owner
+  receives a white skull and protection zone lock, and both players enter fight.
+- Only the caster can cut a rune-cast wild growth with a machete.
+- Black skull players cannot use Red Fist. A stored Red Fist acts as Dove while
+  the black skull lasts.
+- With more than five participants, the frag is shared. See
+  [Frag Weights](expert-pvp-implementation-roadmap.md#frag-weights).
 
 Remaining decisions:
 
@@ -488,20 +495,14 @@ Remaining decisions:
   owner, should make a neutral field block that viewer. Public sources emphasize
   the caster/viewer PvP situation for MW visual/pass-through, so avoid treating
   viewer mode alone as sufficient without a capture-backed product decision.
-- Whether Red Fist field blocking creates only white skull and pz-lock, or also
-  creates fight ticks and a yellow square. The recovered Antigravity fix favored
-  no forced in-fight/yellow frame unless there was a real attack.
 - Whether pathfinding should ignore creature-derived `TILESTATE_BLOCKPATH` after
   the player walkthrough helper has allowed pass-through, while still respecting
   real blocking items.
 - Whether the runtime pairwise PvP situation should be a dedicated map or derived
   from existing attacked sets. This affects MW/WG visuals, damage, marks, and
   unjustified-kill attribution.
-- Whether a rune-cast wild growth can be cut only by its caster.
 - Whether the "top player in stack" rule belongs in this port: a player below
   another player cannot initiate aggressive PvP or aggressive area spells.
-- Whether Open PvP 2014 unfair-frag share and `player_kills.weight` are in scope.
-  Recommended answer for the first port: keep it out of scope.
 
 Recommended default for upstream-safe work: keep `retro-pvp` and legacy `pvp`
 behavior unchanged while Expert behavior is limited to `worldType =
@@ -532,11 +533,16 @@ already superseded.
 
 ### Hand Modes
 
+With secure mode off, any hand can attack the player selected as target, except
+party and guild allies. Against a neutral player this is an aggression, with
+white skull and protection zone lock. Area spells still follow the hand for
+everyone else. The rules below describe what each hand allows by itself.
+
 Dove:
 
 - Can defend against direct aggressors.
-- Can attack or body-block only characters that have been aggressive towards the
-  player.
+- Can attack only characters that have been aggressive towards the player.
+- Body-blocks those characters and the ones the player has attacked.
 - Must not attack or body-block unrelated players.
 - Area spells and runes must not hit unrelated players.
 - Should not cause protection zone lock for neutral-only actions.
@@ -544,23 +550,26 @@ Dove:
 White Hand:
 
 - Can defend self, party, and guild members against aggressors.
-- Can attack or body-block only characters that have attacked the player or a
-  party/guild member.
+- Can attack only characters that have attacked the player or a party/guild
+  member.
+- Body-blocks those characters and the ones the player has attacked.
 - Can show yellow skull to targets where appropriate.
-- Deaths caused only by valid defense should not count as unjustified.
+- The skull of the victim decides whether a kill is justified, not the hand. If
+  the ally already had a skull, the aggressor may stay unmarked and killing them
+  counts as unjustified.
 
 Yellow Hand:
 
 - Can attack and body-block skulled players, except protected party/guild
   allies.
-- Applies battle state and protection zone lock when it starts PvP.
+- Applies battle state and protection zone lock, even when defending against a
+  direct aggressor.
 - Uses yellow skull rules where the viewer contract requires it.
 
 Red Fist:
 
 - Can attack and body-block non-allied players.
-- Must be unavailable or forced away for black skull players if the chosen
-  product contract follows Tibia rules.
+- Is unavailable for black skull players.
 - Starts battle state and protection zone lock when it creates PvP pressure.
 - A Red Fist magic wall or wild growth that blocks another player can create
   white skull and protection zone lock for the field owner when the target is
@@ -576,10 +585,12 @@ Hardcore PvP:
 Expert PvP player-player walkthrough must use the blocking player's hand mode,
 not a blanket "same battle blocks each other" rule:
 
-- Dove blocks only characters that have been aggressive towards the blocker.
-- White Hand blocks only characters that have attacked the blocker or the
-  blocker's party/guild members.
-- Yellow Hand blocks skulled non-allies.
+- Every hand blocks war enemies, characters that attacked the blocker and
+  characters the blocker has attacked.
+- Dove blocks nobody else.
+- White Hand also blocks characters that attacked the blocker's party/guild
+  members.
+- Yellow Hand also blocks skulled non-allies.
 - Red Fist generally blocks non-allies and can open PvP pressure, skull, and
   protection-zone lock when a neutral player tries to pass through.
 - Party/guild allies remain protected according to the selected hand mode.
@@ -606,8 +617,9 @@ Use this helper from direct attacks, area spells, rune targeting, field damage,
 and magic wall or wild growth blocking. Do not let Lua scripts decide final PvP
 legality independently from C++ combat.
 
-Secure mode remains a client combat-control input, but it must not override a
-valid Expert PvP defense decision. In Dove mode, a player should be able to
+Secure mode remains a client combat-control input. Turning it off allows attacks
+on the selected target with any hand, but it must not override a valid Expert
+PvP defense decision. In Dove mode, a player should be able to
 retaliate against a direct aggressor without disabling secure mode. Secure mode
 also cannot promise safety when the selected hand mode, field, area spell, or
 body-blocking action legitimately opens PvP pressure.
@@ -649,21 +661,24 @@ Recommended field rules:
   action was created; do not switch field behavior to the owner's live mode.
 - Owner sees the normal blocking field visual.
 - Neutral non-owners that are not in a PvP situation with the caster see the
-  safe/yellow field visual and can pass through the field.
-- A player that is only the target of the caster's aggression, and has not
-  retaliated or become blocked for another relation such as war, still sees the
-  safe/yellow field visual and can pass through the field. This remains true for
-  a Red Fist field cast by the aggressor.
+  safe/yellow field visual and can pass through the field, unless it was cast
+  with Red Fist.
+- Players the caster has attacked see the blocking field visual and are blocked,
+  even if they have not retaliated.
 - Players that have attacked the owner, war enemies, and valid blocked targets
-  for the cast-time hand mode see the blocking field visual and can be blocked
+  for the cast-time hand mode also see the blocking field visual and are blocked
   by MW/WG.
+- Attack relations recorded at cast time stay with the field after the fight
+  ends or the owner logs out. While the owner is online, attacks made after the
+  cast also count for existing fields.
 - Monsters should remain blocked by magic wall and wild growth.
 - The owner cannot walk through their own MW/WG.
 - Harmful field conditions must use the same Expert PvP decision helper as
   direct attacks, so non-aggressive owners do not damage unrelated players.
-- A Red Fist field can open PvP pressure when another player tries to cross it.
-  It may apply skull and pz-lock to the owner without forcing fight ticks or a
-  yellow frame unless the product decision says the block is a real attack.
+- Player-owned fire fields damage players only when cast with Red Fist.
+- A Red Fist MW/WG opens PvP pressure when a neutral player tries to cross it.
+  The owner receives white skull and pz-lock, and both players enter fight.
+  Forced moves and pathfinding never open PvP pressure.
 - Optional PvP safe-field behavior must remain scoped to Optional PvP and
   no-PvP zones.
 - Expert PvP safe-looking fields must not be removed merely because a player
@@ -693,8 +708,9 @@ already decided to be a PvP action. In particular:
 - Do not call `onAttackedCreature()` before checking `hasAttacked()` conditions.
 - Do not let a blocked movement attempt accidentally register the target as an
   attacker before the skull and block decision is made.
-- Do not use field blocking as an implicit attack-state mutation unless the
-  final side-effect contract explicitly says so.
+- Blocking a player with a body or a field may open a PvP situation only from
+  `Game::internalMoveCreature()`, for a step the player chose to take. Tile
+  queries must stay free of side effects.
 - If `Player::addInFightTicks()` or square updates are touched, only send square
   changes on real state transitions. Re-sending the same yellow frame on every
   tick was a recovered regression.
@@ -765,7 +781,7 @@ Minimum scenarios to cover:
 - Dove area spell does not damage unrelated players.
 - White Hand protects self, party, and guild, but does not open unrelated PvP.
 - Yellow Hand can target skulled players and applies pz lock.
-- Red Fist cannot be selected by black skull players if that contract is chosen.
+- Red Fist cannot be selected by black skull players.
 - Neutral players can ghost through each other in Expert Open PvP.
 - Player-player body blocking follows the blocker's hand mode, not a blanket
   active-battle rule.
@@ -778,8 +794,8 @@ Minimum scenarios to cover:
 - Owner sees a blocking MW/WG visual; neutral viewers see safe/yellow visual.
 - Active PvP opponents see a blocking MW/WG visual.
 - Red Fist field blocking applies pz lock and skull only to the correct player.
-- Red Fist field blocking without a direct attack does not force fight ticks or
-  a yellow frame if that contract is selected.
+- Red Fist field blocking puts both players in fight. Forced moves and
+  pathfinding do not.
 - MW/WG casting alone does not place the caster in fight or send a yellow frame
   if field aggression is delayed until block or damage.
 - Dove or White Hand field damage does not apply conditions to unrelated
@@ -824,10 +840,9 @@ Minimum scenarios to cover:
 - A bystander can pass through or avoid damage from player-owned fields according
   to the caster/viewer PvP situation, while active PvP opponents and monsters
   still get the blocking/damaging behavior.
-- Rune-cast wild growth can only be cut by its caster if that contract is
-  selected.
-- Frag-share `player_kills.weight` remains unchanged and out of scope unless a
-  separate PR explicitly implements Open PvP 2014 unfair-frag rules.
+- Rune-cast wild growth can only be cut by its caster.
+- With more than five participants, each one receives a partial frag in
+  `expert-pvp`, while the other world types still count whole frags.
 
 ## How To Test In Game
 
@@ -889,10 +904,11 @@ aggressor and receives the relevant skull/PZ pressure.
 1. `Defender`: Dove mode, secure mode on.
 2. `Spectator`: neutral, no previous combat with `Defender`.
 3. `Defender` tries to attack `Spectator`.
+4. Turn secure mode off and attack `Spectator` again.
 
-Expected result: the attack is blocked. Dove must not allow unrelated neutral
-PvP, and the failed attempt must not create skull, PZ lock, or a stale battle
-relation.
+Expected result: with secure mode on, the attack is blocked and must not create
+skull, PZ lock, or a stale battle relation. With secure mode off, the attack is
+allowed and `Defender` receives a white skull and PZ lock.
 
 ### Red Fist Aggression
 
@@ -933,23 +949,24 @@ not open aggression against the neutral spectator.
 
 Run the same steps for both Magic Wall and Wild Growth.
 
-1. `Attacker` attacks `Defender` first.
-2. Before `Defender` retaliates, `Attacker` casts MW/WG between or next to the
-   players.
-3. Observe the wall from `Attacker`, `Defender`, and `Spectator`.
-4. Try to walk through the wall with each character.
-5. Now let `Defender` retaliate.
-6. Try to walk through the same existing wall again.
-7. Cast a new MW/WG after `Defender` has already retaliated and repeat the
-   visual/pass-through checks.
-8. Use map click or auto-walk to cross every wall that is safe for that viewer.
+1. `Attacker`: secure mode off and any hand except Red Fist.
+2. Before any attack, `Attacker` casts a first MW/WG.
+3. `Attacker` attacks `Defender`, who does not retaliate.
+4. `Attacker` casts a second MW/WG.
+5. Observe both walls from `Attacker`, `Defender`, and `Spectator`, and try to
+   walk through them with each character.
+6. Use map click or auto-walk to cross every wall that is safe for that viewer.
+7. Start again from a clean state, cast a wall with Red Fist and try to cross it
+   with `Spectator`.
+8. Try to cut a rune-cast wild growth with a machete, first with `Spectator` and
+   then with its caster.
 
 Expected result: the caster sees the blocking visual and cannot walk through
-their own MW/WG. A neutral spectator sees the safe/yellow visual and can pass.
-If the wall was cast before `Defender` retaliated, `Defender` keeps seeing the
-safe/yellow visual and can pass through that existing wall even after
-retaliating. A new wall cast after both players are already in direct combat can
-block active PvP opponents according to the current Expert PvP relation.
+their own MW/WG. `Spectator` sees the safe/yellow visual and can pass both walls.
+`Defender` is blocked by both walls even without retaliating: the attack also
+counts for the wall cast before it. The Red Fist wall blocks `Spectator`, gives
+its caster a white skull and PZ lock, and puts both in fight. Only the caster can
+cut the wild growth.
 Auto-walk and manual movement must agree, and PZ/no-logout restrictions must
 still reject movement after a safe-field path probe.
 
@@ -961,7 +978,8 @@ still reject movement after a safe-field path probe.
 4. Repeat with a player summon owned by `Spectator` stepping into the field.
 
 Expected result: Dove/White should not damage unrelated neutral players through
-player-owned fields. Red Fist can create aggression through damaging fields when
+player-owned fields. Fire fields damage players only when cast with Red Fist,
+even if the caster changes hand later. Red Fist can create aggression through damaging fields when
 the current contract allows it, and side effects must be applied to the field
 owner, not to bystanders or the defender.
 
@@ -972,8 +990,8 @@ owner, not to bystanders or the defender.
 3. Repeat after one player has attacked the other.
 4. Repeat with the blocker in White Hand, Yellow Hand, and Red Fist.
 
-Expected result: Dove blocks only an aggressor against the blocker; White Hand
-also blocks aggressors against the blocker's party/guild allies; Yellow Hand
+Expected result: every hand blocks whoever attacked the blocker or was attacked
+by the blocker. Dove blocks nobody else; White Hand also blocks aggressors against the blocker's party/guild allies; Yellow Hand
 blocks skulled non-allies; Red Fist blocks non-allies. Neutral players pass Dove,
 White, and Yellow blockers. Party/guild allies pass every mode.
 
@@ -1038,8 +1056,9 @@ Expected Lua touch points:
 
 - `data/scripts/runes/magic_wall.lua`
 - `data/scripts/runes/wild_growth.lua`
-- `data-global/scripts/lib/register_actions.lua`, only if the wild-growth
-  caster-only cut rule is in scope and that path exists in current Canary.
+- `data-canary/scripts/lib/register_actions.lua` and
+  `data-otservbr-global/scripts/lib/register_actions.lua`, for the wild-growth
+  caster-only cut rule.
 
 Optional debug or QA-only Lua touch points, if retained:
 
@@ -1055,13 +1074,15 @@ Expected config touch points, only if the feature is configurable:
 When adding the new `.cpp`, update every maintained build entry point required
 by this repo, including CMake and the Visual Studio project if both are tracked.
 
-Out-of-scope touch points from the TibiaDuality patch unless explicitly chosen:
+Touch points of the frag weights, added after the first port:
 
 - `schema.sql`
-- `data/migrations/65.lua`
+- `data-canary/migrations/61.lua` and `data-otservbr-global/migrations/61.lua`
+- `src/canary_server.cpp`
+- `src/creatures/creature.cpp`
+- `src/creatures/players/player.cpp`
 - `src/io/functions/iologindata_load_player.cpp`
 - `src/io/functions/iologindata_save_player.cpp`
-- kill-frag weighting in `src/creatures/players/player.cpp`
 
 ## Anti-Patterns To Avoid
 
@@ -1096,8 +1117,6 @@ Out-of-scope touch points from the TibiaDuality patch unless explicitly chosen:
   Canary and mixes multiple scopes.
 - Do not copy `tailRemaining` packet parsing heuristics without replacing them
   with protocol-profile based parsing.
-- Do not mix unfair-frag share, `player_kills` schema changes, or kill weighting
-  into the Expert PvP behavior port.
 - Do not scatter `pveWall` custom-attribute reads across Lua, combat, tile, and
   protocol. If selected, model it as explicit field context.
 - Do not expose debug reset commands or new Lua combat bindings to normal

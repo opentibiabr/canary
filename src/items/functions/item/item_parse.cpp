@@ -10,6 +10,7 @@
 #include "items/functions/item/item_parse.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/conditions/damage.hpp"
 #include "creatures/players/components/weapon_proficiency.hpp"
 #include "items/weapons/weapons.hpp"
 #include "lua/creature/movement.hpp"
@@ -275,7 +276,7 @@ void ItemParse::parseWeaponType(const std::string &stringValue, pugi::xml_attrib
 		auto lowerString = asLowerCaseString(valueAttribute.as_string());
 		const auto &itemMap = WeaponTypesMap.find(lowerString);
 		if (itemMap != WeaponTypesMap.end()) {
-			if (stringValue == "spellbook") {
+			if (lowerString == "spellbook") {
 				itemType.spellbook = true;
 			}
 			itemType.weaponType = itemMap->second;

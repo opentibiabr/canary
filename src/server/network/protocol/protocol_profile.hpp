@@ -83,6 +83,37 @@ enum class ProtocolFeature : uint64_t {
 	TacticsWithoutFightMode = 1ULL << 22,
 	// Tibia 11.00 confirmed: 0xA0 and 0xA7 include a fourth Expert PvP mode byte.
 	ExpertPvpModeByte = 1ULL << 23,
+	// 15.30 confirmed: 0xB3 actions 4-9 and the required improved-perk list in 0xC4.
+	WeaponProficiencyShapingPayload = 1ULL << 24,
+	// 15.25+ confirmed: 0x86 replaces the legacy 13-field configuration tail with one byte.
+	CompactExaltationBaseData = 1ULL << 25,
+	// 15.30 confirmed: creature icons carry a trailing byte and full instances carry a second icon list.
+	ExtendedCreatureIconPayload = 1ULL << 26,
+	// 15.30 confirmed: 0xA3 carries two u32 fields.
+	ExtendedUpdateTargetPayload = 1ULL << 27,
+	// 15.30 confirmed: 0xD6 and 0xD7 use the reworked monster-cyclopedia layouts.
+	ReworkedMonsterCyclopediaPayload = 1ULL << 28,
+	// 15.25 confirmed: 0x96 appends an optional spell-target mode and, for modes 1/2, a position.
+	SpellCastOptionalTarget = 1ULL << 29,
+	// 15.25+ confirmed: 0x87 replaces the legacy u16 dust limit with a u8 upgrade count.
+	ExaltationDialogRefreshDustLimitUpgradeCount = 1ULL << 30,
+	// Tibia 11.00 and CipSoft 15.25/15.30 confirmed: channel packets include joined and invited player lists.
+	ChannelPlayerLists = 1ULL << 31,
+	// The 15.30 Forge history request carries a zero-based u16 page followed by
+	// the requested u8 page size. Earlier layouts carry only a u8 page.
+	ModernForgeHistoryPagination = 1ULL << 32,
+	// Tibia 15.13+ confirmed: S2C 0x60 publishes effective spell mana and
+	// cooldown properties as u16/u8/u32 records.
+	SpellDataModificationPayload = 1ULL << 33,
+	// Tibia 15.30 confirmed: S2C 0x17 ends with StoreCoinPackageSize u8,
+	// campaign u8, and client world type u8. OTClient and legacy layouts differ.
+	ModernLoginWorldProfile = 1ULL << 34,
+	// Tibia 15.30 confirmed: C2S 0xED carries exactly one u8 resource selector
+	// and requests one matching S2C 0xEE balance update.
+	SelectedResourceBalanceRequest = 1ULL << 35,
+	// Tibia 15.30 confirmed: C2S 0xF3 and S2C 0xF4 carry counted
+	// object identifiers, data bytes, and resolved names.
+	ObjectInformationPayload = 1ULL << 36,
 };
 
 [[nodiscard]] constexpr ProtocolFeature operator|(ProtocolFeature left, ProtocolFeature right) {

@@ -11,7 +11,7 @@
 
 #include "account/account.hpp"
 #include "config/configmanager.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "database/database.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/players/vocations/vocation.hpp"
@@ -31,7 +31,13 @@
 #include "io/player_storage_repository.hpp"
 #include "kv/kv.hpp"
 
-void IOLoginDataLoad::loadItems(ItemsMap &itemsMap, const DBResult_ptr &result, const std::shared_ptr<Player> &player) {
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <limits>
+	#include <unordered_set>
+#endif
+
+bool IOLoginDataLoad::loadItems(ItemsMap &itemsMap, const DBResult_ptr &result, const std::shared_ptr<Player> &player) {
+	bool complete = true;
 	try {
 		do {
 			auto sid = result->getNumber<uint32_t>("sid");
@@ -48,20 +54,27 @@ void IOLoginDataLoad::loadItems(ItemsMap &itemsMap, const DBResult_ptr &result, 
 				if (item) {
 					if (!item->unserializeAttr(propStream)) {
 						g_logger().warn("[{}] - Failed to deserialize item attributes {}, from player {}, from account id {}", __FUNCTION__, item->getID(), player->getName(), player->getAccountId());
+						complete = false;
 						continue;
 					}
-					itemsMap[sid] = std::make_pair(item, pid);
+					if (!itemsMap.insert_or_assign(sid, std::make_pair(item, pid)).second) {
+						g_logger().warn("[{}] - Duplicate item row {} for player {}", __FUNCTION__, sid, player->getName());
+						complete = false;
+					}
 				} else {
 					g_logger().warn("[{}] - Failed to create item of type {} for player {}, from account id {}", __FUNCTION__, type, player->getName(), player->getAccountId());
+					complete = false;
 				}
 			} catch (const std::exception &e) {
 				g_logger().warn("[{}] - Exception during the creation or deserialization of the item: {}", __FUNCTION__, e.what());
-				continue;
+				complete = false;
 			}
 		} while (result->next());
 	} catch (const std::exception &e) {
 		g_logger().error("[{}] - General exception during item loading: {}", __FUNCTION__, e.what());
+		return false;
 	}
+	return complete;
 }
 
 bool IOLoginDataLoad::preLoadPlayer(const std::shared_ptr<Player> &player, const std::string &name) {
@@ -368,27 +381,30 @@ void IOLoginDataLoad::loadPlayerSkill(const std::shared_ptr<Player> &player, con
 	}
 }
 
-void IOLoginDataLoad::loadPlayerKills(const std::shared_ptr<Player> &player, DBResult_ptr result) {
-	if (!result || !player) {
-		g_logger().warn("[{}] - Player or Result nullptr", __FUNCTION__);
-		return;
+bool IOLoginDataLoad::loadPlayerKills(const std::shared_ptr<Player> &player) {
+	if (!player) {
+		return false;
 	}
 
+	player->killHistoryLoaded = false;
+	bool querySucceeded = false;
 	Database &db = Database::getInstance();
 	std::ostringstream query;
-	query << "SELECT `player_id`, `time`, `target`, `unavenged` FROM `player_kills` WHERE `player_id` = " << player->getGUID();
-	if ((result = db.storeQuery(query.str()))) {
+	query << "SELECT `player_id`, `time`, `target`, `unavenged`, `weight` FROM `player_kills` WHERE `player_id` = " << player->getGUID();
+	if (auto result = db.storeQuery(query.str(), querySucceeded)) {
 		int64_t lastKillTime = 0;
 		const int64_t fragTime = g_configManager().getNumber(FRAG_TIME);
 		do {
 			auto killTime = result->getNumber<time_t>("time");
 			if ((time(nullptr) - killTime) <= fragTime) {
-				(void)player->unjustifiedKills.emplace_back(result->getNumber<uint32_t>("target"), killTime, result->getNumber<bool>("unavenged"));
+				(void)player->unjustifiedKills.emplace_back(result->getNumber<uint32_t>("target"), killTime, result->getNumber<bool>("unavenged"), std::stod(result->getString("weight")));
 				lastKillTime = std::max<int64_t>(lastKillTime, killTime);
 			}
 		} while (result->next());
 		player->updateLastKillTimeCache(lastKillTime);
 	}
+	player->killHistoryLoaded = querySucceeded;
+	return querySucceeded;
 }
 
 void IOLoginDataLoad::loadPlayerGuild(const std::shared_ptr<Player> &player, DBResult_ptr result) {
@@ -660,51 +676,69 @@ void IOLoginDataLoad::loadRewardItems(const std::shared_ptr<Player> &player) {
 	}
 }
 
-void IOLoginDataLoad::loadPlayerDepotItems(const std::shared_ptr<Player> &player, DBResult_ptr result) {
-	if (!result || !player) {
-		g_logger().warn("[{}] - Player or Result nullptr", __FUNCTION__);
-		return;
+bool IOLoginDataLoad::loadPlayerDepotItems(const std::shared_ptr<Player> &player) {
+	if (!player) {
+		return false;
 	}
 
 	ItemsMap depotItems;
-	std::vector<std::shared_ptr<Item>> itemsToStartDecaying;
 	auto query = fmt::format("SELECT pid, sid, itemtype, count, attributes FROM player_depotitems WHERE player_id = {} ORDER BY sid DESC", player->getGUID());
-	if ((result = g_database().storeQuery(query))) {
-		loadItems(depotItems, result, player);
-		for (auto it = depotItems.rbegin(), end = depotItems.rend(); it != end; ++it) {
-			const std::pair<std::shared_ptr<Item>, int32_t> &pair = it->second;
-			const auto &item = pair.first;
-			if (!item) {
-				continue;
-			}
+	bool depotQuerySucceeded = false;
+	const auto result = g_database().storeQuery(query, depotQuerySucceeded);
+	if (!depotQuerySucceeded || (result && !loadItems(depotItems, result, player))) {
+		return false;
+	}
 
-			int32_t pid = pair.second;
-			if (pid >= 0 && pid < 100) {
-				const std::shared_ptr<DepotChest> &depotChest = player->getDepotChest(pid, true);
-				if (depotChest) {
-					depotChest->internalAddThing(item);
-					item->startDecaying();
-				}
-			} else {
-				auto depotIt = depotItems.find(pid);
-				if (depotIt == depotItems.end()) {
-					continue;
-				}
-
-				const std::shared_ptr<Container> &container = depotIt->second.first->getContainer();
-				if (container) {
-					container->internalAddThing(item);
-					// Here, the sub-containers do not yet have a parent, since the main backpack has not yet been added to the player, so we need to postpone
-					(void)itemsToStartDecaying.emplace_back(item);
-				}
+	// Validate every parent chain before linking items or creating depot chests.
+	std::unordered_set<uint32_t> validated;
+	std::unordered_set<uint32_t> chain;
+	for (auto it = depotItems.begin(); it != depotItems.end(); ++it) {
+		const auto sid = it->first;
+		if (sid <= 100 || sid > std::numeric_limits<int32_t>::max()) {
+			g_logger().warn("[{}] - Invalid depot item row {} for player {}", __FUNCTION__, sid, player->getName());
+			return false;
+		}
+		for (auto current = it; !validated.contains(current->first);) {
+			if (!chain.insert(current->first).second) {
+				g_logger().warn("[{}] - Cyclic depot parent chain for item row {} of player {}", __FUNCTION__, sid, player->getName());
+				return false;
 			}
+			const auto pid = current->second.second;
+			if (pid < 0) {
+				g_logger().warn("[{}] - Negative depot parent {} for item row {} of player {}", __FUNCTION__, pid, current->first, player->getName());
+				return false;
+			}
+			if (pid < 100) {
+				break;
+			}
+			const auto parent = depotItems.find(pid);
+			if (parent == depotItems.end() || !parent->second.first->getContainer()) {
+				g_logger().warn("[{}] - Invalid depot parent {} for item row {} of player {}", __FUNCTION__, pid, current->first, player->getName());
+				return false;
+			}
+			current = parent;
+		}
+		validated.merge(chain);
+	}
+
+	for (auto it = depotItems.rbegin(); it != depotItems.rend(); ++it) {
+		const auto &[item, pid] = it->second;
+		if (pid < 100) {
+			const auto &depotChest = player->getDepotChest(pid, true);
+			if (!depotChest) {
+				return false;
+			}
+			depotChest->internalAddThing(item);
+		} else {
+			depotItems.find(pid)->second.first->getContainer()->internalAddThing(item);
 		}
 	}
 
-	// Now that all items and containers have been added and parent chain is established, start decay
-	for (const auto &item : itemsToStartDecaying) {
-		item->startDecaying();
+	for (const auto &entry : depotItems) {
+		entry.second.first->startDecaying();
 	}
+	player->markDepotStorageLoaded();
+	return true;
 }
 
 void IOLoginDataLoad::loadPlayerInboxItems(const std::shared_ptr<Player> &player, DBResult_ptr result) {
@@ -1017,10 +1051,40 @@ void IOLoginDataLoad::loadPlayerInitializeSystem(const std::shared_ptr<Player> &
 
 	player->initializePrey();
 	player->initializeTaskHunting();
-	// Load and apply the player's Virtue from the saved spell data, if available
 	auto kv = player->kv()->scoped("spells");
-	if (auto kvOpt = kv->get("virtue")) {
-		player->setVirtue(static_cast<Virtue_t>(kvOpt->getNumber()), false);
+	bool loadedActiveStances = false;
+	if (const auto kvOpt = kv->get("active-stances"); kvOpt && std::holds_alternative<ArrayType>(kvOpt->getVariant())) {
+		loadedActiveStances = true;
+		for (const auto &stance : kvOpt->get<ArrayType>()) {
+			if (!std::holds_alternative<IntType>(stance.getVariant())) {
+				continue;
+			}
+			const auto spellId = stance.get<IntType>();
+			if (spellId <= 0 || spellId > std::numeric_limits<uint16_t>::max()) {
+				continue;
+			}
+			player->restoreStance(static_cast<uint16_t>(spellId));
+		}
+	}
+
+	// Migrate the legacy single Monk virtue value when no modern stance list exists.
+	if (!loadedActiveStances) {
+		if (const auto kvOpt = kv->get("virtue")) {
+			const int32_t virtue = std::holds_alternative<IntType>(kvOpt->getVariant()) ? kvOpt->get<IntType>() : 0;
+			switch (virtue) {
+				case enumToValue(Virtue_t::Harmony):
+					player->restoreStance(274);
+					break;
+				case enumToValue(Virtue_t::Justice):
+					player->restoreStance(275);
+					break;
+				case enumToValue(Virtue_t::Sustain):
+					player->restoreStance(276);
+					break;
+				default:
+					break;
+			}
+		}
 	}
 
 	if (auto kvOpt = kv->get("harmony")) {

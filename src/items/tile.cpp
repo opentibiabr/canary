@@ -11,7 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/damage.hpp"
 #include "creatures/creature.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/players/components/pvp/expert_pvp.hpp"
@@ -61,9 +61,6 @@ namespace {
 					handledExpertField = true;
 					handledItem = true;
 					if (!decision.canStep) {
-						if (!hasBitSet(FLAG_PATHFINDING, tileFlags)) {
-							ExpertPvp::applyFieldStepSideEffects(decision, relation.facts);
-						}
 						ret = RETURNVALUE_NOTENOUGHROOM;
 						return true;
 					}

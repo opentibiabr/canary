@@ -45,7 +45,7 @@ public:
 
 	std::shared_ptr<InstantSpell> getInstantSpellById(uint16_t spellId);
 
-	TalkActionResult_t playerSaySpell(const std::shared_ptr<Player> &player, std::string &words);
+	TalkActionResult_t playerSaySpell(const std::shared_ptr<Player> &player, std::string &words, const Position* optionalTarget);
 
 	static Position getCasterPosition(const std::shared_ptr<Creature> &creature, Direction dir);
 
@@ -135,12 +135,17 @@ public:
 	void setName(std::string n);
 	[[nodiscard]] uint16_t getSpellId() const;
 	void setSpellId(uint16_t id);
+	[[nodiscard]] StanceSlot_t getStanceSlot() const;
+	void setStanceSlot(StanceSlot_t slot);
+	[[nodiscard]] CombatType_t getElement() const;
+	void setElement(CombatType_t type);
 
 	void postCastSpell(const std::shared_ptr<Player> &player, bool finishedCast = true, bool payCost = true) const;
 	static void postCastSpell(const std::shared_ptr<Player> &player, uint32_t manaCost, uint32_t soulCost);
 	[[nodiscard]] virtual bool isInstant() const = 0;
 	[[nodiscard]] bool isLearnable() const;
 
+	[[nodiscard]] uint32_t getBaseManaCost(const std::shared_ptr<Player> &player) const;
 	uint32_t getManaCost(const std::shared_ptr<Player> &player) const;
 	[[nodiscard]] uint32_t getSoulCost() const;
 	void setSoulCost(uint32_t s);
@@ -171,6 +176,11 @@ public:
 	void setSecondaryCooldown(uint32_t cd);
 	[[nodiscard]] uint32_t getGroupCooldown() const;
 	void setGroupCooldown(uint32_t cd);
+
+	// Cooldowns after the wheel, proficiency, augment and server rate, as the player sees them.
+	[[nodiscard]] uint32_t getEffectiveCooldown(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] uint32_t getEffectiveGroupCooldown(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] uint32_t getEffectiveSecondaryGroupCooldown(const std::shared_ptr<Player> &player) const;
 
 	[[nodiscard]] int32_t getRange() const;
 	void setRange(int32_t r);
@@ -263,6 +273,10 @@ public:
 
 protected:
 	void applyCooldownConditions(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] int32_t getWheelUpgradeBoost(const std::shared_ptr<Player> &player, WheelSpellBoost_t boost) const;
+	[[nodiscard]] uint32_t getModifiedCooldown(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] uint32_t getModifiedGroupCooldown(const std::shared_ptr<Player> &player) const;
+	[[nodiscard]] uint32_t getModifiedSecondaryGroupCooldown(const std::shared_ptr<Player> &player) const;
 	bool playerSpellCheck(const std::shared_ptr<Player> &player) const;
 	bool playerInstantSpellCheck(const std::shared_ptr<Player> &player, const Position &toPos) const;
 	bool playerRuneSpellCheck(const std::shared_ptr<Player> &player, const Position &toPos) const;
@@ -305,6 +319,8 @@ private:
 	bool premium = false;
 
 	MonkSpell_t monkSpellType = MonkSpell_t::None;
+	StanceSlot_t stanceSlot = StanceSlot_t::None;
+	CombatType_t element = COMBAT_NONE;
 
 	std::string name;
 	std::string m_words;
@@ -316,7 +332,7 @@ private:
 class InstantSpell final : public Spell {
 public:
 	InstantSpell();
-	bool playerCastInstant(const std::shared_ptr<Player> &player, std::string &param) const;
+	bool playerCastInstant(const std::shared_ptr<Player> &player, std::string &param, const Position* optionalTarget) const;
 
 	bool castSpell(const std::shared_ptr<Creature> &creature) override;
 	bool castSpell(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target) override;
@@ -333,17 +349,22 @@ public:
 	void setNeedDirection(bool n);
 	[[nodiscard]] bool getNeedCasterTargetOrDirection() const;
 	void setNeedCasterTargetOrDirection(bool d);
+	[[nodiscard]] bool getOptionalTarget() const;
+	void setOptionalTarget(bool value);
 	[[nodiscard]] bool getBlockWalls() const;
 	void setBlockWalls(bool w);
 	bool canCast(const std::shared_ptr<Player> &player) const;
 	bool canThrowSpell(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target) const;
 
 private:
+	bool canThrowSpell(const std::shared_ptr<Creature> &creature, const Position &targetPosition) const;
+
 	bool needDirection = false;
 	bool hasParam = false;
 	bool hasPlayerNameParam = false;
 	bool checkLineOfSight = true;
 	bool casterTargetOrDirection = false;
+	bool optionalTarget = false;
 };
 
 class RuneSpell final : public Action, public Spell {

@@ -36,6 +36,7 @@ void ItemTypeFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "ItemType", "isQuiver", ItemTypeFunctions::luaItemTypeIsQuiver);
 	Lua::registerMethod(L, "ItemType", "isPodium", ItemTypeFunctions::luaItemTypeIsPodium);
 	Lua::registerMethod(L, "ItemType", "isWeapon", ItemTypeFunctions::luaItemTypeIsWeapon);
+	Lua::registerMethod(L, "ItemType", "isShield", ItemTypeFunctions::luaItemTypeIsShield);
 
 	Lua::registerMethod(L, "ItemType", "getType", ItemTypeFunctions::luaItemTypeGetType);
 	Lua::registerMethod(L, "ItemType", "getId", ItemTypeFunctions::luaItemTypeGetId);
@@ -49,6 +50,8 @@ void ItemTypeFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "ItemType", "getFluidSource", ItemTypeFunctions::luaItemTypeGetFluidSource);
 	Lua::registerMethod(L, "ItemType", "getCapacity", ItemTypeFunctions::luaItemTypeGetCapacity);
 	Lua::registerMethod(L, "ItemType", "getWeight", ItemTypeFunctions::luaItemTypeGetWeight);
+	Lua::registerMethod(L, "ItemType", "getBuyPrice", ItemTypeFunctions::luaItemTypeGetBuyPrice);
+	Lua::registerMethod(L, "ItemType", "getLowestBuyPrice", ItemTypeFunctions::luaItemTypeGetLowestBuyPrice);
 	Lua::registerMethod(L, "ItemType", "getStackSize", ItemTypeFunctions::luaItemTypeGetStackSize);
 
 	Lua::registerMethod(L, "ItemType", "getHitChance", ItemTypeFunctions::luaItemTypeGetHitChance);
@@ -308,6 +311,21 @@ int ItemTypeFunctions::luaItemTypeIsWeapon(lua_State* L) {
 	return 1;
 }
 
+/***
+ * @function ItemType:isShield
+ * @return boolean|nil
+ */
+int ItemTypeFunctions::luaItemTypeIsShield(lua_State* L) {
+	// itemType:isShield()
+	const auto* itemType = Lua::getUserdata<const ItemType>(L, 1);
+	if (itemType) {
+		Lua::pushBoolean(L, itemType->isShield());
+	} else {
+		lua_pushnil(L);
+	}
+	return 1;
+}
+
 int ItemTypeFunctions::luaItemTypeGetType(lua_State* L) {
 	// itemType:getType()
 	const auto* itemType = Lua::getUserdata<const ItemType>(L, 1);
@@ -417,6 +435,33 @@ int ItemTypeFunctions::luaItemTypeGetCapacity(lua_State* L) {
 	} else {
 		lua_pushnil(L);
 	}
+	return 1;
+}
+
+int ItemTypeFunctions::luaItemTypeGetBuyPrice(lua_State* L) {
+	// itemType:getBuyPrice()
+	// The highest price an NPC shop sells this item for (0 if no shop sells it),
+	// the same value the supply tracker uses.
+	const auto* itemType = Lua::getUserdata<const ItemType>(L, 1);
+	if (!itemType) {
+		lua_pushnil(L);
+		return 1;
+	}
+
+	lua_pushnumber(L, itemType->buyPrice);
+	return 1;
+}
+
+int ItemTypeFunctions::luaItemTypeGetLowestBuyPrice(lua_State* L) {
+	// itemType:getLowestBuyPrice()
+	// The lowest price an NPC shop sells this item for (0 if no shop sells it).
+	const auto* itemType = Lua::getUserdata<const ItemType>(L, 1);
+	if (!itemType) {
+		lua_pushnil(L);
+		return 1;
+	}
+
+	lua_pushnumber(L, itemType->lowestBuyPrice);
 	return 1;
 }
 

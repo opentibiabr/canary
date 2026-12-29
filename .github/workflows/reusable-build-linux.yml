@@ -225,25 +225,30 @@ jobs:
           path: .cache/canary-maps/otservbr.otbm
           key: ${{ steps.global-map.outputs.key }}
 
-      - name: Smoke test Global datapack runtime
+      - name: Smoke test Global legacy, World and mixed startup
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke
         run: |
-          python3 .github/scripts/smoke_test_canary.py \
-            --binary-path build/${{ matrix.buildtype }}/bin/canary \
-            --data-pack data-otservbr-global \
-            --map-name otservbr \
-            --map-download-url "${{ steps.global-map.outputs.url }}" \
-            --map-cache-path .cache/canary-maps/otservbr.otbm \
-            --db-host 127.0.0.1 \
-            --db-port 3306 \
-            --db-user root \
-            --db-password root \
-            --db-name canary_smoke_${{ matrix.buildtype }}_global \
-            --login-port 7371 \
-            --game-port 7372 \
-            --status-port 7371 \
-            --startup-timeout-seconds 900 \
-            --fail-on-warnings
+          set -euo pipefail
+          for mode in legacy world mixed; do
+            python3 .github/scripts/smoke_test_canary.py \
+              --binary-path build/${{ matrix.buildtype }}/bin/canary \
+              --data-pack data-otservbr-global \
+              --map-name otservbr \
+              --world-configuration "${mode}" \
+              --world-probe \
+              --map-download-url "${{ steps.global-map.outputs.url }}" \
+              --map-cache-path .cache/canary-maps/otservbr.otbm \
+              --db-host 127.0.0.1 \
+              --db-port 3306 \
+              --db-user root \
+              --db-password root \
+              --db-name "canary_smoke_${{ matrix.buildtype }}_global_${mode}" \
+              --login-port 7371 \
+              --game-port 7372 \
+              --status-port 7371 \
+              --startup-timeout-seconds 900 \
+              --fail-on-warnings
+          done
 
       - name: Save global map cache
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke && steps.restore-global-map.outputs.cache-hit != 'true'
@@ -253,7 +258,7 @@ jobs:
           key: ${{ steps.global-map.outputs.key }}
 
       - name: Import Database Schema
-        if: matrix.buildtype == 'linux-debug'
+        if: startsWith(matrix.buildtype, 'linux-debug')
         run: |
           sudo apt-get update && sudo apt-get install -y mysql-client
           mysql -h 127.0.0.1 -u root -proot canary_test < schema.sql
@@ -261,7 +266,7 @@ jobs:
           mysql -h 127.0.0.1 -u root -proot canary_test < docker/data/02-test_account_players.sql
 
       - name: Run Tests
-        if: matrix.buildtype == 'linux-debug'
+        if: startsWith(matrix.buildtype, 'linux-debug')
         env:
           TEST_DB_USER: root
           TEST_DB_PASSWORD: root
@@ -291,7 +296,7 @@ jobs:
             2>&1 | tee build/${{ matrix.buildtype }}/test-logs/ctest-linux-debug.log
 
       - name: Summarize test failure
-        if: matrix.buildtype == 'linux-debug' && failure()
+        if: startsWith(matrix.buildtype, 'linux-debug') && failure()
         shell: bash
         run: |
           python3 - <<'PY'
@@ -332,10 +337,10 @@ jobs:
           PY
 
       - name: Upload test logs
-        if: matrix.buildtype == 'linux-debug' && always()
+        if: startsWith(matrix.buildtype, 'linux-debug') && always()
         uses: actions/upload-artifact@v7
         with:
-          name: linux-debug-test-logs
+          name: ${{ matrix.buildtype }}-test-logs
           path: |
             build/${{ matrix.buildtype }}/test-logs/
             build/${{ matrix.buildtype }}/Testing/Temporary/LastTest.log
@@ -348,6 +353,11 @@ jobs:
           name: linux-${{ matrix.buildtype }}-runtime-smoke-logs
           path: build/runtime-smoke-logs/
           if-no-files-found: ignore
+
+      - name: Validate packaged World helper
+        env:
+          WORLD_TOOL_PATH: ${{ github.workspace }}/build/${{ matrix.buildtype }}/bin/world-tool
+        run: python3 -m unittest tools.world_migrate.tests.test_world_tool.NativeWorldToolTests -v
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7

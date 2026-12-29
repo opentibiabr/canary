@@ -14,7 +14,8 @@ function onGetFormulaValues(player, skill, attack, factor)
 	local min = damage - (damage / 10)
 	local max = damage + (damage / 10)
 
-	return player:getHarmonyDamage(min, max)
+	local harmonyMin, harmonyMax = player:getHarmonyDamage(min, max)
+	return -harmonyMin, -harmonyMax
 end
 
 combat:setCallback(CALLBACK_PARAM_SKILLVALUE, "onGetFormulaValues")
@@ -33,10 +34,10 @@ spell:castSound(SOUND_EFFECT_TYPE_SPELL_BRUTAL_STRIKE)
 spell:level(125)
 spell:mana(210)
 spell:isPremium(true)
-spell:range(1)
+spell:range(7)
 spell:needTarget(true)
 spell:blockWalls(true)
-spell:cooldown(24 * 1000)
+spell:cooldown(8 * 1000)
 spell:groupCooldown(2 * 1000)
 
 spell:monkSpellType(MonkSpell_Spender)

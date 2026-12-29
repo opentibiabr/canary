@@ -4,8 +4,17 @@ target_sources(
             appearance/outfit/outfit.cpp
             appearance/attached_effects/attached_effects.cpp
             combat/combat.cpp
-            combat/condition.cpp
             combat/spells.cpp
+            conditions/appearance.cpp
+            conditions/attributes.cpp
+            conditions/condition.cpp
+            conditions/condition_factory.cpp
+            conditions/cooldowns.cpp
+            conditions/damage.cpp
+            conditions/feared.cpp
+            conditions/generic.cpp
+            conditions/regeneration.cpp
+            conditions/speed.cpp
             creature.cpp
             interactions/chat.cpp
             monsters/monster.cpp

@@ -9,6 +9,15 @@
 
 #pragma once
 
+#include <cstdint>
+
+namespace ForgeDustLimit {
+	inline constexpr uint64_t BASE = 100;
+	inline constexpr uint64_t INCREASE = 20;
+	inline constexpr uint64_t MAXIMUM = 4600;
+	inline constexpr uint64_t BASE_UPGRADE_COST = 25;
+}
+
 enum class ForgeAction_t : uint8_t {
 	FUSION = 0,
 	TRANSFER = 1,

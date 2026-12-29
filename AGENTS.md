@@ -7,8 +7,12 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 - For a reusable defect, inspect analogous paths by behavior and ownership, fix confirmed siblings atomically, and keep the audit proportional; do not turn a one-off into a speculative refactor.
 - Decide whether tooling makes recurrence impossible. If not, add a narrow rule to the nearest `AGENTS.md` that states the unsafe pattern, required alternative, and validation rather than incident history.
 - Prefer enforceable safeguards—types, helpers, static checks, architecture docs, or focused tests—especially for lifetime, arithmetic, identity, ownership, bounds, and cancellation escapes.
+- For user-facing local dates, format a local `std::tm` obtained with `localtime_r` (Linux) or `localtime_s` (Windows), rather than a `system_clock::time_point`. Check the conversion result before formatting. Test whole-second output, non-UTC calendar boundaries, and failed conversions.
+- Send gameplay skill advances through `sendSkillAdvance`. Verify the event-specific IDs against the client decoder and cover the emitted packet bytes when changing the mapping.
 
 ## Combat, Currency, and Catalog Validation
+
+- Cyclopedia donation debits, totals and audits must commit together in the existing protobuf `kv_store`. Use `CyclopediaStorage` for `cyclopedia.atomic.*`; never put this transaction-owned keyspace in the global KV write-back cache or recreate the legacy tables at runtime. Preserve source SQL during migration, reject conflicting imports, and validate migration rollback, restart persistence and stale-owner behavior.
 
 - Combat transformations must read and write the matching damage component; never use a primary amount to calculate a secondary result or overwrite an already computed primary result. Validate unequal components, secondary-only effects, and both components together.
 - Validate player-entered money as finite, positive, integral, and within the accepted range before monetary bindings or mutations. Exercise rejected values and successful operations; preserve explicitly supported nonnumeric commands such as `all`.
@@ -40,6 +44,11 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 - `src/pch.hpp` owns broad shared standard includes; do not duplicate an unguarded PCH include.
 - Headers must declare their public dependencies. When a source needs a PCH-provided include without PCH, guard it with `#ifndef USE_PRECOMPILED_HEADERS`; add broad includes to the PCH with the same local fallback.
 
+## Declaration Parameter Order
+
+- A definition names its parameters as its declaration does, in the same order. Same-typed parameters reordered in either one still compile, and a call written against one passes values the body reads under the other's names; before reordering a call's arguments to match a declaration, read the definition.
+- Validate with `cppcheck --enable=warning -I src` on the files that define the changed functions: each changed `.cpp`, and for a changed header the `.cpp` that defines its functions, or the header itself where it defines them. It reports a reorder as `funcArgOrderDifferent`, which it misses without `-I src`.
+
 ## Lua Shared Userdata Gate
 
 - Before changing `std::shared_ptr` Lua userdata, read `docs/systems/lua-shared-userdata.md` and use its typed trait, registration, and push helpers.
@@ -49,10 +58,10 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 
 - For quickstart changes, read `docs/docker/quickstart-for-beginners.md` and `docker/DOCKER.md`; keep CI/build, development, and user quickstart responsibilities separate.
 - The default client path is `login-server` at `http://localhost:8088/login`, never MyAAC `login.php`. MyAAC remains website/admin-only, uses `slawkens/myaac` `2.x`, and keeps `http://localhost:8080`; public config stays `CANARY_*`, and the quickstart uses the published Canary runtime image.
+- Bazaar ownership transfer must await a committed final character save and seal the old session under the same persistence lock. Retain failed logout saves until retry; queued and direct old-session saves must not write after transfer. Queued login and reconnect must revalidate the authenticated account against the loaded character owner. Discovery must opt in only from the owning creature walk task, never from pushes, Lua moves or the teleport animation flag; validate adjacent native/script teleports and door rollback.
 
 ## Store delivery validation
 
-- Store bundles must validate every registered component and prepare all owner-bound decoration kits before charging or granting cosmetics. Roll back prepared kits on delivery/payment failure, charge exactly once through the parser, and recheck duplicate ownership on purchase. Validate with `tests/lua/test_store_bundles.lua` and `tests/store/validate_store_bundles.py`; verify look types and kit targets against the supported client assets.
-- House and bed Store offers must preflight `ITEM_DECORATION_KIT` with the complete part/count total, bind every kit to its buyer, and remove newly created kits on delivery/payment failure. Record furniture-set summary IDs individually only after successful payment. Validate with `tests/lua/test_store_house_purchase.lua`; audit native bed states and unique offers with `tests/lua/test_store_house_catalog.lua`.
-
-- Bundle availability and rollback must use raw ownership for outfits and mounts (`hasOutfit(lookType, addon, true)` and `hasMount(mountId, true)`), not access-based wearability. Verify unlocks before payment and restore exact prior cosmetics on failure; validate access-group buyers, partial ownership and injected failures.
+- Store bundles must validate every registered component and prepare all owner-bound decoration kits before charging or granting cosmetics. A delivery, unlock or payment failure must remove the kits and restore the exact prior cosmetics; the purchase is charged once. Validate with `tests/lua/test_store_bundles.lua`.
+- House and bed Store offers must check `ITEM_DECORATION_KIT` space for every part, bind every kit to its buyer, and remove new kits on failure. Record summaries only after payment. Validate with `tests/lua/test_store_house_purchase.lua` and `tests/lua/test_store_house_catalog.lua`.
+- Ownership checks for purchases and rollback must use `hasOutfit(lookType, addon, true)` and `hasMount(mountId, true)`, never access-based wearability.

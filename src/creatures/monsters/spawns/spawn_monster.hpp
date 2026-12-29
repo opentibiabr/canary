@@ -22,6 +22,7 @@ struct spawnBlock_t {
 	int64_t lastSpawn {};
 	uint32_t interval {};
 	Direction direction;
+	bool countingDown = false;
 
 	std::shared_ptr<MonsterType> getMonsterType() const;
 	bool hasBoss() const;
@@ -43,9 +44,7 @@ public:
 	void removeMonster(const std::shared_ptr<Monster> &monster);
 	void removeMonsters();
 
-	uint32_t getInterval() const {
-		return interval;
-	}
+	uint32_t getInterval() const;
 	void startup(bool delayed = false);
 
 	void startSpawnMonsterCheck();

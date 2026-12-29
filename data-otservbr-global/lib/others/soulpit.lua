@@ -27,7 +27,6 @@ SoulPit = {
 	},
 	encounter = nil,
 	kickEvent = nil,
-	soulCores = Game.getSoulCoreItems(),
 	requiredLevel = 8,
 	playerPositions = {
 		{
@@ -152,6 +151,11 @@ SoulPit = {
 	getSoulCoreMonster = function(name)
 		return name:match("^(.-) soul core")
 	end,
+	-- Item types point into the item catalogue, which every items reload rebuilds. This lib is not run again by
+	-- a scripts reload, so a list kept from the load would point to released memory. Ask the catalogue each time.
+	getSoulCores = function()
+		return Game.getSoulCoreItems()
+	end,
 	onFuseSoulCores = function(player, item, target)
 		local itemCount = item:getCount(item:getId())
 		if item:getId() == target:getId() and itemCount <= 1 then
@@ -164,7 +168,8 @@ SoulPit = {
 			return false
 		end
 
-		local randomSoulCore = SoulPit.soulCores[math.random(#SoulPit.soulCores)]
+		local soulCores = SoulPit.getSoulCores()
+		local randomSoulCore = soulCores[math.random(#soulCores)]
 		player:addItem(randomSoulCore:getId(), 1)
 		player:getPosition():sendMagicEffect(CONST_ME_MAGIC_BLUE)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, string.format("You have received a %s soul core.", randomSoulCore:getName()))

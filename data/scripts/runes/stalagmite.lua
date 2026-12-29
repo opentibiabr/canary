@@ -4,8 +4,8 @@ combat:setParameter(COMBAT_PARAM_EFFECT, CONST_ME_STONES)
 combat:setParameter(COMBAT_PARAM_DISTANCEEFFECT, CONST_ANI_EARTH)
 
 function onGetFormulaValues(player, level, maglevel)
-	local min = (level / 5) + (maglevel * 0.4) + 2
-	local max = (level / 5) + (maglevel * 1.59) + 10
+	local min = player:calculateFlatDamageHealing() + (maglevel * 0.4) + 2
+	local max = player:calculateFlatDamageHealing() + (maglevel * 1.59) + 10
 	return -min, -max
 end
 

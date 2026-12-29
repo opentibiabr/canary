@@ -1066,14 +1066,14 @@ void Combat::CombatConditionFunc(const std::shared_ptr<Creature> &caster, const 
 				if (mType && playerCharmRaceid == mType->info.raceid) {
 					const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_CLEANSE);
 					const auto charmTier = targetPlayer->getCharmTier(CHARM_CLEANSE);
-					if (charm && (charm->chance[charmTier] >= normal_random(0, 10000) / 100.0)) {
+					// The summon of a player does not activate the charm.
+					const auto &master = casterMonster->getMaster();
+					const bool isPlayerSummon = master && master->getPlayer();
+					if (charm && !isPlayerSummon && (charm->chance[charmTier] >= uniform_random(1, 10000) / 100.0)) {
 						uint16_t conditionIndex = uniform_random(0, cleansableConditions.size() - 1);
 						const auto &condition = cleansableConditions[conditionIndex];
 						const auto conditionType = condition->getType();
-						if (targetPlayer->hasCondition(conditionType)) {
-							targetPlayer->removeCondition(conditionType);
-						}
-						targetPlayer->setImmuneCleanse(conditionType);
+						targetPlayer->cleanseCondition(conditionType);
 						if (!charm->cancelMessage.empty()) {
 							targetPlayer->onCleanseCondition(conditionType);
 						}

@@ -184,7 +184,7 @@ active condition disables it.
 **Refresh** follows the common rule. The old effect is undone, every value is replaced, and the new effect is applied.
 
 **Drain body stage** is a value from `0` to `255`. It is given to the creature when a refresh happens, accepted or not, and
-the stage of the existing condition is above `0`.
+the stage of the existing condition is above `0`. A refresh does not change the stage of the existing condition.
 
 **Shield attack reduction** is a value from `0` to `50`, used by the combat code. The combat code can tell whether the value
 was set again or the condition was renewed after an attack used it. If so, that attack does not remove it.
@@ -225,6 +225,12 @@ Generating the list:
 
 For a total of 20 and a first hit of 5, the hits are 5, 4, 3, 2, 2, 1, 1, 1, 1. For a total of 50 they are
 5, 5, 4, 4, 3 (4 times), 2 (5 times) and 1 (10 times).
+
+When one more hit is exactly as far from the goal as no hit, the rounding of 32-bit floating point numbers decides. The code
+keeps this rule because the number of hits depends on it.
+
+The interval of the generated hits is the interval parameter, and at least 1000. The duration becomes the sum of them, even
+when it was permanent.
 
 **Delayed.** Without this mark, the first hit happens when the condition starts, and it leaves the list. If that hit fails,
 the condition is not added. The duration still includes the interval of that hit, so the condition lasts one interval more
@@ -279,7 +285,7 @@ the amount is `0`, it comes from the formula:
 - `minimum = mina × reference + minb` and `maximum = maxa × reference + maxb`, both rounded toward zero;
 - `amount = random number from minimum to maximum − base speed`.
 
-A paralysis from the formula never leaves the base speed below 40.
+A paralysis from the formula never leaves the base speed below 40. A creature whose base speed is already lower goes up to 40.
 
 **Refresh:** any new duration is accepted, even a shorter one, except a positive duration over a permanent condition. The
 difference between the new and the old amount is applied.
@@ -318,10 +324,15 @@ At each execution, when the creature has fewer than two steps to walk, a new pat
 2. The creature takes a path to the reachable tile farthest from that point. The tile is at most 30 tiles from the point on
    each axis and has a clear line of sight to it.
 3. If there is no path, the point is placed at 9, 3 and then 1 tiles.
-4. If all fail, the next direction, clockwise, is tried. The direction reached is kept for the next execution.
+4. If the creature is already on the best tile for the last of these points, it stays there, and the next execution uses the next
+   direction.
+5. If all fail, the next of the eight directions, clockwise, is tried. An execution tries each direction once. The direction
+   reached is kept for the next execution.
 
 When no neighbor tile is free the search stops until the next execution. A tile is free when the creature can enter it, no
 visible creature is there, and it has no field that deals damage.
+
+The walk starts right after the execution. It happens even when the condition ends in that same execution.
 
 When the walk starts, the current walk stops, the target and the follow are cancelled, and the login protection and the
 idle time are reset. When a feared player finishes a walk, the search runs again at once with no elapsed time. That does
@@ -347,6 +358,7 @@ amount is `0`. No icon.
 - When a buff really increases the health of a player, the player sees `You were healed for N hitpoints.` and the players
   nearby see `<name> was healed for N hitpoints.` It is `hitpoint` when N is 1. N is the real gain.
 - The stats are sent to the player when it starts, when it ends and at every refresh, accepted or not.
+- A negative amount is a loss.
 
 Refresh follows the common rule and takes the amounts and the intervals. The counts continue.
 
@@ -374,7 +386,8 @@ lowest 8 bits, and then a level of `0` becomes 1. The default for a
 script is level `0` and color `0`.
 
 - The light loses one level at a regular interval, so that it ends with the condition. The interval is the duration
-  divided by the level, and a level of `0` counts as 1.
+  divided by the level, and a level of `0` counts as 1. An execution removes one level at most, and then the time is counted
+  again from `0`.
 - Each step takes the light the creature shows now, lowers it by one and makes it the light of the creature. For a player,
   the light shown is the one of an item when that is equal or stronger.
 - A permanent light does not lose levels.
@@ -394,7 +407,7 @@ Changes the look of the creature. The look is given directly, or by the name of 
 needed, because the monster may be loaded later. On end the creature returns to its default outfit. No icon.
 
 The condition refuses to start when the monster does not exist. When the option `warnUnsafeScripts` is on, it also refuses
-a look that is not registered, because it can crash the client.
+a look that is not registered, because it can crash the client. An empty look, with type `0`, is always accepted.
 
 **Refresh** checks the new look first. An unknown monster or a look that is not registered changes nothing, not even the
 duration. Then the common rule decides:
@@ -508,3 +521,51 @@ When reading:
 - the duration of a damage condition is the sum of the intervals of its hits. The saved remaining time is not used;
 - values over the expected number of skills, stats or buffs, and unknown damage indexes, are skipped and logged;
 - a shield attack reduction above `50`, or an unknown source spell, discards the condition.
+
+## How the code is organized
+
+The code is in `src/creatures/conditions/`:
+
+| File | Contents |
+| --- | --- |
+| `condition.*` | `Condition`: identity, duration, marks, sounds, owner and the common steps of every type |
+| `condition_set.*` | `ConditionSet`: the conditions of one creature |
+| `condition_rules.hpp` | The table with one row for each type |
+| `condition_effects.hpp` | The list of effects |
+| `effects/` | What each effect does |
+| `effect_context.*` | What an effect can see and ask, and the default of each step |
+| `condition_archive.hpp` | Reads and writes the saved format |
+
+- `Condition` is one final class for all types. What a type does is in its effect, a plain value inside a `std::variant`.
+  There are no virtual functions, and a copy of the condition copies the effect.
+- What is only data is in the table of rules: effect, icon, refresh rule, death, cleanse and sounds. The build fails when a
+  type has no row.
+- An effect declares its saved values once, in the function `saved`. The same declaration reads and writes them.
+- An effect remembers what it gave to the creature and takes back exactly that.
+
+### Calls that come back
+
+A call to the server can add or remove conditions of the same creature. For example, a hit can kill it. These rules keep that
+safe:
+
+- While the conditions run, one that leaves keeps an empty place until the end, so no other condition is skipped and none is
+  released while its code runs. A condition added by another one goes to the end and
+  runs in the same execution.
+- A condition stops running before its effect is undone, so it ends only once.
+- After a call that can come back, an effect asks `context.running()` before it does more.
+- The iterators of `ConditionSet` are only for reading. A loop that adds or removes conditions uses `all()`, which returns a
+  copy of the list.
+- A condition that is on a creature cannot be added to another one. Use `clone`.
+
+### Adding a new type
+
+When the new type uses an effect that exists, add its number before `CONDITION_COUNT` and one row in `condition_rules.hpp`.
+
+For a new effect:
+
+1. Write a struct in `effects/` that starts from `EffectDefaults` and has only the steps it needs. Set `needsCreature` when
+   its refresh does not work without a creature.
+2. If it saves values, declare them in `saved`. Never change the number, the size or the order of values that exist.
+3. Add it to the `std::variant` in `condition_effects.hpp` and use it in a row of the table.
+4. Add its files to `src/creatures/CMakeLists.txt` and `vcproj/canary.vcxproj`.
+5. Add its exact bytes to `samples()` in `tests/unit/creatures/conditions/condition_serialization_test.cpp`.

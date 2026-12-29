@@ -291,37 +291,25 @@ Condition Application
 A condition is a timed state on a creature, such as poison, haste or a spell
 cooldown. The code is in `src/creatures/conditions/`:
 
-| File                    | Contents                                          |
-| ----------------------- | ------------------------------------------------- |
-| `condition.*`           | Base class: duration, storage and common rules    |
-| `condition_factory.cpp` | Chooses the class for each `ConditionType_t`      |
-| `generic.*`             | States without an effect of their own, serenity   |
-| `attributes.*`          | Skills, stats, absorbs, increases and buffs       |
-| `damage.*`              | Damage over time                                  |
-| `feared.*`              | Fear and the escape path                          |
-| `regeneration.*`        | Health, mana and soul regeneration, mana shield   |
-| `speed.*`               | Haste, paralysis and its deflection               |
-| `appearance.*`          | Outfit, light and invisibility                    |
-| `cooldowns.*`           | Spell and spell group cooldowns                   |
-| `attribute_stream.hpp`  | Reads and writes one saved attribute              |
-
-Include only the header of the class you use. Code that only needs `Condition`
-includes `condition.hpp`.
-
-* `Condition::createCondition` picks the class for each `ConditionType_t`.
+* `Condition` holds what every type has: duration, source, sub id, sounds and the
+  saved data. What a type does is one of the effects in `effects/`.
+* `condition_rules.hpp` has one row for each `ConditionType_t`: its effect, icon,
+  refresh rule and other data.
+* `ConditionSet` is the list of conditions of one creature. It adds, refreshes,
+  runs and removes them.
+* `Condition::create` makes a condition for a type.
 * Combat applies conditions after the health update. Items, tiles and Lua
   scripts can also add them.
-* `startCondition` runs when the creature receives the condition. If it already
-  has one with the same type, id and sub id, `addCondition` refreshes that one.
-* `executeCondition` runs on each creature think. When it returns `false`, the
-  condition is removed and `endCondition` undoes its effect.
-* `refreshDuration` holds the common rule for refreshing. `ConditionDamage`,
-  `ConditionSpeed` and `ConditionManaShield` have their own rules.
-* A new class extends `CloneableCondition`, which implements `clone`, and only
-  overrides what it does differently.
+* If the creature already has a condition with the same type, id and sub id,
+  adding another one refreshes it.
+* Conditions run on each creature think. One that ends is removed and its effect
+  is undone.
 * Persistent conditions are saved in `players.conditions` as a sequence of
   `ConditionAttr_t` identifiers and values. Existing identifiers, value sizes
   and enum values must not change, or saved characters will not load correctly.
+
+[Conditions](systems/conditions.md) describes the behavior of each type, the saved
+format and how to add a new one.
 
 ---
 

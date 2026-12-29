@@ -49,7 +49,7 @@ namespace conditions {
 	private:
 		// The parts of the look in the order in which they are saved.
 		template <typename Look, typename Field>
-		static void eachSavedPart(Look &look, Field &&field) {
+		static void eachSavedPart(Look &look, Field &field) {
 			uint8_t unused = 0;
 			field(look.lookType);
 			field(look.lookTypeEx);

@@ -43,7 +43,7 @@ namespace conditions {
 
 		// Calls "add" with each value and how many times it is used.
 		template <typename Add>
-		void spreadDamage(int32_t total, int32_t firstHit, Add &&add) {
+		void spreadDamage(int32_t total, int32_t firstHit, const Add &add) {
 			if (total <= 0 || firstHit <= 0) {
 				return;
 			}

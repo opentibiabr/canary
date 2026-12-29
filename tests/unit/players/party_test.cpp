@@ -17,6 +17,8 @@
 #include "creatures/players/grouping/party.hpp"
 #undef private
 
+#include "creatures/interactions/chat.hpp"
+#include "creatures/players/grouping/guild.hpp"
 #include "creatures/players/player.hpp"
 #include "items/item.hpp"
 #include "items/tile.hpp"
@@ -63,6 +65,13 @@ protected:
 		inventory->internalAddThing(slot, item);
 	}
 
+	static std::shared_ptr<Player> createPlayer(uint32_t guid) {
+		const auto player = std::make_shared<Player>();
+		player->setGUID(guid);
+		player->setID();
+		return player;
+	}
+
 private:
 	inline static di::extension::injector<> injector_ {};
 	inline static di::extension::injector<>* previousTestContainer_ = nullptr;
@@ -96,6 +105,81 @@ TEST_F(PartyTest, GetPlayersAndDisbandHandleNullEntries) {
 	EXPECT_EQ(party->getInvitationCount(), 0U);
 	EXPECT_EQ(leader->getParty(), nullptr);
 	EXPECT_EQ(member->getParty(), nullptr);
+}
+
+TEST_F(PartyTest, LeavingThePartyLeavesItsChannel) {
+	const auto party = std::make_shared<Party>();
+	const auto leader = createPlayer(1);
+	const auto member = createPlayer(2);
+	const auto otherMember = createPlayer(3);
+	party->m_leader = leader;
+	party->memberList = { member, otherMember };
+
+	leader->setParty(party);
+	const auto channel = g_chat().createChannel(leader, CHANNEL_PARTY);
+	ASSERT_NE(channel, nullptr);
+	ASSERT_TRUE(channel->addUser(leader));
+	for (const auto &player : { member, otherMember }) {
+		player->setParty(party);
+		ASSERT_EQ(g_chat().addUserToChannel(player, CHANNEL_PARTY), channel);
+	}
+
+	ASSERT_TRUE(party->leaveParty(member));
+	EXPECT_EQ(member->getParty(), nullptr);
+	EXPECT_FALSE(channel->hasUser(member));
+	EXPECT_TRUE(channel->hasUser(leader));
+	EXPECT_TRUE(channel->hasUser(otherMember));
+
+	party->disband();
+}
+
+TEST_F(PartyTest, DisbandedPartyIsReleasedWithItsChannel) {
+	auto party = std::make_shared<Party>();
+	const auto leader = createPlayer(1);
+	const auto member = createPlayer(2);
+	party->m_leader = leader;
+	party->memberList = { member };
+
+	leader->setParty(party);
+	member->setParty(party);
+	auto channel = g_chat().createChannel(leader, CHANNEL_PARTY);
+	ASSERT_NE(channel, nullptr);
+	ASSERT_TRUE(channel->addUser(leader));
+	ASSERT_TRUE(channel->addUser(member));
+
+	const std::weak_ptr<Party> weakParty = party;
+	const std::weak_ptr<ChatChannel> weakChannel = channel;
+	channel.reset();
+
+	// As in a logout, only the players and the channel own the party while it is disbanded.
+	auto* const partyOfTheLeader = party.get();
+	party.reset();
+	EXPECT_TRUE(partyOfTheLeader->leaveParty(leader));
+
+	EXPECT_EQ(leader->getParty(), nullptr);
+	EXPECT_EQ(member->getParty(), nullptr);
+	EXPECT_TRUE(weakParty.expired());
+	EXPECT_TRUE(weakChannel.expired());
+}
+
+TEST_F(PartyTest, LeavingTheGuildLeavesItsChannel) {
+	const auto guild = std::make_shared<Guild>(1, "Guild");
+	guild->addRank(1, "Member", 1);
+	const auto player = createPlayer(1);
+	const auto otherPlayer = createPlayer(2);
+	player->setGuild(guild);
+	otherPlayer->setGuild(guild);
+
+	// The first member opens the channel without asking for the list of channels.
+	const auto channel = g_chat().addUserToChannel(player, CHANNEL_GUILD);
+	ASSERT_NE(channel, nullptr);
+	EXPECT_EQ(g_chat().addUserToChannel(otherPlayer, CHANNEL_GUILD), channel);
+
+	player->setGuild(nullptr);
+	EXPECT_FALSE(channel->hasUser(player));
+	EXPECT_TRUE(channel->hasUser(otherPlayer));
+
+	otherPlayer->setGuild(nullptr);
 }
 
 TEST_F(PartyTest, GuidingPresenceSharesFullMantraWithoutGivingTheHolderItsOwnBuff) {

@@ -101,7 +101,7 @@ namespace gui {
 						executeAction({ .type = ActionType::Shutdown });
 					}
 
-					if (now >= nextSnapshot) {
+					if (now >= nextSnapshot && !state->isWindowGone()) {
 						nextSnapshot = now + SnapshotInterval;
 						state->snapshots.publish(captureSnapshot());
 					}

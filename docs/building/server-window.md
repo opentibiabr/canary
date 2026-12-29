@@ -77,8 +77,10 @@ configuration. Debug with `/p:FEATURE_GUI=true` does not use that cache.
   What scripts `print` is only saved when the window replaced the console.
 - If the server fails to start, the window stays open with the error until it is
   closed.
-- `canary.exe --no-gui` starts without the window. If the window cannot be
-  created, the server logs a warning and carries on in the console.
+- The window opens whenever the server is built with it. If it cannot be created, or
+  nobody could see it, the server logs a warning and carries on in the console. That is
+  the case of a Windows service, or of a scheduled task that runs without a signed-in user.
+- `canary.exe --no-gui` starts without the window.
 
 | Reload question | Settings |
 | --- | --- |

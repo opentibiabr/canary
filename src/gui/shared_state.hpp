@@ -44,6 +44,10 @@ namespace gui {
 		void setWindowGone() {
 			set(windowGone);
 		}
+		[[nodiscard]] bool isWindowGone() {
+			std::scoped_lock lock(mutex);
+			return windowGone;
+		}
 
 	private:
 		void set(bool &flag) {

@@ -56,6 +56,13 @@ namespace gui {
 			return fmt::format("{} failed (0x{:08X})", step, static_cast<uint32_t>(result));
 		}
 
+		/** Services and tasks that run without a signed-in user can create windows, but in a session without a screen. */
+		bool canShowWindows() {
+			USEROBJECTFLAGS flags {};
+			// If Windows does not tell, creating the window decides.
+			return !GetUserObjectInformationW(GetProcessWindowStation(), UOI_FLAGS, &flags, sizeof(flags), nullptr) || (flags.dwFlags & WSF_VISIBLE) != 0;
+		}
+
 		/** Per-monitor DPI for this thread only, so that the process-wide setting stays as it is. */
 		void enableThreadDpiAwareness() {
 			using SetContextFunction = HANDLE(WINAPI*)(HANDLE);
@@ -286,6 +293,10 @@ namespace gui {
 	}
 
 	std::string WindowBackend::open(const std::string &title) {
+		if (!canShowWindows()) {
+			return "this session has no screen";
+		}
+
 		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 		enableThreadDpiAwareness();
 

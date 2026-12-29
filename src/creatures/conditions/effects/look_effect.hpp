@@ -43,13 +43,13 @@ namespace conditions {
 
 		template <typename Self, typename Owner, typename Archive>
 		static void saved(Self &self, Owner &, Archive &archive) {
-			archive.record(CONDITIONATTR_OUTFIT, [&self](auto &&field) { eachSavedPart(self.m_look, field); });
+			archive.record(CONDITIONATTR_OUTFIT, [&self](const auto &field) { eachSavedPart(self.m_look, field); });
 		}
 
 	private:
 		// The parts of the look in the order in which they are saved.
 		template <typename Look, typename Field>
-		static void eachSavedPart(Look &look, Field &field) {
+		static void eachSavedPart(Look &look, const Field &field) {
 			uint8_t unused = 0;
 			field(look.lookType);
 			field(look.lookTypeEx);

@@ -8,6 +8,7 @@
  */
 
 #include "creatures/conditions/condition.hpp"
+#include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
 #include "items/tile.hpp"
 #include "utils/tools.hpp"
@@ -26,6 +27,7 @@ protected:
 
 	static std::shared_ptr<Player> createPlayerAt(const std::shared_ptr<Tile> &tile) {
 		auto player = std::make_shared<Player>();
+		player->setGroup(std::make_shared<Group>());
 		player->setParent(tile);
 		return player;
 	}

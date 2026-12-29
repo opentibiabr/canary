@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 
 
-WEBHOOK_RE = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+")
+WEBHOOK_RE = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+", re.ASCII)
 CONTRIBUTOR_RE = re.compile(r"^\* @(?P<name>\S+) made their first contribution in ")
 CLIENT_RE = re.compile(r"\[(?P<label>Download Tibia Client [^\]]+)\]\((?P<url>https://[^)]+)\)")
 TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?:\([^)]*\))?!?:\s*(?P<text>\S.*)$")
@@ -29,6 +29,7 @@ SECTIONS = (
 )
 MAX_CONTRIBUTORS = 10
 MAX_TITLE = 120
+MAX_FIELD = 1024
 EMBED_COLOR = 0xF5A623
 
 
@@ -95,11 +96,15 @@ def build_payload(release: dict, role_id: str = "") -> dict:
     if contributors:
         parts.append(welcome(contributors))
 
-    links = [f"[Release and downloads]({release['url']})"]
+    links = [
+        f"[Release and downloads]({release['url']})",
+        "[Documentation](https://docs.opentibiabr.com/home/welcome)",
+        "[Support the project](https://docs.opentibiabr.com/home/donate)",
+    ]
     if client := CLIENT_RE.search(release["body"]):
-        links.append(f"[{client['label']}]({client['url']})")
-    links.append("[Documentation](https://docs.opentibiabr.com/home/welcome)")
-    links.append("[Support the project](https://docs.opentibiabr.com/home/donate)")
+        link = f"[{client['label']}]({client['url']})"
+        if len("\n".join([*links, link])) <= MAX_FIELD:
+            links.insert(1, link)
 
     return {
         "content": f"<@&{role_id}>" if role_id else "",

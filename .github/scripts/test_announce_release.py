@@ -48,6 +48,13 @@ class BuildPayloadTest(unittest.TestCase):
         self.assertLessEqual(len(embed["fields"][0]["value"]), 1024)
         self.assertIn("and 40 more", embed["description"])
 
+    def test_long_client_link_is_left_out(self) -> None:
+        body = release(f"[Download Tibia Client 15.32](https://example.com/{'x' * 1000})")
+        links = announce_release.build_payload(body)["embeds"][0]["fields"][0]["value"]
+        self.assertLessEqual(len(links), 1024)
+        self.assertNotIn("example.com", links)
+        self.assertIn("[Support the project]", links)
+
     def test_only_the_role_is_mentioned(self) -> None:
         body = release(f"* feat: greet @everyone by @a in {PULLS}/1")
         self.assertEqual({"parse": [], "roles": []}, announce_release.build_payload(body)["allowed_mentions"])
@@ -60,10 +67,11 @@ class SendTest(unittest.TestCase):
     WEBHOOK = "https://discord.com/api/webhooks/1/not-a-real-token"
 
     def test_refuses_another_address(self) -> None:
-        with mock.patch("urllib.request.urlopen") as urlopen, self.assertRaises(SystemExit) as raised:
-            announce_release.send("https://example.com/api/webhooks/1/token", {})
-        urlopen.assert_not_called()
-        self.assertNotIn("example.com", str(raised.exception))
+        for address in ("https://example.com/api/webhooks/1/token", self.WEBHOOK + "\u00e9"):
+            with mock.patch("urllib.request.urlopen") as urlopen, self.assertRaises(SystemExit) as raised:
+                announce_release.send(address, {})
+            urlopen.assert_not_called()
+            self.assertNotIn(address, str(raised.exception))
 
     def test_failure_does_not_show_the_webhook(self) -> None:
         error = urllib.error.HTTPError(self.WEBHOOK, 404, "Not Found", None, io.BytesIO(b'{"message": "Unknown Webhook"}'))

@@ -55,6 +55,9 @@ namespace gui {
 	[[nodiscard]] Settings parseSettings(std::string_view text);
 	[[nodiscard]] std::string formatSettings(const Settings &settings);
 
+	/** The saved settings with only what changed between the other two, because another server window can have saved the rest. */
+	[[nodiscard]] Settings mergeChanges(Settings saved, const Settings &before, const Settings &after);
+
 	/** File of the current user, outside the server folder. Empty when there is no place for it. */
 	[[nodiscard]] std::filesystem::path getSettingsPath();
 	[[nodiscard]] Settings loadSettings(const std::filesystem::path &path);

@@ -60,6 +60,31 @@ TEST(GuiSettingsTest, ReadsWindowsLineBreaks) {
 	EXPECT_EQ((gui::Settings { .language = gui::Language::Portuguese, .askBeforeReload = false }), gui::parseSettings("language=pt\r\naskBeforeReload=false\r\n"));
 }
 
+TEST(GuiSettingsTest, SavesOnlyWhatThisWindowChanged) {
+	const gui::Settings before { .askBeforeReload = false };
+	// Another window asks before a reload again and has another theme.
+	const gui::Settings saved { .theme = gui::Theme::Light };
+
+	auto expected = saved;
+	expected.placement = gui::WindowPlacement { 10, 20, 900, 500, true };
+	auto after = before;
+	after.placement = expected.placement;
+	EXPECT_EQ(expected, gui::mergeChanges(saved, before, after));
+}
+
+TEST(GuiSettingsTest, SavesAChangeOfEverySetting) {
+	const gui::Settings after {
+		.language = gui::Language::Portuguese,
+		.theme = gui::Theme::Light,
+		.layout = gui::Layout::Sidebar,
+		.askBeforeReload = false,
+		.askBeforeClose = false,
+		.followLog = false,
+		.placement = gui::WindowPlacement { 10, 20, 900, 500, true },
+	};
+	EXPECT_EQ(after, gui::mergeChanges({}, {}, after));
+}
+
 TEST(GuiSettingsTest, ReportsAPlaceThatCannotBeWritten) {
 	EXPECT_FALSE(gui::saveSettings({}, {}));
 }

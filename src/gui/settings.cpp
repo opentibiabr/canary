@@ -89,6 +89,14 @@ namespace gui {
 		return text;
 	}
 
+	Settings mergeChanges(Settings saved, const Settings &before, const Settings &after) {
+		const auto merge = [&](auto... fields) {
+			((before.*fields == after.*fields ? void() : void(saved.*fields = after.*fields)), ...);
+		};
+		merge(&Settings::language, &Settings::theme, &Settings::layout, &Settings::askBeforeReload, &Settings::askBeforeClose, &Settings::followLog, &Settings::placement);
+		return saved;
+	}
+
 	std::filesystem::path getSettingsPath() {
 #ifdef _WIN32
 		std::array<wchar_t, 32768> directory {};

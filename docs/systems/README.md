@@ -5,6 +5,7 @@ modules, message handlers, scripts, database state, or external integration
 points.
 
 - [Client 15.25 compatibility update](client-15-25-compatibility-update.md)
+- [Conditions](conditions.md)
 - [Expert PvP porting plan](expert-pvp-porting-plan.md)
 - [Expert PvP implementation roadmap](expert-pvp-implementation-roadmap.md)
 - [Livestream](livestream/README.md)

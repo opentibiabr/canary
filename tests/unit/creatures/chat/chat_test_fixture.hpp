@@ -54,9 +54,11 @@ protected:
 
 		// Each test creates its own folder, so it never touches the files of another run.
 		std::random_device random;
+		std::filesystem::path candidate;
 		do {
-			m_directory = std::filesystem::current_path() / fmt::format("canary_chat_test_{:08x}", random());
-		} while (!std::filesystem::create_directory(m_directory));
+			candidate = std::filesystem::current_path() / fmt::format("canary_chat_test_{:08x}", random());
+		} while (!std::filesystem::create_directory(candidate));
+		m_directory = candidate;
 		std::filesystem::create_directories(m_directory / "chatchannels" / "scripts");
 		const auto config = m_directory / "config.lua";
 		std::ofstream(config) << "coreDirectory = \"" << m_directory.generic_string() << "\"\nluaScriptBytecodeCache = false\n";
@@ -95,8 +97,11 @@ protected:
 		m_injection.reset();
 		LuaEnvironment::shuttingDown = previousShutdown;
 
-		std::error_code error;
-		std::filesystem::remove_all(m_directory, error);
+		// Empty when the folder could not be created, and then there is nothing to remove.
+		if (!m_directory.empty()) {
+			std::error_code error;
+			std::filesystem::remove_all(m_directory, error);
+		}
 	}
 
 	std::shared_ptr<Player> createPlayer(uint32_t guid, const std::string &name) {

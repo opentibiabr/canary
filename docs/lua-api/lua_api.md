@@ -450,9 +450,9 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `number|nil`
 - Source: `src/lua/functions/creatures/creature_functions.cpp`
 
-#### `Creature:getCondition(conditionType: any, conditionId?: any, subId?: number)`
+#### `Creature:getCondition(conditionType: number, conditionId?: number, subId?: number)`
 
-- Returns: `nil|Condition`
+- Returns: `Condition|nil`
 - Source: `src/lua/functions/creatures/creature_functions.cpp`
 
 #### `Creature:getDamageMap()`
@@ -590,7 +590,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/creature_functions.cpp`
 
-#### `Creature:hasCondition(conditionType: any, subId?: number)`
+#### `Creature:hasCondition(conditionType: number, subId?: number)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/creature_functions.cpp`
@@ -610,7 +610,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/creature_functions.cpp`
 
-#### `Creature:isImmune(conditionOrConditionType: Condition)`
+#### `Creature:isImmune(conditionOrConditionType: Condition|number)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/creature_functions.cpp`
@@ -650,7 +650,7 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/creature_functions.cpp`
 
-#### `Creature:removeCondition(conditionType: any, conditionId?: any, subId?: number, force?: boolean)`
+#### `Creature:removeCondition(conditionType: number, conditionId?: number, subId?: number, force?: boolean)`
 
 - Returns: `boolean|nil`
 - Source: `src/lua/functions/creatures/creature_functions.cpp`

@@ -227,21 +227,43 @@ int MonsterSpellFunctions::luaMonsterSpellSetConditionType(lua_State* L) {
 	return 1;
 }
 
+/***
+ * @function MonsterSpell:setConditionDamage
+ * @param min number
+ * @param max number
+ * @param start number
+ * @return boolean|nil
+ */
 int MonsterSpellFunctions::luaMonsterSpellSetConditionDamage(lua_State* L) {
 	// monsterSpell:setConditionDamage(min, max, start)
 	return setNumbers<&MonsterSpell::conditionMinDamage, &MonsterSpell::conditionMaxDamage, &MonsterSpell::conditionStartDamage>(L);
 }
 
+/***
+ * @function MonsterSpell:setConditionSpeedChange
+ * @param speed number
+ * @return boolean|nil
+ */
 int MonsterSpellFunctions::luaMonsterSpellSetConditionSpeedChange(lua_State* L) {
 	// monsterSpell:setConditionSpeedChange(speed)
 	return setNumbers<&MonsterSpell::speedChange>(L);
 }
 
+/***
+ * @function MonsterSpell:setConditionDuration
+ * @param duration number
+ * @return boolean|nil
+ */
 int MonsterSpellFunctions::luaMonsterSpellSetConditionDuration(lua_State* L) {
 	// monsterSpell:setConditionDuration(duration)
 	return setNumbers<&MonsterSpell::duration>(L);
 }
 
+/***
+ * @function MonsterSpell:setConditionTickInterval
+ * @param interval number
+ * @return boolean|nil
+ */
 int MonsterSpellFunctions::luaMonsterSpellSetConditionTickInterval(lua_State* L) {
 	// monsterSpell:setConditionTickInterval(interval)
 	return setNumbers<&MonsterSpell::tickInterval>(L);

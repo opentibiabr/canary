@@ -386,10 +386,10 @@ function Creature:getAttachedEffects() end
 ---@return number|nil
 function Creature:getBaseSpeed() end
 
----@param conditionType any
----@param conditionId? any
+---@param conditionType number
+---@param conditionId? number
 ---@param subId? number
----@return nil|Condition
+---@return Condition|nil
 function Creature:getCondition(conditionType, conditionId, subId) end
 
 ---@return table|nil
@@ -482,7 +482,7 @@ function Creature:getZones() end
 ---@return boolean|nil
 function Creature:hasBeenSummoned() end
 
----@param conditionType any
+---@param conditionType number
 ---@param subId? number
 ---@return boolean|nil
 function Creature:hasCondition(conditionType, subId) end
@@ -496,7 +496,7 @@ function Creature:isDirectionLocked() end
 ---@return boolean|nil
 function Creature:isHealthHidden() end
 
----@param conditionOrConditionType Condition
+---@param conditionOrConditionType Condition|number
 ---@return boolean|nil
 function Creature:isImmune(conditionOrConditionType) end
 
@@ -524,8 +524,8 @@ function Creature:reload() end
 ---@return boolean|nil
 function Creature:remove(forced) end
 
----@param conditionType any
----@param conditionId? any
+---@param conditionType number
+---@param conditionId? number
 ---@param subId? number
 ---@param force? boolean
 ---@return boolean|nil

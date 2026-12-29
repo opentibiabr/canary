@@ -107,13 +107,18 @@ class SendTest(unittest.TestCase):
         self.assertIn("Unknown Webhook", str(raised.exception))
         self.assertNotIn("not-a-real-token", str(raised.exception) + output.getvalue())
 
-    def run_main(self, *arguments: str) -> list[tuple[str, str]]:
+    def run_main(self, *arguments: str) -> tuple[list[tuple[str, str]], list[str]]:
+        """Returns the requests and the ids in the log. The new messages get the ids 101, 102..."""
         lines = [f"* fix: {'x' * 100} by @a in {PULLS}/{n}" for n in range(1000, 1050)]
         requests: list[tuple[str, str]] = []
+        output = io.StringIO()
 
         def urlopen(request, timeout):
             requests.append((request.get_method(), request.full_url.removeprefix(self.WEBHOOK)))
-            return io.BytesIO(b"" if request.get_method() == "DELETE" else b'{"id": "9"}')
+            if request.get_method() == "DELETE":
+                return io.BytesIO()
+            edited = request.full_url.rpartition("/messages/")[2]
+            return io.BytesIO(json.dumps({"id": edited if edited.isdigit() else str(100 + len(requests))}).encode())
 
         with (
             mock.patch.dict("os.environ", {"DISCORD_RELEASE_WEBHOOK": self.WEBHOOK, "DISCORD_RELEASE_ROLE_ID": ""}),
@@ -121,20 +126,21 @@ class SendTest(unittest.TestCase):
             mock.patch.object(sys, "stdin", io.StringIO(json.dumps(release(*lines)))),
             mock.patch("urllib.request.urlopen", side_effect=urlopen),
             mock.patch("time.sleep"),
-            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stdout(output),
         ):
             announce_release.main()
-        return requests
+        return requests, re.findall(r": (\d+)$", output.getvalue(), re.MULTILINE)
 
     def test_sends_every_message(self) -> None:
-        self.assertEqual([("POST", "?wait=true")] * 3, self.run_main())
+        self.assertEqual(([("POST", "?wait=true")] * 3, ["101", "102", "103"]), self.run_main())
 
     def test_edits_the_messages_already_sent(self) -> None:
-        self.assertEqual([("PATCH", "/messages/7"), ("POST", "?wait=true"), ("POST", "?wait=true")], self.run_main("--edit", "7"))
+        requests = [("PATCH", "/messages/7"), ("POST", "?wait=true"), ("POST", "?wait=true")]
+        self.assertEqual((requests, ["7", "102", "103"]), self.run_main("--edit", "7"))
 
     def test_deletes_the_messages_left_over(self) -> None:
         requests = [("PATCH", "/messages/1"), ("PATCH", "/messages/2"), ("PATCH", "/messages/3"), ("DELETE", "/messages/4")]
-        self.assertEqual(requests, self.run_main("--edit", "1,2,3,4"))
+        self.assertEqual((requests, ["1", "2", "3", "4"]), self.run_main("--edit", "1,2,3,4"))
 
     def test_refuses_wrong_ids(self) -> None:
         for ids in ("../7", "1,2,3,1"):

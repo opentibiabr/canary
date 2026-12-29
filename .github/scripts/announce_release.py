@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Announce a published GitHub release in Discord.
 
-Reads the JSON of `gh release view TAG --json tagName,url,body` from a file. The webhook URL comes from
+Reads the JSON of `gh release view TAG --json tagName,url,body` from the standard input. The webhook URL comes from
 DISCORD_RELEASE_WEBHOOK and the optional role to mention from DISCORD_RELEASE_ROLE_ID.
 """
 
@@ -14,11 +14,9 @@ import re
 import sys
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 
 WEBHOOK_RE = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+")
-CHANGE_RE = re.compile(r"^\* (?P<title>.+) by @(?P<author>\S+) in (?P<url>https://\S+/pull/(?P<number>\d+))$")
 CONTRIBUTOR_RE = re.compile(r"^\* @(?P<name>\S+) made their first contribution in ")
 CLIENT_RE = re.compile(r"\[(?P<label>Download Tibia Client [^\]]+)\]\((?P<url>https://[^)]+)\)")
 TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?:\([^)]*\))?!?:\s*(?P<text>.+)$")
@@ -48,6 +46,24 @@ def list_changes(entries: list[str], limit: int) -> str:
     return "\n".join(lines)
 
 
+def parse_change(line: str) -> tuple[str, str] | None:
+    """Split "* title by @author in URL" into the title and the URL of the pull request."""
+    if not line.startswith("* "):
+        return None
+    head, _, url = line[2:].rpartition(" in ")
+    title, _, _ = head.rpartition(" by @")
+    if not title or not url.startswith("https://") or not url.rpartition("/pull/")[2].isdigit():
+        return None
+    return title, url
+
+
+def format_change(text: str, url: str) -> str:
+    text = text[0].upper() + text[1:]
+    if len(text) > MAX_TITLE:
+        text = text[: MAX_TITLE - 3].rstrip() + "..."
+    return f"- {text} ([#{url.rpartition('/')[2]}]({url}))"
+
+
 def build_payload(release: dict, role_id: str = "") -> dict:
     changes: dict[str, list[str]] = {kind: [] for kind, _, _ in SECTIONS}
     contributors: list[str] = []
@@ -57,17 +73,15 @@ def build_payload(release: dict, role_id: str = "") -> dict:
         if contributor := CONTRIBUTOR_RE.match(line):
             contributors.append(contributor["name"])
             continue
-        change = CHANGE_RE.match(line)
+        change = parse_change(line)
         if not change:
             continue
-        typed = TYPE_RE.match(change["title"])
-        if not typed or typed["type"] not in changes:
+        title, url = change
+        typed = TYPE_RE.match(title)
+        if typed and typed["type"] in changes:
+            changes[typed["type"]].append(format_change(typed["text"], url))
+        else:
             others += 1
-            continue
-        text = typed["text"][0].upper() + typed["text"][1:]
-        if len(text) > MAX_TITLE:
-            text = text[: MAX_TITLE - 3].rstrip() + "..."
-        changes[typed["type"]].append(f"- {text} ([#{change['number']}]({change['url']}))")
 
     parts = [f"**{heading}**\n{list_changes(changes[kind], limit)}" for kind, heading, limit in SECTIONS if changes[kind]]
     if others:
@@ -109,8 +123,7 @@ def send(webhook: str, payload: dict) -> None:
         headers={"Content-Type": "application/json", "User-Agent": "canary-release-announcement"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=30):
-            pass
+        urllib.request.urlopen(request, timeout=30).close()
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", "replace")[:500]
         raise SystemExit(f"Discord refused the announcement: HTTP {error.code} {detail}") from None
@@ -120,14 +133,13 @@ def send(webhook: str, payload: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("release", type=Path, help="JSON file of the release")
     parser.add_argument("--dry-run", action="store_true", help="print the message and send nothing")
     args = parser.parse_args()
 
     role_id = os.environ.get("DISCORD_RELEASE_ROLE_ID", "").strip()
     if role_id and not role_id.isdigit():
         raise SystemExit("DISCORD_RELEASE_ROLE_ID must be the numeric id of the role.")
-    payload = build_payload(json.loads(args.release.read_text(encoding="utf-8")), role_id)
+    payload = build_payload(json.load(sys.stdin), role_id)
     if args.dry_run:
         print(json.dumps(payload, indent=2))
         return 0

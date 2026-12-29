@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${DRY_RUN}" == "true" ]]; then
-            python3 .github/scripts/announce_release.py release.json --dry-run
+            python3 .github/scripts/announce_release.py --dry-run < release.json
           else
-            python3 .github/scripts/announce_release.py release.json
+            python3 .github/scripts/announce_release.py < release.json
           fi

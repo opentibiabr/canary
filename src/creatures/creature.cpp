@@ -957,16 +957,17 @@ void Creature::mitigateDamage(const CombatType_t &combatType, BlockType_t &block
 
 void Creature::applyAbsorbDamageModifications(const std::shared_ptr<Creature> &attacker, int32_t &damage, CombatType_t combatType, bool applyElementalPierce /* = true */) const {
 	if (combatType != COMBAT_HEALING && damage != 0) {
-		int32_t value = getAbsorbPercent(combatType);
+		// Pierce can leave a fraction of a percent, so the resistance is not cut to a whole number.
+		auto resistance = static_cast<double>(getAbsorbPercent(combatType));
 		const auto &attackerPlayer = applyElementalPierce && attacker ? attacker->getPlayer() : nullptr;
-		if (value > 0 && attackerPlayer) {
+		if (resistance > 0 && attackerPlayer) {
 			const double pierce = std::clamp(attackerPlayer->weaponProficiency().getElementalPierce(combatType), 0.0, 1.0);
-			value = static_cast<int32_t>(value * (1.0 - pierce));
+			resistance *= 1.0 - pierce;
 		}
-		if (value != 0) {
-			damage -= std::round(damage * value / 100.f);
+		if (resistance != 0) {
+			damage -= std::round(damage * resistance / 100.);
 		}
-		value = getAbsorbFlat(combatType);
+		int32_t value = getAbsorbFlat(combatType);
 		if (value != 0) {
 			damage = std::max(0, damage + value);
 		}

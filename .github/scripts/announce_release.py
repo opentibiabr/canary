@@ -137,11 +137,14 @@ def send(webhook: str, payload: dict | None, message_id: str = "") -> str:
     # The URL is a credential, so it never goes to the log.
     if not WEBHOOK_RE.fullmatch(webhook):
         raise SystemExit("DISCORD_RELEASE_WEBHOOK is not a Discord webhook URL.")
+    method, address = "POST", f"{webhook}?wait=true"
+    if message_id:
+        method, address = "PATCH" if payload else "DELETE", f"{webhook}/messages/{message_id}"
     request = urllib.request.Request(
-        f"{webhook}/messages/{message_id}" if message_id else f"{webhook}?wait=true",
+        address,
         data=json.dumps(payload).encode("utf-8") if payload else None,
         headers={"Content-Type": "application/json", "User-Agent": "canary-release-announcement"},
-        method=("PATCH" if payload else "DELETE") if message_id else "POST",
+        method=method,
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:

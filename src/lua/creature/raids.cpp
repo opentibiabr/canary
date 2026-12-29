@@ -290,7 +290,13 @@ void Raid::startRaid() {
 
 void Raid::executeRaidEvent(const std::shared_ptr<RaidEvent> &raidEvent) {
 	nextEventEvent = 0;
-	if (raidEvent->executeEvent()) {
+	const bool executed = raidEvent->executeEvent();
+	// The event can be a script that reloads the raids and starts another one.
+	if (g_game().raids.getRunning().get() != this) {
+		return;
+	}
+
+	if (executed) {
 		nextEvent++;
 		const auto newRaidEvent = getNextRaidEvent();
 

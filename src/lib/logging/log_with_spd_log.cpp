@@ -9,9 +9,19 @@
 
 #include <spdlog/spdlog.h>
 #include "lib/di/container.hpp"
+#ifdef FEATURE_GUI
+	#include "gui/log_sink.hpp"
+#endif
 
 LogWithSpdLog::LogWithSpdLog() {
+#ifdef FEATURE_GUI
+	gui::installLogSink();
+#endif
 	setLevel("info");
+	applyPattern();
+}
+
+void LogWithSpdLog::applyPattern() {
 	spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v ");
 
 #ifdef DEBUG_LOG

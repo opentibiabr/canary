@@ -21,6 +21,9 @@ add_subdirectory(world)
 if(FEATURE_EXTENSIONS)
     add_subdirectory(extensions)
 endif()
+if(FEATURE_GUI)
+    add_subdirectory(gui)
+endif()
 
 # Add more global sources Note: target_sources works on a specific target, we
 # use the primary core name

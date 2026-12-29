@@ -1,0 +1,70 @@
+---
+name: Announce Release
+
+# The release workflow calls this one. A release published with the GitHub Actions token does not start
+# workflows that listen to the release event.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Published release tag to announce.
+        required: true
+        type: string
+    secrets:
+      DISCORD_RELEASE_WEBHOOK:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to announce.
+        required: true
+        type: string
+      dry_run:
+        description: Show the message in the log and send nothing.
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  discord:
+    name: Announce in Discord
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+
+      - name: Test the announcement
+        run: python3 .github/scripts/test_announce_release.py
+
+      - name: Read the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release view "${RELEASE_TAG}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --json tagName,url,body,isDraft > release.json
+          if [[ "$(jq -r .isDraft release.json)" != "false" ]]; then
+            echo "::error::Release ${RELEASE_TAG} is still a draft."
+            exit 1
+          fi
+
+      - name: Announce the release
+        env:
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          DISCORD_RELEASE_ROLE_ID: ${{ vars.DISCORD_RELEASE_ROLE_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            python3 .github/scripts/announce_release.py --dry-run < release.json
+          else
+            python3 .github/scripts/announce_release.py < release.json
+          fi

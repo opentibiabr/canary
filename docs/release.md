@@ -138,6 +138,7 @@ Pushing the tag is the only action that starts the release. The workflow then:
 - downloads the GitHub Actions artifact zips and uploads them as release assets;
 - copies `otservbr.otbm` from the latest published release;
 - publishes the GitHub release;
+- announces the release in Discord, when the webhook is configured;
 - opens `release-vX.Y.Z-metadata` so the same metadata can be merged into
   `main`.
 
@@ -252,6 +253,25 @@ Dry runs validate metadata, build artifacts, download the Action artifact zips,
 copy the map from the latest release, and prepare release notes. They skip tag
 updates, release creation, asset upload, publishing, and the metadata pull
 request.
+
+## Discord Announcement
+
+After the release is published, the workflow posts a message in Discord with the
+new features, the fixes and the download links. It reads:
+
+- the secret `DISCORD_RELEASE_WEBHOOK`: the webhook URL of the announcement
+  channel. Without it, the announcement is skipped and the release continues;
+- the variable `DISCORD_RELEASE_ROLE_ID`: the numeric id of the role to notify.
+  Without it, nobody is notified.
+
+Anyone with the webhook URL can post in the channel, so keep it only in the
+secret. To create the URL, open the channel settings in Discord and select
+**Integrations** > **Webhooks**. This needs the **Manage Webhooks** permission.
+
+To see the message before a release, run the `Announce Release` workflow
+manually with an existing tag and `dry_run` set to `true`. If a release was not
+announced, run it again with `dry_run` set to `false`. Each run posts a new
+message.
 
 ## Assets
 

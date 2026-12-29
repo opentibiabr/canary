@@ -1356,6 +1356,8 @@ public:
 	int32_t getUsedRunesBit() const;
 	void setUnlockedRunesBit(int32_t bit);
 	int32_t getUnlockedRunesBit() const;
+	// Removes the condition and protects the player from it for some seconds. The levels of the hex count as one condition.
+	void cleanseCondition(ConditionType_t type);
 	void setImmuneCleanse(ConditionType_t conditiontype);
 	bool isImmuneCleanse(ConditionType_t conditiontype) const;
 	void setImmuneFear(uint32_t immuneTime = 10000);

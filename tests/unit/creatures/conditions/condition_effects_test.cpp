@@ -506,3 +506,30 @@ TEST_F(ConditionEffectsTest, ExpiredConditionIsRemovedAndUndone) {
 	EXPECT_FALSE(player->getCondition(CONDITION_HASTE));
 	EXPECT_EQ(base, player->getSpeed());
 }
+
+TEST_F(ConditionEffectsTest, CleanseRemovesEveryLevelOfHexAndProtectsFromAll) {
+	ASSERT_TRUE(player->addCondition(create(CONDITION_LESSERHEX, 5000)));
+	ASSERT_TRUE(player->addCondition(create(CONDITION_INTENSEHEX, 5000)));
+	ASSERT_TRUE(player->addCondition(create(CONDITION_ROOTED, 5000)));
+	EXPECT_EQ(3u, player->getCleansableConditions().size());
+
+	player->cleanseCondition(CONDITION_LESSERHEX);
+	const auto left = player->getCleansableConditions();
+	ASSERT_EQ(1u, left.size());
+	EXPECT_EQ(CONDITION_ROOTED, left.front()->getType());
+	EXPECT_TRUE(player->isImmuneCleanse(CONDITION_LESSERHEX));
+	EXPECT_TRUE(player->isImmuneCleanse(CONDITION_INTENSEHEX));
+	EXPECT_TRUE(player->isImmuneCleanse(CONDITION_GREATERHEX));
+	EXPECT_FALSE(player->isImmuneCleanse(CONDITION_ROOTED));
+}
+
+TEST_F(ConditionEffectsTest, CleanseIgnoresSuppressedConditions) {
+	ASSERT_TRUE(player->addCondition(create(CONDITION_ROOTED, 5000)));
+	std::array<ConditionType_t, ConditionType_t::CONDITION_COUNT> suppressed {};
+	suppressed[CONDITION_ROOTED] = CONDITION_ROOTED;
+	player->addConditionSuppressions(suppressed);
+	EXPECT_TRUE(player->getCleansableConditions().empty());
+
+	player->removeConditionSuppressions({ CONDITION_ROOTED });
+	EXPECT_EQ(1u, player->getCleansableConditions().size());
+}

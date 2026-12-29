@@ -1584,7 +1584,13 @@ std::vector<std::shared_ptr<Condition>> Creature::getCleansableConditions() cons
 			case CONDITION_PARALYZE:
 			case CONDITION_ROOTED:
 			case CONDITION_FEARED:
-				cleansableConditions.emplace_back(condition);
+			case CONDITION_LESSERHEX:
+			case CONDITION_INTENSEHEX:
+			case CONDITION_GREATERHEX:
+				// A suppressed condition has no effect now, so there is nothing to cleanse.
+				if (!isSuppress(condition->getType(), false)) {
+					cleansableConditions.emplace_back(condition);
+				}
 				break;
 
 			default:

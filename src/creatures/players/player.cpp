@@ -1940,6 +1940,19 @@ int32_t Player::getUnlockedRunesBit() const {
 	return UnlockedRunesBit;
 }
 
+void Player::cleanseCondition(ConditionType_t type) {
+	constexpr std::array hexes { CONDITION_LESSERHEX, CONDITION_INTENSEHEX, CONDITION_GREATERHEX };
+	if (std::ranges::find(hexes, type) == hexes.end()) {
+		removeCondition(type);
+		setImmuneCleanse(type);
+		return;
+	}
+	for (const auto hex : hexes) {
+		removeCondition(hex);
+		setImmuneCleanse(hex);
+	}
+}
+
 void Player::setImmuneCleanse(ConditionType_t conditiontype) {
 	if (conditiontype == CONDITION_FEARED) {
 		setImmuneFear(11000);
@@ -6414,7 +6427,10 @@ void Player::onCleanseCondition(ConditionType_t type) const {
 		{ CONDITION_BLEEDING, "bleeding" },
 		{ CONDITION_PARALYZE, "paralyzed" },
 		{ CONDITION_ROOTED, "rooted" },
-		{ CONDITION_FEARED, "feared" }
+		{ CONDITION_FEARED, "feared" },
+		{ CONDITION_LESSERHEX, "hexed" },
+		{ CONDITION_INTENSEHEX, "hexed" },
+		{ CONDITION_GREATERHEX, "hexed" }
 	};
 
 	auto it = conditionMessages.find(type);

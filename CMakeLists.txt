@@ -71,6 +71,33 @@ set(VCPKG_MANIFEST_FEATURES
     CACHE STRING "vcpkg manifest features"
 )
 
+# Declared before project(), which installs the vcpkg features. WIN32 is not set
+# yet at this point.
+set(FEATURE_GUI_DEFAULT
+    OFF
+)
+if(CMAKE_HOST_WIN32)
+    set(FEATURE_GUI_DEFAULT
+        ON
+    )
+endif()
+option(
+    FEATURE_GUI
+    "Build the server window (Windows only)"
+    ${FEATURE_GUI_DEFAULT}
+)
+if(FEATURE_GUI)
+    list(
+        APPEND
+        VCPKG_MANIFEST_FEATURES
+        gui
+    )
+    list(
+        REMOVE_DUPLICATES
+        VCPKG_MANIFEST_FEATURES
+    )
+endif()
+
 include(cmake/SharedBuildCache.cmake)
 
 # *****************************************************************************
@@ -171,11 +198,6 @@ option(
     "Enable extensions (extensions/<name>/src compiled into the server)"
     OFF
 )
-option(
-    FEATURE_GUI
-    "Build the optional server window (Windows only)"
-    OFF
-)
 
 # *****************************************************************************
 # Options Code
@@ -229,16 +251,6 @@ if(FEATURE_GUI)
         message(
             FATAL_ERROR
                 "FEATURE_GUI is only implemented for Windows. Configure with -DFEATURE_GUI=OFF."
-        )
-    endif()
-    if(NOT
-       "gui"
-       IN_LIST
-       VCPKG_MANIFEST_FEATURES
-    )
-        message(
-            FATAL_ERROR
-                "FEATURE_GUI requires the vcpkg manifest feature 'gui'. Use the windows-release-gui preset or configure with -DVCPKG_MANIFEST_FEATURES=gui."
         )
     endif()
     log_option_enabled("gui")

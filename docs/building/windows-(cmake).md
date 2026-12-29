@@ -60,4 +60,4 @@ git clone --depth 1 https://github.com/opentibiabr/canary.git
 
 ---
 
-To build with the optional server window, see [Server window](server-window.md).
+The server opens in a window. To use the console instead, or to build without the window, see [Server window](server-window.md).

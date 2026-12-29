@@ -1,54 +1,37 @@
-# Server window (optional, Windows)
+# Server window (Windows)
 
-Canary can run in a small window instead of a console. It shows the log, the server
-status and the online players, and offers the usual maintenance actions. It is
-off by default: without it the build has no extra dependency and the server
-behaves exactly as before.
+On Windows, Canary runs in a small window instead of a console. It shows the log, the
+server status and the online players, and offers the usual maintenance actions. Start
+the server with `--no-gui` to use the console, or [build without it](#build-without-it).
+Other systems do not have the window.
 
 | Classic theme | Modern theme |
 | --- | --- |
 | ![Dark window with the log and the online players side by side](images/server-window.png) | ![Light window with a side bar and the log](images/server-window-modern.png) |
 
-## Enable it
+## Build without it
 
-### CMake
+Windows builds have the window by default. Without it, the build does not need Dear
+ImGui and the server only uses the console.
 
-Use the preset, which turns on `FEATURE_GUI` and the `gui` vcpkg feature:
-
-```bat
-cmake --preset windows-release-gui
-cmake --build --preset windows-release-gui --target canary
-```
-
-With another Windows preset, pass both options:
+With CMake, use the preset without it, or pass `-DFEATURE_GUI=OFF` to another Windows
+preset:
 
 ```bat
-cmake --preset windows-release -DFEATURE_GUI=ON -DVCPKG_MANIFEST_FEATURES=gui
+cmake --preset windows-release-console
+cmake --build --preset windows-release-console --target canary
 ```
 
-`VCPKG_MANIFEST_FEATURES` replaces the value of the preset. Keep what it already
-has, for example `"-DVCPKG_MANIFEST_FEATURES=tests;gui"`.
-
-### Visual Studio Solution
-
-Open `vcproj/canary.sln`, choose the **Release-GUI** configuration next to
-**Debug** and **Release**, and build. It is Release with the window, and creates
-`canary-sln-gui.exe` in the repository root, next to the `canary-sln.exe` of
-Release.
-
-From the command line:
+With the Visual Studio Solution, set `FEATURE_GUI` to `false` in `vcproj/settings.props`,
+or pass it in the command line:
 
 ```bat
-msbuild vcproj\canary.sln /p:Configuration=Release-GUI /p:Platform=x64
+msbuild vcproj\canary.sln /p:Configuration=Release /p:Platform=x64 /p:FEATURE_GUI=false
 ```
 
-The first build installs its dependencies in `vcproj/vcpkg_installed/gui`, apart
-from the other configurations. To debug with the window, pass `/p:FEATURE_GUI=true`
-with the Debug configuration.
-
-If the checkout uses the [shared build cache](../development/shared-build-cache.md),
-run `tools/configure_shared_solution_cache.ps1` again to include the new
-configuration. Debug with `/p:FEATURE_GUI=true` does not use that cache.
+This installs its dependencies in `vcproj/vcpkg_installed/no-gui` and does not use the
+[shared build cache](../development/shared-build-cache.md). If the checkout already used
+that cache before the window existed, run `tools/configure_shared_solution_cache.ps1` again.
 
 ## Use it
 

@@ -16,7 +16,7 @@ references in the surrounding subdirectories:
 | [`development.md`](development.md)        | Development environment, coding standards and contribution workflow  |
 | [`operations.md`](operations.md)          | Deployment, monitoring, security, backups and production operations  |
 | [`building/recompile.md`](building/recompile.md) | Linux recompilation, executable history, crash analysis and WSL validation |
-| [`building/server-window.md`](building/server-window.md) | Optional server window for Windows: how to enable, use and distribute it |
+| [`building/server-window.md`](building/server-window.md) | Server window of the Windows builds: how to use it, build without it and distribute it |
 | [`hardware-sizing.md`](hardware-sizing.md) | RAM/CPU estimates, player activity and hardware capacity planning |
 | [`systems/content-reference-auditor.md`](systems/content-reference-auditor.md) | Profile-aware gameplay content and identifier auditing |
 | [`maps/scripted-teleports.md`](maps/scripted-teleports.md) | Quest portal admission, startup ownership and regression tests |

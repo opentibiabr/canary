@@ -194,13 +194,12 @@
       }
     },
     {
-      "name": "windows-release-gui",
+      "name": "windows-release-console",
       "inherits": "windows-release",
-      "displayName": "Windows - Release + Server Window",
-      "description": "Windows Release Build with the optional server window enabled",
+      "displayName": "Windows - Release (Console)",
+      "description": "Windows Release Build without the server window",
       "cacheVariables": {
-        "FEATURE_GUI": "ON",
-        "VCPKG_MANIFEST_FEATURES": "gui"
+        "FEATURE_GUI": "OFF"
       }
     },
     {
@@ -305,8 +304,8 @@
       "configurePreset": "windows-release-metrics"
     },
     {
-      "name": "windows-release-gui",
-      "configurePreset": "windows-release-gui"
+      "name": "windows-release-console",
+      "configurePreset": "windows-release-console"
     },
     {
       "name": "linux-release-metrics",

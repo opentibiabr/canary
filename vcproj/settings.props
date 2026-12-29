@@ -2,9 +2,8 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ImportGroup Label="PropertySheets" />
   <PropertyGroup Label="Features">
-    <!-- Server window (Dear ImGui). Release-GUI is the Release configuration with it. -->
-    <FEATURE_GUI Condition="'$(FEATURE_GUI)' == '' and '$(Configuration)' == 'Release-GUI'">true</FEATURE_GUI>
-    <FEATURE_GUI Condition="'$(FEATURE_GUI)' == ''">false</FEATURE_GUI>
+    <!-- Server window (Dear ImGui). False builds the server for the console only. -->
+    <FEATURE_GUI Condition="'$(FEATURE_GUI)' == ''">true</FEATURE_GUI>
   </PropertyGroup>
   <PropertyGroup Label="UserMacros">
     <PREPROCESSOR_DEFS>
@@ -45,7 +44,7 @@
     <CANARY_RUNTIME_LIBRARY>MultiThreadedDLL</CANARY_RUNTIME_LIBRARY>
   </PropertyGroup>
 
-  <PropertyGroup Condition="$(Configuration.StartsWith('Release')) and '$(Platform)' == 'x64'">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
     <CANARY_COMMON_LIBDEPS>
       $(CANARY_COMMON_LIBDEPS_BASE);
       mariadbclient.lib;

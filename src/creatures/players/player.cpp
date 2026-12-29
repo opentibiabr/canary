@@ -13943,7 +13943,7 @@ std::shared_ptr<Player> Player::getHarmonyHealAlly() const {
 			}
 
 			// Skip members that are outside the player's visible screen range
-			if (!Position::areInRange<MAP_MAX_CLIENT_VIEW_PORT_X, MAP_MAX_CLIENT_VIEW_PORT_Y, 0>(getPosition(), partyMember->getPosition())) {
+			if (!isInGameWindow(*this, *partyMember)) {
 				continue;
 			}
 

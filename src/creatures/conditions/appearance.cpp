@@ -103,18 +103,22 @@ void ConditionOutfit::addCondition(std::shared_ptr<Creature> creature, const std
 		return;
 	}
 
+	auto newOutfit = conditionOutfit->outfit;
+	// An empty outfit only refreshes the duration.
+	bool changesOutfit = newOutfit.lookType != 0 || newOutfit.lookTypeEx != 0;
+	if (!conditionOutfit->monsterName.empty() && conditionOutfit->monsterName != monsterName) {
+		const auto &monsterType = g_monsters().getMonsterType(conditionOutfit->monsterName);
+		if (!monsterType) {
+			g_logger().error("[ConditionOutfit::addCondition] - Monster {} does not exist", conditionOutfit->monsterName);
+			return;
+		}
+		newOutfit = monsterType->info.outfit;
+		changesOutfit = true;
+	}
+
 	if (refreshDuration(addCondition)) {
-		if (!conditionOutfit->monsterName.empty() && conditionOutfit->monsterName != monsterName) {
-			const auto &monsterType = g_monsters().getMonsterType(conditionOutfit->monsterName);
-			if (monsterType) {
-				setOutfit(monsterType->info.outfit);
-				setLazyMonsterOutfit(conditionOutfit->monsterName);
-			} else {
-				g_logger().error("[ConditionOutfit::addCondition] - Monster {} does not exist", conditionOutfit->monsterName);
-				return;
-			}
-		} else if (conditionOutfit->outfit.lookType != 0 || conditionOutfit->outfit.lookTypeEx != 0) {
-			setOutfit(conditionOutfit->outfit);
+		if (changesOutfit) {
+			setOutfit(newOutfit);
 			setLazyMonsterOutfit(conditionOutfit->monsterName);
 		}
 

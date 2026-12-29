@@ -408,8 +408,13 @@ TEST_F(ConditionEffectsTest, MonsterOutfitCanReturnToAPreviousOne) {
 	EXPECT_EQ(3043, wear("", 3043));
 	EXPECT_EQ(3031, wear("condition outfit a"));
 
-	// A monster that does not exist keeps the current outfit.
+	// A monster that does not exist keeps the current outfit and duration.
+	const auto current = monster->getCondition(CONDITION_OUTFIT);
+	const auto currentTicks = current->getTicks();
+	const auto currentEndTime = current->getEndTime();
 	EXPECT_EQ(3031, wear("missing condition monster"));
+	EXPECT_EQ(currentTicks, current->getTicks());
+	EXPECT_EQ(currentEndTime, current->getEndTime());
 	EXPECT_EQ(3035, wear("condition outfit b"));
 
 	for (const auto &[name, itemId] : monsterItems) {

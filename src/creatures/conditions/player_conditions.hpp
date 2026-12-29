@@ -17,6 +17,7 @@
 	#include <memory>
 	#include <optional>
 	#include <unordered_set>
+	#include <vector>
 #endif
 
 class Condition;
@@ -37,7 +38,12 @@ public:
 	void left(ConditionType_t type) const;
 	// Combat added or refreshed a condition.
 	void inflicted(ConditionType_t type) const;
+	// The conditions that a cleanse can choose now.
+	[[nodiscard]] std::vector<std::shared_ptr<Condition>> cleansable() const;
+	// Removes the type and protects the player from it for some seconds. The levels of the hex count as one condition.
+	void cleanse(ConditionType_t type) const;
 	// The charm can remove one condition when this monster attacks. Returns true when it did, and the attack gives none.
+	// The summon of a player does not activate it.
 	[[nodiscard]] bool cleanseAttackOf(const Monster &monster) const;
 	// Combat tries to remove the condition. One given by an item stays, and the item can break.
 	void dispel(const std::shared_ptr<Condition> &condition) const;

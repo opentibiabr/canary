@@ -64,9 +64,11 @@ The time is recorded for poison, fire, energy, bleeding, paralysis, drown, freez
 
 ### Cleansing
 
-A cleanse can remove poison, fire, energy, freezing, cursed, dazzled, bleeding, paralysis, rooted and fear. No other
-type is offered to it. The cleanse charm chooses one of the active ones at random. If the player suppresses the
-chosen type, the condition stays, but the charm still protects against that type and sends its message.
+A cleanse can remove poison, fire, energy, freezing, cursed, dazzled, bleeding, paralysis, rooted, fear and the
+hex. No other type is offered to it, and a suppressed condition is not offered either. The cleanse charm chooses one of the
+offered ones at random, removes it and protects the player from that type for 11 seconds. The three levels of the hex count
+as one: they have one chance in the draw, and all of them are removed and protected together. The summon of a player does not
+activate the charm.
 
 ### Suppression
 

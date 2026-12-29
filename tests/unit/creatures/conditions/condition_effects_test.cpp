@@ -10,6 +10,7 @@
 #include "condition_test_helpers.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/conditions/player_conditions.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/players/grouping/groups.hpp"
@@ -89,6 +90,10 @@ protected:
 		auto monster = std::make_shared<Monster>(std::make_shared<MonsterType>("condition target"));
 		monster->setParent(tile);
 		return monster;
+	}
+
+	std::vector<std::shared_ptr<Condition>> cleansable() const {
+		return PlayerConditions(*player).cleansable();
 	}
 
 	static std::shared_ptr<Condition> create(ConditionType_t type, int32_t ticks, int32_t param = 0, uint32_t subId = 0) {
@@ -828,4 +833,32 @@ TEST_F(ConditionEffectsTest, ExpiredConditionIsRemovedAndUndone) {
 	player->executeConditions(1000);
 	EXPECT_FALSE(player->getCondition(CONDITION_HASTE));
 	EXPECT_EQ(base, player->getSpeed());
+}
+
+TEST_F(ConditionEffectsTest, CleanseRemovesEveryLevelOfHexAndProtectsFromAll) {
+	ASSERT_TRUE(player->addCondition(create(CONDITION_LESSERHEX, 5000)));
+	ASSERT_TRUE(player->addCondition(create(CONDITION_INTENSEHEX, 5000)));
+	ASSERT_TRUE(player->addCondition(create(CONDITION_ROOTED, 5000)));
+	EXPECT_EQ(2u, cleansable().size());
+
+	PlayerConditions(*player).cleanse(CONDITION_LESSERHEX);
+	const auto left = cleansable();
+	ASSERT_EQ(1u, left.size());
+	EXPECT_EQ(CONDITION_ROOTED, left.front()->getType());
+	EXPECT_TRUE(player->isImmuneCleanse(CONDITION_LESSERHEX));
+	EXPECT_TRUE(player->isImmuneCleanse(CONDITION_INTENSEHEX));
+	EXPECT_TRUE(player->isImmuneCleanse(CONDITION_GREATERHEX));
+	EXPECT_FALSE(player->isImmuneCleanse(CONDITION_ROOTED));
+}
+
+TEST_F(ConditionEffectsTest, CleanseIgnoresSuppressedConditions) {
+	ASSERT_TRUE(player->addCondition(create(CONDITION_ROOTED, 5000)));
+	Abilities abilities;
+	abilities.conditionSuppressions[CONDITION_ROOTED] = CONDITION_ROOTED;
+	const PlayerConditions conditions(*player);
+	conditions.startItemCare(CONDITIONID_RING, abilities);
+	EXPECT_TRUE(cleansable().empty());
+
+	conditions.endItemCare(abilities);
+	EXPECT_EQ(1u, cleansable().size());
 }

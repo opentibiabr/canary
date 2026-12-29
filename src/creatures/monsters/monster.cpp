@@ -3319,7 +3319,7 @@ void Monster::death(const std::shared_ptr<Creature> &lastHitCreature) {
 	if (!getLastHitSuppressCharms() && activeCharm == CHARM_CARNAGE) {
 		const auto &charm = g_iobestiary().getBestiaryCharm(activeCharm);
 		const auto charmTier = targetPlayer->getCharmTier(activeCharm);
-		if (charm && charm->chance[charmTier] >= normal_random(1, 10000) / 100.0) {
+		if (charm && charm->chance[charmTier] >= uniform_random(1, 10000) / 100.0) {
 			g_iobestiary().parseCharmCombat(charm, targetPlayer, getMonster());
 		}
 	}

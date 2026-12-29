@@ -123,7 +123,8 @@ public:
 	[[nodiscard]] std::shared_ptr<Condition> get(ConditionType_t type, ConditionId_t id, uint32_t subId = 0) const;
 	[[nodiscard]] Places all() const;
 	[[nodiscard]] Places all(ConditionType_t type) const;
-	[[nodiscard]] Places allCleansable() const;
+	// The ones that a cleanse can choose. Suppressed ones do not count, and the levels of the hex give one choice.
+	[[nodiscard]] Places allCleansable(const Creature &creature) const;
 	// The longest remaining time among the ones of the type. It is 0 without one, and permanent ones do not count.
 	[[nodiscard]] int32_t longestDuration(ConditionType_t type) const;
 

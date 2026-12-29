@@ -75,27 +75,42 @@ void PlayerConditions::inflicted(ConditionType_t type) const {
 	}
 }
 
-bool PlayerConditions::cleanseAttackOf(const Monster &monster) const {
-	const auto candidates = m_player.conditions.allCleansable();
-	if (candidates.empty()) {
-		return false;
+std::vector<std::shared_ptr<Condition>> PlayerConditions::cleansable() const {
+	return m_player.conditions.allCleansable(m_player);
+}
+
+void PlayerConditions::cleanse(ConditionType_t type) const {
+	const auto cleanseOne = [this, until = OTSYS_TIME() + int64_t { 11000 }](ConditionType_t one) {
+		m_player.removeCondition(one);
+		m_player.m_conditionProtection.protectUntil(one, until);
+	};
+	if (conditions::isHex(type)) {
+		std::ranges::for_each(conditions::hexLevels, cleanseOne);
+	} else {
+		cleanseOne(type);
 	}
+}
+
+bool PlayerConditions::cleanseAttackOf(const Monster &monster) const {
 	const uint16_t race = m_player.parseRacebyCharm(CHARM_CLEANSE);
 	const auto &monsterType = monster.getMonsterType();
 	if (race == 0 || !monsterType || monsterType->info.raceid != race) {
 		return false;
 	}
+	if (const auto &master = monster.getMaster(); master && master->getPlayer()) {
+		return false;
+	}
+	const auto candidates = cleansable();
+	if (candidates.empty()) {
+		return false;
+	}
 	const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_CLEANSE);
-	if (!charm || charm->chance[m_player.getCharmTier(CHARM_CLEANSE)] < normal_random(0, 10000) / 100.0) {
+	if (!charm || charm->chance[m_player.getCharmTier(CHARM_CLEANSE)] < uniform_random(1, 10000) / 100.0) {
 		return false;
 	}
 
-	constexpr int64_t protectionTime = 11000;
 	const auto type = candidates[uniform_random(0, static_cast<int32_t>(candidates.size()) - 1)]->getType();
-	if (m_player.hasCondition(type)) {
-		m_player.removeCondition(type);
-	}
-	m_player.m_conditionProtection.protectUntil(type, OTSYS_TIME() + protectionTime);
+	cleanse(type);
 	if (!charm->cancelMessage.empty()) {
 		m_player.sendTextMessage(MESSAGE_PARTY, fmt::format("You are no longer {}. (cleanse charm)", conditions::ruleOf(type).feeling));
 	}

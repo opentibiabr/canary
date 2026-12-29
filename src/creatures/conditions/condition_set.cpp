@@ -287,8 +287,15 @@ ConditionSet::Places ConditionSet::all(ConditionType_t type) const {
 	return collect([type](const Condition &condition) { return condition.getType() == type; });
 }
 
-ConditionSet::Places ConditionSet::allCleansable() const {
-	return collect([](const Condition &condition) { return conditions::ruleOf(condition.getType()).canBeCleansed; });
+ConditionSet::Places ConditionSet::allCleansable(const Creature &creature) const {
+	bool hasHex = false;
+	return collect([&creature, &hasHex](const Condition &condition) {
+		const auto type = condition.getType();
+		if (!conditions::ruleOf(type).canBeCleansed || creature.isSuppress(type, false)) {
+			return false;
+		}
+		return !conditions::isHex(type) || !std::exchange(hasHex, true);
+	});
 }
 
 int32_t ConditionSet::longestDuration(ConditionType_t type) const {

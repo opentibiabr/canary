@@ -14,6 +14,7 @@
 #include "enums/player_icons.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
 	#include <array>
 	#include <cstdint>
 	#include <string_view>
@@ -101,9 +102,9 @@ namespace conditions {
 		{ .type = CONDITION_SPELLGROUPCOOLDOWN, .effect = effectIndex<CooldownEffect>(), .keptOnDeath = true },
 		{ .type = CONDITION_ROOTED, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::Rooted, .playsAddSound = true, .canBeCleansed = true, .feeling = "rooted", .toldWhenInflicted = true },
 		{ .type = CONDITION_FEARED, .effect = effectIndex<FearEffect>(), .icon = PlayerIcon::Feared, .canBeCleansed = true, .feeling = "feared", .toldWhenInflicted = true },
-		{ .type = CONDITION_LESSERHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::LesserHex, .feeling = "hexed", .toldWhenInflicted = true },
-		{ .type = CONDITION_INTENSEHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::IntenseHex, .feeling = "hexed", .toldWhenInflicted = true },
-		{ .type = CONDITION_GREATERHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::GreaterHex, .feeling = "hexed", .toldWhenInflicted = true },
+		{ .type = CONDITION_LESSERHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::LesserHex, .canBeCleansed = true, .feeling = "hexed", .toldWhenInflicted = true },
+		{ .type = CONDITION_INTENSEHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::IntenseHex, .canBeCleansed = true, .feeling = "hexed", .toldWhenInflicted = true },
+		{ .type = CONDITION_GREATERHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::GreaterHex, .canBeCleansed = true, .feeling = "hexed", .toldWhenInflicted = true },
 		{ .type = CONDITION_BAKRAGORE, .effect = effectIndex<PlainState>(), .playsAddSound = true, .canPersist = true },
 		{ .type = CONDITION_GOSHNARTAINT, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::GoshnarTaint1, .iconsBySubId = 5, .keptOnDeath = true, .playsAddSound = true },
 		{ .type = CONDITION_POWERLESS, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::Powerless, .playsAddSound = true },
@@ -132,5 +133,12 @@ namespace conditions {
 	// The rule of a type. Any number is accepted: unknown ones get the row of "none", which cannot be created.
 	[[nodiscard]] constexpr const ConditionRule &ruleOf(ConditionType_t type) {
 		return conditionRules[type < conditionRules.size() ? type : CONDITION_NONE];
+	}
+
+	// The levels of the hex. A cleanse treats them as one condition.
+	inline constexpr std::array hexLevels { CONDITION_LESSERHEX, CONDITION_INTENSEHEX, CONDITION_GREATERHEX };
+
+	[[nodiscard]] constexpr bool isHex(ConditionType_t type) {
+		return std::ranges::find(hexLevels, type) != hexLevels.end();
 	}
 } // namespace conditions

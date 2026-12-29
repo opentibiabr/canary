@@ -171,7 +171,8 @@ namespace {
 	}
 
 	uint16_t getMeleeWeaponImpactEffect(const std::shared_ptr<Creature> &attacker, const CombatDamage &damage) {
-		if (damage.extension || (damage.origin != ORIGIN_MELEE && damage.origin != ORIGIN_FIST)) {
+		// Health change events clear damage.origin, so the source of the hit is in originalOrigin.
+		if (damage.extension || (damage.originalOrigin != ORIGIN_MELEE && damage.originalOrigin != ORIGIN_FIST)) {
 			return CONST_ME_NONE;
 		}
 

@@ -19,7 +19,9 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <limits>
+	#include <optional>
 	#include <string>
+	#include <utility>
 #endif
 
 namespace conditions {
@@ -45,25 +47,29 @@ namespace conditions {
 			return days >= streakToGain ? 1 : 0;
 		}
 
-		void announceHealing(const std::shared_ptr<Player> &player, int32_t gained) {
-			const std::string text = "healed for " + std::to_string(gained) + (gained == 1 ? " hitpoint." : " hitpoints.");
-			TextMessage message(MESSAGE_HEALED, "You were " + text);
-			message.position = player->getPosition();
-			message.primary.value = gained;
-			message.primary.color = TEXTCOLOR_PASTELRED;
-			player->sendTextMessage(message);
+		TextMessage healingMessage(MessageClasses type, std::string text, const Position &position, int32_t gained) {
+			TextMessage message(type, std::move(text));
+			message.position = position;
+			message.primary = { gained, TEXTCOLOR_PASTELRED };
+			return message;
+		}
 
-			auto spectators = Spectators().find<Player>(player->getPosition());
-			spectators.erase(player);
-			if (spectators.empty()) {
-				return;
-			}
-			message.type = MESSAGE_HEALED_OTHERS;
-			message.text = player->getName() + " was " + text;
-			for (const auto &spectator : spectators) {
-				if (const auto other = spectator->getPlayer()) {
-					other->sendTextMessage(message);
+		void announceHealing(const std::shared_ptr<Player> &player, int32_t gained) {
+			const Position &position = player->getPosition();
+			const std::string healed = "healed for " + std::to_string(gained) + (gained == 1 ? " hitpoint." : " hitpoints.");
+			player->sendTextMessage(healingMessage(MESSAGE_HEALED, "You were " + healed, position, gained));
+
+			// Most of the time nobody is near, so the other text is made only for the first one who reads it.
+			std::optional<TextMessage> forOthers;
+			for (const auto &spectator : Spectators().find<Player>(position)) {
+				const auto other = spectator->getPlayer();
+				if (!other || other == player) {
+					continue;
 				}
+				if (!forOthers) {
+					forOthers = healingMessage(MESSAGE_HEALED_OTHERS, player->getName() + " was " + healed, position, gained);
+				}
+				other->sendTextMessage(*forOthers);
 			}
 		}
 

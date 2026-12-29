@@ -68,24 +68,23 @@ namespace conditions {
 			return count == 0 ? DIRECTION_NONE : free[static_cast<size_t>(uniform_random(0, count - 1))];
 		}
 
-		// The first direction, by the side where the caster is. The y axis grows to the south.
+		// The first direction. The row is the side of the caster from north to south, and the column from west to east. No
+		// direction means that the caster is in the same place.
+		constexpr std::array<std::array<Direction, 3>, 3> escapes { {
+			{ DIRECTION_EAST, DIRECTION_SOUTH, DIRECTION_SOUTH },
+			{ DIRECTION_EAST, DIRECTION_NONE, DIRECTION_WEST },
+			{ DIRECTION_NORTH, DIRECTION_NORTH, DIRECTION_WEST },
+		} };
+
+		// 0 when the caster is before the creature in the axis, 1 when it is in the same line and 2 when it is after.
+		size_t sideOf(int32_t caster, int32_t creature) {
+			return static_cast<size_t>((caster > creature) - (caster < creature) + 1);
+		}
+
 		Direction directionAwayFrom(const Position &caster, const std::shared_ptr<Creature> &creature) {
 			const Position &position = creature->getPosition();
-			const int32_t x = caster.x - position.x;
-			const int32_t y = caster.y - position.y;
-			if (x < 0 && y >= 0) {
-				return y == 0 ? DIRECTION_EAST : DIRECTION_NORTH;
-			}
-			if (y < 0 && x <= 0) {
-				return x == 0 ? DIRECTION_SOUTH : DIRECTION_EAST;
-			}
-			if (x > 0 && y <= 0) {
-				return y == 0 ? DIRECTION_WEST : DIRECTION_SOUTH;
-			}
-			if (y > 0) {
-				return x == 0 ? DIRECTION_NORTH : DIRECTION_WEST;
-			}
-			return randomFreeDirection(creature);
+			const Direction direction = escapes[sideOf(caster.y, position.y)][sideOf(caster.x, position.x)];
+			return direction != DIRECTION_NONE ? direction : randomFreeDirection(creature);
 		}
 
 		uint16_t coordinate(int32_t value) {

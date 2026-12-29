@@ -19,6 +19,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
+	#include <array>
 	#include <limits>
 #endif
 
@@ -28,6 +29,9 @@ namespace conditions {
 		// Keeps the difference between two amounts inside 32 bits.
 		constexpr int32_t largestChange = std::numeric_limits<int32_t>::max() / 2;
 
+		// The chance to end a paralysis, by the tier of the imbuement.
+		constexpr std::array<int32_t, 4> chanceByTier { 0, 15, 25, 50 };
+
 		// The best values of all the imbuements against paralysis of a player.
 		struct Deflection {
 			bool inPlayerFights = false;
@@ -35,36 +39,26 @@ namespace conditions {
 		};
 
 		int32_t deflectionChance(const Imbuement &imbuement) {
-			if (imbuement.paralysisRemoveChance != 0) {
-				return imbuement.paralysisRemoveChance;
+			if (const int32_t ownChance = imbuement.paralysisRemoveChance; ownChance != 0) {
+				return ownChance;
 			}
-			switch (imbuement.getBaseID()) {
-				case 1:
-					return 15;
-				case 2:
-					return 25;
-				case 3:
-					return 50;
-				default:
-					return 0;
-			}
+			const auto tier = imbuement.getBaseID();
+			return tier < chanceByTier.size() ? chanceByTier[tier] : 0;
 		}
 
 		Deflection deflectionOf(const Player &player) {
-			Deflection result;
+			Deflection best;
 			const auto boots = player.getInventoryItem(CONST_SLOT_FEET);
-			if (!boots) {
-				return result;
-			}
-			for (uint8_t slot = 0; slot < boots->getImbuementSlot(); ++slot) {
+			const uint8_t slots = boots ? boots->getImbuementSlot() : 0;
+			for (uint8_t slot = 0; slot < slots; ++slot) {
 				ImbuementInfo info;
-				if (!boots->getImbuementInfo(slot, &info) || !info.imbuement || info.imbuement->getCategory() != IMBUEMENT_PARALYSIS_DEFLECTION) {
-					continue;
+				const bool isUsed = boots->getImbuementInfo(slot, &info) && info.imbuement;
+				if (isUsed && info.imbuement->getCategory() == IMBUEMENT_PARALYSIS_DEFLECTION) {
+					best.inPlayerFights |= info.imbuement->pvpParalysisDeflect;
+					best.chance = std::max(best.chance, deflectionChance(*info.imbuement));
 				}
-				result.inPlayerFights = result.inPlayerFights || info.imbuement->pvpParalysisDeflect;
-				result.chance = std::max(result.chance, deflectionChance(*info.imbuement));
 			}
-			return result;
+			return best;
 		}
 	}
 

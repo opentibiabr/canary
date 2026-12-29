@@ -35,6 +35,15 @@ namespace {
 		}
 	}
 
+	// Gives a new condition to the script, or nil when it could not be created.
+	void pushNew(lua_State* L, std::shared_ptr<Condition> condition) {
+		if (condition) {
+			Lua::pushSharedUserdata<Condition>(L, std::move(condition));
+		} else {
+			lua_pushnil(L);
+		}
+	}
+
 	template <auto Getter>
 	int conditionNumber(lua_State* L) {
 		return withCondition(L, [L](const Condition &condition) {
@@ -58,7 +67,7 @@ namespace {
 
 	int conditionClone(lua_State* L) {
 		return withCondition(L, [L](const Condition &condition) {
-			Lua::pushSharedUserdata<Condition>(L, condition.clone());
+			pushNew(L, condition.clone());
 		});
 	}
 
@@ -121,20 +130,13 @@ namespace {
 	}
 
 	int createCondition(lua_State* L) {
-		const auto type = Lua::getNumber<ConditionType_t>(L, 2);
-		if (type == CONDITION_NONE) {
-			Lua::reportErrorFunc("Invalid condition type");
-			// The script receives its last argument back.
-			return 1;
-		}
-
-		const auto id = Lua::getNumber<ConditionId_t>(L, 3, CONDITIONID_COMBAT);
-		const auto subId = Lua::getNumber<uint32_t>(L, 4, 0);
-		const bool persistent = Lua::getBoolean(L, 5, false);
-		if (const auto condition = Condition::create(id, type, 0, 0, false, subId, persistent)) {
-			Lua::pushSharedUserdata<Condition>(L, condition);
+		if (const auto type = Lua::getNumber<ConditionType_t>(L, 2); type != CONDITION_NONE) {
+			const auto source = Lua::getNumber<ConditionId_t>(L, 3, CONDITIONID_COMBAT);
+			const auto subId = Lua::getNumber<uint32_t>(L, 4, 0);
+			pushNew(L, Condition::create(source, type, 0, 0, false, subId, Lua::getBoolean(L, 5, false)));
 		} else {
-			lua_pushnil(L);
+			// The script receives its last argument back.
+			Lua::reportErrorFunc("Invalid condition type");
 		}
 		return 1;
 	}

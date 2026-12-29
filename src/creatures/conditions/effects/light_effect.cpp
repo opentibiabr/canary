@@ -18,6 +18,13 @@
 #endif
 
 namespace conditions {
+	namespace {
+		void show(const EffectContext &context, const LightInfo &light) {
+			context.creature()->setCreatureLight(light);
+			g_game().changeLight(context.creature());
+		}
+	}
+
 	void LightEffect::create(int32_t number) {
 		const auto bits = static_cast<uint32_t>(number);
 		level = static_cast<uint8_t>(bits & 0xFF);
@@ -41,25 +48,20 @@ namespace conditions {
 	bool LightEffect::start(const EffectContext &context) {
 		sinceLastChange = 0;
 		interval = static_cast<uint32_t>(context.duration() / std::max<int32_t>(level, 1));
-		context.creature()->setCreatureLight(LightInfo(level, color));
-		g_game().changeLight(context.creature());
+		show(context, LightInfo(level, color));
 		return true;
 	}
 
 	Clock LightEffect::tick(const EffectContext &context, uint32_t elapsed) {
-		if (context.isPermanent() || elapsed == 0) {
+		if (elapsed == 0 || context.isPermanent()) {
 			return Clock::Runs;
 		}
-		sinceLastChange = saturate<uint32_t>(static_cast<int64_t>(sinceLastChange) + elapsed);
-		if (sinceLastChange < interval) {
-			return Clock::Runs;
-		}
-		sinceLastChange = 0;
-		LightInfo light = context.creature()->getCreatureLight();
-		if (light.level > 0) {
-			--light.level;
-			context.creature()->setCreatureLight(light);
-			g_game().changeLight(context.creature());
+		sinceLastChange = saturate<uint32_t>(int64_t { sinceLastChange } + elapsed);
+		if (sinceLastChange >= interval) {
+			sinceLastChange = 0;
+			if (const LightInfo light = context.creature()->getCreatureLight(); light.level > 0) {
+				show(context, LightInfo(light.level - 1, light.color));
+			}
 		}
 		return Clock::Runs;
 	}

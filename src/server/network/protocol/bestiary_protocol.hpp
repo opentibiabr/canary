@@ -95,8 +95,25 @@ namespace BestiaryProtocol {
 		return static_cast<uint8_t>(usedCharmSlots < totalCharmSlots ? totalCharmSlots - usedCharmSlots : 0);
 	}
 
-	inline std::optional<CharmActionPayload> readCharmAction(NetworkMessage &msg) {
+	inline std::optional<CharmActionPayload> readCharmAction(NetworkMessage &msg, bool fixedLayout = false) {
 		const auto initialPosition = msg.getBufferPosition();
+		// OTClient sends the charm and the race for every action. The official client sends only what the action uses.
+		if (fixedLayout) {
+			constexpr size_t fixedSize = sizeof(uint8_t) + sizeof(uint8_t) + sizeof(uint16_t);
+			if (!msg.canRead(fixedSize)) {
+				return std::nullopt;
+			}
+			CharmActionPayload payload;
+			payload.action = msg.getByte();
+			payload.charmId = msg.getByte();
+			payload.raceId = msg.get<uint16_t>();
+			if (payload.action > 3 || msg.canRead(1)) {
+				msg.setBufferPosition(initialPosition);
+				return std::nullopt;
+			}
+			return payload;
+		}
+
 		if (!msg.canRead(1)) {
 			return std::nullopt;
 		}

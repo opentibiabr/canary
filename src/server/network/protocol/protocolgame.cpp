@@ -4904,7 +4904,7 @@ void ProtocolGame::parseSendBuyCharmRune(NetworkMessage &msg) {
 		return;
 	}
 
-	const auto payload = BestiaryProtocol::readCharmAction(msg);
+	const auto payload = BestiaryProtocol::readCharmAction(msg, isOTC || otclientV8 > 0);
 	if (!payload) {
 		g_logger().warn("[{}] Player {} sent an invalid Bestiary charm action.", __FUNCTION__, player->getName());
 		return;

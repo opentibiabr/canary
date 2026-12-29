@@ -17,6 +17,8 @@
 #include "creatures/players/vocations/vocation.hpp"
 #include "game/game.hpp"
 #include "items/tile.hpp"
+#include "kv/in_memory_kv.hpp"
+#include "lib/di/container.hpp"
 #include "lua/callbacks/event_callback.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
@@ -474,6 +476,53 @@ TEST_F(ConditionEffectsTest, RegenerationHealsAfterItsInterval) {
 	ASSERT_TRUE(monster->addCondition(stronger));
 	monster->executeConditions(1000);
 	EXPECT_EQ(health - 20, monster->getHealth());
+}
+
+TEST_F(ConditionEffectsTest, DoubledRegenerationStopsAtTheLimit) {
+	auto* container = DI::getTestContainer();
+	if (!container) {
+		GTEST_SKIP() << "Another test released the test container.";
+	}
+	KVMemory::install(*container);
+
+	// The sixth day of the streak doubles both gains in a protection zone.
+	player->setGUID(4237);
+	player->kv()->scoped("daily-reward")->set("streak", 6);
+	tile->setFlag(TILESTATE_PROTECTIONZONE);
+
+	const auto space = create(CONDITION_ATTRIBUTES, -1);
+	space->setParameter(CONDITION_PARAM_STAT_MAXHITPOINTS, 1000);
+	space->setParameter(CONDITION_PARAM_STAT_MAXMANAPOINTS, 1000);
+	ASSERT_TRUE(player->addCondition(space));
+
+	const auto regenerate = [this](int32_t gain) {
+		player->changeHealth(500 - player->getHealth());
+		player->changeMana(500 - static_cast<int32_t>(player->getMana()));
+		const auto condition = create(CONDITION_REGENERATION, 60000);
+		condition->setParameter(CONDITION_PARAM_HEALTHGAIN, gain);
+		condition->setParameter(CONDITION_PARAM_HEALTHTICKS, 1000);
+		condition->setParameter(CONDITION_PARAM_MANAGAIN, gain);
+		condition->setParameter(CONDITION_PARAM_MANATICKS, 1000);
+		EXPECT_TRUE(player->addCondition(condition));
+		player->executeConditions(1000);
+		player->removeCondition(CONDITION_REGENERATION);
+	};
+
+	regenerate(10);
+	EXPECT_EQ(520, player->getHealth());
+	EXPECT_EQ(520u, player->getMana());
+
+	// The double of the first one still fits, and the double of the second one does not.
+	for (const int32_t gain : { 1073741823, 1073741824 }) {
+		regenerate(gain);
+		EXPECT_EQ(player->getMaxHealth(), player->getHealth()) << gain;
+		EXPECT_EQ(player->getMaxMana(), player->getMana()) << gain;
+	}
+
+	// A negative gain is a loss, and it is doubled too.
+	regenerate(-1);
+	EXPECT_EQ(498, player->getHealth());
+	EXPECT_EQ(498u, player->getMana());
 }
 
 TEST_F(ConditionEffectsTest, SoulIsGainedAfterItsInterval) {

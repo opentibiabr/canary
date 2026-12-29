@@ -225,6 +225,40 @@ TEST(BestiaryProtocolTest, RejectsMalformedCharmActionsWithoutMovingCursor) {
 	}
 }
 
+TEST(BestiaryProtocolTest, ReadsFixedCharmActionLayoutOfOtclient) {
+	for (const uint8_t action : { 0, 1, 2, 3 }) {
+		NetworkMessage msg;
+		msg.addByte(action);
+		msg.addByte(7);
+		msg.add<uint16_t>(0x1234);
+		rewind(msg);
+
+		const auto payload = BestiaryProtocol::readCharmAction(msg, true);
+		ASSERT_TRUE(payload);
+		EXPECT_EQ(payload->action, action);
+		EXPECT_EQ(payload->charmId, 7);
+		EXPECT_EQ(payload->raceId, 0x1234);
+		EXPECT_FALSE(msg.canRead(1));
+	}
+
+	const std::array malformedPackets = {
+		std::vector<uint8_t> { 0, 7 },
+		std::vector<uint8_t> { 4, 7, 0, 0 },
+		std::vector<uint8_t> { 1, 7, 0, 0, 0 },
+	};
+	for (const auto &bytes : malformedPackets) {
+		NetworkMessage msg;
+		for (const auto byte : bytes) {
+			msg.addByte(byte);
+		}
+		rewind(msg);
+		const auto initialPosition = msg.getBufferPosition();
+
+		EXPECT_FALSE(BestiaryProtocol::readCharmAction(msg, true));
+		EXPECT_EQ(msg.getBufferPosition(), initialPosition);
+	}
+}
+
 TEST(BestiaryProtocolTest, SaturatesAvailableCharmSlotsWithoutUnderflow) {
 	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(false, false, 0), 2);
 	EXPECT_EQ(BestiaryProtocol::getAvailableCharmSlots(false, false, 1), 1);

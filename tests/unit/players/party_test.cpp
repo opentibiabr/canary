@@ -19,6 +19,7 @@
 
 #include "creatures/players/player.hpp"
 #include "items/item.hpp"
+#include "items/tile.hpp"
 #include "lib/di/container.hpp"
 #include "lib/logging/in_memory_logger.hpp"
 
@@ -148,6 +149,37 @@ TEST_F(PartyTest, HarmonyHealsTheInjuredAllyWithTheLowestHealth) {
 
 	lowest->changeHealth(-500, false);
 	EXPECT_EQ(lowest, monk->getHarmonyHealAlly());
+
+	party->disband();
+}
+
+TEST_F(PartyTest, HarmonyHealsAnAllyAtEveryEdgeOfTheGameWindow) {
+	auto party = std::make_shared<Party>();
+	auto monk = std::make_shared<Player>();
+	auto ally = std::make_shared<Player>();
+
+	party->m_leader = monk;
+	party->memberList = { ally };
+	monk->setParty(party);
+	ally->setParty(party);
+	ally->changeHealth(-100, false);
+
+	const auto monkTile = std::make_shared<DynamicTile>(Position(100, 100, 7));
+	monk->setParent(monkTile);
+	const auto isHealedAt = [&](const Position &position) {
+		const auto tile = std::make_shared<DynamicTile>(position);
+		ally->setParent(tile);
+		return monk->getHarmonyHealAlly() == ally;
+	};
+
+	// The game window shows one more tile to the east and to the south.
+	EXPECT_TRUE(isHealedAt(Position(92, 94, 7)));
+	EXPECT_TRUE(isHealedAt(Position(109, 107, 7)));
+	EXPECT_FALSE(isHealedAt(Position(91, 100, 7)));
+	EXPECT_FALSE(isHealedAt(Position(110, 100, 7)));
+	EXPECT_FALSE(isHealedAt(Position(100, 93, 7)));
+	EXPECT_FALSE(isHealedAt(Position(100, 108, 7)));
+	EXPECT_FALSE(isHealedAt(Position(100, 100, 6)));
 
 	party->disband();
 }

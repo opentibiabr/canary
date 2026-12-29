@@ -59,7 +59,11 @@ function reload.onSay(player, words, param)
 	end
 
 	saveServer()
-	SaveHirelings()
+	-- A core reload clears the hirelings in memory, with whatever was not saved.
+	if not SaveHirelings() then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Reload cancelled: the hirelings could not be saved, see the server log.")
+		return true
+	end
 
 	Game.reload(reloadType)
 

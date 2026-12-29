@@ -2182,11 +2182,9 @@ void ProtocolGame::parsePacketFromDispatcher(NetworkMessage &msg, uint8_t recvby
 			parseGetTransactionDetails(msg);
 			break;
 		case 0xCA:
-			if (protocol_game_detail::usesLegacyContainerRefresh(oldProtocol, isOTC, otclientV8)) {
-				if (getUnreadBytes(msg) == UPDATE_CONTAINER_PAYLOAD_SIZE) {
-					parseUpdateContainer(msg);
-				}
-			} else if (g_game().getWorldType() == WORLD_TYPE_NO_PVP) {
+			if (protocol_game_detail::isContainerRefresh(oldProtocol, isOTC, otclientV8, getUnreadBytes(msg))) {
+				parseUpdateContainer(msg);
+			} else if (!oldProtocol && g_game().getWorldType() == WORLD_TYPE_NO_PVP) {
 				parseExivaRestrictions(msg);
 			}
 			break;
@@ -4904,7 +4902,7 @@ void ProtocolGame::parseSendBuyCharmRune(NetworkMessage &msg) {
 		return;
 	}
 
-	const auto payload = BestiaryProtocol::readCharmAction(msg);
+	const auto payload = BestiaryProtocol::readCharmAction(msg, isOTC || otclientV8 > 0);
 	if (!payload) {
 		g_logger().warn("[{}] Player {} sent an invalid Bestiary charm action.", __FUNCTION__, player->getName());
 		return;
@@ -13467,11 +13465,6 @@ void ProtocolGame::parseAimAtTarget(NetworkMessage &msg) {
 		return;
 	}
 
-	if (player->isUIExhausted(200)) {
-		player->sendCancelMessage("You need to wait to do this again.");
-		return;
-	}
-
 	const auto entries = SpellTargetConfigPayload::read(msg);
 	if (!entries) {
 		return;
@@ -13480,8 +13473,6 @@ void ProtocolGame::parseAimAtTarget(NetworkMessage &msg) {
 	for (const auto &[spellId, enabled] : *entries) {
 		player->updateAimAtTargetSpells(spellId, enabled);
 	}
-
-	player->updateUIExhausted();
 }
 
 void ProtocolGame::parseExivaRestrictions(NetworkMessage &msg) {

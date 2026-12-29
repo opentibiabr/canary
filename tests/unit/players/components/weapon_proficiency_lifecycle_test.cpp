@@ -124,6 +124,22 @@ TEST(WeaponProficiencyLifecycleTest, DerivedDamageDoesNotApplyElementalPierce) {
 	EXPECT_EQ(60, directDamage);
 }
 
+TEST(WeaponProficiencyLifecycleTest, ElementalPierceKeepsAFractionOfTheResistance) {
+	auto attacker = std::make_shared<Player>();
+	auto attackerGroup = std::make_shared<Group>();
+	attackerGroup->flags[Groups::getFlagNumber(PlayerFlags_t::NotGainInFight)] = true;
+	attacker->setGroup(attackerGroup);
+
+	auto target = std::make_shared<Monster>(std::make_shared<MonsterType>("fractional pierce target"));
+	target->setAbsorbPercent(COMBAT_FIREDAMAGE, 1);
+	attacker->weaponProficiency().addElementalPierce(COMBAT_FIREDAMAGE, 0.5);
+
+	// Half of 1% is left, so 1000 damage loses 5.
+	int32_t damage = 1000;
+	EXPECT_EQ(BLOCK_NONE, target->Creature::blockHit(attacker, COMBAT_FIREDAMAGE, damage, false, false, false, true));
+	EXPECT_EQ(995, damage);
+}
+
 TEST(WeaponProficiencyLifecycleTest, PerfectShotKeepsBonusesForEachRange) {
 	Player player;
 	player.weaponProficiency().setPerfectShotBonus(3, 11);

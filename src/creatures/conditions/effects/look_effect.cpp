@@ -10,6 +10,7 @@
 #include "creatures/conditions/effects/look_effect.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/conditions/condition_set.hpp"
 #include "creatures/creature.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "game/game.hpp"
@@ -48,6 +49,18 @@ namespace conditions {
 		monsterName.clear();
 	}
 
+	void LookEffect::show(const EffectContext &context) const {
+		const bool wasRunning = context.running();
+		g_game().internalCreatureChangeOutfit(context.creature(), look);
+		if (!wasRunning || context.running()) {
+			return;
+		}
+		// The outfit event runs before the look changes, and it removed this condition. Take the look back.
+		if (!context.set() || !context.set()->restore(context.creature(), context.type())) {
+			end(context);
+		}
+	}
+
 	bool LookEffect::start(const EffectContext &context) {
 		if (!hasGivenLook() && !monsterName.empty()) {
 			const auto monsterLook = safeMonsterLook(monsterName);
@@ -65,12 +78,12 @@ namespace conditions {
 		return true;
 	}
 
-	void LookEffect::end(const EffectContext &context) {
+	void LookEffect::end(const EffectContext &context) const {
 		g_game().internalCreatureChangeOutfit(context.creature(), context.creature()->getDefaultOutfit());
 	}
 
-	void LookEffect::restore(const EffectContext &context) {
-		g_game().internalCreatureChangeOutfit(context.creature(), look);
+	void LookEffect::restore(const EffectContext &context) const {
+		show(context);
 	}
 
 	bool LookEffect::admit(const EffectContext &, const Condition &, const LookEffect &from) {
@@ -88,6 +101,6 @@ namespace conditions {
 		} else if (from.hasGivenLook()) {
 			useGivenLook(from.look);
 		}
-		g_game().internalCreatureChangeOutfit(context.creature(), look);
+		show(context);
 	}
 } // namespace conditions

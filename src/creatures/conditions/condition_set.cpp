@@ -97,15 +97,14 @@ bool ConditionSet::add(const std::shared_ptr<Creature> &owner, std::shared_ptr<C
 	if (!started) {
 		return false;
 	}
-	if (starting.cancelled) {
-		condition->end(creature, *this);
-		return false;
-	}
 	// The start can add an equal condition. That one stays, because it is newer.
-	if (const auto newer = find(type, condition->getId(), condition->getSubId())) {
+	const auto findNewer = [&] { return find(type, condition->getId(), condition->getSubId()); };
+	if (starting.cancelled || findNewer()) {
 		condition->end(creature, *this);
-		newer->restore(creature, *this);
-		return true;
+		if (const auto newer = findNewer()) {
+			newer->restore(creature, *this);
+		}
+		return !starting.cancelled;
 	}
 
 	enter(condition);
@@ -171,6 +170,16 @@ void ConditionSet::remove(const std::shared_ptr<Creature> &creature, const std::
 	if (condition) {
 		removeWhere(creature, [wanted = condition.get()](const Condition &other) { return &other == wanted; });
 	}
+}
+
+bool ConditionSet::restore(const std::shared_ptr<Creature> &creature, ConditionType_t type) {
+	const auto condition = get(type);
+	if (!creature || !condition) {
+		return false;
+	}
+	const Pass pass(*this, creature);
+	condition->restore(pass.creature(), *this);
+	return true;
 }
 
 void ConditionSet::clear(const std::shared_ptr<Creature> &creature) {

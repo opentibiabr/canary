@@ -93,6 +93,25 @@ protected:
 		return Condition::create(CONDITIONID_COMBAT, type, ticks, param, false, subId);
 	}
 
+	static std::shared_ptr<Condition> createOutfit(uint16_t itemId) {
+		Outfit_t outfit;
+		outfit.lookTypeEx = itemId;
+		const auto condition = create(CONDITION_OUTFIT, 5000);
+		condition->setLook(outfit);
+		return condition;
+	}
+
+	// Adds the condition while the script listens to the outfit event.
+	static bool addWithOutfitEvent(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Condition> &condition, OnceScriptInterface &script) {
+		const auto callback = std::make_shared<EventCallback>("condition-effects-test", false, &script);
+		callback->setType(EventCallback_t::creatureOnChangeOutfit);
+		callback->setScriptId(1);
+		g_callbacks().addCallback(callback);
+		const bool added = creature->addCondition(condition);
+		g_callbacks().clear();
+		return added;
+	}
+
 	std::shared_ptr<DynamicTile> tile;
 	std::shared_ptr<Player> player;
 
@@ -492,24 +511,12 @@ TEST_F(ConditionEffectsTest, OutfitIsAppliedAndRestored) {
 TEST_F(ConditionEffectsTest, NewerOutfitStaysWhenTheStartAddsAnEqualOne) {
 	const auto monster = createMonster();
 	const auto original = monster->getCurrentOutfit().lookType;
-	const auto createOutfit = [](uint16_t itemId) {
-		Outfit_t outfit;
-		outfit.lookTypeEx = itemId;
-		const auto condition = create(CONDITION_OUTFIT, 5000);
-		condition->setLook(outfit);
-		return condition;
-	};
 	const auto newer = createOutfit(3035);
 
 	OnceScriptInterface script;
 	bool ran = false;
 	script.action = [&] { ran = monster->addCondition(newer); };
-	const auto callback = std::make_shared<EventCallback>("condition-effects-test", false, &script);
-	callback->setType(EventCallback_t::creatureOnChangeOutfit);
-	callback->setScriptId(1);
-	g_callbacks().addCallback(callback);
-	const bool added = monster->addCondition(createOutfit(3031));
-	g_callbacks().clear();
+	const bool added = addWithOutfitEvent(monster, createOutfit(3031), script);
 
 	EXPECT_TRUE(ran);
 	EXPECT_TRUE(added);
@@ -518,6 +525,61 @@ TEST_F(ConditionEffectsTest, NewerOutfitStaysWhenTheStartAddsAnEqualOne) {
 	EXPECT_EQ(3035, monster->getCurrentOutfit().lookTypeEx);
 
 	monster->removeCondition(CONDITION_OUTFIT);
+	EXPECT_EQ(0, monster->getCurrentOutfit().lookTypeEx);
+	EXPECT_EQ(original, monster->getCurrentOutfit().lookType);
+}
+
+TEST_F(ConditionEffectsTest, NewerOutfitStaysWhenTheStartIsCancelled) {
+	const auto monster = createMonster();
+	const auto newer = createOutfit(3035);
+
+	OnceScriptInterface script;
+	bool ran = false;
+	script.action = [&] {
+		monster->removeCondition(CONDITION_OUTFIT);
+		ran = monster->addCondition(newer);
+	};
+	const bool added = addWithOutfitEvent(monster, createOutfit(3031), script);
+
+	EXPECT_TRUE(ran);
+	EXPECT_FALSE(added);
+	EXPECT_EQ(newer, monster->getCondition(CONDITION_OUTFIT));
+	EXPECT_EQ(3035, monster->getCurrentOutfit().lookTypeEx);
+}
+
+TEST_F(ConditionEffectsTest, OutfitRemovedWhileItIsRestoredDoesNotStay) {
+	const auto monster = createMonster();
+	const auto original = monster->getCurrentOutfit().lookType;
+
+	OnceScriptInterface script;
+	bool removed = false;
+	const auto removeNewer = [&] {
+		monster->removeCondition(CONDITION_OUTFIT);
+		removed = true;
+	};
+	script.action = [&] {
+		EXPECT_TRUE(monster->addCondition(createOutfit(3035)));
+		// The next event is the end of the older condition. The one after it restores the newer.
+		script.action = [&] { script.action = removeNewer; };
+	};
+	addWithOutfitEvent(monster, createOutfit(3031), script);
+
+	EXPECT_TRUE(removed);
+	EXPECT_FALSE(monster->getCondition(CONDITION_OUTFIT));
+	EXPECT_EQ(0, monster->getCurrentOutfit().lookTypeEx);
+	EXPECT_EQ(original, monster->getCurrentOutfit().lookType);
+}
+
+TEST_F(ConditionEffectsTest, OutfitRemovedWhileItIsRefreshedDoesNotStay) {
+	const auto monster = createMonster();
+	const auto original = monster->getCurrentOutfit().lookType;
+	ASSERT_TRUE(monster->addCondition(createOutfit(3031)));
+
+	OnceScriptInterface script;
+	script.action = [&] { monster->removeCondition(CONDITION_OUTFIT); };
+	addWithOutfitEvent(monster, createOutfit(3035), script);
+
+	EXPECT_FALSE(monster->getCondition(CONDITION_OUTFIT));
 	EXPECT_EQ(0, monster->getCurrentOutfit().lookTypeEx);
 	EXPECT_EQ(original, monster->getCurrentOutfit().lookType);
 }

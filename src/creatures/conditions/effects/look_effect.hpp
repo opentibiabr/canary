@@ -36,8 +36,8 @@ namespace conditions {
 		}
 
 		bool start(const EffectContext &context);
-		void end(const EffectContext &context);
-		void restore(const EffectContext &context);
+		void end(const EffectContext &context) const;
+		void restore(const EffectContext &context) const;
 		bool admit(const EffectContext &context, const Condition &other, const LookEffect &from);
 		void renew(const EffectContext &context, const Condition &other, const LookEffect &from);
 
@@ -68,6 +68,7 @@ namespace conditions {
 		}
 
 	private:
+		void show(const EffectContext &context) const;
 		[[nodiscard]] bool bringsNewMonster(const LookEffect &from) const {
 			return !from.monsterName.empty() && from.monsterName != monsterName;
 		}

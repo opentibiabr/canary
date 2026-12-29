@@ -17,7 +17,8 @@
 #include "creatures/conditions/player_conditions.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/creature.hpp"
-#include "creatures/interactions/chat.hpp"
+#include "creatures/interactions/chat/chat.hpp"
+#include "creatures/interactions/chat/chat_channel.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npc.hpp"
@@ -4637,12 +4638,9 @@ void Game::playerCreatePrivateChannel(uint32_t playerId) {
 		return;
 	}
 
-	const auto &channel = g_chat().createChannel(player, CHANNEL_PRIVATE);
-	if (!channel || !channel->addUser(player)) {
-		return;
+	if (const auto channel = g_chat().createPrivateChannel(player)) {
+		player->sendCreatePrivateChannel(channel->getId(), channel->getName());
 	}
-
-	player->sendCreatePrivateChannel(channel->getId(), channel->getName());
 }
 
 void Game::playerChannelInvite(uint32_t playerId, const std::string &name) {

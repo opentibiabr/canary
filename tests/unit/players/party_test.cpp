@@ -17,7 +17,8 @@
 #include "creatures/players/grouping/party.hpp"
 #undef private
 
-#include "creatures/interactions/chat.hpp"
+#include "creatures/interactions/chat/chat.hpp"
+#include "creatures/interactions/chat/chat_channel.hpp"
 #include "creatures/players/grouping/guild.hpp"
 #include "creatures/players/player.hpp"
 #include "items/item.hpp"
@@ -116,9 +117,8 @@ TEST_F(PartyTest, LeavingThePartyLeavesItsChannel) {
 	party->memberList = { member, otherMember };
 
 	leader->setParty(party);
-	const auto channel = g_chat().createChannel(leader, CHANNEL_PARTY);
+	const auto channel = g_chat().addUserToChannel(leader, CHANNEL_PARTY);
 	ASSERT_NE(channel, nullptr);
-	ASSERT_TRUE(channel->addUser(leader));
 	for (const auto &player : { member, otherMember }) {
 		player->setParty(party);
 		ASSERT_EQ(g_chat().addUserToChannel(player, CHANNEL_PARTY), channel);
@@ -142,16 +142,15 @@ TEST_F(PartyTest, DisbandedPartyIsReleasedWithItsChannel) {
 
 	leader->setParty(party);
 	member->setParty(party);
-	auto channel = g_chat().createChannel(leader, CHANNEL_PARTY);
+	auto channel = g_chat().addUserToChannel(leader, CHANNEL_PARTY);
 	ASSERT_NE(channel, nullptr);
-	ASSERT_TRUE(channel->addUser(leader));
 	ASSERT_TRUE(channel->addUser(member));
 
 	const std::weak_ptr<Party> weakParty = party;
 	const std::weak_ptr<ChatChannel> weakChannel = channel;
 	channel.reset();
 
-	// As in a logout, only the players and the channel own the party while it is disbanded.
+	// As in a logout, only the players own the party while it is disbanded.
 	auto* const partyOfTheLeader = party.get();
 	party.reset();
 	EXPECT_TRUE(partyOfTheLeader->leaveParty(leader));

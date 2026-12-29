@@ -21,7 +21,10 @@ target_sources(
             conditions/condition_protection.cpp
             conditions/monster_conditions.cpp
             creature.cpp
-            interactions/chat.cpp
+            interactions/chat/channel_presence.cpp
+            interactions/chat/channel_script.cpp
+            interactions/chat/chat.cpp
+            interactions/chat/chat_channel.cpp
             monsters/monster.cpp
             monsters/monster_combat_intention.cpp
             monsters/monster_combat_intention.hpp

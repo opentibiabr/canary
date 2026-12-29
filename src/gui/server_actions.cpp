@@ -46,8 +46,12 @@ namespace gui {
 			}
 			// The error handler of protectedCall needs it.
 			Lua::getScriptEnv()->setScriptId(EVENT_ID_USER, &g_luaEnvironment());
-			const bool saved = Lua::protectedCall(L, 0, 0) == 0;
-			if (!saved) {
+			bool saved = Lua::protectedCall(L, 0, 1) == 0;
+			if (saved) {
+				// Only an explicit false is a failure: the function may return nothing.
+				saved = !lua_isboolean(L, -1) || lua_toboolean(L, -1);
+				lua_pop(L, 1);
+			} else {
 				g_logger().error("[Server window] Could not save the hirelings: {}", Lua::popString(L));
 			}
 			Lua::resetScriptEnv();
@@ -70,7 +74,7 @@ namespace gui {
 			// Same sequence as the /reload talkaction.
 			g_logger().info("[Server window] Reloading {}...", magic_enum::enum_name(reloadType));
 			if (!saveServer()) {
-				// A reload replaces the hirelings with the ones in the database.
+				// A Core reload clears the hirelings in memory, with whatever was not saved.
 				g_logger().error("[Server window] Reload cancelled: the hirelings were not saved");
 				return;
 			}

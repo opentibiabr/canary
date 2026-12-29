@@ -650,6 +650,7 @@
     <VcpkgHostTriplet>x64-windows</VcpkgHostTriplet>
     <CanaryVcpkgFeatureFlags>versions</CanaryVcpkgFeatureFlags>
     <CanaryVcpkgManifestFeatures />
+    <CanaryVcpkgManifestFeatures Condition="'$(FEATURE_GUI)'=='true'">gui</CanaryVcpkgManifestFeatures>
     <CanaryVcpkgManifestNoDefaultFeatures />
     <CanaryVcpkgOverlayPorts />
     <CanaryVcpkgOverlayTriplets>$(VcpkgManifestRoot)\cmake\triplets</CanaryVcpkgOverlayTriplets>
@@ -667,6 +668,12 @@
     <VcpkgUseStatic>false</VcpkgUseStatic>
     <VcpkgUseMD>false</VcpkgUseMD>
     <CanaryVcpkgBuildType>release</CanaryVcpkgBuildType>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(FEATURE_GUI)'!='true'" Label="Vcpkg">
+    <!-- vcpkg only installs again when the manifest changes, not when its features do. Without a folder
+         of its own, turning the window back on would not find imgui. The shared cache only has the default. -->
+    <VcpkgInstalledDir>$(MSBuildProjectDirectory)\vcpkg_installed\no-gui</VcpkgInstalledDir>
+    <CanarySharedVcpkgDisable>true</CanarySharedVcpkgDisable>
   </PropertyGroup>
   <Import Project="$(MSBuildProjectDirectory)\.canary-shared-cache\SharedVcpkgCache.props"
           Condition="'$(CanarySharedVcpkgDisable)'!='true' and Exists('$(MSBuildProjectDirectory)\.canary-shared-cache\SharedVcpkgCache.props')" />
@@ -742,6 +749,63 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
     </Link>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(FEATURE_GUI)'=='true'">
+    <Manifest>
+      <AdditionalManifestFiles>$(ProjectDir)..\cmake\server_window.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
+    <ClCompile>
+      <PreprocessorDefinitions>FEATURE_GUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup Condition="'$(FEATURE_GUI)'=='true'">
+    <ClInclude Include="..\src\gui\console_takeover.hpp" />
+    <ClInclude Include="..\src\gui\local_time.hpp" />
+    <ClInclude Include="..\src\gui\log_buffer.hpp" />
+    <ClInclude Include="..\src\gui\log_file.hpp" />
+    <ClInclude Include="..\src\gui\log_selection.hpp" />
+    <ClInclude Include="..\src\gui\log_sink.hpp" />
+    <ClInclude Include="..\src\gui\server_actions.hpp" />
+    <ClInclude Include="..\src\gui\server_gui.hpp" />
+    <ClInclude Include="..\src\gui\server_snapshot.hpp" />
+    <ClInclude Include="..\src\gui\server_window.hpp" />
+    <ClInclude Include="..\src\gui\settings.hpp" />
+    <ClInclude Include="..\src\gui\shared_state.hpp" />
+    <ClInclude Include="..\src\gui\text_encoding.hpp" />
+    <ClInclude Include="..\src\gui\theme.hpp" />
+    <ClInclude Include="..\src\gui\translations.hpp" />
+    <ClInclude Include="..\src\gui\widgets.hpp" />
+    <ClInclude Include="..\src\gui\window_backend.hpp" />
+    <ClCompile Include="..\src\gui\console_takeover_win32.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\src\gui\log_buffer.cpp" />
+    <ClCompile Include="..\src\gui\log_file.cpp" />
+    <ClCompile Include="..\src\gui\log_selection.cpp" />
+    <ClCompile Include="..\src\gui\log_sink.cpp" />
+    <ClCompile Include="..\src\gui\server_actions.cpp" />
+    <ClCompile Include="..\src\gui\server_gui.cpp" />
+    <ClCompile Include="..\src\gui\server_snapshot.cpp" />
+    <ClCompile Include="..\src\gui\server_window.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\src\gui\settings.cpp" />
+    <ClCompile Include="..\src\gui\text_encoding.cpp" />
+    <ClCompile Include="..\src\gui\theme.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\src\gui\translations.cpp" />
+    <ClCompile Include="..\src\gui\widgets.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\src\gui\window_backend_win32.cpp">
+      <IncludeInUnityFile>false</IncludeInUnityFile>
+      <ForcedIncludeFiles>pch.hpp</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemGroup>
   <Target Name="EnsureGeneratedDirectoryExists" BeforeTargets="ProtoCompile">
     <MakeDir Directories="generated" />
   </Target>

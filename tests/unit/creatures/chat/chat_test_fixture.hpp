@@ -15,8 +15,11 @@
 	#include <filesystem>
 	#include <fstream>
 	#include <memory>
+	#include <random>
 	#include <string>
 	#include <vector>
+
+	#include <fmt/format.h>
 #endif
 
 #include "config/configmanager.hpp"
@@ -49,10 +52,11 @@ protected:
 			items.emplace_back();
 		}
 
-		m_directory = std::filesystem::current_path() / "canary_chat_test";
-		// A run that was stopped can leave its files.
-		std::error_code error;
-		std::filesystem::remove_all(m_directory, error);
+		// Each test creates its own folder, so it never touches the files of another run.
+		std::random_device random;
+		do {
+			m_directory = std::filesystem::current_path() / fmt::format("canary_chat_test_{:08x}", random());
+		} while (!std::filesystem::create_directory(m_directory));
 		std::filesystem::create_directories(m_directory / "chatchannels" / "scripts");
 		const auto config = m_directory / "config.lua";
 		std::ofstream(config) << "coreDirectory = \"" << m_directory.generic_string() << "\"\nluaScriptBytecodeCache = false\n";

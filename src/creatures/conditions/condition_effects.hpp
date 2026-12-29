@@ -30,7 +30,7 @@
 #endif
 
 namespace conditions {
-	// Every effect that exists. Big ones are boxed to keep the condition small.
+	// Every effect that exists. They live inside the condition, so a copy of it is one allocation.
 	using Effect = std::variant<
 		PlainState,
 		SereneEffect,
@@ -43,21 +43,8 @@ namespace conditions {
 		ManaShieldEffect,
 		FearEffect,
 		ModifierEffect,
-		Boxed<DamageEffect>,
-		Boxed<LookEffect>>;
-
-	template <typename T>
-	[[nodiscard]] T &unbox(T &effect) {
-		return effect;
-	}
-	template <typename T>
-	[[nodiscard]] T &unbox(Boxed<T> &effect) {
-		return *effect;
-	}
-	template <typename T>
-	[[nodiscard]] const T &unbox(const Boxed<T> &effect) {
-		return *effect;
-	}
+		DamageEffect,
+		LookEffect>;
 
 	// The position of an effect in the variant. The table of rules keeps this number.
 	template <typename T>
@@ -65,7 +52,7 @@ namespace conditions {
 		// Counted from 1, so 0 means that it was not found.
 		constexpr uint8_t position = []<size_t... Index>(std::index_sequence<Index...>) {
 			uint8_t found = 0;
-			((std::is_same_v<std::variant_alternative_t<Index, Effect>, T> || std::is_same_v<std::variant_alternative_t<Index, Effect>, Boxed<T>> ? void(found = static_cast<uint8_t>(Index + 1)) : void()), ...);
+			((std::is_same_v<std::variant_alternative_t<Index, Effect>, T> ? void(found = static_cast<uint8_t>(Index + 1)) : void()), ...);
 			return found;
 		}(std::make_index_sequence<std::variant_size_v<Effect>> {});
 		static_assert(position != 0, "this effect is not in the variant");
@@ -86,13 +73,13 @@ namespace conditions {
 		if (effect.index() != effectIndex<T>()) {
 			return nullptr;
 		}
-		return &unbox(*std::get_if<effectIndex<T>()>(&effect));
+		return std::get_if<effectIndex<T>()>(&effect);
 	}
 	template <typename T>
 	[[nodiscard]] const T* effectAs(const Effect &effect) {
 		if (effect.index() != effectIndex<T>()) {
 			return nullptr;
 		}
-		return &unbox(*std::get_if<effectIndex<T>()>(&effect));
+		return std::get_if<effectIndex<T>()>(&effect);
 	}
 } // namespace conditions

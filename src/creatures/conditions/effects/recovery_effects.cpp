@@ -170,12 +170,16 @@ namespace conditions {
 
 	Clock SoulEffect::tick(const EffectContext &context, uint32_t elapsed) {
 		soul.wait(elapsed);
-		if (soul.waited < soul.interval || context.creature()->getZoneType() == ZONE_PROTECTION) {
+		if (soul.waited < soul.interval) {
+			return Clock::Runs;
+		}
+		// Only players have soul.
+		const auto player = context.player();
+		if (!player || player->getZoneType() == ZONE_PROTECTION) {
 			return Clock::Runs;
 		}
 		soul.waited = 0;
-		const auto player = context.player();
-		if (player && soul.amount > 0) {
+		if (soul.amount > 0) {
 			player->changeSoul(static_cast<int32_t>(soul.amount));
 		}
 		return Clock::Runs;

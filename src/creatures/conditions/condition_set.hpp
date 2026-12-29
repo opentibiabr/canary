@@ -24,6 +24,7 @@ class Condition;
 class Creature;
 
 // The conditions of one creature, in the order they were added. The creature owns the set and gives itself to each call.
+// The pointer it gives must stay valid and unchanged until the call returns.
 //
 // Any call to the server can come back to this set. While a pass is running, a condition that leaves stays in the list as
 // a dead place until the last pass ends, so no position changes and no condition is released under a pass. New conditions go to the
@@ -84,7 +85,7 @@ public:
 
 	// Adds the condition, or refreshes the one with the same type, source and sub id. Returns true also when the refresh
 	// changes nothing.
-	bool add(const std::shared_ptr<Creature> &owner, std::shared_ptr<Condition> condition, bool attackerPlayer = false);
+	bool add(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Condition> &added, bool attackerPlayer = false);
 
 	// Removes all of the type at once.
 	void remove(const std::shared_ptr<Creature> &creature, ConditionType_t type);
@@ -106,6 +107,10 @@ public:
 	// There is one of the type in the set, even if it is suppressed or its time is over. Constant time.
 	[[nodiscard]] bool contains(ConditionType_t type) const {
 		return type < m_types.size() && m_types[type];
+	}
+	// False when a removal of the type has nothing to do. A condition that is starting also counts. Constant time.
+	[[nodiscard]] bool mayHold(ConditionType_t type) const {
+		return contains(type) || m_starting;
 	}
 	// The creature counts as having it: not suppressed and in time. Constant time when there is none of the type.
 	[[nodiscard]] bool has(const Creature &creature, ConditionType_t type, uint32_t subId = 0) const;
@@ -142,7 +147,8 @@ private:
 		Starting* outer = nullptr;
 	};
 
-	[[nodiscard]] std::shared_ptr<Condition> find(ConditionType_t type, ConditionId_t id, uint32_t subId) const;
+	// The place of the condition, or null. A new condition can move the places, but the condition itself stays.
+	[[nodiscard]] const std::shared_ptr<Condition>* find(ConditionType_t type, ConditionId_t id, uint32_t subId) const;
 	void enter(std::shared_ptr<Condition> condition);
 	// Takes the condition out of the list, undoes its effect and tells the creature.
 	void leave(const std::shared_ptr<Creature> &creature, Condition &condition);

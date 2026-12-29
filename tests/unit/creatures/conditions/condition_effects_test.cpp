@@ -160,6 +160,44 @@ TEST_F(ConditionEffectsTest, AttributesAreAppliedReplacedAndRemoved) {
 	EXPECT_EQ(0, player->getAbsorbPercent(COMBAT_FIREDAMAGE));
 }
 
+TEST_F(ConditionEffectsTest, ManyAttributesInAnyOrderAreCopiedAndUndone) {
+	// More values than a condition keeps inside itself, set out of order.
+	const std::vector<std::pair<ConditionParam_t, skills_t>> skills {
+		{ CONDITION_PARAM_SKILL_FISHING, SKILL_FISHING },
+		{ CONDITION_PARAM_SKILL_FIST, SKILL_FIST },
+		{ CONDITION_PARAM_SKILL_SHIELD, SKILL_SHIELD },
+		{ CONDITION_PARAM_SKILL_CLUB, SKILL_CLUB },
+		{ CONDITION_PARAM_SKILL_DISTANCE, SKILL_DISTANCE },
+		{ CONDITION_PARAM_SKILL_AXE, SKILL_AXE },
+		{ CONDITION_PARAM_SKILL_SWORD, SKILL_SWORD },
+	};
+	const auto original = create(CONDITION_ATTRIBUTES, 5000);
+	original->setParameter(CONDITION_PARAM_STAT_MAXHITPOINTS, 100);
+	std::map<skills_t, int32_t> before;
+	int32_t amount = 0;
+	for (const auto &[parameter, skill] : skills) {
+		before[skill] = player->getSkillLevel(skill);
+		original->setParameter(parameter, ++amount);
+	}
+	original->setParameter(CONDITION_PARAM_BUFF_DAMAGEDEALT, 120);
+	const auto baseHealth = player->getMaxHealth();
+
+	ASSERT_TRUE(player->addCondition(original->clone()));
+	amount = 0;
+	for (const auto &[parameter, skill] : skills) {
+		EXPECT_EQ(before[skill] + ++amount, player->getSkillLevel(skill));
+	}
+	EXPECT_EQ(baseHealth + 100, player->getMaxHealth());
+	EXPECT_EQ(120, player->getBuff(BUFF_DAMAGEDEALT));
+
+	player->removeCondition(CONDITION_ATTRIBUTES);
+	for (const auto &[skill, level] : before) {
+		EXPECT_EQ(level, player->getSkillLevel(skill));
+	}
+	EXPECT_EQ(baseHealth, player->getMaxHealth());
+	EXPECT_EQ(100, player->getBuff(BUFF_DAMAGEDEALT));
+}
+
 TEST_F(ConditionEffectsTest, NegativeIncreaseIsUndone) {
 	const auto first = create(CONDITION_ATTRIBUTES, 5000);
 	first->setParameter(CONDITION_PARAM_INCREASE_ICEPERCENT, -20);

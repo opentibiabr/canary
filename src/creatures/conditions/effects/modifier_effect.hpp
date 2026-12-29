@@ -17,7 +17,6 @@
 	#include <cstddef>
 	#include <cstdint>
 	#include <memory>
-	#include <vector>
 #endif
 
 namespace conditions {
@@ -120,10 +119,10 @@ namespace conditions {
 		void load(ModifierGroup group, size_t index, int32_t amount);
 
 		void apply(const EffectContext &context);
-		bool applyGroup(const EffectContext &context, const std::shared_ptr<Player> &player, ModifierGroup group);
+		bool applyGroup(const EffectContext &context, const std::shared_ptr<Player> &player, ModifierGroup group, size_t &position);
 		Changes undo(const EffectContext &context, const std::shared_ptr<Player> &player);
 		void announceUndo(const EffectContext &context, const std::shared_ptr<Player> &player, Changes changes) const;
 
-		std::vector<Modifier> m_modifiers;
+		ShortList<Modifier, 6> m_modifiers;
 	};
 } // namespace conditions

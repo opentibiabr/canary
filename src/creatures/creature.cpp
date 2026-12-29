@@ -1400,12 +1400,16 @@ bool Creature::addCombatCondition(const std::shared_ptr<Condition> &condition, b
 
 void Creature::removeCondition(ConditionType_t type) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	conditions.remove(getCreature(), type);
+	if (conditions.mayHold(type)) {
+		conditions.remove(getCreature(), type);
+	}
 }
 
 void Creature::removeCondition(ConditionType_t conditionType, ConditionId_t conditionId, bool force /* = false*/) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	conditions.remove(getCreature(), conditionType, conditionId, force);
+	if (conditions.mayHold(conditionType)) {
+		conditions.remove(getCreature(), conditionType, conditionId, force);
+	}
 }
 
 void Creature::removeCombatCondition(ConditionType_t type) {
@@ -1437,7 +1441,9 @@ std::vector<std::shared_ptr<Condition>> Creature::getConditionsByType(ConditionT
 
 void Creature::executeConditions(uint32_t interval) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	conditions.tick(getCreature(), interval);
+	if (!conditions.empty()) {
+		conditions.tick(getCreature(), interval);
+	}
 }
 
 bool Creature::hasCondition(ConditionType_t type, uint32_t subId /* = 0*/) const {

@@ -31,7 +31,6 @@ namespace {
 // While a pass exists the list only grows. The last one takes the dead places out.
 class ConditionSet::Pass {
 public:
-	// The creature owns the set, so it must live until the end of the pass.
 	Pass(ConditionSet &set, const std::shared_ptr<Creature> &creature) :
 		m_creature(creature), m_set(set) {
 		++m_set.m_passes;
@@ -50,7 +49,8 @@ public:
 	}
 
 private:
-	std::shared_ptr<Creature> m_creature;
+	// The caller holds the creature, which owns the set, until the end of the call.
+	const std::shared_ptr<Creature> &m_creature;
 	ConditionSet &m_set;
 };
 
@@ -62,20 +62,26 @@ void ConditionSet::Iterator::skipDead() {
 	}
 }
 
-bool ConditionSet::add(const std::shared_ptr<Creature> &owner, std::shared_ptr<Condition> condition, bool attackerPlayer) {
-	if (!owner || !condition) {
+bool ConditionSet::add(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Condition> &added, bool attackerPlayer) {
+	if (!creature || !added) {
 		return false;
 	}
-	const Pass pass(*this, owner);
-	const auto &creature = pass.creature();
-	const ConditionType_t type = condition->getType();
+	const Pass pass(*this, creature);
+	const ConditionType_t type = added->getType();
 	if (creature->isSuppress(type, attackerPlayer)) {
 		return false;
 	}
-	if (const auto existing = find(type, condition->getId(), condition->getSubId())) {
-		existing->refresh(creature, *condition, this);
+	// A pass releases no condition, so its address is enough.
+	const auto findEqual = [this, type, id = added->getId(), subId = added->getSubId()]() -> Condition* {
+		const auto* place = find(type, id, subId);
+		return place ? place->get() : nullptr;
+	};
+	if (auto* existing = findEqual()) {
+		existing->refresh(creature, *added, this);
 		return true;
 	}
+	// Only a condition that can enter needs a reference of its own.
+	auto condition = added;
 	if (condition->isRunning()) {
 		g_logger().error("[{}] the condition of type {} is already on a creature. Add a copy of it.", __FUNCTION__, static_cast<int>(type));
 		return false;
@@ -98,16 +104,15 @@ bool ConditionSet::add(const std::shared_ptr<Creature> &owner, std::shared_ptr<C
 		return false;
 	}
 	// The start can add an equal condition. That one stays, because it is newer.
-	const auto findNewer = [&] { return find(type, condition->getId(), condition->getSubId()); };
-	if (starting.cancelled || findNewer()) {
+	if (starting.cancelled || findEqual()) {
 		condition->end(creature, *this);
-		if (const auto newer = findNewer()) {
+		if (auto* newer = findEqual()) {
 			newer->restore(creature, *this);
 		}
 		return !starting.cancelled;
 	}
 
-	enter(condition);
+	enter(std::move(condition));
 	creature->onAddCondition(type);
 	return true;
 }
@@ -145,13 +150,13 @@ void ConditionSet::removeWhere(const std::shared_ptr<Creature> &owner, Predicate
 }
 
 void ConditionSet::remove(const std::shared_ptr<Creature> &creature, ConditionType_t type) {
-	if (contains(type) || m_starting) {
+	if (mayHold(type)) {
 		removeWhere(creature, [type](const Condition &condition) { return condition.getType() == type; });
 	}
 }
 
 void ConditionSet::remove(const std::shared_ptr<Creature> &creature, ConditionType_t type, ConditionId_t id, bool forced) {
-	if (!creature || (!contains(type) && !m_starting)) {
+	if (!creature || !mayHold(type)) {
 		return;
 	}
 	const auto matches = [type, id](const Condition &condition) { return condition.getType() == type && condition.getId() == id; };
@@ -218,11 +223,11 @@ void ConditionSet::tickOne(const std::shared_ptr<Creature> &creature, const std:
 	kept->tick(pass.creature(), elapsed, *this);
 }
 
-std::shared_ptr<Condition> ConditionSet::find(ConditionType_t type, ConditionId_t id, uint32_t subId) const {
+const std::shared_ptr<Condition>* ConditionSet::find(ConditionType_t type, ConditionId_t id, uint32_t subId) const {
 	if (contains(type)) {
-		for (const auto &condition : *this) {
-			if (condition->getType() == type && condition->getId() == id && condition->getSubId() == subId) {
-				return condition;
+		for (const auto &place : m_places) {
+			if (place && place->getType() == type && place->getSubId() == subId && place->getId() == id && place->isRunning()) {
+				return &place;
 			}
 		}
 	}
@@ -233,9 +238,12 @@ bool ConditionSet::has(const Creature &creature, ConditionType_t type, uint32_t 
 	if (!contains(type) || creature.isSuppress(type, false)) {
 		return false;
 	}
-	return std::ranges::any_of(*this, [type, subId](const auto &condition) {
-		return condition->getType() == type && condition->getSubId() == subId && condition->isInTime();
-	});
+	for (const auto &place : m_places) {
+		if (place && place->getType() == type && place->getSubId() == subId && place->isRunning() && place->isInTime()) {
+			return true;
+		}
+	}
+	return false;
 }
 
 std::shared_ptr<Condition> ConditionSet::get(ConditionType_t type) const {
@@ -250,7 +258,8 @@ std::shared_ptr<Condition> ConditionSet::get(ConditionType_t type) const {
 }
 
 std::shared_ptr<Condition> ConditionSet::get(ConditionType_t type, ConditionId_t id, uint32_t subId) const {
-	return find(type, id, subId);
+	const auto* place = find(type, id, subId);
+	return place ? *place : nullptr;
 }
 
 template <typename Predicate>

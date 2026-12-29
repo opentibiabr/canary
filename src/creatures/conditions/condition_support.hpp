@@ -12,10 +12,14 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <cmath>
+	#include <array>
+	#include <cstddef>
 	#include <cstdint>
+	#include <iterator>
 	#include <limits>
 	#include <memory>
 	#include <utility>
+	#include <vector>
 #endif
 
 namespace conditions {
@@ -44,35 +48,52 @@ namespace conditions {
 		return saturate<int32_t>(value < 0 ? -value : value);
 	}
 
-	// A big value kept on the heap. Copying the box copies the value.
-	template <typename T>
-	class Boxed {
+	// A list that keeps up to Inline values inside itself, so copying a short list does not allocate memory.
+	template <typename T, size_t Inline>
+	class ShortList {
 	public:
-		using Content = T;
+		[[nodiscard]] size_t size() const {
+			return m_many.empty() ? m_fewSize : m_many.size();
+		}
+		[[nodiscard]] T* begin() {
+			return m_many.empty() ? m_few.data() : m_many.data();
+		}
+		[[nodiscard]] const T* begin() const {
+			return m_many.empty() ? m_few.data() : m_many.data();
+		}
+		[[nodiscard]] T* end() {
+			return begin() + size();
+		}
+		[[nodiscard]] const T* end() const {
+			return begin() + size();
+		}
+		[[nodiscard]] T &operator[](size_t position) {
+			return begin()[position];
+		}
 
-		Boxed() :
-			m_value(std::make_unique<T>()) { }
-		Boxed(const Boxed &other) :
-			m_value(std::make_unique<T>(*other)) { }
-		Boxed(Boxed &&) noexcept = default;
-		Boxed &operator=(const Boxed &other) {
-			if (this != &other) {
-				m_value = std::make_unique<T>(*other);
+		// Puts the value before the position. The position comes from this list.
+		T &insert(const T* before, T value) {
+			const auto position = before - begin();
+			if (m_many.empty() && m_fewSize < Inline) {
+				const auto place = m_few.begin() + position;
+				std::move_backward(place, m_few.begin() + m_fewSize, m_few.begin() + m_fewSize + 1);
+				*place = std::move(value);
+				++m_fewSize;
+				return *place;
 			}
-			return *this;
-		}
-		Boxed &operator=(Boxed &&) noexcept = default;
-		~Boxed() = default;
-
-		T &operator*() {
-			return *m_value;
-		}
-		const T &operator*() const {
-			return *m_value;
+			if (m_many.empty()) {
+				m_many.reserve(Inline * 2);
+				std::move(m_few.begin(), m_few.end(), std::back_inserter(m_many));
+				m_fewSize = 0;
+			}
+			return *m_many.insert(m_many.begin() + position, std::move(value));
 		}
 
 	private:
-		std::unique_ptr<T> m_value;
+		std::array<T, Inline> m_few {};
+		size_t m_fewSize = 0;
+		// Used in place of the other one when the values do not fit there.
+		std::vector<T> m_many;
 	};
 
 	// Something that belongs to one running condition, such as the amount given to its creature. A copy starts empty, so

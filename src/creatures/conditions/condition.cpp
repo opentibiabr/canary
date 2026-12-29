@@ -31,7 +31,7 @@ namespace {
 	// Calls the function with the effect that the condition uses.
 	template <typename EffectVariant, typename Function>
 	decltype(auto) withEffect(EffectVariant &effect, Function &&function) {
-		return std::visit([&](auto &alternative) -> decltype(auto) { return function(conditions::unbox(alternative)); }, effect);
+		return std::visit([&](auto &alternative) -> decltype(auto) { return function(alternative); }, effect);
 	}
 
 	// The attributes that identify a condition. They are read before it exists.

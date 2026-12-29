@@ -19,7 +19,6 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <limits>
-	#include <tuple>
 #endif
 
 namespace conditions {
@@ -211,16 +210,21 @@ namespace conditions {
 	}
 
 	Modifier &ModifierEffect::at(ModifierGroup group, size_t index) {
-		const auto position = std::ranges::lower_bound(m_modifiers, std::tuple(group, index), {}, [](const Modifier &modifier) {
-			return std::tuple(modifier.group, size_t { modifier.index });
-		});
-		if (position != m_modifiers.end() && position->group == group && position->index == index) {
-			return *position;
+		// The list is short, and most values are set in order, so the search starts at the end.
+		auto* position = m_modifiers.end();
+		for (; position != m_modifiers.begin(); --position) {
+			Modifier &previous = position[-1];
+			if (previous.group == group && previous.index == index) {
+				return previous;
+			}
+			if (previous.group < group || (previous.group == group && previous.index < index)) {
+				break;
+			}
 		}
 		Modifier modifier;
 		modifier.group = group;
 		modifier.index = static_cast<uint8_t>(index);
-		return *m_modifiers.insert(position, std::move(modifier));
+		return m_modifiers.insert(position, std::move(modifier));
 	}
 
 	void ModifierEffect::load(ModifierGroup group, size_t index, int32_t amount) {
@@ -271,11 +275,11 @@ namespace conditions {
 		return true;
 	}
 
-	bool ModifierEffect::applyGroup(const EffectContext &context, const std::shared_ptr<Player> &player, ModifierGroup group) {
+	bool ModifierEffect::applyGroup(const EffectContext &context, const std::shared_ptr<Player> &player, ModifierGroup group, size_t &position) {
 		Creature &creature = *context.creature();
 		bool changed = false;
 		// The list is read by position, and the server is called last: it can come back to this condition.
-		for (size_t position = 0; position < m_modifiers.size() && context.running(); ++position) {
+		for (; position < m_modifiers.size() && m_modifiers[position].group <= group && context.running(); ++position) {
 			Modifier &modifier = m_modifiers[position];
 			if (modifier.group != group || modifier.applied.value != 0) {
 				continue;
@@ -295,19 +299,21 @@ namespace conditions {
 
 	void ModifierEffect::apply(const EffectContext &context) {
 		const auto player = context.player();
-		if (applyGroup(context, player, Buff)) {
+		// The values are in the order of the groups, so one pass over them is enough.
+		size_t position = 0;
+		if (applyGroup(context, player, Buff, position)) {
 			updateMonsterIcon(context.creature());
 		}
-		applyGroup(context, player, Absorb);
-		applyGroup(context, player, Increase);
-		applyGroup(context, player, CharmChance);
+		applyGroup(context, player, Absorb, position);
+		applyGroup(context, player, Increase, position);
+		applyGroup(context, player, CharmChance, position);
 		if (!player) {
 			return;
 		}
-		if (applyGroup(context, player, Skill)) {
+		if (applyGroup(context, player, Skill, position)) {
 			player->sendSkills();
 		}
-		if (applyGroup(context, player, Stat)) {
+		if (applyGroup(context, player, Stat, position)) {
 			player->sendStats();
 			player->sendSkills();
 		}

@@ -64,8 +64,8 @@ The time is recorded for poison, fire, energy, bleeding, paralysis, drown, freez
 
 ### Cleansing
 
-A cleanse can remove poison, fire, energy, freezing, cursed, dazzled, bleeding, paralysis, rooted and fear, in the order they
-were added. No other type is offered to it.
+A cleanse can remove poison, fire, energy, freezing, cursed, dazzled, bleeding, paralysis, rooted and fear. No other
+type is offered to it. The cleanse charm removes one of the active ones, chosen at random.
 
 ### Suppression
 

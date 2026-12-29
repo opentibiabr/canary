@@ -31,7 +31,7 @@ namespace {
 			DI::setTestContainer(injector.get());
 			g_luaEnvironment().getLuaState();
 
-			file = std::filesystem::temp_directory_path() / "canary_raids_test.xml";
+			file = std::filesystem::current_path() / "canary_raids_test.xml";
 			std::ofstream(file) << R"(<raid><announce delay="1000" type="event" message="The raid starts." /></raid>)";
 		}
 
@@ -41,9 +41,12 @@ namespace {
 			injector.reset();
 		}
 
-		std::filesystem::path file;
+		[[nodiscard]] std::string getFileName() const {
+			return file.string();
+		}
 
 	private:
+		std::filesystem::path file;
 		di::extension::injector<>* previousTestContainer = nullptr;
 		std::unique_ptr<di::extension::injector<>> injector;
 	};
@@ -53,7 +56,7 @@ namespace {
 TEST_F(RaidsTest, ReloadStopsTheRunningRaidThatIsNotInTheList) {
 	auto &raids = g_game().raids;
 	auto raid = std::make_shared<Raid>("Test", 60, 0, false);
-	ASSERT_TRUE(raid->loadFromXml(file.string()));
+	ASSERT_TRUE(raid->loadFromXml(getFileName()));
 	const std::weak_ptr<RaidEvent> event = raid->getNextRaidEvent();
 	const std::weak_ptr<Raid> weakRaid = raid;
 

@@ -147,12 +147,17 @@ TEST_F(PartyTest, DisbandedPartyIsReleasedWithItsChannel) {
 	ASSERT_TRUE(channel->addUser(leader));
 	ASSERT_TRUE(channel->addUser(member));
 
-	party->disband();
-
 	const std::weak_ptr<Party> weakParty = party;
 	const std::weak_ptr<ChatChannel> weakChannel = channel;
-	party.reset();
 	channel.reset();
+
+	// As in a logout, only the players and the channel own the party while it is disbanded.
+	auto* const partyOfTheLeader = party.get();
+	party.reset();
+	EXPECT_TRUE(partyOfTheLeader->leaveParty(leader));
+
+	EXPECT_EQ(leader->getParty(), nullptr);
+	EXPECT_EQ(member->getParty(), nullptr);
 	EXPECT_TRUE(weakParty.expired());
 	EXPECT_TRUE(weakChannel.expired());
 }

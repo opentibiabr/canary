@@ -105,8 +105,9 @@ void Party::disband() {
 
 	const auto &currentLeader = getLeader();
 
-	// The channel owns the party, so it has to go for the party to be released.
-	g_chat().deletePartyChannel(getParty());
+	// The players and the channel can be the last owners of the party, and they release it below.
+	const auto self = getParty();
+	g_chat().deletePartyChannel(self);
 
 	m_leader.reset();
 	m_mantraHolder.reset();
@@ -200,6 +201,9 @@ bool Party::leaveParty(const std::shared_ptr<Player> &player, bool forceRemove /
 	if (!g_callbacks().checkCallback(EventCallback_t::partyOnLeave, getParty(), player)) {
 		return false;
 	}
+
+	// The player can be the last owner of the party, and releases it below.
+	const auto self = getParty();
 
 	bool missingLeader = false;
 	if (leader == player) {

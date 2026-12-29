@@ -165,10 +165,10 @@ TEST_F(PartyTest, LeavingTheGuildLeavesItsChannel) {
 	player->setGuild(guild);
 	otherPlayer->setGuild(guild);
 
-	const auto channel = g_chat().createChannel(player, CHANNEL_GUILD);
+	// The first member opens the channel without asking for the list of channels.
+	const auto channel = g_chat().addUserToChannel(player, CHANNEL_GUILD);
 	ASSERT_NE(channel, nullptr);
-	ASSERT_TRUE(channel->addUser(player));
-	ASSERT_TRUE(channel->addUser(otherPlayer));
+	EXPECT_EQ(g_chat().addUserToChannel(otherPlayer, CHANNEL_GUILD), channel);
 
 	player->setGuild(nullptr);
 	EXPECT_FALSE(channel->hasUser(player));

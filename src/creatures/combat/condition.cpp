@@ -2723,7 +2723,7 @@ bool ConditionLight::startCondition(std::shared_ptr<Creature> creature) {
 	}
 
 	internalLightTicks = 0;
-	lightChangeInterval = ticks / lightInfo.level;
+	lightChangeInterval = ticks / std::max<uint8_t>(1, lightInfo.level);
 	creature->setCreatureLight(lightInfo);
 	g_game().changeLight(creature);
 	return true;

@@ -13,7 +13,7 @@ Three values identify a condition on a creature:
 | Value | Meaning |
 | --- | --- |
 | Type | What the condition is, for example poison or haste. |
-| Source id | Where it comes from: `-1` default, `0` combat, or the number of the equipment slot, from `1`. |
+| Source id | Where it comes from: `-1` default, `0` combat, or the number of the equipment slot, from `1` to `10`. A script can use another number from `-128` to `127`, and it is a different source. |
 | Sub id | A number chosen by the script to keep apart conditions of the same type. The default is `0`. |
 
 A creature holds at most one condition for each combination of the three. Adding another one with the same combination

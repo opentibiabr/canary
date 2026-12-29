@@ -665,11 +665,11 @@
       {
         "name": "getCondition",
         "params": [
-          "conditionType: any",
-          "conditionId?: any",
+          "conditionType: number",
+          "conditionId?: number",
           "subId?: number"
         ],
-        "return": "nil|Condition",
+        "return": "Condition|nil",
         "source": "src/lua/functions/creatures/creature_functions.cpp"
       },
       {
@@ -850,7 +850,7 @@
       {
         "name": "hasCondition",
         "params": [
-          "conditionType: any",
+          "conditionType: number",
           "subId?: number"
         ],
         "return": "boolean|nil",
@@ -877,7 +877,7 @@
       {
         "name": "isImmune",
         "params": [
-          "conditionOrConditionType: Condition"
+          "conditionOrConditionType: Condition|number"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/creature_functions.cpp"
@@ -933,8 +933,8 @@
       {
         "name": "removeCondition",
         "params": [
-          "conditionType: any",
-          "conditionId?: any",
+          "conditionType: number",
+          "conditionId?: number",
           "subId?: number",
           "force?: boolean"
         ],

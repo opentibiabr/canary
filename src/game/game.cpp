@@ -9708,7 +9708,7 @@ bool Game::combatChangeMana(const std::shared_ptr<Creature> &attacker, const std
 					continue;
 				}
 
-				g_iobestiary().parseCharmCombat(charm, targetPlayer, attacker, manaChange);
+				g_iobestiary().parseCharmCombat(charm, targetPlayer, attacker, manaLoss);
 
 				if (charm->id == CHARM_DODGE) {
 					return false; // Dodge charm

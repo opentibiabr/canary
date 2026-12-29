@@ -217,7 +217,6 @@ public:
 	/**
 	 * @brief Sets the player's virtue.
 	 * @param virtue The virtue to set.
-	 * @param notifyClient Whether to send the updated state to the client.
 	 */
 	void setVirtue(Virtue_t virtue);
 

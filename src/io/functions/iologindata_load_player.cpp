@@ -11,7 +11,7 @@
 
 #include "account/account.hpp"
 #include "config/configmanager.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "database/database.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/players/vocations/vocation.hpp"

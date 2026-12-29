@@ -15,7 +15,8 @@
 #endif
 
 #include "config/configmanager.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/attributes.hpp"
+#include "creatures/conditions/damage.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"

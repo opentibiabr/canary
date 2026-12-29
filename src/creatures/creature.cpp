@@ -11,7 +11,7 @@
 #include "creatures/players/components/pvp/expert_pvp.hpp"
 
 #include "config/configmanager.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/combat/combat.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/players/grouping/party.hpp"

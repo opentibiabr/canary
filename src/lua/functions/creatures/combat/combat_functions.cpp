@@ -11,7 +11,7 @@
 
 #include "creatures/creature.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "game/game.hpp"
 #include "lua/global/lua_variant.hpp"
 #include "lua/scripts/lua_environment.hpp"

@@ -11,7 +11,9 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/appearance.hpp"
+#include "creatures/conditions/damage.hpp"
+#include "creatures/conditions/speed.hpp"
 #include "creatures/combat/spells.hpp"
 #include "game/game.hpp"
 #include "items/weapons/weapons.hpp"

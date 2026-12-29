@@ -9,7 +9,6 @@
 
 #pragma once
 
-#include "creatures/combat/condition.hpp"
 #include "declarations.hpp"
 #include "items/item.hpp"
 #include "items/items.hpp"

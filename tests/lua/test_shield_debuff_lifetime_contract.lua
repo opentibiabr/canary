@@ -7,13 +7,13 @@ local function read(path)
 	return text
 end
 
-local condition = read("src/creatures/combat/condition.cpp")
+local condition = read("src/creatures/conditions/attributes.cpp")
 local renewal = assert(condition:match("void ConditionAttributes::addCondition(.-)bool ConditionAttributes::unserializeProp"))
 assert(renewal:find("shieldAttackDamageReductionBonus = conditionAttrs%->shieldAttackDamageReductionBonus;%s*%+%+shieldAttackRevision;"))
 local setter = assert(condition:match("void ConditionAttributes::setShieldAttackDamageReductionBonus(.-)uint64_t ConditionAttributes::getShieldAttackRevision"))
 assert(setter:find("std::clamp(value, 0, 50)", 1, true))
 assert(setter:find("++shieldAttackRevision", 1, true))
-assert(read("src/creatures/combat/condition.hpp"):find("uint64_t shieldAttackRevision = 0", 1, true))
+assert(read("src/creatures/conditions/attributes.hpp"):find("uint64_t shieldAttackRevision = 0", 1, true))
 
 local game = read("src/game/game.cpp")
 local consume = assert(game:match("%[weakAttacker = std::weak_ptr<Creature>%(attacker%), weakDebuff(.-)Game::consumeShieldAttackDebuff"))

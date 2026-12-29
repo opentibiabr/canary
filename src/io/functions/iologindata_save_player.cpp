@@ -11,7 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/players/animus_mastery/animus_mastery.hpp"
-#include "creatures/combat/condition.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/players/components/player_storage.hpp"
 #include "game/game.hpp"

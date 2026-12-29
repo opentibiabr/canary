@@ -122,6 +122,21 @@ src/
 └── lib/
 ```
 
+### Organizing a System
+
+Apply these rules to new systems, and to existing ones when they are
+reorganized:
+
+* Each system has its own folder inside the subsystem that owns it.
+* Files are small and named after what they do. The folder already gives the
+  context, so file names do not repeat it unless the name would be ambiguous.
+* Each system has its own tests, under `tests/unit/`, in a folder that mirrors
+  its source path.
+* Add a short document only for what the code cannot show, such as a storage
+  format or a lifecycle rule.
+* Reorganize one system at a time. Add tests for the current behavior first,
+  move the code without changing it, and only then redesign it.
+
 ---
 
 # Game Engine
@@ -264,12 +279,49 @@ Combat Calculation
   ↓
 Damage Modifiers
   ↓
-Condition Processing
-  ↓
 Health Update
   ↓
 Client Notification
+  ↓
+Condition Application
 ```
+
+## Conditions
+
+A condition is a timed state on a creature, such as poison, haste or a spell
+cooldown. The code is in `src/creatures/conditions/`:
+
+| File                    | Contents                                          |
+| ----------------------- | ------------------------------------------------- |
+| `condition.*`           | Base class: duration, storage and common rules    |
+| `condition_factory.cpp` | Chooses the class for each `ConditionType_t`      |
+| `generic.*`             | States without an effect of their own, serenity   |
+| `attributes.*`          | Skills, stats, absorbs, increases and buffs       |
+| `damage.*`              | Damage over time                                  |
+| `feared.*`              | Fear and the escape path                          |
+| `regeneration.*`        | Health, mana and soul regeneration, mana shield   |
+| `speed.*`               | Haste, paralysis and its deflection               |
+| `appearance.*`          | Outfit, light and invisibility                    |
+| `cooldowns.*`           | Spell and spell group cooldowns                   |
+| `attribute_stream.hpp`  | Reads and writes one saved attribute              |
+
+Include only the header of the class you use. Code that only needs `Condition`
+includes `condition.hpp`.
+
+* `Condition::createCondition` picks the class for each `ConditionType_t`.
+* Combat applies conditions after the health update. Items, tiles and Lua
+  scripts can also add them.
+* `startCondition` runs when the creature receives the condition. If it already
+  has one with the same type, id and sub id, `addCondition` refreshes that one.
+* `executeCondition` runs on each creature think. When it returns `false`, the
+  condition is removed and `endCondition` undoes its effect.
+* `refreshDuration` holds the common rule for refreshing. `ConditionDamage`,
+  `ConditionSpeed` and `ConditionManaShield` have their own rules.
+* A new class extends `CloneableCondition`, which implements `clone`, and only
+  overrides what it does differently.
+* Persistent conditions are saved in `players.conditions` as a sequence of
+  `ConditionAttr_t` identifiers and values. Existing identifiers, value sizes
+  and enum values must not change, or saved characters will not load correctly.
 
 ---
 

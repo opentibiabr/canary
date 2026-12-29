@@ -100,8 +100,8 @@ namespace {
 	// Reads an outfit given as separate numbers. The ones that are missing stay 0.
 	Outfit_t readOutfitNumbers(lua_State* L) {
 		Outfit_t outfit;
-		auto read = [L, position = 2](auto &... parts) mutable {
-			((parts = Lua::getNumber<std::remove_reference_t<decltype(parts)>>(L, position++)), ...);
+		auto read = [L, position = 2]<typename... Part>(Part &... parts) mutable {
+			((parts = Lua::getNumber<Part>(L, position++)), ...);
 		};
 		read(outfit.lookTypeEx, outfit.lookType);
 		read(outfit.lookHead, outfit.lookBody, outfit.lookLegs, outfit.lookFeet, outfit.lookAddons);

@@ -51,7 +51,7 @@ namespace conditions {
 		uint8_t index = 0;
 	};
 
-	struct ModifierEffect : EffectDefaults {
+	struct ModifierEffect {
 		static constexpr bool needsCreature = true;
 		static constexpr uint8_t maximumShieldReduction = 50;
 
@@ -71,22 +71,22 @@ namespace conditions {
 
 		template <typename Self, typename Owner, typename Archive>
 		static void saved(Self &self, Owner &, Archive &archive) {
-			const auto list = [&](ConditionAttr_t attribute, ModifierGroup group) {
+			const auto list = [&self, &archive](ConditionAttr_t attribute, ModifierGroup group) {
 				archive.template each<int32_t>(
 					attribute,
-					[&](auto &&write) {
+					[&self, group](auto &&write) {
 						for (size_t index = 0; index < groupSize(group); ++index) {
 							write(self.amountOf(group, index));
 						}
 					},
-					[&, group](size_t index, auto read) { self.load(group, index, read); }
+					[&self, group](size_t index, auto read) { self.load(group, index, read); }
 				);
 			};
-			const auto damageTypes = [&](ConditionAttr_t attribute, ModifierGroup group) {
+			const auto damageTypes = [&self, &archive](ConditionAttr_t attribute, ModifierGroup group) {
 				archive.template pairs<COMBAT_COUNT>(
 					attribute,
-					[&](size_t index) { return self.amountOf(group, index); },
-					[&, group](size_t index, auto read) { self.load(group, index, read); }
+					[&self, group](size_t index) { return self.amountOf(group, index); },
+					[&self, group](size_t index, auto read) { self.load(group, index, read); }
 				);
 			};
 
@@ -95,12 +95,12 @@ namespace conditions {
 			list(CONDITIONATTR_BUFFS, ModifierGroup::Buff);
 			damageTypes(CONDITIONATTR_ABSORBS, ModifierGroup::Absorb);
 			damageTypes(CONDITIONATTR_INCREASES, ModifierGroup::Increase);
-			archive.template property<int8_t>(CONDITIONATTR_CHARM_CHANCE_MODIFIER, true, self.amountOf(ModifierGroup::CharmChance, 0), [&](auto read) {
+			archive.template property<int8_t>(CONDITIONATTR_CHARM_CHANCE_MODIFIER, true, self.amountOf(ModifierGroup::CharmChance, 0), [&self](auto read) {
 				self.load(ModifierGroup::CharmChance, 0, read);
 				return true;
 			});
 			const uint8_t reduction = self.shieldReduction();
-			archive.template property<uint8_t>(CONDITIONATTR_SHIELD_ATTACK_DAMAGE_REDUCTION_BONUS, reduction != 0, reduction, [&](auto read) {
+			archive.template property<uint8_t>(CONDITIONATTR_SHIELD_ATTACK_DAMAGE_REDUCTION_BONUS, reduction != 0, reduction, [&self](auto read) {
 				return self.setShieldReduction(read);
 			});
 		}

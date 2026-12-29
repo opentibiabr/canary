@@ -22,7 +22,7 @@
 // Small effects that keep no values.
 namespace conditions {
 	// A state that other systems ask for.
-	struct PlainState : EffectDefaults { };
+	struct PlainState { };
 
 	// The rolls of a drunk step go from 0 to this one.
 	inline constexpr int32_t lastDrunkRoll = 60;
@@ -39,20 +39,20 @@ namespace conditions {
 	}
 
 	// The state of the Monk vocation. The client is told when it starts and when it ends.
-	struct SereneEffect : EffectDefaults {
-		bool start(const EffectContext &context);
-		void end(const EffectContext &context);
+	struct SereneEffect {
+		bool start(const EffectContext &context) const;
+		void end(const EffectContext &context) const;
 	};
 
 	// The creature disappears. It appears again when no other condition hides it.
-	struct InvisibleEffect : EffectDefaults {
-		bool start(const EffectContext &context);
-		void end(const EffectContext &context);
+	struct InvisibleEffect {
+		bool start(const EffectContext &context) const;
+		void end(const EffectContext &context) const;
 	};
 
 	// Tells the client the remaining time of a spell or of a group of spells.
-	struct CooldownEffect : EffectDefaults {
-		bool start(const EffectContext &context);
-		void renew(const EffectContext &context, const Condition &, const CooldownEffect &);
+	struct CooldownEffect {
+		bool start(const EffectContext &context) const;
+		void renew(const EffectContext &context, const Condition &, const CooldownEffect &) const;
 	};
 } // namespace conditions

@@ -30,23 +30,23 @@ namespace conditions {
 	};
 
 	// Damage over time. A negative value is damage and a positive value restores health.
-	struct DamageEffect : EffectDefaults {
+	struct DamageEffect {
 		static constexpr bool needsCreature = true;
 		static constexpr int32_t minimumInterval = 1000;
 
-		int32_t minimum = 0;
-		int32_t maximum = 0;
-		int32_t firstHit = 0;
-		int32_t interval = 2000;
+		int32_t m_minimum = 0;
+		int32_t m_maximum = 0;
+		int32_t m_firstHit = 0;
+		int32_t m_interval = 2000;
 		// When it is not 0, the same hit happens again and again and the list is ignored.
-		int32_t periodicValue = 0;
+		int32_t m_periodicValue = 0;
 		// The time since the last periodic hit. It continues in a refresh.
-		int32_t periodicWaited = 0;
-		std::vector<HitRun> hits;
-		SpellType_t source = SPELL_UNDEFINED;
-		bool delayed = false;
-		bool fromField = false;
-		bool forceUpdate = false;
+		int32_t m_periodicWaited = 0;
+		std::vector<HitRun> m_hits;
+		SpellType_t m_source = SPELL_UNDEFINED;
+		bool m_delayed = false;
+		bool m_fromField = false;
+		bool m_forceUpdate = false;
 
 		bool setParameter(const EffectContext &context, int32_t parameter, int32_t value);
 		// Adds hits from a script. Returns false when they are refused.
@@ -64,19 +64,19 @@ namespace conditions {
 
 		template <typename Self, typename Owner, typename Archive>
 		static void saved(Self &self, Owner &owner, Archive &archive) {
-			archive.template value<uint8_t>(CONDITIONATTR_DELAYED, self.delayed);
-			archive.template value<int32_t>(CONDITIONATTR_PERIODDAMAGE, self.periodicValue);
-			archive.template property<uint32_t>(CONDITIONATTR_OWNER, owner != 0, owner, [&](auto read) {
+			archive.template value<uint8_t>(CONDITIONATTR_DELAYED, self.m_delayed);
+			archive.template value<int32_t>(CONDITIONATTR_PERIODDAMAGE, self.m_periodicValue);
+			archive.template property<uint32_t>(CONDITIONATTR_OWNER, owner != 0, owner, [&owner](auto read) {
 				owner = read;
 				return true;
 			});
-			archive.template property<uint8_t>(CONDITIONATTR_SOURCE_SPELL_TYPE, self.source != SPELL_UNDEFINED, self.source, [&](auto read) {
+			archive.template property<uint8_t>(CONDITIONATTR_SOURCE_SPELL_TYPE, self.m_source != SPELL_UNDEFINED, self.m_source, [&self](auto read) {
 				return self.setSource(read);
 			});
 			archive.template each<int32_t, int32_t, int32_t>(
 				CONDITIONATTR_INTERVALDATA,
-				[&](auto &&write) {
-					for (const HitRun &run : self.hits) {
+				[&self](auto &&write) {
+					for (const HitRun &run : self.m_hits) {
 						int32_t timeLeft = run.timeLeft;
 						for (int32_t number = 0; number < run.count; ++number) {
 							write(timeLeft, run.value, run.interval);
@@ -84,7 +84,7 @@ namespace conditions {
 						}
 					}
 				},
-				[&](size_t, auto timeLeft, auto value, auto hitInterval) { self.append(timeLeft, value, hitInterval); }
+				[&self](size_t, auto timeLeft, auto value, auto hitInterval) { self.append(timeLeft, value, hitInterval); }
 			);
 		}
 

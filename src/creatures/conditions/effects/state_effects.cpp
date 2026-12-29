@@ -45,32 +45,32 @@ namespace conditions {
 		}
 	}
 
-	bool SereneEffect::start(const EffectContext &context) {
+	bool SereneEffect::start(const EffectContext &context) const {
 		sendSerenity(context, true);
 		return true;
 	}
 
-	void SereneEffect::end(const EffectContext &context) {
+	void SereneEffect::end(const EffectContext &context) const {
 		sendSerenity(context, false);
 	}
 
-	bool InvisibleEffect::start(const EffectContext &context) {
+	bool InvisibleEffect::start(const EffectContext &context) const {
 		g_game().internalCreatureChangeVisible(context.creature(), false);
 		return true;
 	}
 
-	void InvisibleEffect::end(const EffectContext &context) {
+	void InvisibleEffect::end(const EffectContext &context) const {
 		if (!context.set() || !context.set()->contains(CONDITION_INVISIBLE)) {
 			g_game().internalCreatureChangeVisible(context.creature(), true);
 		}
 	}
 
-	bool CooldownEffect::start(const EffectContext &context) {
+	bool CooldownEffect::start(const EffectContext &context) const {
 		sendCooldown(context);
 		return true;
 	}
 
-	void CooldownEffect::renew(const EffectContext &context, const Condition &, const CooldownEffect &) {
+	void CooldownEffect::renew(const EffectContext &context, const Condition &, const CooldownEffect &) const {
 		sendCooldown(context);
 	}
 } // namespace conditions

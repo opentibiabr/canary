@@ -31,9 +31,9 @@ namespace conditions {
 	};
 
 	// Restores health and mana.
-	struct RegenerationEffect : EffectDefaults {
-		Gain health { .interval = 1000 };
-		Gain mana { .interval = 1000 };
+	struct RegenerationEffect {
+		Gain m_health { .interval = 1000 };
+		Gain m_mana { .interval = 1000 };
 
 		bool setParameter(const EffectContext &context, int32_t parameter, int32_t value);
 		bool start(const EffectContext &context);
@@ -44,16 +44,16 @@ namespace conditions {
 
 		template <typename Self, typename Owner, typename Archive>
 		static void saved(Self &self, Owner &, Archive &archive) {
-			archive.template value<uint32_t>(CONDITIONATTR_HEALTHTICKS, self.health.interval);
-			archive.template value<uint32_t>(CONDITIONATTR_HEALTHGAIN, self.health.amount);
-			archive.template value<uint32_t>(CONDITIONATTR_MANATICKS, self.mana.interval);
-			archive.template value<uint32_t>(CONDITIONATTR_MANAGAIN, self.mana.amount);
+			archive.template value<uint32_t>(CONDITIONATTR_HEALTHTICKS, self.m_health.interval);
+			archive.template value<uint32_t>(CONDITIONATTR_HEALTHGAIN, self.m_health.amount);
+			archive.template value<uint32_t>(CONDITIONATTR_MANATICKS, self.m_mana.interval);
+			archive.template value<uint32_t>(CONDITIONATTR_MANAGAIN, self.m_mana.amount);
 		}
 	};
 
 	// Gives soul points to a player.
-	struct SoulEffect : EffectDefaults {
-		Gain soul;
+	struct SoulEffect {
+		Gain m_soul;
 
 		bool setParameter(const EffectContext &context, int32_t parameter, int32_t value);
 		Clock tick(const EffectContext &context, uint32_t elapsed);
@@ -61,8 +61,8 @@ namespace conditions {
 
 		template <typename Self, typename Owner, typename Archive>
 		static void saved(Self &self, Owner &, Archive &archive) {
-			archive.template value<uint32_t>(CONDITIONATTR_SOULGAIN, self.soul.amount);
-			archive.template value<uint32_t>(CONDITIONATTR_SOULTICKS, self.soul.interval);
+			archive.template value<uint32_t>(CONDITIONATTR_SOULGAIN, self.m_soul.amount);
+			archive.template value<uint32_t>(CONDITIONATTR_SOULTICKS, self.m_soul.interval);
 		}
 	};
 } // namespace conditions

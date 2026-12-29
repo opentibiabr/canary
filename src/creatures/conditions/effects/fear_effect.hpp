@@ -18,9 +18,9 @@
 
 namespace conditions {
 	// A player runs away from the position of the caster.
-	struct FearEffect : EffectDefaults {
-		Position caster;
-		Direction direction = DIRECTION_NONE;
+	struct FearEffect {
+		Position m_caster;
+		Direction m_direction = DIRECTION_NONE;
 
 		bool start(const EffectContext &context);
 		Clock tick(const EffectContext &context, uint32_t elapsed);

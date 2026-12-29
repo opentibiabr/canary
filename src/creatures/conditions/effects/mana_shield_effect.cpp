@@ -22,20 +22,20 @@ namespace conditions {
 		}
 	}
 
-	bool ManaShieldEffect::start(const EffectContext &context) {
-		setShield(context, capacity);
+	bool ManaShieldEffect::start(const EffectContext &context) const {
+		setShield(context, m_capacity);
 		return true;
 	}
 
-	void ManaShieldEffect::end(const EffectContext &context) {
+	void ManaShieldEffect::end(const EffectContext &context) const {
 		setShield(context, 0);
 	}
 
 	void ManaShieldEffect::renew(const EffectContext &context, const Condition &, const ManaShieldEffect &from) {
-		capacity = from.capacity;
+		m_capacity = from.m_capacity;
 		setShield(context, 0);
 		if (context.running()) {
-			setShield(context, capacity);
+			setShield(context, m_capacity);
 		}
 	}
 } // namespace conditions

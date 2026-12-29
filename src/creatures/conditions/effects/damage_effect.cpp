@@ -107,28 +107,28 @@ namespace conditions {
 	bool DamageEffect::setParameter(const EffectContext &, int32_t parameter, int32_t value) {
 		switch (parameter) {
 			case CONDITION_PARAM_DELAYED:
-				delayed = value != 0;
+				m_delayed = value != 0;
 				return true;
 			case CONDITION_PARAM_MINVALUE:
-				minimum = magnitude(value);
+				m_minimum = magnitude(value);
 				return true;
 			case CONDITION_PARAM_MAXVALUE:
-				maximum = magnitude(value);
+				m_maximum = magnitude(value);
 				return true;
 			case CONDITION_PARAM_STARTVALUE:
-				firstHit = magnitude(value);
+				m_firstHit = magnitude(value);
 				return true;
 			case CONDITION_PARAM_TICKINTERVAL:
-				interval = magnitude(value);
+				m_interval = magnitude(value);
 				return true;
 			case CONDITION_PARAM_FORCEUPDATE:
-				forceUpdate = value != 0;
+				m_forceUpdate = value != 0;
 				return true;
 			case CONDITION_PARAM_PERIODICDAMAGE:
-				periodicValue = value;
+				m_periodicValue = value;
 				return true;
 			case CONDITION_PARAM_FIELD:
-				fromField = value != 0;
+				m_fromField = value != 0;
 				return true;
 			default:
 				return false;
@@ -138,12 +138,12 @@ namespace conditions {
 	bool DamageEffect::addHits(const EffectContext &context, int32_t rounds, int32_t hitInterval, int32_t value) {
 		hitInterval = std::max(hitInterval, minimumInterval);
 		if (rounds == -1) {
-			periodicValue = value;
-			interval = hitInterval;
+			m_periodicValue = value;
+			m_interval = hitInterval;
 			context.setDuration(-1);
 			return true;
 		}
-		if (periodicValue > 0) {
+		if (m_periodicValue > 0) {
 			return false;
 		}
 		if (rounds > 0) {
@@ -159,16 +159,16 @@ namespace conditions {
 		if (newSource != SPELL_UNDEFINED && newSource != SPELL_INSTANT && newSource != SPELL_RUNE) {
 			return false;
 		}
-		source = static_cast<SpellType_t>(newSource);
+		m_source = static_cast<SpellType_t>(newSource);
 		return true;
 	}
 
 	int32_t DamageEffect::total() const {
-		if (hits.empty()) {
-			return magnitude(minimum + (static_cast<int64_t>(maximum) - minimum) / 2);
+		if (m_hits.empty()) {
+			return magnitude(m_minimum + (static_cast<int64_t>(m_maximum) - m_minimum) / 2);
 		}
 		int64_t sum = 0;
-		for (const HitRun &run : hits) {
+		for (const HitRun &run : m_hits) {
 			// The limits only matter for absurd values. They keep the sum inside 64 bits.
 			sum = std::clamp<int64_t>(sum + static_cast<int64_t>(run.value) * run.count, -(int64_t { 1 } << 62), int64_t { 1 } << 62);
 		}
@@ -176,53 +176,53 @@ namespace conditions {
 	}
 
 	void DamageEffect::append(int32_t timeLeft, int32_t value, int32_t hitInterval, int32_t count) {
-		if (!hits.empty()) {
-			HitRun &last = hits.back();
+		if (!m_hits.empty()) {
+			HitRun &last = m_hits.back();
 			if (last.value == value && last.interval == hitInterval && timeLeft == hitInterval && last.count <= std::numeric_limits<int32_t>::max() - count) {
 				last.count += count;
 				return;
 			}
 		}
-		hits.push_back({ timeLeft, value, hitInterval, count });
+		m_hits.push_back({ timeLeft, value, hitInterval, count });
 	}
 
 	void DamageEffect::dropFirst() {
-		HitRun &first = hits.front();
+		HitRun &first = m_hits.front();
 		if (--first.count > 0) {
 			first.timeLeft = first.interval;
 		} else {
-			hits.erase(hits.begin());
+			m_hits.erase(m_hits.begin());
 		}
 	}
 
 	bool DamageEffect::generate(const EffectContext &context) {
-		const int32_t amount = uniform_random(std::min(minimum, maximum), std::max(minimum, maximum));
+		const int32_t amount = uniform_random(std::min(m_minimum, m_maximum), std::max(m_minimum, m_maximum));
 		if (amount <= 0) {
 			return false;
 		}
-		const int32_t first = firstHit != 0 ? std::min(firstHit, maximum) : (amount - 1) / 20 + 1;
-		const int32_t hitInterval = std::max(interval, minimumInterval);
+		const int32_t first = m_firstHit != 0 ? std::min(m_firstHit, m_maximum) : (amount - 1) / 20 + 1;
+		const int32_t hitInterval = std::max(m_interval, minimumInterval);
 		int64_t time = 0;
-		spreadDamage(amount, first, [&](int32_t value, int32_t count) {
+		spreadDamage(amount, first, [this, &time, hitInterval](int32_t value, int32_t count) {
 			append(hitInterval, -value, hitInterval, count);
 			time += static_cast<int64_t>(hitInterval) * count;
 		});
 		context.setDuration(saturate<int32_t>(time));
-		return !hits.empty();
+		return !m_hits.empty();
 	}
 
 	bool DamageEffect::start(const EffectContext &context) {
-		if (periodicValue == 0 && hits.empty() && !generate(context)) {
+		if (m_periodicValue == 0 && m_hits.empty() && !generate(context)) {
 			return false;
 		}
-		return delayed || hitNow(context);
+		return m_delayed || hitNow(context);
 	}
 
 	bool DamageEffect::hitNow(const EffectContext &context) {
-		if (periodicValue != 0) {
-			return hit(context, periodicValue, false);
+		if (m_periodicValue != 0) {
+			return hit(context, m_periodicValue, false);
 		}
-		const int32_t value = hits.front().value;
+		const int32_t value = m_hits.front().value;
 		if (!context.isPermanent()) {
 			dropFirst();
 		}
@@ -231,21 +231,21 @@ namespace conditions {
 
 	Clock DamageEffect::tick(const EffectContext &context, uint32_t elapsed) {
 		// The values change before the hit, because the hit can refresh or remove this condition.
-		if (periodicValue != 0) {
-			periodicWaited = saturate<int32_t>(static_cast<int64_t>(periodicWaited) + elapsed);
-			if (periodicWaited >= interval) {
-				periodicWaited = 0;
-				hit(context, periodicValue, true);
+		if (m_periodicValue != 0) {
+			m_periodicWaited = saturate<int32_t>(static_cast<int64_t>(m_periodicWaited) + elapsed);
+			if (m_periodicWaited >= m_interval) {
+				m_periodicWaited = 0;
+				hit(context, m_periodicValue, true);
 			}
 			return Clock::Runs;
 		}
-		if (hits.empty()) {
+		if (m_hits.empty()) {
 			return Clock::Runs;
 		}
 
 		const Ground ground = groundUnder(context.creature(), damageOf(context.type()));
 		const Clock clock = ground == Ground::SameDamage ? Clock::Stands : Clock::Runs;
-		HitRun &first = hits.front();
+		HitRun &first = m_hits.front();
 		first.timeLeft = subtractTime(first.timeLeft, elapsed);
 		if (first.timeLeft > 0) {
 			return clock;
@@ -263,7 +263,7 @@ namespace conditions {
 	}
 
 	bool DamageEffect::admit(const EffectContext &context, const Condition &other, const DamageEffect &from) {
-		if (from.forceUpdate) {
+		if (from.m_forceUpdate) {
 			return true;
 		}
 		return from.total() > total() && !(context.isPermanent() && other.getDuration() > 0);
@@ -271,43 +271,43 @@ namespace conditions {
 
 	void DamageEffect::renew(const EffectContext &context, const Condition &other, const DamageEffect &from) {
 		// The next hit keeps its time, and the way this condition was started does not change.
-		const int32_t wait = hits.empty() ? from.interval : hits.front().timeLeft;
-		const auto kept = std::tuple { periodicWaited, delayed, fromField, forceUpdate };
+		const int32_t wait = m_hits.empty() ? from.m_interval : m_hits.front().timeLeft;
+		const auto kept = std::tuple { m_periodicWaited, m_delayed, m_fromField, m_forceUpdate };
 		*this = from;
-		std::tie(periodicWaited, delayed, fromField, forceUpdate) = kept;
+		std::tie(m_periodicWaited, m_delayed, m_fromField, m_forceUpdate) = kept;
 		context.setOwner(other.getOwner());
 
-		const bool hasDamage = periodicValue != 0 || !hits.empty() || generate(context);
+		const bool hasDamage = m_periodicValue != 0 || !m_hits.empty() || generate(context);
 		if (!hasDamage) {
 			context.setDuration(0);
 			return;
 		}
-		if (!hits.empty()) {
-			hits.front().timeLeft = wait;
+		if (!m_hits.empty()) {
+			m_hits.front().timeLeft = wait;
 		}
-		if (!delayed) {
+		if (!m_delayed) {
 			hitNow(context);
 		}
 	}
 
 	void DamageEffect::loaded(const EffectContext &context) {
 		int64_t time = 0;
-		for (const HitRun &run : hits) {
+		for (const HitRun &run : m_hits) {
 			time = saturate<int32_t>(time + static_cast<int64_t>(run.interval) * run.count);
 		}
-		if (!hits.empty()) {
+		if (!m_hits.empty()) {
 			context.setDuration(static_cast<int32_t>(time));
 		}
 	}
 
 	CombatDamage DamageEffect::prepare(const EffectContext &context, int32_t value, const std::shared_ptr<Player> &attacker) const {
-		const bool isFieldOfPlayer = fromField && attacker && context.player();
+		const bool isFieldOfPlayer = m_fromField && attacker && context.player();
 		CombatDamage damage;
 		damage.origin = ORIGIN_CONDITION;
 		damage.primary.type = damageOf(context.type());
 		// Fields hurt less between players.
 		damage.primary.value = isFieldOfPlayer ? static_cast<int32_t>(divideRounded(value, 2)) : value;
-		if (attacker && source != SPELL_UNDEFINED) {
+		if (attacker && m_source != SPELL_UNDEFINED) {
 			damage.damageMultiplier += attacker->getVirtuePartyBonusPercent(VOCATION_SORCERER_CIP);
 		}
 		return damage;
@@ -325,7 +325,7 @@ namespace conditions {
 			showNothingHappened(target);
 			return false;
 		}
-		if (g_game().combatBlockHit(damage, attacker, target, false, false, fromField, laterHit)) {
+		if (g_game().combatBlockHit(damage, attacker, target, false, false, m_fromField, laterHit)) {
 			return false;
 		}
 		context.playTickSound();

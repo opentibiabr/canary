@@ -75,15 +75,15 @@ namespace conditions {
 	}
 
 	void SpeedEffect::apply(const EffectContext &context) {
-		if (amount == 0) {
-			amount = formula.roll(context.creature()->getBaseSpeed(), context.type() == CONDITION_PARALYZE);
+		if (m_amount == 0) {
+			m_amount = m_formula.roll(context.creature()->getBaseSpeed(), context.type() == CONDITION_PARALYZE);
 		}
 		if (!context.running()) {
 			return;
 		}
-		const int32_t next = std::clamp(amount, -largestChange, largestChange);
-		const int32_t difference = next - applied.value;
-		applied.value = next;
+		const int32_t next = std::clamp(m_amount, -largestChange, largestChange);
+		const int32_t difference = next - m_applied.value;
+		m_applied.value = next;
 		if (difference != 0) {
 			g_game().changeSpeed(context.creature(), difference);
 		}
@@ -95,7 +95,7 @@ namespace conditions {
 	}
 
 	void SpeedEffect::end(const EffectContext &context) {
-		if (const int32_t change = applied.take(); change != 0) {
+		if (const int32_t change = m_applied.take(); change != 0) {
 			g_game().changeSpeed(context.creature(), -change);
 		}
 	}
@@ -128,8 +128,8 @@ namespace conditions {
 	}
 
 	void SpeedEffect::renew(const EffectContext &context, const Condition &, const SpeedEffect &from) {
-		amount = from.amount;
-		formula = from.formula;
+		m_amount = from.m_amount;
+		m_formula = from.m_formula;
 		apply(context);
 	}
 } // namespace conditions

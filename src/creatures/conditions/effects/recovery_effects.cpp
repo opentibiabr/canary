@@ -87,16 +87,16 @@ namespace conditions {
 	bool RegenerationEffect::setParameter(const EffectContext &, int32_t parameter, int32_t value) {
 		switch (parameter) {
 			case CONDITION_PARAM_HEALTHGAIN:
-				health.amount = static_cast<uint32_t>(value);
+				m_health.amount = static_cast<uint32_t>(value);
 				return true;
 			case CONDITION_PARAM_HEALTHTICKS:
-				health.interval = static_cast<uint32_t>(value);
+				m_health.interval = static_cast<uint32_t>(value);
 				return true;
 			case CONDITION_PARAM_MANAGAIN:
-				mana.amount = static_cast<uint32_t>(value);
+				m_mana.amount = static_cast<uint32_t>(value);
 				return true;
 			case CONDITION_PARAM_MANATICKS:
-				mana.interval = static_cast<uint32_t>(value);
+				m_mana.interval = static_cast<uint32_t>(value);
 				return true;
 			default:
 				return false;
@@ -109,8 +109,8 @@ namespace conditions {
 	}
 
 	Clock RegenerationEffect::tick(const EffectContext &context, uint32_t elapsed) {
-		health.wait(elapsed);
-		mana.wait(elapsed);
+		m_health.wait(elapsed);
+		m_mana.wait(elapsed);
 
 		const auto &creature = context.creature();
 		const auto player = context.player();
@@ -119,20 +119,20 @@ namespace conditions {
 		const bool isProtected = creature->getZoneType() == ZONE_PROTECTION;
 
 		// Returns what is gained now. When something can be gained, the count returns to 0. A negative amount is a loss.
-		const auto collect = [&](Gain &gain, double streakToGain, double streakToDouble) -> int32_t {
+		const auto collect = [&](Gain &gain, double streakToGain, double streakToDouble) {
 			if (gain.waited < scaledInterval(gain.interval, rate)) {
-				return 0;
+				return int32_t { 0 };
 			}
 			const uint32_t times = isProtected ? gainsInProtectionZone(player, streakToGain, streakToDouble) : 1;
 			if (times == 0) {
-				return 0;
+				return int32_t { 0 };
 			}
 			gain.waited = 0;
 			// Doubling a very large gain must not turn it into a loss.
 			return saturate<int32_t>(int64_t { static_cast<int32_t>(gain.amount) } * times);
 		};
 
-		if (const int32_t gained = collect(health, 2, 5); gained != 0) {
+		if (const int32_t gained = collect(m_health, 2, 5); gained != 0) {
 			const int64_t before = creature->getHealth();
 			creature->changeHealth(gained);
 			const int64_t difference = creature->getHealth() - before;
@@ -143,7 +143,7 @@ namespace conditions {
 		if (!context.running()) {
 			return Clock::Runs;
 		}
-		if (const int32_t gained = collect(mana, 3, 6); gained != 0) {
+		if (const int32_t gained = collect(m_mana, 3, 6); gained != 0) {
 			creature->changeMana(gained);
 		}
 		return Clock::Runs;
@@ -154,8 +154,8 @@ namespace conditions {
 	}
 
 	void RegenerationEffect::renew(const EffectContext &, const Condition &, const RegenerationEffect &from) {
-		health.take(from.health);
-		mana.take(from.mana);
+		m_health.take(from.m_health);
+		m_mana.take(from.m_mana);
 	}
 
 	void RegenerationEffect::refreshed(const EffectContext &context) {
@@ -165,10 +165,10 @@ namespace conditions {
 	bool SoulEffect::setParameter(const EffectContext &, int32_t parameter, int32_t value) {
 		switch (parameter) {
 			case CONDITION_PARAM_SOULGAIN:
-				soul.amount = static_cast<uint32_t>(value);
+				m_soul.amount = static_cast<uint32_t>(value);
 				return true;
 			case CONDITION_PARAM_SOULTICKS:
-				soul.interval = static_cast<uint32_t>(value);
+				m_soul.interval = static_cast<uint32_t>(value);
 				return true;
 			default:
 				return false;
@@ -176,8 +176,8 @@ namespace conditions {
 	}
 
 	Clock SoulEffect::tick(const EffectContext &context, uint32_t elapsed) {
-		soul.wait(elapsed);
-		if (soul.waited < soul.interval) {
+		m_soul.wait(elapsed);
+		if (m_soul.waited < m_soul.interval) {
 			return Clock::Runs;
 		}
 		// Only players have soul.
@@ -185,14 +185,14 @@ namespace conditions {
 		if (!player || player->getZoneType() == ZONE_PROTECTION) {
 			return Clock::Runs;
 		}
-		soul.waited = 0;
-		if (soul.amount > 0) {
-			player->changeSoul(static_cast<int32_t>(soul.amount));
+		m_soul.waited = 0;
+		if (m_soul.amount > 0) {
+			player->changeSoul(static_cast<int32_t>(m_soul.amount));
 		}
 		return Clock::Runs;
 	}
 
 	void SoulEffect::renew(const EffectContext &, const Condition &, const SoulEffect &from) {
-		soul.take(from.soul);
+		m_soul.take(from.m_soul);
 	}
 } // namespace conditions

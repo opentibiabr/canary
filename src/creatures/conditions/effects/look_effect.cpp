@@ -39,19 +39,19 @@ namespace conditions {
 	}
 
 	void LookEffect::useMonster(const std::string &name, const Outfit_t &monsterLook) {
-		monsterName = name;
-		look = monsterLook;
-		lookFromMonster = true;
+		m_monsterName = name;
+		m_look = monsterLook;
+		m_lookFromMonster = true;
 	}
 
 	void LookEffect::useGivenLook(const Outfit_t &newLook) {
 		setLook(newLook);
-		monsterName.clear();
+		m_monsterName.clear();
 	}
 
 	void LookEffect::show(const EffectContext &context) const {
 		const bool wasRunning = context.running();
-		g_game().internalCreatureChangeOutfit(context.creature(), look);
+		g_game().internalCreatureChangeOutfit(context.creature(), m_look);
 		if (!wasRunning || context.running()) {
 			return;
 		}
@@ -68,19 +68,19 @@ namespace conditions {
 	}
 
 	bool LookEffect::start(const EffectContext &context) {
-		if (!hasGivenLook() && !monsterName.empty()) {
-			const auto monsterLook = safeMonsterLook(monsterName);
+		if (!hasGivenLook() && !m_monsterName.empty()) {
+			const auto monsterLook = safeMonsterLook(m_monsterName);
 			if (!monsterLook) {
 				return false;
 			}
-			useMonster(monsterName, *monsterLook);
+			useMonster(m_monsterName, *monsterLook);
 		} else {
-			if (!isSafe(look)) {
+			if (!isSafe(m_look)) {
 				return false;
 			}
-			monsterName.clear();
+			m_monsterName.clear();
 		}
-		g_game().internalCreatureChangeOutfit(context.creature(), look);
+		g_game().internalCreatureChangeOutfit(context.creature(), m_look);
 		return true;
 	}
 
@@ -94,18 +94,18 @@ namespace conditions {
 
 	bool LookEffect::admit(const EffectContext &, const Condition &, const LookEffect &from) {
 		if (bringsNewMonster(from)) {
-			return safeMonsterLook(from.monsterName).has_value();
+			return safeMonsterLook(from.m_monsterName).has_value();
 		}
-		return !from.hasGivenLook() || isSafe(from.look);
+		return !from.hasGivenLook() || isSafe(from.m_look);
 	}
 
 	void LookEffect::renew(const EffectContext &context, const Condition &, const LookEffect &from) {
 		if (bringsNewMonster(from)) {
-			if (const auto monsterLook = safeMonsterLook(from.monsterName)) {
-				useMonster(from.monsterName, *monsterLook);
+			if (const auto monsterLook = safeMonsterLook(from.m_monsterName)) {
+				useMonster(from.m_monsterName, *monsterLook);
 			}
 		} else if (from.hasGivenLook()) {
-			useGivenLook(from.look);
+			useGivenLook(from.m_look);
 		}
 		show(context);
 	}

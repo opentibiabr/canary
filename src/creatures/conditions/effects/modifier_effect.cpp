@@ -42,7 +42,7 @@ namespace conditions {
 			Amount amount = Amount::None;
 		};
 
-		constexpr auto parameterRules = [] {
+		consteval std::array<ParameterRule, 128> makeParameterRules() {
 			std::array<ParameterRule, 128> rules {};
 			const auto set = [&rules](ConditionParam_t parameter, ModifierGroup group, int first, Amount amount, int count = 1) {
 				rules[static_cast<size_t>(parameter)] = { group, static_cast<uint8_t>(first), static_cast<uint8_t>(count), amount };
@@ -112,7 +112,9 @@ namespace conditions {
 			set(CONDITION_PARAM_CHARM_CHANCE_MODIFIER, CharmChance, 0, Amount::Fixed);
 			set(CONDITION_PARAM_DISABLE_DEFENSE, DefenseDisabled, 0, Amount::Flag);
 			return rules;
-		}();
+		}
+
+		constexpr auto parameterRules = makeParameterRules();
 
 		// base * (percent - 100) / 100 in 32-bit floating point, in this exact order of operations.
 		int32_t shareAbove(int64_t base, int32_t percent) {

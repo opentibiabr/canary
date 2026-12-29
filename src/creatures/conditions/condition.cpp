@@ -19,7 +19,6 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <limits>
-	#include <type_traits>
 	#include <variant>
 #endif
 
@@ -31,7 +30,7 @@ namespace {
 	// Calls the function with the effect that the condition uses.
 	template <typename EffectVariant, typename Function>
 	decltype(auto) withEffect(EffectVariant &effect, Function &&function) {
-		return std::visit([&](auto &alternative) -> decltype(auto) { return function(alternative); }, effect);
+		return std::visit([&function](auto &alternative) -> decltype(auto) { return function(alternative); }, effect);
 	}
 
 	// The attributes that identify a condition. They are read before it exists.
@@ -61,7 +60,7 @@ template <typename Self, typename Archive>
 void Condition::saved(Self &self, Archive &archive) {
 	archive.template value<uint16_t>(CONDITIONATTR_TICKSOUND, self.m_tickSound);
 	archive.template value<uint16_t>(CONDITIONATTR_ADDSOUND, self.m_addSound);
-	archive.template property<uint8_t>(CONDITIONATTR_PERSISTENT, true, self.m_persistent, [&](auto read) {
+	archive.template property<uint8_t>(CONDITIONATTR_PERSISTENT, true, self.m_persistent, [&self](auto read) {
 		self.m_persistent = read != 0;
 		return true;
 	});
@@ -81,7 +80,11 @@ std::shared_ptr<Condition> Condition::create(ConditionType_t type, const Conditi
 	condition->m_buff = options.buff;
 	condition->m_subId = options.subId;
 	condition->m_persistent = options.persistent && rule.canPersist;
-	withEffect(condition->m_effect, [&options](auto &effect) { effect.create(options.number); });
+	withEffect(condition->m_effect, [&options]<typename T>(T &effect) {
+		if constexpr (conditions::HasCreate<T>) {
+			effect.create(options.number);
+		}
+	});
 	return condition;
 }
 
@@ -93,11 +96,11 @@ std::shared_ptr<Condition> Condition::createDamage(ConditionType_t type, Conditi
 	auto condition = createDamage(type, source);
 	if (condition) {
 		auto* damage = conditions::effectAs<conditions::DamageEffect>(condition->m_effect);
-		damage->minimum = conditions::magnitude(range.minimum);
-		damage->maximum = conditions::magnitude(range.maximum);
-		damage->firstHit = conditions::magnitude(range.firstHit);
-		damage->interval = conditions::magnitude(range.interval);
-		damage->delayed = true;
+		damage->m_minimum = conditions::magnitude(range.minimum);
+		damage->m_maximum = conditions::magnitude(range.maximum);
+		damage->m_firstHit = conditions::magnitude(range.firstHit);
+		damage->m_interval = conditions::magnitude(range.interval);
+		damage->m_delayed = true;
 	}
 	return condition;
 }
@@ -106,8 +109,8 @@ std::shared_ptr<Condition> Condition::createRegeneration(ConditionId_t source, c
 	auto condition = create(CONDITION_REGENERATION, { .source = source, .duration = -1 });
 	const conditions::RegenerationEffect standard;
 	RegenerationValues complete = values;
-	complete.healthInterval = values.healthInterval != 0 ? values.healthInterval : standard.health.interval;
-	complete.manaInterval = values.manaInterval != 0 ? values.manaInterval : standard.mana.interval;
+	complete.healthInterval = values.healthInterval != 0 ? values.healthInterval : standard.m_health.interval;
+	complete.manaInterval = values.manaInterval != 0 ? values.manaInterval : standard.m_mana.interval;
 	condition->setRegeneration(complete);
 	return condition;
 }
@@ -131,14 +134,22 @@ LoadedCondition Condition::load(PropStream &stream) {
 	while (stream.read(attribute) && attribute != CONDITIONATTR_END) {
 		reader.offer(attribute);
 		saved(*condition, reader);
-		withEffect(condition->m_effect, [&](auto &effect) { effect.saved(effect, condition->m_owner, reader); });
+		withEffect(condition->m_effect, [&condition, &reader]<typename T>(T &effect) {
+			if constexpr (conditions::HasSaved<T, conditions::FieldReader>) {
+				T::saved(effect, condition->m_owner, reader);
+			}
+		});
 		if (!reader.accepted()) {
 			g_logger().error("[{}] discarded a condition of type {}: wrong attribute {}", __FUNCTION__, static_cast<int>(identity.type), static_cast<int>(attribute));
 			return { LoadedCondition::Status::Discarded, nullptr };
 		}
 	}
 	const EffectContext context(*condition, noCreature, nullptr);
-	withEffect(condition->m_effect, [&context](auto &effect) { effect.loaded(context); });
+	withEffect(condition->m_effect, [&context]<typename T>(T &effect) {
+		if constexpr (conditions::HasLoaded<T>) {
+			effect.loaded(context);
+		}
+	});
 	return { LoadedCondition::Status::Loaded, std::move(condition) };
 }
 
@@ -147,7 +158,11 @@ void Condition::save(PropWriteStream &stream) const {
 	const SavedIdentity identity { static_cast<int8_t>(m_type), m_id, m_duration, m_buff, m_subId };
 	SavedIdentity::saved(identity, writer);
 	saved(*this, writer);
-	withEffect(m_effect, [&](const auto &effect) { effect.saved(effect, m_owner, writer); });
+	withEffect(m_effect, [this, &writer]<typename T>(const T &effect) {
+		if constexpr (conditions::HasSaved<T, conditions::FieldWriter>) {
+			T::saved(effect, m_owner, writer);
+		}
+	});
 }
 
 std::shared_ptr<Condition> Condition::clone() const {
@@ -207,13 +222,19 @@ bool Condition::setParameter(int32_t parameter, int32_t value) {
 		case CONDITION_PARAM_SPEED:
 			// The sign chooses between haste and paralysis. A running condition cannot change its type.
 			if (auto* speed = conditions::effectAs<conditions::SpeedEffect>(m_effect); speed && convertTo(value > 0 ? CONDITION_HASTE : CONDITION_PARALYZE)) {
-				speed->amount = value;
+				speed->m_amount = value;
 				return true;
 			}
 			return false;
 		default: {
 			const EffectContext context(*this, noCreature, nullptr);
-			return withEffect(m_effect, [&](auto &effect) { return effect.setParameter(context, parameter, value); });
+			return withEffect(m_effect, [&context, parameter, value]<typename T>(T &effect) {
+				if constexpr (conditions::HasSetParameter<T>) {
+					return effect.setParameter(context, parameter, value);
+				} else {
+					return false;
+				}
+			});
 		}
 	}
 }
@@ -221,7 +242,7 @@ bool Condition::setParameter(int32_t parameter, int32_t value) {
 bool Condition::setCasterPosition(const Position &position) {
 	auto* fear = conditions::effectAs<conditions::FearEffect>(m_effect);
 	if (fear) {
-		fear->caster = position;
+		fear->m_caster = position;
 	}
 	return fear != nullptr;
 }
@@ -229,7 +250,7 @@ bool Condition::setCasterPosition(const Position &position) {
 bool Condition::setSpeedFormula(float minimumFactor, float minimumBonus, float maximumFactor, float maximumBonus) {
 	auto* speed = conditions::effectAs<conditions::SpeedEffect>(m_effect);
 	if (speed) {
-		speed->formula = { minimumFactor, minimumBonus, maximumFactor, maximumBonus };
+		speed->m_formula = { minimumFactor, minimumBonus, maximumFactor, maximumBonus };
 	}
 	return speed != nullptr;
 }
@@ -245,7 +266,7 @@ bool Condition::setLook(const Outfit_t &look) {
 bool Condition::setMonsterLook(const std::string &monsterName) {
 	auto* effect = conditions::effectAs<conditions::LookEffect>(m_effect);
 	if (effect) {
-		effect->monsterName = monsterName;
+		effect->m_monsterName = monsterName;
 	}
 	return effect != nullptr;
 }
@@ -264,8 +285,8 @@ void Condition::spreadDamage(int32_t total, int32_t firstHit, int32_t interval) 
 bool Condition::setRegeneration(const RegenerationValues &values) {
 	auto* regeneration = conditions::effectAs<conditions::RegenerationEffect>(m_effect);
 	if (regeneration) {
-		regeneration->health.take({ .interval = values.healthInterval, .amount = values.health });
-		regeneration->mana.take({ .interval = values.manaInterval, .amount = values.mana });
+		regeneration->m_health.take({ .interval = values.healthInterval, .amount = values.health });
+		regeneration->m_mana.take({ .interval = values.manaInterval, .amount = values.mana });
 	}
 	return regeneration != nullptr;
 }
@@ -303,7 +324,13 @@ PlayerIconSet Condition::getIcons() const {
 			icons.set(static_cast<size_t>(rule.icon) + m_subId - 1);
 		}
 	} else {
-		const PlayerIcon icon = withEffect(m_effect, [&rule](const auto &effect) { return effect.icon(rule.icon); });
+		const PlayerIcon icon = withEffect(m_effect, [&rule]<typename T>(const T &effect) {
+			if constexpr (conditions::HasIcon<T>) {
+				return effect.icon(rule.icon);
+			} else {
+				return rule.icon;
+			}
+		});
 		if (icon != conditions::ConditionRule::noIcon) {
 			icons.set(static_cast<size_t>(icon));
 		}
@@ -354,7 +381,14 @@ bool Condition::start(const std::shared_ptr<Creature> &creature, ConditionSet &s
 	}
 	m_running.value = true;
 	const EffectContext context(*this, creature, &set);
-	if (!withEffect(m_effect, [&context](auto &effect) { return effect.start(context); })) {
+	const bool started = withEffect(m_effect, [&context]<typename T>(T &effect) {
+		if constexpr (conditions::HasStart<T>) {
+			return effect.start(context);
+		} else {
+			return true;
+		}
+	});
+	if (!started) {
 		m_running.value = false;
 	}
 	return isRunning();
@@ -362,7 +396,13 @@ bool Condition::start(const std::shared_ptr<Creature> &creature, ConditionSet &s
 
 bool Condition::tick(const std::shared_ptr<Creature> &creature, uint32_t elapsed, ConditionSet &set) {
 	const EffectContext context(*this, creature, &set);
-	const auto clock = withEffect(m_effect, [&](auto &effect) { return effect.tick(context, elapsed); });
+	const auto clock = withEffect(m_effect, [&context, elapsed]<typename T>(T &effect) {
+		if constexpr (conditions::HasTick<T>) {
+			return effect.tick(context, elapsed);
+		} else {
+			return conditions::Clock::Runs;
+		}
+	});
 	if (!isRunning() || isPermanent()) {
 		return true;
 	}
@@ -398,24 +438,31 @@ bool Condition::refresh(const std::shared_ptr<Creature> &creature, const Conditi
 		return false;
 	}
 	const EffectContext context(*this, creature, set);
-	return withEffect(m_effect, [&](auto &effect) {
-		using EffectType = std::remove_reference_t<decltype(effect)>;
-		const auto* from = conditions::effectAs<EffectType>(other.m_effect);
-		if (!from || (EffectType::needsCreature && !creature)) {
+	return withEffect(m_effect, [this, &creature, &other, &context]<typename T>(T &effect) {
+		const auto* from = conditions::effectAs<T>(other.m_effect);
+		if (!from || (conditions::NeedsCreature<T> && !creature)) {
 			return false;
 		}
 		// The server can remove this condition while the effect decides.
 		const bool wasRunning = isRunning();
-		const bool accepted = effect.admit(context, other, *from) && isRunning() == wasRunning && acceptsDuration(other.m_duration);
+		bool admitted = true;
+		if constexpr (conditions::HasAdmit<T>) {
+			admitted = effect.admit(context, other, *from);
+		}
+		const bool accepted = admitted && isRunning() == wasRunning && acceptsDuration(other.m_duration);
 		if (accepted) {
 			setDuration(other.m_duration);
 			++m_revision;
-			effect.renew(context, other, *from);
+			if constexpr (conditions::HasRenew<T>) {
+				effect.renew(context, other, *from);
+			}
 			if (conditions::ruleOf(m_type).playsAddSound) {
 				playSound(creature, m_addSound);
 			}
 		}
-		effect.refreshed(context);
+		if constexpr (conditions::HasRefreshed<T>) {
+			effect.refreshed(context);
+		}
 		return accepted;
 	});
 }
@@ -423,7 +470,11 @@ bool Condition::refresh(const std::shared_ptr<Creature> &creature, const Conditi
 void Condition::end(const std::shared_ptr<Creature> &creature, ConditionSet &set) {
 	m_running.value = false;
 	const EffectContext context(*this, creature, &set);
-	withEffect(m_effect, [&context](auto &effect) { effect.end(context); });
+	withEffect(m_effect, [&context]<typename T>(T &effect) {
+		if constexpr (conditions::HasEnd<T>) {
+			effect.end(context);
+		}
+	});
 }
 
 void Condition::restore(const std::shared_ptr<Creature> &creature, ConditionSet &set) {
@@ -431,7 +482,11 @@ void Condition::restore(const std::shared_ptr<Creature> &creature, ConditionSet 
 		return;
 	}
 	const EffectContext context(*this, creature, &set);
-	withEffect(m_effect, [&context](auto &effect) { effect.restore(context); });
+	withEffect(m_effect, [&context]<typename T>(T &effect) {
+		if constexpr (conditions::HasRestore<T>) {
+			effect.restore(context);
+		}
+	});
 }
 
 void Condition::playSound(const std::shared_ptr<Creature> &creature, uint16_t sound) {

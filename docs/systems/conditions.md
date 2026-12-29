@@ -541,13 +541,13 @@ The code is in `src/creatures/conditions/`:
 | `condition.*` | `Condition`: identity, duration, marks, sounds, owner and the common steps of every type |
 | `condition_set.*` | `ConditionSet`: the conditions of one creature |
 | `condition_rules.hpp` | The table with one row for each type |
-| `condition_effects.hpp` | The list of effects |
+| `condition_effects.hpp` | The list of effects and the steps that an effect can have |
 | `effects/` | What each effect does |
-| `effect_context.*` | What an effect can see and ask, and the default of each step |
+| `effect_context.*` | What an effect can see and ask |
 | `condition_archive.hpp` | Reads and writes the saved format |
 | `condition_damage.hpp` | Which condition leaves each kind of damage |
 | `condition_protection.*` | `ConditionProtection`: which conditions a player cannot receive now, and until when |
-| `player_conditions.*` | `PlayerConditions`: messages, icons, end of a fight, mount, mute, vocation, cooldowns, items, stairs, sleep, time offline and the cleanse charm of a player |
+| `player_conditions.*` | `PlayerConditions`: messages, icons, end of a fight, mount, mute, yell, vocation, cooldowns, items, stairs, sleep, time offline and the cleanse charm of a player |
 | `monster_conditions.*` | The conditions that the spells of the monsters give |
 
 - `Condition` is one final class for all types. What a type does is in its effect, a plain value inside a `std::variant`.
@@ -585,8 +585,8 @@ When the new type uses an effect that exists, add its number before `CONDITION_C
 
 For a new effect:
 
-1. Write a struct in `effects/` that starts from `EffectDefaults` and has only the steps it needs. Set `needsCreature` when
-   its refresh does not work without a creature.
+1. Write a struct in `effects/` that has only the steps it needs. Set `needsCreature` when its refresh does not work
+   without a creature.
 2. If it saves values, declare them in `saved`. Never change the number, the size or the order of values that exist.
 3. Add it to the `std::variant` in `condition_effects.hpp` and use it in a row of the table.
 4. Add its files to `src/creatures/CMakeLists.txt` and `vcproj/canary.vcxproj`.

@@ -73,7 +73,7 @@ bool ConditionSet::add(const std::shared_ptr<Creature> &creature, const std::sha
 		return false;
 	}
 	// A pass releases no condition, so its address is enough.
-	const auto findEqual = [this, type, id = added->getId(), subId = added->getSubId()]() -> Condition* {
+	const auto findEqual = [this, type, id = added->getId(), subId = added->getSubId()] {
 		const auto* place = find(type, id, subId);
 		return place ? place->get() : nullptr;
 	};

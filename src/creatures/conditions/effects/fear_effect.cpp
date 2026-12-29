@@ -78,7 +78,10 @@ namespace conditions {
 
 		// 0 when the caster is before the creature in the axis, 1 when it is in the same line and 2 when it is after.
 		size_t sideOf(int32_t caster, int32_t creature) {
-			return static_cast<size_t>((caster > creature) - (caster < creature) + 1);
+			if (caster == creature) {
+				return 1;
+			}
+			return caster < creature ? 0 : 2;
 		}
 
 		Direction directionAwayFrom(const Position &caster, const std::shared_ptr<Creature> &creature) {
@@ -111,7 +114,7 @@ namespace conditions {
 	}
 
 	bool FearEffect::start(const EffectContext &context) {
-		direction = context.player() ? directionAwayFrom(caster, context.creature()) : DIRECTION_NONE;
+		m_direction = context.player() ? directionAwayFrom(m_caster, context.creature()) : DIRECTION_NONE;
 		return true;
 	}
 
@@ -120,10 +123,10 @@ namespace conditions {
 		if (!player || player->getWalkSize() >= 2 || !hasFreeNeighbor(player)) {
 			return Clock::Runs;
 		}
-		if (direction == DIRECTION_NONE) {
-			direction = directionAwayFrom(caster, player);
+		if (m_direction == DIRECTION_NONE) {
+			m_direction = directionAwayFrom(m_caster, player);
 		}
-		if (direction == DIRECTION_NONE) {
+		if (m_direction == DIRECTION_NONE) {
 			return Clock::Runs;
 		}
 
@@ -132,14 +135,14 @@ namespace conditions {
 			bool alreadyThere = false;
 			for (const int32_t distance : pointDistances) {
 				path.clear();
-				const bool found = player->getPathTo(pointBehind(player->getPosition(), direction, distance), path, 0, farthestFromPoint);
+				const bool found = player->getPathTo(pointBehind(player->getPosition(), m_direction, distance), path, 0, farthestFromPoint);
 				if (found && !path.empty()) {
 					scheduleWalk(player, std::move(path));
 					return Clock::Runs;
 				}
 				alreadyThere = found;
 			}
-			direction = nextClockwise(direction);
+			m_direction = nextClockwise(m_direction);
 			// The player is on the best tile for this direction, and waits there until the next execution.
 			if (alreadyThere) {
 				scheduleWalk(player, {});

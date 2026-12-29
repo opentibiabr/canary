@@ -67,6 +67,59 @@ namespace conditions {
 		return makers.at(index)();
 	}
 
+	// The steps of an effect. Each effect declares only the ones it needs, and Condition does what is said here for the
+	// others. A step is found by its name, so one with wrong parameters does not compile.
+
+	// void create(int32_t). Receives the number given when the condition is created. Without it, the number is not used.
+	template <typename T>
+	concept HasCreate = requires { &T::create; };
+	// bool setParameter(const EffectContext &, int32_t parameter, int32_t value). Returns false when the parameter is not
+	// used, as without it.
+	template <typename T>
+	concept HasSetParameter = requires { &T::setParameter; };
+	// bool start(const EffectContext &). Returns false when the condition refuses to start. Then nothing was changed on the
+	// creature. Without it, the condition starts.
+	template <typename T>
+	concept HasStart = requires { &T::start; };
+	// Clock tick(const EffectContext &, uint32_t elapsed). Without it, the time runs.
+	template <typename T>
+	concept HasTick = requires { &T::tick; };
+	// void end(const EffectContext &). Undoes the effect. The condition already left the set.
+	template <typename T>
+	concept HasEnd = requires { &T::end; };
+	// void restore(const EffectContext &). Another equal condition was undone while this one runs. Only needed when the server
+	// calls scripts before it applies the change, and the change replaces a value instead of adding to it.
+	template <typename T>
+	concept HasRestore = requires { &T::restore; };
+
+	// A refresh has three steps. They receive the new condition and its effect, except the last one.
+	//
+	// static constexpr bool needsCreature. When it is true, a refresh without a creature is refused.
+	template <typename T>
+	concept NeedsCreature = requires { requires T::needsCreature; };
+	// bool admit(const EffectContext &, const Condition &, const T &). Can refuse the new condition before the rule of the
+	// duration is checked.
+	template <typename T>
+	concept HasAdmit = requires { &T::admit; };
+	// void renew(const EffectContext &, const Condition &, const T &). Takes the values of an accepted condition. The duration
+	// is already the new one.
+	template <typename T>
+	concept HasRenew = requires { &T::renew; };
+	// void refreshed(const EffectContext &). Runs at the end, accepted or not.
+	template <typename T>
+	concept HasRefreshed = requires { &T::refreshed; };
+
+	// template <typename Self, typename Owner, typename Archive> static void saved(Self &, Owner &, Archive &). Declares the
+	// saved values. The owner is here because only some effects save it.
+	template <typename T, typename Archive>
+	concept HasSaved = requires { &T::template saved<T, uint32_t, Archive>; };
+	// void loaded(const EffectContext &). Runs after all values were read.
+	template <typename T>
+	concept HasLoaded = requires { &T::loaded; };
+	// PlayerIcon icon(PlayerIcon fromRule) const. Changes the icon of the table of rules when it depends on the values.
+	template <typename T>
+	concept HasIcon = requires { &T::icon; };
+
 	// The effect as the type T, or null when the condition uses another one.
 	template <typename T>
 	[[nodiscard]] T* effectAs(Effect &effect) {

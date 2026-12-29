@@ -83,7 +83,7 @@ namespace conditions {
 			}
 			if (m_many.empty()) {
 				m_many.reserve(Inline * 2);
-				std::move(m_few.begin(), m_few.end(), std::back_inserter(m_many));
+				std::ranges::move(m_few, std::back_inserter(m_many));
 				m_fewSize = 0;
 			}
 			return *m_many.insert(m_many.begin() + position, std::move(value));

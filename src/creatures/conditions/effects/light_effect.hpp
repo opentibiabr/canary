@@ -17,13 +17,13 @@
 
 namespace conditions {
 	// A light that gets weaker until the condition ends.
-	struct LightEffect : EffectDefaults {
+	struct LightEffect {
 		static constexpr bool needsCreature = true;
 
-		uint32_t sinceLastChange = 0;
-		uint32_t interval = 0;
-		uint8_t level = 0;
-		uint8_t color = 0;
+		uint32_t m_sinceLastChange = 0;
+		uint32_t m_interval = 0;
+		uint8_t m_level = 0;
+		uint8_t m_color = 0;
 
 		// The level is in the low byte and the color in the next one.
 		void create(int32_t number);
@@ -35,10 +35,10 @@ namespace conditions {
 
 		template <typename Self, typename Owner, typename Archive>
 		static void saved(Self &self, Owner &, Archive &archive) {
-			archive.template value<uint32_t>(CONDITIONATTR_LIGHTCOLOR, self.color);
-			archive.template value<uint32_t>(CONDITIONATTR_LIGHTLEVEL, self.level);
-			archive.template value<uint32_t>(CONDITIONATTR_LIGHTTICKS, self.sinceLastChange);
-			archive.template value<uint32_t>(CONDITIONATTR_LIGHTINTERVAL, self.interval);
+			archive.template value<uint32_t>(CONDITIONATTR_LIGHTCOLOR, self.m_color);
+			archive.template value<uint32_t>(CONDITIONATTR_LIGHTLEVEL, self.m_level);
+			archive.template value<uint32_t>(CONDITIONATTR_LIGHTTICKS, self.m_sinceLastChange);
+			archive.template value<uint32_t>(CONDITIONATTR_LIGHTINTERVAL, self.m_interval);
 		}
 	};
 } // namespace conditions

@@ -51,7 +51,7 @@ public:
 			return *m_place;
 		}
 		pointer operator->() const {
-			return &*m_place;
+			return std::to_address(m_place);
 		}
 		Iterator &operator++() {
 			++m_place;

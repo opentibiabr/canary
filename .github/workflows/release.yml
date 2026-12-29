@@ -472,13 +472,14 @@ jobs:
 
   announce:
     name: Announce Release
-    needs: [validate, publish]
+    needs: [prepare-tag, validate, publish]
     if: github.event_name != 'workflow_dispatch' || inputs.dry_run == false
     permissions:
       contents: read
     uses: ./.github/workflows/announce-release.yml
     with:
       tag: ${{ needs.validate.outputs.tag }}
+      checkout_ref: ${{ needs.prepare-tag.outputs.commit_sha }}
     secrets:
       DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
 
@@ -579,16 +580,9 @@ jobs:
           git add "${tracked_paths[@]}"
           git commit -m "chore: update release metadata to ${RELEASE_VERSION}"
 
-          branch_sha="$(git rev-parse HEAD)"
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${branch}" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/${branch}" \
-              -f "sha=${branch_sha}" \
-              -F force=true >/dev/null
-          else
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f "ref=refs/heads/${branch}" \
-              -f "sha=${branch_sha}" >/dev/null
-          fi
+          # The commit exists only here, so the API cannot point a branch to it before a push.
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "HEAD:refs/heads/${branch}"
 
           echo "branch=${branch}" >> "$GITHUB_OUTPUT"
 

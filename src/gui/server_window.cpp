@@ -303,8 +303,11 @@ namespace gui {
 
 	void ServerWindow::changeSettings(const Settings &newSettings) {
 		if (settings != newSettings) {
-			areSettingsSaved = saveSettings(settingsPath, mergeChanges(loadSettings(settingsPath), settings, newSettings));
 			settings = newSettings;
+			areSettingsSaved = saveSettings(settingsPath, mergeChanges(loadSettings(settingsPath), savedSettings, settings));
+			if (areSettingsSaved) {
+				savedSettings = settings;
+			}
 		}
 	}
 

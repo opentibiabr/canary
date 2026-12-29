@@ -108,6 +108,8 @@ namespace gui {
 		const std::filesystem::path settingsPath;
 		const Language systemLanguage = WindowBackend::systemLanguage();
 		Settings settings;
+		/** Without the changes that could not be saved, so that the next save includes them. */
+		Settings savedSettings = settings;
 		std::array<char, 128> searchText {};
 		std::array<char, 256> broadcastText {};
 		std::optional<Confirmation> confirmation;

@@ -15,6 +15,7 @@
 #include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/vocations/vocation.hpp"
+#include "game/game.hpp"
 #include "items/tile.hpp"
 
 using namespace condition_test;
@@ -106,6 +107,86 @@ TEST_F(ConditionEffectsTest, AttributesAreAppliedReplacedAndRemoved) {
 	EXPECT_EQ(0, player->getAbsorbPercent(COMBAT_FIREDAMAGE));
 }
 
+TEST_F(ConditionEffectsTest, NegativeIncreaseIsUndone) {
+	const auto first = create(CONDITION_ATTRIBUTES, 5000);
+	first->setParam(CONDITION_PARAM_INCREASE_ICEPERCENT, -20);
+	ASSERT_TRUE(player->addCondition(first));
+	EXPECT_EQ(-20, player->getIncreasePercent(COMBAT_ICEDAMAGE));
+
+	const auto second = create(CONDITION_ATTRIBUTES, 9000);
+	second->setParam(CONDITION_PARAM_INCREASE_ICEPERCENT, -10);
+	ASSERT_TRUE(player->addCondition(second));
+	EXPECT_EQ(-10, player->getIncreasePercent(COMBAT_ICEDAMAGE));
+
+	player->removeCondition(CONDITION_ATTRIBUTES);
+	EXPECT_EQ(0, player->getIncreasePercent(COMBAT_ICEDAMAGE));
+}
+
+TEST_F(ConditionEffectsTest, CharmChanceIsUndoneOnAnyCreature) {
+	const auto monster = createMonster();
+	const auto condition = create(CONDITION_ATTRIBUTES, 5000);
+	condition->setParam(CONDITION_PARAM_CHARM_CHANCE_MODIFIER, 5);
+	ASSERT_TRUE(monster->addCondition(condition));
+	EXPECT_EQ(5, monster->getCharmChanceModifier());
+
+	monster->removeCondition(CONDITION_ATTRIBUTES);
+	EXPECT_EQ(0, monster->getCharmChanceModifier());
+}
+
+TEST_F(ConditionEffectsTest, DefenseStaysDisabledWhenTheConditionIsRefreshed) {
+	const auto monster = createMonster();
+	monster->addDefense(1000);
+	const auto blocks = [&monster] {
+		// A creature can block once for each second.
+		monster->Creature::onThink(1000);
+		int32_t damage = 10;
+		return monster->blockHit(nullptr, COMBAT_PHYSICALDAMAGE, damage, true) == BLOCK_DEFENSE;
+	};
+	const auto disableDefense = [](int32_t ticks) {
+		const auto condition = create(CONDITION_ATTRIBUTES, ticks);
+		condition->setParam(CONDITION_PARAM_DISABLE_DEFENSE, 1);
+		return condition;
+	};
+	ASSERT_TRUE(blocks());
+
+	ASSERT_TRUE(monster->addCondition(disableDefense(5000)));
+	EXPECT_FALSE(blocks());
+	ASSERT_TRUE(monster->addCondition(disableDefense(9000)));
+	EXPECT_FALSE(blocks());
+
+	// Another condition that does not change the defense keeps it disabled.
+	ASSERT_TRUE(monster->addCondition(create(CONDITION_ATTRIBUTES, 5000, 0, 1)));
+	EXPECT_FALSE(blocks());
+
+	// A refresh that no longer disables the defense restores it.
+	ASSERT_TRUE(monster->addCondition(create(CONDITION_ATTRIBUTES, 12000)));
+	EXPECT_TRUE(blocks());
+	ASSERT_TRUE(monster->addCondition(disableDefense(15000)));
+	EXPECT_FALSE(blocks());
+	monster->removeCondition(CONDITION_ATTRIBUTES);
+	EXPECT_TRUE(blocks());
+}
+
+TEST_F(ConditionEffectsTest, DrainBodyStageIsLimited) {
+	uint32_t subId = 0;
+	for (const auto &[value, expected] : std::vector<std::pair<int32_t, uint8_t>> { { 3, 3 }, { 255, 255 }, { 300, 255 } }) {
+		SCOPED_TRACE(value);
+		const auto condition = create(CONDITION_ATTRIBUTES, 5000, 0, ++subId);
+		condition->setParam(CONDITION_PARAM_DRAIN_BODY, value);
+		ASSERT_TRUE(player->addCondition(condition));
+		// The debuff is only applied when the condition is refreshed.
+		ASSERT_TRUE(player->addCondition(create(CONDITION_ATTRIBUTES, 9000, 0, subId)));
+		EXPECT_EQ(expected, player->getWheelOfDestinyDrainBodyDebuff());
+	}
+
+	const auto negative = create(CONDITION_ATTRIBUTES, 5000, 0, ++subId);
+	negative->setParam(CONDITION_PARAM_DRAIN_BODY, -1);
+	player->setWheelOfDestinyDrainBodyDebuff(0);
+	ASSERT_TRUE(player->addCondition(negative));
+	ASSERT_TRUE(player->addCondition(create(CONDITION_ATTRIBUTES, 9000, 0, subId)));
+	EXPECT_EQ(0, player->getWheelOfDestinyDrainBodyDebuff());
+}
+
 TEST_F(ConditionEffectsTest, AttributesWithDifferentSubIdsAddUp) {
 	const auto base = player->getSkillLevel(SKILL_FISHING);
 	for (const uint32_t subId : { 1, 2 }) {
@@ -178,6 +259,35 @@ TEST_F(ConditionEffectsTest, LightDimsUntilTheConditionEnds) {
 
 	monster->removeCondition(CONDITION_LIGHT);
 	EXPECT_EQ(0, monster->getCreatureLight().level);
+}
+
+TEST_F(ConditionEffectsTest, LightWithoutLevelStarts) {
+	const auto monster = createMonster();
+	const auto condition = create(CONDITION_LIGHT, 6000);
+	ASSERT_TRUE(monster->addCondition(condition));
+	EXPECT_EQ(0, monster->getCreatureLight().level);
+	EXPECT_TRUE(condition->executeCondition(monster, 6000));
+	EXPECT_EQ(0, monster->getCreatureLight().level);
+}
+
+TEST_F(ConditionEffectsTest, PermanentLightDoesNotDim) {
+	const auto monster = createMonster();
+	const auto condition = create(CONDITION_LIGHT, -1, (180 << 8) | 6);
+	ASSERT_TRUE(monster->addCondition(condition));
+	for (int i = 0; i < 10; ++i) {
+		EXPECT_TRUE(condition->executeCondition(monster, 1000));
+	}
+	EXPECT_EQ(6, monster->getCreatureLight().level);
+
+	// The same is valid when a permanent light replaces one that ends.
+	monster->removeCondition(CONDITION_LIGHT);
+	const auto refreshed = create(CONDITION_LIGHT, 6000, (180 << 8) | 6);
+	ASSERT_TRUE(monster->addCondition(refreshed));
+	ASSERT_TRUE(monster->addCondition(create(CONDITION_LIGHT, -1, (90 << 8) | 9)));
+	for (int i = 0; i < 10; ++i) {
+		EXPECT_TRUE(refreshed->executeCondition(monster, 1000));
+	}
+	EXPECT_EQ(9, monster->getCreatureLight().level);
 }
 
 TEST_F(ConditionEffectsTest, RegenerationHealsAfterItsInterval) {
@@ -270,10 +380,101 @@ TEST_F(ConditionEffectsTest, OutfitIsAppliedAndRestored) {
 	EXPECT_EQ(original, monster->getCurrentOutfit().lookType);
 }
 
+TEST_F(ConditionEffectsTest, MonsterOutfitCanReturnToAPreviousOne) {
+	const std::vector<std::pair<std::string, uint16_t>> monsterItems { { "condition outfit a", 3031 }, { "condition outfit b", 3035 } };
+	for (const auto &[name, itemId] : monsterItems) {
+		const auto monsterType = std::make_shared<MonsterType>(name);
+		monsterType->info.outfit.lookTypeEx = itemId;
+		g_monsters().monsters[name] = monsterType;
+	}
+
+	const auto monster = createMonster();
+	int32_t ticks = 5000;
+	const auto wear = [&](const std::string &monsterName, uint16_t itemId = 0) {
+		const auto condition = create(CONDITION_OUTFIT, ticks += 1000)->static_self_cast<ConditionOutfit>();
+		condition->setLazyMonsterOutfit(monsterName);
+		Outfit_t outfit;
+		outfit.lookTypeEx = itemId;
+		condition->setOutfit(outfit);
+		EXPECT_TRUE(monster->addCondition(condition));
+		return monster->getCurrentOutfit().lookTypeEx;
+	};
+	EXPECT_EQ(3031, wear("condition outfit a"));
+	EXPECT_EQ(3035, wear("condition outfit b"));
+	EXPECT_EQ(3031, wear("condition outfit a"));
+	EXPECT_EQ(3031, wear("condition outfit a"));
+
+	// An outfit without a monster is also replaced by the previous monster.
+	EXPECT_EQ(3043, wear("", 3043));
+	EXPECT_EQ(3031, wear("condition outfit a"));
+
+	// A monster that does not exist keeps the current outfit and duration.
+	const auto current = monster->getCondition(CONDITION_OUTFIT);
+	const auto currentTicks = current->getTicks();
+	const auto currentEndTime = current->getEndTime();
+	EXPECT_EQ(3031, wear("missing condition monster"));
+	EXPECT_EQ(currentTicks, current->getTicks());
+	EXPECT_EQ(currentEndTime, current->getEndTime());
+	EXPECT_EQ(3035, wear("condition outfit b"));
+
+	for (const auto &[name, itemId] : monsterItems) {
+		g_monsters().monsters.erase(name);
+	}
+}
+
+TEST_F(ConditionEffectsTest, UnregisteredMonsterOutfitIsBlocked) {
+	const std::string monsterName = "unregistered condition outfit";
+	const auto monsterType = std::make_shared<MonsterType>(monsterName);
+	monsterType->info.outfit.lookType = 65000;
+	g_monsters().monsters[monsterName] = monsterType;
+	ASSERT_FALSE(g_game().isLookTypeRegistered(monsterType->info.outfit.lookType));
+
+	const auto createUnregistered = [&monsterName] {
+		const auto condition = create(CONDITION_OUTFIT, 9000)->static_self_cast<ConditionOutfit>();
+		condition->setLazyMonsterOutfit(monsterName);
+		return condition;
+	};
+	EXPECT_FALSE(createMonster()->addCondition(createUnregistered()));
+
+	const auto monster = createMonster();
+	Outfit_t outfit;
+	outfit.lookTypeEx = 3031;
+	const auto condition = create(CONDITION_OUTFIT, 5000)->static_self_cast<ConditionOutfit>();
+	condition->setOutfit(outfit);
+	ASSERT_TRUE(monster->addCondition(condition));
+	monster->addCondition(createUnregistered());
+	EXPECT_EQ(3031, monster->getCurrentOutfit().lookTypeEx);
+	EXPECT_EQ(5000, condition->getTicks());
+
+	g_monsters().monsters.erase(monsterName);
+}
+
 TEST_F(ConditionEffectsTest, UnknownMonsterOutfitDoesNotStart) {
 	const auto condition = create(CONDITION_OUTFIT, 5000)->static_self_cast<ConditionOutfit>();
 	condition->setLazyMonsterOutfit("missing condition monster");
 	EXPECT_FALSE(createMonster()->addCondition(condition));
+}
+
+TEST_F(ConditionEffectsTest, RefreshBlocksAnUnregisteredOutfit) {
+	constexpr uint16_t unregisteredLookType = 65000;
+	ASSERT_TRUE(g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS));
+	ASSERT_FALSE(g_game().isLookTypeRegistered(unregisteredLookType));
+
+	const auto monster = createMonster();
+	Outfit_t outfit;
+	outfit.lookTypeEx = 3031;
+	const auto condition = create(CONDITION_OUTFIT, 5000)->static_self_cast<ConditionOutfit>();
+	condition->setOutfit(outfit);
+	ASSERT_TRUE(monster->addCondition(condition));
+
+	Outfit_t unregistered;
+	unregistered.lookType = unregisteredLookType;
+	const auto refresh = create(CONDITION_OUTFIT, 9000)->static_self_cast<ConditionOutfit>();
+	refresh->setOutfit(unregistered);
+	monster->addCondition(refresh);
+	EXPECT_EQ(3031, monster->getCurrentOutfit().lookTypeEx);
+	EXPECT_EQ(0, monster->getCurrentOutfit().lookType);
+	EXPECT_EQ(5000, condition->getTicks());
 }
 
 TEST_F(ConditionEffectsTest, InvisibleLastsWhileTheConditionExists) {

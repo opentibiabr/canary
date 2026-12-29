@@ -35,7 +35,7 @@ bool Condition::setParam(ConditionParam_t param, int32_t value) {
 			owner = static_cast<uint32_t>(value);
 			return true;
 		case CONDITION_PARAM_DRAIN_BODY: {
-			drainBodyStage = std::min(static_cast<uint8_t>(value), std::numeric_limits<uint8_t>::max());
+			drainBodyStage = static_cast<uint8_t>(std::clamp<int32_t>(value, 0, std::numeric_limits<uint8_t>::max()));
 			return true;
 		}
 
@@ -170,7 +170,7 @@ void Condition::serialize(PropWriteStream &propWriteStream) {
 
 void Condition::setTicks(int32_t newTicks) {
 	ticks = newTicks;
-	endTime = ticks + OTSYS_TIME();
+	endTime = ticks == -1 ? std::numeric_limits<int64_t>::max() : ticks + OTSYS_TIME();
 }
 
 bool Condition::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
@@ -196,8 +196,8 @@ Condition::Condition(ConditionId_t initId, ConditionType_t initType, int32_t ini
 	subId(initSubId), ticks(initTicks), conditionType(initType), id(initId), isBuff(initBuff), m_isPersistent(isPersistent) { }
 
 bool Condition::startCondition(std::shared_ptr<Creature>) {
-	if (ticks > 0) {
-		endTime = ticks + OTSYS_TIME();
+	if (ticks > 0 || ticks == -1) {
+		setTicks(ticks);
 	}
 	return true;
 }

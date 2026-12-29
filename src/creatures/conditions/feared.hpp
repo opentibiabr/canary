@@ -30,6 +30,8 @@ public:
 	bool setPositionParam(ConditionParam_t param, const Position &pos) override;
 
 private:
+	friend class ConditionFearedTest;
+
 	bool canWalkTo(const std::shared_ptr<Creature> &creature, Position pos, Direction moveDirection, MapCacheFloorCursor &floorCursor) const;
 	bool getFleeDirection(const std::shared_ptr<Creature> &creature);
 	bool getFleePath(const std::shared_ptr<Creature> &creature, const Position &pos, std::vector<Direction> &dirList);

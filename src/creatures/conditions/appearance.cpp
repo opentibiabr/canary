@@ -64,11 +64,6 @@ void ConditionOutfit::serialize(PropWriteStream &propWriteStream) {
 }
 
 bool ConditionOutfit::startCondition(std::shared_ptr<Creature> creature) {
-	if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) && outfit.lookType != 0 && !g_game().isLookTypeRegistered(outfit.lookType)) {
-		g_logger().warn("[ConditionOutfit::startCondition] An unregistered creature looktype type with id '{}' was blocked to prevent client crash.", outfit.lookType);
-		return false;
-	}
-
 	if ((outfit.lookType == 0 && outfit.lookTypeEx == 0) && !monsterName.empty()) {
 		const auto &monsterType = g_monsters().getMonsterType(monsterName);
 		if (monsterType) {
@@ -77,6 +72,11 @@ bool ConditionOutfit::startCondition(std::shared_ptr<Creature> creature) {
 			g_logger().error("[ConditionOutfit::startCondition] Monster {} does not exist", monsterName);
 			return false;
 		}
+	}
+
+	if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) && outfit.lookType != 0 && !g_game().isLookTypeRegistered(outfit.lookType)) {
+		g_logger().warn("[ConditionOutfit::startCondition] An unregistered creature looktype type with id '{}' was blocked to prevent client crash.", outfit.lookType);
+		return false;
 	}
 
 	if (!Condition::startCondition(creature)) {
@@ -92,23 +92,33 @@ void ConditionOutfit::endCondition(std::shared_ptr<Creature> creature) {
 }
 
 void ConditionOutfit::addCondition(std::shared_ptr<Creature> creature, const std::shared_ptr<Condition> addCondition) {
-	if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) && outfit.lookType != 0 && !g_game().isLookTypeRegistered(outfit.lookType)) {
-		g_logger().warn("[ConditionOutfit::addCondition] An unregistered creature looktype type with id '{}' was blocked to prevent client crash.", outfit.lookType);
+	if (conditionType != addCondition->getType()) {
+		return;
+	}
+
+	const auto &conditionOutfit = addCondition->static_self_cast<ConditionOutfit>();
+	auto newOutfit = conditionOutfit->outfit;
+	// An empty outfit only refreshes the duration.
+	bool changesOutfit = newOutfit.lookType != 0 || newOutfit.lookTypeEx != 0;
+	if (!conditionOutfit->monsterName.empty() && conditionOutfit->monsterName != monsterName) {
+		const auto &monsterType = g_monsters().getMonsterType(conditionOutfit->monsterName);
+		if (!monsterType) {
+			g_logger().error("[ConditionOutfit::addCondition] - Monster {} does not exist", conditionOutfit->monsterName);
+			return;
+		}
+		newOutfit = monsterType->info.outfit;
+		changesOutfit = true;
+	}
+
+	if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) && newOutfit.lookType != 0 && !g_game().isLookTypeRegistered(newOutfit.lookType)) {
+		g_logger().warn("[ConditionOutfit::addCondition] An unregistered creature looktype type with id '{}' was blocked to prevent client crash.", newOutfit.lookType);
 		return;
 	}
 
 	if (refreshDuration(addCondition)) {
-		const auto &conditionOutfit = addCondition->static_self_cast<ConditionOutfit>();
-		if (!conditionOutfit->monsterName.empty() && conditionOutfit->monsterName != monsterName) {
-			const auto &monsterType = g_monsters().getMonsterType(conditionOutfit->monsterName);
-			if (monsterType) {
-				setOutfit(monsterType->info.outfit);
-			} else {
-				g_logger().error("[ConditionOutfit::addCondition] - Monster {} does not exist", monsterName);
-				return;
-			}
-		} else if (conditionOutfit->outfit.lookType != 0 || conditionOutfit->outfit.lookTypeEx != 0) {
-			setOutfit(conditionOutfit->outfit);
+		if (changesOutfit) {
+			setOutfit(newOutfit);
+			setLazyMonsterOutfit(conditionOutfit->monsterName);
 		}
 
 		g_game().internalCreatureChangeOutfit(creature, outfit);
@@ -128,13 +138,18 @@ bool ConditionLight::startCondition(std::shared_ptr<Creature> creature) {
 	}
 
 	internalLightTicks = 0;
-	lightChangeInterval = ticks / lightInfo.level;
+	lightChangeInterval = ticks / std::max<uint8_t>(1, lightInfo.level);
 	creature->setCreatureLight(lightInfo);
 	g_game().changeLight(creature);
 	return true;
 }
 
 bool ConditionLight::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
+	// A permanent light does not dim.
+	if (ticks == -1) {
+		return Condition::executeCondition(creature, interval);
+	}
+
 	internalLightTicks += interval;
 
 	if (internalLightTicks >= lightChangeInterval) {

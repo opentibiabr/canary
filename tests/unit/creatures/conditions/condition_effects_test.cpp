@@ -270,6 +270,26 @@ TEST_F(ConditionEffectsTest, LightWithoutLevelStarts) {
 	EXPECT_EQ(0, monster->getCreatureLight().level);
 }
 
+TEST_F(ConditionEffectsTest, PermanentLightDoesNotDim) {
+	const auto monster = createMonster();
+	const auto condition = create(CONDITION_LIGHT, -1, (180 << 8) | 6);
+	ASSERT_TRUE(monster->addCondition(condition));
+	for (int i = 0; i < 10; ++i) {
+		EXPECT_TRUE(condition->executeCondition(monster, 1000));
+	}
+	EXPECT_EQ(6, monster->getCreatureLight().level);
+
+	// The same is valid when a permanent light replaces one that ends.
+	monster->removeCondition(CONDITION_LIGHT);
+	const auto refreshed = create(CONDITION_LIGHT, 6000, (180 << 8) | 6);
+	ASSERT_TRUE(monster->addCondition(refreshed));
+	ASSERT_TRUE(monster->addCondition(create(CONDITION_LIGHT, -1, (90 << 8) | 9)));
+	for (int i = 0; i < 10; ++i) {
+		EXPECT_TRUE(refreshed->executeCondition(monster, 1000));
+	}
+	EXPECT_EQ(9, monster->getCreatureLight().level);
+}
+
 TEST_F(ConditionEffectsTest, RegenerationHealsAfterItsInterval) {
 	const auto monster = createMonster();
 	const auto health = monster->getHealth();

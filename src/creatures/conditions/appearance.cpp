@@ -142,6 +142,11 @@ bool ConditionLight::startCondition(std::shared_ptr<Creature> creature) {
 }
 
 bool ConditionLight::executeCondition(const std::shared_ptr<Creature> &creature, int32_t interval) {
+	// A permanent light does not dim.
+	if (ticks == -1) {
+		return Condition::executeCondition(creature, interval);
+	}
+
 	internalLightTicks += interval;
 
 	if (internalLightTicks >= lightChangeInterval) {

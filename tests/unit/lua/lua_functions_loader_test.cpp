@@ -12,6 +12,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <gtest/gtest.h>
+	#include <string>
 #endif
 
 class LuaFunctionsLoaderTest : public ::testing::Test {
@@ -24,6 +25,11 @@ protected:
 
 	void TearDown() override {
 		lua_close(L);
+	}
+
+	void pushObject(const std::string &className) const {
+		lua_newuserdata(L, 1);
+		Lua::setMetatable(L, -1, className);
 	}
 
 	lua_State* L = nullptr;
@@ -55,4 +61,24 @@ TEST_F(LuaFunctionsLoaderTest, ShaderDoesNotSetTheWing) {
 
 	EXPECT_EQ(0, outfit.lookWing);
 	EXPECT_EQ(14, outfit.lookShader);
+}
+
+TEST_F(LuaFunctionsLoaderTest, FileIsNotAnObjectOfTheServer) {
+	ASSERT_EQ(0, luaL_dostring(L, "return io.stdout"));
+
+	EXPECT_FALSE(Lua::checkMetatableInheritance(L, 1, "Creature"));
+	EXPECT_EQ(1, lua_gettop(L));
+}
+
+TEST_F(LuaFunctionsLoaderTest, InheritedClassesAreFound) {
+	Lua::registerClass(L, "Creature", "");
+	Lua::registerClass(L, "Player", "Creature");
+	Lua::registerClass(L, "Item", "");
+	pushObject("Player");
+	const int player = lua_gettop(L);
+
+	EXPECT_TRUE(Lua::checkMetatableInheritance(L, player, "Player"));
+	EXPECT_TRUE(Lua::checkMetatableInheritance(L, player, "Creature"));
+	EXPECT_FALSE(Lua::checkMetatableInheritance(L, player, "Item"));
+	EXPECT_EQ(player, lua_gettop(L));
 }

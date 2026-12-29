@@ -991,9 +991,11 @@ bool Lua::checkMetatableInheritance(lua_State* L, int index, const char* expecte
 		return false;
 	}
 
-	// Traverse the inheritance chain.
+	// Traverse the inheritance chain. The limit ends the search when the chain has a cycle. For example, the
+	// "__index" of the metatable of the Lua files is the metatable itself.
+	constexpr int maxDepth = 32;
 	bool found = false;
-	while (true) {
+	for (int depth = 0; depth < maxDepth; ++depth) {
 		// Check the "__name" field.
 		lua_getfield(L, -1, "__name");
 		const char* currentName = lua_tostring(L, -1);

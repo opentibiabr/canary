@@ -91,7 +91,7 @@ struct Abilities {
 	uint32_t manaTicks = 0;
 };
 
-class ConditionDamage;
+class Condition;
 
 class ItemType {
 public:
@@ -272,7 +272,7 @@ public:
 	std::string m_primaryType;
 
 	std::unique_ptr<Abilities> abilities;
-	std::shared_ptr<ConditionDamage> conditionDamage;
+	std::shared_ptr<Condition> conditionDamage;
 
 	uint32_t levelDoor = 0;
 	uint32_t decayTime = 0;

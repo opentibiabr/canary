@@ -18,6 +18,7 @@ references in the surrounding subdirectories:
 | [`building/recompile.md`](building/recompile.md) | Linux recompilation, executable history, crash analysis and WSL validation |
 | [`hardware-sizing.md`](hardware-sizing.md) | RAM/CPU estimates, player activity and hardware capacity planning |
 | [`systems/content-reference-auditor.md`](systems/content-reference-auditor.md) | Profile-aware gameplay content and identifier auditing |
+| [`systems/conditions.md`](systems/conditions.md) | Behavior, saved format and code of the condition system |
 | [`maps/scripted-teleports.md`](maps/scripted-teleports.md) | Quest portal admission, startup ownership and regression tests |
 
 ---

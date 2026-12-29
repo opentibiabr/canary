@@ -8,27 +8,10 @@
  */
 
 #include "creatures/conditions/condition.hpp"
+#include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
 #include "items/tile.hpp"
 #include "utils/tools.hpp"
-
-namespace {
-	class TestParalyzeCondition final : public Condition {
-	public:
-		explicit TestParalyzeCondition(ConditionId_t conditionId, int32_t ticks = 5000) :
-			Condition(conditionId, CONDITION_PARALYZE, ticks) { }
-
-		void endCondition(std::shared_ptr<Creature>) override { }
-
-		void addCondition(std::shared_ptr<Creature>, std::shared_ptr<Condition> condition) override {
-			setTicks(condition->getTicks());
-		}
-
-		std::shared_ptr<Condition> clone() const override {
-			return std::make_shared<TestParalyzeCondition>(getId(), getTicks());
-		}
-	};
-}
 
 class PlayerParalyzeWalkExhaustTest : public ::testing::Test {
 protected:
@@ -37,13 +20,14 @@ protected:
 	}
 
 	static std::shared_ptr<Condition> createParalyzeCondition(ConditionId_t conditionId = CONDITIONID_DEFAULT) {
-		auto condition = std::make_shared<TestParalyzeCondition>(conditionId);
+		auto condition = Condition::create(CONDITION_PARALYZE, { .source = conditionId, .duration = 5000 });
 		EXPECT_NE(nullptr, condition);
 		return condition;
 	}
 
 	static std::shared_ptr<Player> createPlayerAt(const std::shared_ptr<Tile> &tile) {
 		auto player = std::make_shared<Player>();
+		player->setGroup(std::make_shared<Group>());
 		player->setParent(tile);
 		return player;
 	}

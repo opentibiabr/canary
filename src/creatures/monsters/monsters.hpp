@@ -15,7 +15,7 @@
 #include "utils/utils_definitions.hpp"
 
 class LuaScriptInterface;
-class ConditionDamage;
+class Condition;
 
 class Loot {
 public:
@@ -263,7 +263,6 @@ public:
 	std::map<std::string, std::shared_ptr<MonsterType>> monsters;
 
 private:
-	std::shared_ptr<ConditionDamage> getDamageCondition(ConditionType_t conditionType, int32_t maxDamage, int32_t minDamage, int32_t startDamage, uint32_t tickInterval) const;
 	uint64_t reloadEpoch = 1;
 };
 

@@ -360,7 +360,7 @@
       {
         "name": "clone",
         "params": [],
-        "return": "nil|Condition",
+        "return": "Condition|nil",
         "source": "src/lua/functions/creatures/combat/condition_functions.cpp"
       },
       {
@@ -378,7 +378,7 @@
       {
         "name": "getIcons",
         "params": [],
-        "return": "table|nil",
+        "return": "string[]|nil",
         "source": "src/lua/functions/creatures/combat/condition_functions.cpp"
       },
       {
@@ -419,7 +419,23 @@
       {
         "name": "setOutfit",
         "params": [
-          "outfit: number"
+          "outfitOrLookTypeEx: table|number",
+          "lookType?: number",
+          "lookHead?: number",
+          "lookBody?: number",
+          "lookLegs?: number",
+          "lookFeet?: number",
+          "lookAddons?: number",
+          "lookMount?: number",
+          "lookMountHead?: number",
+          "lookMountBody?: number",
+          "lookMountLegs?: number",
+          "lookMountFeet?: number",
+          "lookFamiliarsType?: number",
+          "lookWing?: number",
+          "lookAura?: number",
+          "lookEffect?: number",
+          "lookShader?: number"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/combat/condition_functions.cpp"
@@ -427,7 +443,7 @@
       {
         "name": "setParameter",
         "params": [
-          "key: any",
+          "key: integer",
           "value: boolean|number"
         ],
         "return": "boolean|nil",

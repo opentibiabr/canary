@@ -10,7 +10,8 @@
 #include "items/functions/item/item_parse.hpp"
 
 #include "config/configmanager.hpp"
-#include "creatures/conditions/damage.hpp"
+#include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/condition_damage.hpp"
 #include "creatures/players/components/weapon_proficiency.hpp"
 #include "items/weapons/weapons.hpp"
 #include "lua/creature/movement.hpp"
@@ -18,6 +19,38 @@
 #include "utils/tools.hpp"
 #include "creatures/combat/combat.hpp"
 #include "lua/scripts/scripts.hpp"
+
+namespace {
+	using NamedCondition = std::pair<std::string_view, ConditionType_t>;
+	using NamedDamage = std::pair<std::string_view, CombatType_t>;
+
+	constexpr std::array suppressions {
+		NamedCondition { "suppresspoison", CONDITION_POISON },
+		NamedCondition { "suppressfire", CONDITION_FIRE },
+		NamedCondition { "suppressenergy", CONDITION_ENERGY },
+		NamedCondition { "suppressphysical", CONDITION_BLEEDING },
+		NamedCondition { "suppressdrunk", CONDITION_DRUNK },
+		NamedCondition { "suppressdrown", CONDITION_DROWN },
+		NamedCondition { "suppressfreeze", CONDITION_FREEZING },
+		NamedCondition { "suppressdazzle", CONDITION_DAZZLED },
+		NamedCondition { "suppresscurse", CONDITION_CURSED },
+	};
+
+	constexpr std::array fieldDamages {
+		NamedDamage { "poison", COMBAT_EARTHDAMAGE },
+		NamedDamage { "fire", COMBAT_FIREDAMAGE },
+		NamedDamage { "energy", COMBAT_ENERGYDAMAGE },
+		NamedDamage { "physical", COMBAT_PHYSICALDAMAGE },
+		NamedDamage { "drown", COMBAT_DROWNDAMAGE },
+		NamedDamage { "agony", COMBAT_AGONYDAMAGE },
+	};
+
+	template <typename Value, size_t Count>
+	Value findNamed(const std::array<std::pair<std::string_view, Value>, Count> &list, std::string_view name, Value missing) {
+		const auto found = std::ranges::find(list, name, &std::pair<std::string_view, Value>::first);
+		return found != list.end() ? found->second : missing;
+	}
+}
 
 void ItemParse::initParse(const std::string &stringValue, pugi::xml_node attributeNode, pugi::xml_attribute valueAttribute, ItemType &itemType) {
 	// Parse all item attributes
@@ -578,136 +611,63 @@ void ItemParse::parseAbsorbPercent(const std::string &stringValue, pugi::xml_att
 
 void ItemParse::parseSupressDrunk(const std::string &stringValue, pugi::xml_attribute valueAttribute, ItemType &itemType) {
 	if (valueAttribute.as_bool()) {
-		ConditionType_t conditionType = CONDITION_NONE;
-		if (stringValue == "suppressdrunk") {
-			conditionType = CONDITION_DRUNK;
-		} else if (stringValue == "suppressenergy") {
-			conditionType = CONDITION_ENERGY;
-		} else if (stringValue == "suppressfire") {
-			conditionType = CONDITION_FIRE;
-		} else if (stringValue == "suppresspoison") {
-			conditionType = CONDITION_POISON;
-		} else if (stringValue == "suppressdrown") {
-			conditionType = CONDITION_DROWN;
-		} else if (stringValue == "suppressphysical") {
-			conditionType = CONDITION_BLEEDING;
-		} else if (stringValue == "suppressfreeze") {
-			conditionType = CONDITION_FREEZING;
-		} else if (stringValue == "suppressdazzle") {
-			conditionType = CONDITION_DAZZLED;
-		} else if (stringValue == "suppresscurse") {
-			conditionType = CONDITION_CURSED;
-		}
-
-		itemType.getAbilities().conditionSuppressions[conditionType] = conditionType;
+		// Any other attribute gives "none", which suppresses nothing.
+		const auto type = findNamed(suppressions, stringValue, CONDITION_NONE);
+		itemType.getAbilities().conditionSuppressions[type] = type;
 	}
 }
 
-std::tuple<ConditionId_t, ConditionType_t> ItemParse::parseFieldConditions(pugi::xml_attribute valueAttribute) {
-	auto lowerStringValue = asLowerCaseString(valueAttribute.as_string());
-	ConditionId_t conditionId = CONDITIONID_COMBAT;
-	ConditionType_t conditionType = CONDITION_NONE;
-	if (lowerStringValue == "fire") {
-		conditionType = CONDITION_FIRE;
-		return std::make_tuple(conditionId, conditionType);
-	} else if (lowerStringValue == "energy") {
-		conditionType = CONDITION_ENERGY;
-		return std::make_tuple(conditionId, conditionType);
-	} else if (lowerStringValue == "poison") {
-		conditionType = CONDITION_POISON;
-		return std::make_tuple(conditionId, conditionType);
-	} else if (lowerStringValue == "drown") {
-		conditionType = CONDITION_DROWN;
-		return std::make_tuple(conditionId, conditionType);
-	} else if (lowerStringValue == "physical") {
-		conditionType = CONDITION_BLEEDING;
-		return std::make_tuple(conditionId, conditionType);
-	} else {
-		g_logger().warn("[Items::parseItemNode] Unknown field value {}", valueAttribute.as_string());
-	}
-	return std::make_tuple(CONDITIONID_DEFAULT, CONDITION_NONE);
-}
-
-CombatType_t ItemParse::parseFieldCombatType(pugi::xml_attribute valueAttribute) {
-	auto lowerStringValue = asLowerCaseString(valueAttribute.as_string());
-	if (lowerStringValue == "fire") {
-		return COMBAT_FIREDAMAGE;
-	} else if (lowerStringValue == "energy") {
-		return COMBAT_ENERGYDAMAGE;
-	} else if (lowerStringValue == "poison") {
-		return COMBAT_EARTHDAMAGE;
-	} else if (lowerStringValue == "drown") {
-		return COMBAT_DROWNDAMAGE;
-	} else if (lowerStringValue == "physical") {
-		return COMBAT_PHYSICALDAMAGE;
-	} else if (lowerStringValue == "agony") {
-		return COMBAT_AGONYDAMAGE;
-	} else {
-		g_logger().warn("[Items::parseItemNode] Unknown field value {}", valueAttribute.as_string());
-	}
-	return COMBAT_NONE;
-}
-
-void ItemParse::parseFieldCombatDamage(const std::shared_ptr<ConditionDamage> &conditionDamage, pugi::xml_node attributeNode) {
-	uint32_t combatTicks = 0;
-	int32_t combatDamage = 0;
-	int32_t combatStart = 0;
-	int32_t combatCount = 1;
-
-	for (const auto &subAttributeNode : attributeNode.children()) {
-		pugi::xml_attribute subKeyAttribute = subAttributeNode.attribute("key");
-		if (!subKeyAttribute) {
+void ItemParse::parseFieldHits(Condition &condition, pugi::xml_node fieldNode) {
+	// The keys before a "damage" describe it. The first hit is used only once, and the others stay for the next damage.
+	uint32_t interval = 0;
+	int32_t repetitions = 1;
+	int32_t firstHit = 0;
+	for (const auto &child : fieldNode.children()) {
+		const auto value = child.attribute("value");
+		if (!value || !child.attribute("key")) {
 			continue;
 		}
-
-		pugi::xml_attribute subValueAttribute = subAttributeNode.attribute("value");
-		if (!subValueAttribute) {
+		const auto key = asLowerCaseString(child.attribute("key").as_string());
+		if (key == "ticks") {
+			interval = pugi::cast<uint32_t>(value.value());
 			continue;
 		}
-
-		auto stringValue = asLowerCaseString(subKeyAttribute.as_string());
-		if (stringValue == "ticks") {
-			combatTicks = pugi::cast<uint32_t>(subValueAttribute.value());
-		} else if (stringValue == "count") {
-			combatCount = std::max<int32_t>(1, pugi::cast<int32_t>(subValueAttribute.value()));
-		} else if (stringValue == "start") {
-			combatStart = std::max<int32_t>(0, pugi::cast<int32_t>(subValueAttribute.value()));
-		} else if (stringValue == "damage") {
-			combatDamage = -pugi::cast<int32_t>(subValueAttribute.value());
-			if (combatStart == 0) {
-				conditionDamage->addDamage(combatCount, combatTicks, combatDamage);
+		const auto number = [&value] {
+			return pugi::cast<int32_t>(value.value());
+		};
+		if (key == "count") {
+			repetitions = std::max(number(), 1);
+		} else if (key == "start") {
+			firstHit = std::max(number(), 0);
+		} else if (key == "damage") {
+			if (const int32_t damage = number(); firstHit > 0) {
+				condition.spreadDamage(std::abs(damage), std::exchange(firstHit, 0), interval);
+			} else {
+				condition.addDamage(repetitions, interval, -damage);
 			}
-
-			std::list<int32_t> damageList;
-			ConditionDamage::generateDamageList(combatDamage, combatStart, damageList);
-			for (const int32_t damageValue : damageList) {
-				conditionDamage->addDamage(1, combatTicks, -damageValue);
-			}
-
-			combatStart = 0;
 		}
 	}
 }
 
 void ItemParse::parseField(const std::string &stringValue, pugi::xml_node attributeNode, pugi::xml_attribute valueAttribute, ItemType &itemType) {
-	if (stringValue == "field") {
-		CombatType_t combatType = COMBAT_NONE;
-		// Parse fields conditions (fire/energy/poison/drown/physical)
-		combatType = parseFieldCombatType(valueAttribute);
-		auto [conditionId, conditionType] = parseFieldConditions(valueAttribute);
-		if (combatType != COMBAT_NONE) {
-			auto conditionDamage = std::make_shared<ConditionDamage>(conditionId, conditionType);
-
-			itemType.combatType = combatType;
-			itemType.conditionDamage = conditionDamage;
-
-			parseFieldCombatDamage(conditionDamage, attributeNode);
-
-			conditionDamage->setParam(CONDITION_PARAM_FIELD, 1);
-
-			if (conditionDamage->getTotalDamage() > 0) {
-				conditionDamage->setParam(CONDITION_PARAM_FORCEUPDATE, 1);
-			}
+	if (stringValue != "field") {
+		return;
+	}
+	const auto damage = findNamed(fieldDamages, asLowerCaseString(valueAttribute.as_string()), COMBAT_NONE);
+	auto condition = Condition::createDamage(conditions::conditionOf(damage), CONDITIONID_COMBAT);
+	if (!condition) {
+		g_logger().warn("[{}] - No condition for the field value {}", __FUNCTION__, valueAttribute.as_string());
+	}
+	if (damage == COMBAT_NONE) {
+		return;
+	}
+	itemType.combatType = damage;
+	itemType.conditionDamage = condition;
+	if (condition) {
+		parseFieldHits(*condition, attributeNode);
+		condition->setParameter(CONDITION_PARAM_FIELD, 1);
+		if (condition->getTotalDamage() > 0) {
+			condition->setParameter(CONDITION_PARAM_FORCEUPDATE, 1);
 		}
 	}
 }

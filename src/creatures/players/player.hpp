@@ -13,6 +13,7 @@
 #include <unordered_set>
 
 #include "creatures/creature.hpp"
+#include "creatures/conditions/condition_protection.hpp"
 #include "enums/forge_conversion.hpp"
 #include "enums/show_message_dialog.hpp"
 #include "game/bank/bank.hpp"
@@ -660,7 +661,7 @@ public:
 	void onModalWindowHandled(uint32_t modalWindowId);
 
 	bool isPushable() override;
-	uint32_t isMuted() const;
+	uint32_t isMuted();
 	void addMessageBuffer();
 	void removeMessageBuffer();
 
@@ -699,9 +700,6 @@ public:
 
 	void setVarStats(stats_t stat, int32_t modifier);
 	int32_t getDefaultStats(stats_t stat) const;
-
-	void addConditionSuppressions(const std::array<ConditionType_t, ConditionType_t::CONDITION_COUNT> &addCondition);
-	void removeConditionSuppressions(const std::vector<ConditionType_t> &toRemoveConditions);
 
 	std::shared_ptr<Reward> getReward(uint64_t rewardId, bool autoCreate);
 	void removeReward(uint64_t rewardId);
@@ -855,12 +853,6 @@ public:
 
 	BlockType_t getLastAttackBlockType() const;
 
-	uint64_t getLastConditionTime(ConditionType_t type) const;
-
-	void updateLastConditionTime(ConditionType_t type);
-
-	bool checkLastConditionTimeWithin(ConditionType_t type, uint32_t interval) const;
-
 	uint64_t getLastAttack() const;
 
 	bool checkLastAttackWithin(uint32_t interval) const;
@@ -940,7 +932,6 @@ public:
 	uint64_t getGainedExperience(const std::shared_ptr<Creature> &attacker) const override;
 
 	// combat event functions
-	void onCleanseCondition(ConditionType_t type) const;
 	void onAddCondition(ConditionType_t type) override;
 	void onAddCombatCondition(ConditionType_t type) override;
 	void onEndCondition(ConditionType_t type) override;
@@ -1276,7 +1267,7 @@ public:
 	void forgetInstantSpell(const std::string &spellName);
 	bool hasLearnedInstantSpell(const std::string &spellName) const;
 
-	void updateRegeneration() const;
+	void updateRegeneration();
 
 	void setScheduledSaleUpdate(bool scheduled);
 
@@ -1356,9 +1347,6 @@ public:
 	int32_t getUsedRunesBit() const;
 	void setUnlockedRunesBit(int32_t bit);
 	int32_t getUnlockedRunesBit() const;
-	// Removes the condition and protects the player from it for some seconds. The levels of the hex count as one condition.
-	void cleanseCondition(ConditionType_t type);
-	void setImmuneCleanse(ConditionType_t conditiontype);
 	bool isImmuneCleanse(ConditionType_t conditiontype) const;
 	void setImmuneFear(uint32_t immuneTime = 10000);
 	bool isImmuneFear() const;
@@ -1654,8 +1642,6 @@ private:
 	static uint32_t playerFirstID;
 	static uint32_t playerLastID;
 
-	std::vector<std::shared_ptr<Condition>> getMuteConditions() const;
-
 	void checkTradeState(const std::shared_ptr<Item> &item);
 	bool hasCapacity(const std::shared_ptr<Item> &item, uint32_t count) const;
 	bool processStashItem(const std::shared_ptr<Item> &item, uint16_t itemCount, uint16_t &refreshDepotSearchOnItem);
@@ -1805,7 +1791,6 @@ private:
 	uint64_t manaSpent = 0;
 	uint64_t lastAttack = 0;
 	uint64_t lastManaBufferSurcharge = 0;
-	std::unordered_map<uint8_t, uint64_t> lastConditionTime;
 	uint64_t lastAggressiveAction = 0;
 	uint64_t bankBalance = 0;
 	uint64_t lastQuestlogUpdate = 0;
@@ -1866,7 +1851,7 @@ private:
 
 	std::bitset<CombatType_t::COMBAT_COUNT> m_damageImmunities;
 	std::bitset<ConditionType_t::CONDITION_COUNT> m_conditionImmunities;
-	std::array<uint8_t, ConditionType_t::CONDITION_COUNT> m_conditionSuppressionCount {};
+	ConditionProtection m_conditionProtection;
 
 	uint32_t level = 1;
 	uint32_t magLevel = 0;
@@ -1926,10 +1911,6 @@ private:
 	uint32_t maxMinorCharmEchoes = 0;
 	int32_t UsedRunesBit = 0;
 	int32_t UnlockedRunesBit = 0;
-
-	std::vector<std::pair<ConditionType_t, uint64_t>> cleanseConditions;
-
-	std::pair<ConditionType_t, uint64_t> m_fearCondition = { CONDITION_NONE, 0 };
 
 	uint8_t soul = 0;
 	uint8_t levelPercent = 0;
@@ -2034,6 +2015,7 @@ private:
 	friend class MoveEvent;
 	friend class BedItem;
 	friend class PlayerWheel;
+	friend class PlayerConditions;
 	friend class IOLoginDataLoad;
 	friend class IOLoginDataSave;
 	friend class PlayerAchievement;

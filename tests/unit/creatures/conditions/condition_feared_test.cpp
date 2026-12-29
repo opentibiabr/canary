@@ -7,9 +7,10 @@
  * Website: https://docs.opentibiabr.com/
  */
 
-#include "creatures/conditions/feared.hpp"
-#include "creatures/monsters/monster.hpp"
-#include "creatures/monsters/monsters.hpp"
+#include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/effect_context.hpp"
+#include "creatures/players/grouping/groups.hpp"
+#include "creatures/players/player.hpp"
 #include "game/game.hpp"
 #include "items/item.hpp"
 #include "items/tile.hpp"
@@ -35,13 +36,13 @@ protected:
 		return tile;
 	}
 
-	// Direction that the flee path tries first, or DIRECTION_NONE when there is no way out.
-	static Direction chooseRandomDirection(const std::shared_ptr<Creature> &creature) {
-		ConditionFeared condition(CONDITIONID_COMBAT, CONDITION_FEARED, 5000);
-		if (!condition.getRandomDirection(creature, creature->getPosition())) {
-			return DIRECTION_NONE;
-		}
-		return condition.m_directionsVector.at(condition.fleeIndx);
+	// The first direction when the caster is on the same position, or DIRECTION_NONE when there is no way out.
+	static Direction chooseRandomDirection(const std::shared_ptr<Player> &player) {
+		const auto condition = Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 5000 });
+		conditions::FearEffect effect;
+		effect.m_caster = player->getPosition();
+		EXPECT_TRUE(effect.start(conditions::EffectContext(*condition, player, nullptr)));
+		return effect.m_direction;
 	}
 
 private:
@@ -53,12 +54,13 @@ TEST_F(ConditionFearedTest, RandomDirectionIsTheWalkableOne) {
 	for (const auto direction : { DIRECTION_NORTH, DIRECTION_EAST, DIRECTION_SOUTH, DIRECTION_WEST, DIRECTION_SOUTHWEST, DIRECTION_SOUTHEAST, DIRECTION_NORTHWEST, DIRECTION_NORTHEAST }) {
 		SCOPED_TRACE(static_cast<int>(direction));
 		position.x += 10;
-		const auto monster = std::make_shared<Monster>(std::make_shared<MonsterType>("feared creature"));
-		monster->setParent(createWalkableTile(position));
-		EXPECT_EQ(DIRECTION_NONE, chooseRandomDirection(monster));
+		const auto player = std::make_shared<Player>();
+		player->setGroup(std::make_shared<Group>());
+		player->setParent(createWalkableTile(position));
+		EXPECT_EQ(DIRECTION_NONE, chooseRandomDirection(player));
 
 		const auto exit = createWalkableTile(getNextPosition(direction, position));
-		EXPECT_EQ(direction, chooseRandomDirection(monster));
+		EXPECT_EQ(direction, chooseRandomDirection(player));
 		exit->setGround(nullptr);
 	}
 }

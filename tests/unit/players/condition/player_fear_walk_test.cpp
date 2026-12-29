@@ -20,9 +20,9 @@ TEST(PlayerFearWalkTest, FearEndDropsTheFleeStepsLeft) {
 	player->setGroup(std::make_shared<Group>());
 	player->setParent(tile);
 
-	const auto fear = Condition::createCondition(CONDITIONID_COMBAT, CONDITION_FEARED, 6000, 0);
+	const auto fear = Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 6000 });
 	ASSERT_TRUE(fear);
-	fear->setPositionParam(CONDITION_PARAM_CASTER_POSITION, Position(100, 98, 7));
+	fear->setCasterPosition(Position(100, 98, 7));
 	ASSERT_TRUE(player->addCondition(fear));
 
 	// The flee path's steps, as Game::forcePlayerAutoWalk queues them.

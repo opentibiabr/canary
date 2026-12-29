@@ -9,27 +9,8 @@
 
 #pragma once
 
+// The Condition class of the scripts.
 class ConditionFunctions {
 public:
 	static void init(lua_State* L);
-
-private:
-	static int luaConditionCreate(lua_State* L);
-
-	static int luaConditionGetId(lua_State* L);
-	static int luaConditionGetSubId(lua_State* L);
-	static int luaConditionGetType(lua_State* L);
-	static int luaConditionGetIcons(lua_State* L);
-	static int luaConditionGetEndTime(lua_State* L);
-
-	static int luaConditionClone(lua_State* L);
-
-	static int luaConditionGetTicks(lua_State* L);
-	static int luaConditionSetTicks(lua_State* L);
-
-	static int luaConditionSetParameter(lua_State* L);
-	static int luaConditionSetFormula(lua_State* L);
-	static int luaConditionSetOutfit(lua_State* L);
-
-	static int luaConditionAddDamage(lua_State* L);
 };

@@ -18,6 +18,40 @@
 #include "map/spectators.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <memory>
+	#include <optional>
+#endif
+
+namespace {
+	// Calls the action with the creature of the call. The action returns whether it pushed a result, and the script receives
+	// nil when it did not or when there is no creature.
+	template <typename Action>
+	int withCreature(lua_State* L, const Action &action) {
+		const auto creature = Lua::getUserdataShared<Creature>(L, 1, "Creature");
+		if (!creature || !action(*creature)) {
+			lua_pushnil(L);
+		}
+		return 1;
+	}
+
+	// The arguments from the second to the fourth say which condition the script means.
+	struct ConditionPlace {
+		explicit ConditionPlace(lua_State* L) :
+			type(Lua::getNumber<ConditionType_t>(L, 2)),
+			source(Lua::getNumber<ConditionId_t>(L, 3, CONDITIONID_COMBAT)),
+			subId(Lua::getNumber<uint32_t>(L, 4, 0)) { }
+
+		[[nodiscard]] std::shared_ptr<Condition> findOn(const Creature &creature) const {
+			return creature.getCondition(type, source, subId);
+		}
+
+		ConditionType_t type;
+		ConditionId_t source;
+		uint32_t subId;
+	};
+}
+
 void CreatureFunctions::init(lua_State* L) {
 	Lua::registerSharedClass(L, "Creature", "", CreatureFunctions::luaCreatureCreate);
 	Lua::registerMetaMethod(L, "Creature", "__eq", Lua::luaUserdataCompare);
@@ -746,93 +780,67 @@ int CreatureFunctions::luaCreatureSetOutfit(lua_State* L) {
 
 int CreatureFunctions::luaCreatureGetCondition(lua_State* L) {
 	// creature:getCondition(conditionType[, conditionId = CONDITIONID_COMBAT[, subId = 0]])
-	const auto &creature = Lua::getUserdataShared<Creature>(L, 1, "Creature");
-	if (!creature) {
-		lua_pushnil(L);
-		return 1;
-	}
-
-	const ConditionType_t conditionType = Lua::getNumber<ConditionType_t>(L, 2);
-	const auto conditionId = Lua::getNumber<ConditionId_t>(L, 3, CONDITIONID_COMBAT);
-	const auto subId = Lua::getNumber<uint32_t>(L, 4, 0);
-
-	const auto &condition = creature->getCondition(conditionType, conditionId, subId);
-	if (condition) {
-		Lua::pushSharedUserdata<Condition>(L, condition);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+	return withCreature(L, [L](const Creature &creature) {
+		if (const auto condition = ConditionPlace(L).findOn(creature)) {
+			Lua::pushSharedUserdata<Condition>(L, condition);
+			return true;
+		}
+		return false;
+	});
 }
 
 int CreatureFunctions::luaCreatureAddCondition(lua_State* L) {
 	// creature:addCondition(condition)
-	const auto &creature = Lua::getUserdataShared<Creature>(L, 1, "Creature");
-	const auto &condition = Lua::getUserdataShared<Condition>(L, 2, "Condition");
-	if (creature && condition) {
-		Lua::pushBoolean(L, creature->addCondition(condition->clone()));
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+	return withCreature(L, [L](Creature &creature) {
+		const auto model = Lua::getUserdataShared<Condition>(L, 2, "Condition");
+		if (model) {
+			Lua::pushBoolean(L, creature.addCondition(model->clone()));
+		}
+		return model != nullptr;
+	});
 }
 
 int CreatureFunctions::luaCreatureRemoveCondition(lua_State* L) {
 	// creature:removeCondition(conditionType[, conditionId = CONDITIONID_COMBAT[, subId = 0[, force = false]]])
-	const auto &creature = Lua::getUserdataShared<Creature>(L, 1, "Creature");
-	if (!creature) {
-		lua_pushnil(L);
-		return 1;
-	}
-
-	const ConditionType_t conditionType = Lua::getNumber<ConditionType_t>(L, 2);
-	const auto conditionId = Lua::getNumber<ConditionId_t>(L, 3, CONDITIONID_COMBAT);
-	const auto subId = Lua::getNumber<uint32_t>(L, 4, 0);
-	const auto &condition = creature->getCondition(conditionType, conditionId, subId);
-	if (condition) {
-		const bool force = Lua::getBoolean(L, 5, false);
-		if (subId == 0) {
-			creature->removeCondition(conditionType, conditionId, force);
+	return withCreature(L, [L](Creature &creature) {
+		const ConditionPlace place(L);
+		const auto condition = place.findOn(creature);
+		if (!condition) {
+			return false;
+		}
+		// Without a subId, all the conditions of the type and source leave.
+		if (place.subId != 0) {
+			creature.removeCondition(condition);
 		} else {
-			creature->removeCondition(condition);
+			creature.removeCondition(place.type, place.source, Lua::getBoolean(L, 5, false));
 		}
 		Lua::pushBoolean(L, true);
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+		return true;
+	});
 }
 
 int CreatureFunctions::luaCreatureHasCondition(lua_State* L) {
 	// creature:hasCondition(conditionType[, subId = 0])
-	const auto &creature = Lua::getUserdataShared<Creature>(L, 1, "Creature");
-	if (!creature) {
-		lua_pushnil(L);
-		return 1;
-	}
-
-	const ConditionType_t conditionType = Lua::getNumber<ConditionType_t>(L, 2);
-	const auto subId = Lua::getNumber<uint32_t>(L, 3, 0);
-	Lua::pushBoolean(L, creature->hasCondition(conditionType, subId));
-	return 1;
+	return withCreature(L, [L](const Creature &creature) {
+		Lua::pushBoolean(L, creature.hasCondition(Lua::getNumber<ConditionType_t>(L, 2), Lua::getNumber<uint32_t>(L, 3, 0)));
+		return true;
+	});
 }
 
 int CreatureFunctions::luaCreatureIsImmune(lua_State* L) {
 	// creature:isImmune(condition or conditionType)
-	const auto &creature = Lua::getUserdataShared<Creature>(L, 1, "Creature");
-	if (!creature) {
-		lua_pushnil(L);
-		return 1;
-	}
-
-	if (Lua::isNumber(L, 2)) {
-		Lua::pushBoolean(L, creature->isImmune(Lua::getNumber<ConditionType_t>(L, 2)));
-	} else if (const auto condition = Lua::getUserdataShared<Condition>(L, 2, "Condition")) {
-		Lua::pushBoolean(L, creature->isImmune(condition->getType()));
-	} else {
-		lua_pushnil(L);
-	}
-	return 1;
+	return withCreature(L, [L](const Creature &creature) {
+		std::optional<ConditionType_t> type;
+		if (Lua::isNumber(L, 2)) {
+			type = Lua::getNumber<ConditionType_t>(L, 2);
+		} else if (const auto condition = Lua::getUserdataShared<Condition>(L, 2, "Condition")) {
+			type = condition->getType();
+		}
+		if (type) {
+			Lua::pushBoolean(L, creature.isImmune(*type));
+		}
+		return type.has_value();
+	});
 }
 
 int CreatureFunctions::luaCreatureRemove(lua_State* L) {

@@ -64,9 +64,9 @@ namespace {
 		}
 
 		int32_t bonus = 100 + 2 * harmonies;
-		const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_ATTRIBUTES, 5 * 1000, 0, false, sanctuarySubId, false);
-		condition->setParam(CONDITION_PARAM_BUFF_DAMAGEDEALT, bonus);
-		condition->setParam(CONDITION_PARAM_BUFF_HEALINGDEALT, bonus);
+		const auto &condition = Condition::create(CONDITION_ATTRIBUTES, { .source = CONDITIONID_DEFAULT, .duration = 5 * 1000, .subId = sanctuarySubId });
+		condition->setParameter(CONDITION_PARAM_BUFF_DAMAGEDEALT, bonus);
+		condition->setParameter(CONDITION_PARAM_BUFF_HEALINGDEALT, bonus);
 		player->addCondition(condition);
 	}
 
@@ -853,18 +853,18 @@ void Spell::applyCooldownConditions(const std::shared_ptr<Player> &player) const
 
 	if (const uint32_t spellCooldown = getModifiedCooldown(player); spellCooldown > 0) {
 		player->wheel().handleTwinBurstsCooldown(player, name, static_cast<int>(spellCooldown), rateCooldown);
-		const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLCOOLDOWN, applySpellCooldownRate(spellCooldown, rateCooldown), 0, false, m_spellId);
+		const auto &condition = Condition::create(CONDITION_SPELLCOOLDOWN, { .source = CONDITIONID_DEFAULT, .duration = static_cast<int32_t>(applySpellCooldownRate(spellCooldown, rateCooldown)), .subId = m_spellId });
 		player->addCondition(condition);
 	}
 
 	if (const uint32_t spellGroupCooldown = getModifiedGroupCooldown(player); spellGroupCooldown > 0) {
-		const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, applySpellCooldownRate(spellGroupCooldown, rateCooldown), 0, false, group);
+		const auto &condition = Condition::create(CONDITION_SPELLGROUPCOOLDOWN, { .source = CONDITIONID_DEFAULT, .duration = static_cast<int32_t>(applySpellCooldownRate(spellGroupCooldown, rateCooldown)), .subId = group });
 		player->addCondition(condition);
 	}
 
 	if (const uint32_t spellSecondaryGroupCooldown = getModifiedSecondaryGroupCooldown(player); spellSecondaryGroupCooldown > 0) {
 		player->wheel().handleBeamMasteryCooldown(player, name, static_cast<int>(spellSecondaryGroupCooldown), rateCooldown);
-		const auto &condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_SPELLGROUPCOOLDOWN, applySpellCooldownRate(spellSecondaryGroupCooldown, rateCooldown), 0, false, secondaryGroup);
+		const auto &condition = Condition::create(CONDITION_SPELLGROUPCOOLDOWN, { .source = CONDITIONID_DEFAULT, .duration = static_cast<int32_t>(applySpellCooldownRate(spellSecondaryGroupCooldown, rateCooldown)), .subId = secondaryGroup });
 		player->addCondition(condition);
 	}
 }

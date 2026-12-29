@@ -20,7 +20,7 @@ protected:
 		m_player->setGroup(std::make_shared<Group>());
 		for (const auto icon : { IconBakragore::Taint1, IconBakragore::Taint2, IconBakragore::Taint3 }) {
 			// The same condition the /bakragoreicon talkaction adds.
-			ASSERT_TRUE(m_player->addCondition(Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_BAKRAGORE, -1, 0, false, enumToValue(icon), true)));
+			ASSERT_TRUE(m_player->addCondition(Condition::create(CONDITION_BAKRAGORE, { .source = CONDITIONID_DEFAULT, .duration = -1, .subId = enumToValue(icon), .persistent = true })));
 			ASSERT_TRUE(hasIcon(icon));
 		}
 	}

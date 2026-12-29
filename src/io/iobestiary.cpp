@@ -11,7 +11,7 @@
 #include "io/iobestiary.hpp"
 
 #include "creatures/combat/combat.hpp"
-#include "creatures/conditions/speed.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/players/player.hpp"
@@ -103,8 +103,8 @@ bool IOBestiary::parseOffensiveCharmCombat(const std::shared_ptr<Charm> &charm, 
 			value = std::min<int32_t>(std::ceil(target->getMaxHealth() * maxHealthLimit), std::ceil(player->getMaxMana() * (charm->percent / 100.0)));
 			break;
 		case CHARM_CRIPPLE: {
-			const auto &cripple = std::static_pointer_cast<ConditionSpeed>(Condition::createCondition(CONDITIONID_COMBAT, CONDITION_PARALYZE, 10000, 0));
-			cripple->setFormulaVars(-1, 0, -1, 0);
+			const auto &cripple = Condition::create(CONDITION_PARALYZE, { .source = CONDITIONID_COMBAT, .duration = 10000 });
+			cripple->setSpeedFormula(-1, 0, -1, 0);
 			target->addCondition(cripple);
 			return false;
 		}
@@ -141,14 +141,14 @@ bool IOBestiary::parseDefensiveCharmCombat(const std::shared_ptr<Charm> &charm, 
 			break;
 		}
 		case CHARM_ADRENALINE: {
-			const auto &adrenaline = std::static_pointer_cast<ConditionSpeed>(Condition::createCondition(CONDITIONID_COMBAT, CONDITION_HASTE, 10000, 0));
-			adrenaline->setFormulaVars(2.5, 40, 2.5, 40);
+			const auto &adrenaline = Condition::create(CONDITION_HASTE, { .source = CONDITIONID_COMBAT, .duration = 10000 });
+			adrenaline->setSpeedFormula(2.5, 40, 2.5, 40);
 			player->addCondition(adrenaline);
 			break;
 		}
 		case CHARM_NUMB: {
-			const auto &numb = std::static_pointer_cast<ConditionSpeed>(Condition::createCondition(CONDITIONID_COMBAT, CONDITION_PARALYZE, 10000, 0));
-			numb->setFormulaVars(-1, 0, -1, 0);
+			const auto &numb = Condition::create(CONDITION_PARALYZE, { .source = CONDITIONID_COMBAT, .duration = 10000 });
+			numb->setSpeedFormula(-1, 0, -1, 0);
 			target->addCondition(numb);
 			break;
 		}

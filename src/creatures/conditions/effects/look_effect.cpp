@@ -69,6 +69,10 @@ namespace conditions {
 		g_game().internalCreatureChangeOutfit(context.creature(), context.creature()->getDefaultOutfit());
 	}
 
+	void LookEffect::restore(const EffectContext &context) {
+		g_game().internalCreatureChangeOutfit(context.creature(), look);
+	}
+
 	bool LookEffect::admit(const EffectContext &, const Condition &, const LookEffect &from) {
 		if (bringsNewMonster(from)) {
 			return safeMonsterLook(from.monsterName).has_value();

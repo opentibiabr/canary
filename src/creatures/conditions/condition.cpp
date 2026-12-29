@@ -370,6 +370,14 @@ void Condition::end(const std::shared_ptr<Creature> &creature, ConditionSet &set
 	withEffect(m_effect, [&context](auto &effect) { effect.end(context); });
 }
 
+void Condition::restore(const std::shared_ptr<Creature> &creature, ConditionSet &set) {
+	if (!isRunning()) {
+		return;
+	}
+	const EffectContext context(*this, creature, &set);
+	withEffect(m_effect, [&context](auto &effect) { effect.restore(context); });
+}
+
 void Condition::playSound(const std::shared_ptr<Creature> &creature, uint16_t sound) {
 	if (creature && sound != SILENCE) {
 		g_game().sendSingleSoundEffect(creature->getPosition(), static_cast<SoundEffect_t>(sound), creature);

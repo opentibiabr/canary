@@ -279,7 +279,9 @@ must be generated and its total is `0`, the condition stays with no hits and dur
 The condition changes the speed by a fixed amount, which is undone on end. Each one has its own icon.
 
 The amount comes from the speed parameter. Setting it also chooses the type: a positive value makes the condition haste, and
-`0` or a negative value makes it paralysis. Without the parameter, the type is the one given at the creation.
+`0` or a negative value makes it paralysis. Without the parameter, the type is the one given at the creation. A condition
+that is active on a creature cannot change its type: a value that asks for the other type is ignored, and the amount stays the
+same. The script still receives `true`.
 
 An amount of `0` means that it was not chosen, and it comes from the formula when the condition starts:
 
@@ -557,6 +559,8 @@ safe:
 - After a call that can come back, an effect asks `context.running()` before it does more.
 - The iterators of `ConditionSet` are only for reading. A loop that adds or removes conditions uses `all()`, which returns a
   copy of the list.
+- When the start of a condition adds an equal one, the newer stays and the older is undone. If that takes away what the newer
+  gave, as with an outfit, the effect gives it again in `restore`.
 - A condition that is on a creature cannot be added to another one. Use `clone`.
 
 ### Adding a new type

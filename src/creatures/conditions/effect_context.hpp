@@ -95,6 +95,9 @@ namespace conditions {
 		}
 		// Undoes the effect. The condition already left the set.
 		void end(const EffectContext &) { }
+		// Another equal condition was undone while this one runs. Only needed when the server calls scripts before it applies
+		// the change, and the change replaces a value instead of adding to it.
+		void restore(const EffectContext &) { }
 
 		// A refresh has three steps. "admit" can refuse the new condition before the rule of the duration is checked.
 		template <typename Effect>

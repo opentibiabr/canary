@@ -102,8 +102,9 @@ bool ConditionSet::add(const std::shared_ptr<Creature> &owner, std::shared_ptr<C
 		return false;
 	}
 	// The start can add an equal condition. That one stays, because it is newer.
-	if (find(type, condition->getId(), condition->getSubId())) {
+	if (const auto newer = find(type, condition->getId(), condition->getSubId())) {
 		condition->end(creature, *this);
+		newer->restore(creature, *this);
 		return true;
 	}
 

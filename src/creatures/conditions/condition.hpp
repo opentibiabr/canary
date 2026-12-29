@@ -157,6 +157,8 @@ private:
 	bool refresh(const std::shared_ptr<Creature> &creature, const Condition &other, ConditionSet* set);
 	// Undoes the effect. The set calls it once, after it forgot the condition.
 	void end(const std::shared_ptr<Creature> &creature, ConditionSet &set);
+	// Gives again to the creature what the end of an equal condition took from it.
+	void restore(const std::shared_ptr<Creature> &creature, ConditionSet &set);
 
 	[[nodiscard]] bool acceptsDuration(int32_t duration) const;
 	void extendDuration(int64_t time);

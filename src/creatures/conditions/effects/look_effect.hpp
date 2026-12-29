@@ -37,6 +37,7 @@ namespace conditions {
 
 		bool start(const EffectContext &context);
 		void end(const EffectContext &context);
+		void restore(const EffectContext &context);
 		bool admit(const EffectContext &context, const Condition &other, const LookEffect &from);
 		void renew(const EffectContext &context, const Condition &other, const LookEffect &from);
 

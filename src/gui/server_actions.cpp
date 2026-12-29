@@ -78,13 +78,17 @@ namespace gui {
 
 			// Same sequence as the /reload talkaction.
 			g_logger().info("[Server window] Reloading {}...", magic_enum::enum_name(reloadType));
-			if (!saveServer().hirelings) {
+			const auto saved = saveServer();
+			if (!saved.hirelings) {
 				// A Core reload clears the hirelings in memory, with whatever was not saved.
 				g_logger().error("[Server window] Reload cancelled: the hirelings were not saved");
 				return ActionResult::Failed;
 			}
 			const bool reloaded = GameReload::init(reloadType);
 			lua_gc(g_luaEnvironment().getLuaState(), LUA_GCCOLLECT, 0);
+			if (!saved.server) {
+				return ActionResult::SaveFailed;
+			}
 			return reloaded ? ActionResult::Done : ActionResult::Failed;
 		}
 	}
@@ -116,7 +120,7 @@ namespace gui {
 				g_logger().info("[Server window] Saving the server...");
 				const auto saved = saveServer();
 				if (!saved.server || !saved.hirelings) {
-					return ActionResult::Failed;
+					return ActionResult::SaveFailed;
 				}
 				return g_configManager().getBoolean(TOGGLE_SAVE_ASYNC) ? ActionResult::Started : ActionResult::Done;
 			}

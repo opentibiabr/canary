@@ -34,7 +34,9 @@ namespace gui {
 		NotReported,
 		Started,
 		Done,
-		Failed
+		Failed,
+		/** Of a save, or of the one before a reload, which goes on without it. */
+		SaveFailed
 	};
 
 	struct Action {

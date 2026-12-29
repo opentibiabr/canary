@@ -239,10 +239,12 @@ namespace gui {
 	}
 
 	void ServerWindow::showReport(const ActionReport &report) {
-		const bool isFailure = report.result == ActionResult::Failed;
+		const bool isFailure = report.result == ActionResult::Failed || report.result == ActionResult::SaveFailed;
 		auto text = Text::MessageSent;
-		if (report.type == ActionType::Save) {
-			text = isFailure ? Text::SaveFailed : (report.result == ActionResult::Started ? Text::SaveStarted : Text::Saved);
+		if (report.result == ActionResult::SaveFailed) {
+			text = Text::SaveFailed;
+		} else if (report.type == ActionType::Save) {
+			text = report.result == ActionResult::Started ? Text::SaveStarted : Text::Saved;
 		} else if (report.type == ActionType::Reload) {
 			text = isFailure ? Text::ReloadFailed : Text::Reloaded;
 		}

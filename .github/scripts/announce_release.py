@@ -163,7 +163,7 @@ def main() -> int:
     if role_id and not role_id.isdigit():
         raise SystemExit("DISCORD_RELEASE_ROLE_ID must be the numeric id of the role.")
     sent = [message_id.strip() for message_id in args.edit.split(",") if message_id.strip()]
-    if not all(re.fullmatch(r"[0-9]+", message_id) for message_id in sent):
+    if not all(re.fullmatch(r"\d+", message_id, re.ASCII) for message_id in sent):
         raise SystemExit("--edit must have only message ids separated by commas.")
     messages = build_messages(json.load(sys.stdin), role_id)
     if args.dry_run:

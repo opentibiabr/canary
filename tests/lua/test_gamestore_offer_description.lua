@@ -40,6 +40,10 @@ package.preload["gamestore.senders"] = function()
 	}
 end
 
+package.preload["gamestore.bundles"] = function()
+	return {}
+end
+
 local offers = {
 	[4242] = { description = "Captured offer description" },
 }

@@ -2,6 +2,7 @@ target_sources(
     canary_ut
     PRIVATE aim_at_target_test.cpp
             concoction_state_test.cpp
+            cosmetic_ownership_test.cpp
             flat_damage_healing_test.cpp
             mantra_test.cpp
             player_depot_test.cpp

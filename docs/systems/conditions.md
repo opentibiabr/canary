@@ -278,8 +278,10 @@ must be generated and its total is `0`, the condition stays with no hits and dur
 
 The condition changes the speed by a fixed amount, which is undone on end. Each one has its own icon.
 
-The amount comes from the speed parameter. A positive value makes it haste, and any other value makes it paralysis. When
-the amount is `0`, it comes from the formula:
+The amount comes from the speed parameter. Setting it also chooses the type: a positive value makes the condition haste, and
+`0` or a negative value makes it paralysis. Without the parameter, the type is the one given at the creation.
+
+An amount of `0` means that it was not chosen, and it comes from the formula when the condition starts:
 
 - `reference = base speed − 40`;
 - `minimum = mina × reference + minb` and `maximum = maxa × reference + maxb`, both rounded toward zero;

@@ -9,12 +9,7 @@
 
 #include "lua/functions/creatures/player/player_functions.hpp"
 
-#ifndef USE_PRECOMPILED_HEADERS
-	#include <algorithm>
-#endif
-
 #include "account/account.hpp"
-#include "utils/const.hpp"
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/creature.hpp"
@@ -3003,12 +2998,7 @@ int PlayerFunctions::luaPlayerHasOutfit(lua_State* L) {
 		const uint16_t lookType = Lua::getNumber<uint16_t>(L, 2);
 		const auto addon = Lua::getNumber<uint8_t>(L, 3, 0);
 		if (Lua::getBoolean(L, 4, false)) {
-			// Raw ownership is independent of the character's current sex/premium/access.
-			const auto &outfits = player->getOutfits();
-			const auto owned = std::ranges::find_if(outfits, [lookType](const auto &entry) {
-				return entry.lookType == lookType;
-			});
-			Lua::pushBoolean(L, owned != outfits.end() && (owned->addons & addon) == addon);
+			Lua::pushBoolean(L, player->hasOwnedOutfit(lookType, addon));
 		} else {
 			Lua::pushBoolean(L, player->canWear(lookType, addon));
 		}
@@ -3093,9 +3083,7 @@ int PlayerFunctions::luaPlayerHasMount(lua_State* L) {
 
 	if (mount) {
 		if (Lua::getBoolean(L, 3, false)) {
-			const uint32_t index = mount->id - 1;
-			const int32_t value = player->getStorageValue(PSTRG_MOUNTS_RANGE_START + index / 31);
-			Lua::pushBoolean(L, value != -1 && (static_cast<uint32_t>(value) & (uint32_t { 1 } << (index % 31))) != 0);
+			Lua::pushBoolean(L, player->hasOwnedMount(mount));
 		} else {
 			Lua::pushBoolean(L, player->hasMount(mount));
 		}

@@ -238,10 +238,10 @@ used by CI.
 When `main` already supports a newer client, release the older one from a
 branch such as `release/15.25`. Create it from the last `main` commit with that
 client, cherry-pick the fixes you want and keep the `(#N)` at the end of each
-commit title. A tag runs the release workflow of its own commit, so also bring the
-latest `.github/workflows/release.yml`, `.github/workflows/announce-release.yml`
-and `.github/scripts` from `main`. Then push the tag from that branch. The
-release notes list the cherry-picked pull requests under **Also in this
+commit title. A tag runs the workflows of its own commit, so also bring the whole
+`.github/workflows` and `.github/scripts` folders from `main`: the release
+workflow calls the other ones. Check the branch with a manual run of the `CI`
+workflow and then push the tag from it. The release notes list the cherry-picked pull requests under **Also in this
 release**.
 
 ## Validation

@@ -560,6 +560,33 @@ The code is in `src/creatures/conditions/`:
 - An effect declares its saved values once, in the function `saved`. The same declaration reads and writes them.
 - An effect remembers what it gave to the creature and takes back exactly that.
 
+### Why it is organized this way
+
+Before, each kind of condition was a class derived from `Condition`, such as `ConditionDamage` and `ConditionSpeed`, with
+`virtual` functions. That works, but it did not fit conditions well:
+
+| Before | Problem | Now |
+| --- | --- | --- |
+| One derived class for each kind, with `virtual` functions | Conditions run all the time, and each step was a call that the compiler usually cannot put inline. To follow one step, a person had to read the base class and every class that changes it. | One `Condition` with an effect stored by value. The common steps are in one place. |
+| `switch` and `if` lists of types in several files | A new type that is missing in one list still compiles, and fails only in the game. | One table. The build fails when a type has no row. |
+| `Creature` owned the list, and each caller handled its changes | A hit or a script can change the list while it is being read. | `ConditionSet` owns the list and its rules. |
+
+Inheritance is the right tool when the code uses objects through the base class and new kinds come from outside, as with
+`Creature`, `Player` and `Monster`. Here all the kinds are known when the server is built.
+
+The effects do not share a base class with empty default functions either. Without `virtual`, a call through that base would
+run the empty function without any error. Each effect declares only the steps it has, and `condition.cpp` decides what happens
+without one. A step with the wrong parameters does not compile.
+
+This choice has costs:
+
+- Every condition uses the memory of the largest effect.
+- A new effect must be in the `std::variant`, so the files that include it are compiled again.
+- Templates and concepts are harder to read than a `virtual` function. They stay in `condition.cpp` and
+  `condition_effects.hpp`.
+
+If effects must come one day from outside this folder, such as plugins, think again about `virtual` functions.
+
 ### Calls that come back
 
 A call to the server can add or remove conditions of the same creature. For example, a hit can kill it. These rules keep that

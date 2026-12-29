@@ -99,10 +99,23 @@ TEST(GuiLogBufferTest, ConcurrentPushesAreAllReceivedOrCountedAsDropped) {
 
 TEST(GuiLogHistoryTest, KeepsOnlyTheNewestLines) {
 	gui::LogHistory history(2);
-	history.append(makeBatch({ makeEntry("a"), makeEntry("b") }));
-	history.append(makeBatch({ makeEntry("c") }));
+	EXPECT_EQ(0u, history.append(makeBatch({ makeEntry("a"), makeEntry("b") })));
+	EXPECT_EQ(1u, history.append(makeBatch({ makeEntry("c") })));
 
 	EXPECT_EQ((Texts { "b", "c" }), visibleTexts(history));
+}
+
+TEST(GuiLogHistoryTest, CountsOnlyTheDroppedLinesThatWereVisible) {
+	gui::LogHistory history(3);
+	gui::LogFilter filter;
+	filter.search = "x";
+	history.setFilter(filter);
+	history.append(makeBatch({ makeEntry("x1"), makeEntry("other"), makeEntry("x2") }));
+
+	EXPECT_EQ(1u, history.append(makeBatch({ makeEntry("x3"), makeEntry("x4") })));
+	EXPECT_EQ((Texts { "x2", "x3", "x4" }), visibleTexts(history));
+	// More new lines than the history holds: only the three that were shown count.
+	EXPECT_EQ(3u, history.append(makeBatch({ makeEntry("x5"), makeEntry("x6"), makeEntry("x7"), makeEntry("x8") })));
 }
 
 TEST(GuiLogHistoryTest, SplitsMultilineEntriesAndKeepsTheirLevel) {
@@ -138,6 +151,17 @@ TEST(GuiLogHistoryTest, FiltersByLevelAndByTextIgnoringCase) {
 
 	history.setFilter({});
 	EXPECT_EQ(5u, history.visible().size());
+}
+
+TEST(GuiLogHistoryTest, NumbersTheLinesInOrderAndNeverRepeatsANumber) {
+	gui::LogHistory history(2);
+	history.append(makeBatch({ makeEntry("a\nb"), makeEntry("c") }));
+	const auto last = history.visible().back()->id;
+	EXPECT_LT(history.visible().front()->id, last);
+
+	history.clear();
+	history.append(makeBatch({ makeEntry("d") }));
+	EXPECT_LT(last, history.visible().front()->id);
 }
 
 TEST(GuiLogHistoryTest, ClearRemovesEverything) {

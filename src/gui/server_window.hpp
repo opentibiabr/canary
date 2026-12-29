@@ -10,6 +10,7 @@
 #pragma once
 
 #include "gui/log_buffer.hpp"
+#include "gui/log_selection.hpp"
 #include "gui/server_actions.hpp"
 #include "gui/settings.hpp"
 #include "gui/window_backend.hpp"
@@ -90,6 +91,12 @@ namespace gui {
 		void drawLogToolbar();
 		void drawLogLines();
 		void updateFollowLog();
+		void updateLogSelection();
+		void drawLogMenu();
+		void selectWholeLog();
+		/** Copies the selection, or every line shown when nothing is selected. */
+		void copyLog() const;
+		[[nodiscard]] bool isFollowingLog() const;
 		void drawLogEntry(const LogEntry &entry) const;
 		void drawPlayers() const;
 
@@ -104,6 +111,8 @@ namespace gui {
 		std::shared_ptr<const ServerSnapshot> snapshot;
 		LogHistory history;
 		LogFilter filter;
+		/** While it has something, the log does not move. */
+		LogSelection selection;
 		const std::filesystem::path logFilePath;
 		const std::filesystem::path settingsPath;
 		const Language systemLanguage = WindowBackend::systemLanguage();
@@ -125,5 +134,11 @@ namespace gui {
 		bool shutdownRequested = false;
 		/** The operator scrolled up. Unlike turning off Follow, it is not a preference. */
 		bool isLogPaused = false;
+		/** The mouse button that began a selection is still down. */
+		bool isSelectingLog = false;
+		/** From the last frame of the log, to keep the same lines in view when older ones are dropped. */
+		float logScroll = 0.0F;
+		float logRowHeight = 0.0F;
+		size_t droppedLogRows = 0;
 	};
 }

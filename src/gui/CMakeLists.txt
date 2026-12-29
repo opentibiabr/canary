@@ -9,6 +9,7 @@ target_sources(
     PRIVATE console_takeover_win32.cpp
             log_buffer.cpp
             log_file.cpp
+            log_selection.cpp
             log_sink.cpp
             server_actions.cpp
             server_gui.cpp

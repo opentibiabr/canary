@@ -35,6 +35,8 @@ namespace gui {
 		std::chrono::system_clock::time_point time;
 		LogLevel level = LogLevel::Info;
 		std::string text;
+		/** Given by LogHistory, from 1, in the order of the lines and never used again. */
+		uint64_t id = 0;
 	};
 
 	/**
@@ -92,8 +94,8 @@ namespace gui {
 	public:
 		explicit LogHistory(size_t capacity);
 
-		/** Adds the batch, one entry per text line, and drops the oldest lines beyond the capacity. */
-		void append(LogBuffer::Batch batch);
+		/** Adds the batch, one entry per text line, and drops the oldest lines beyond the capacity. Returns how many of the visible ones it dropped. */
+		size_t append(LogBuffer::Batch batch);
 		void setFilter(const LogFilter &newFilter);
 		void clear();
 
@@ -113,6 +115,7 @@ namespace gui {
 
 		const size_t capacity;
 		LogFilter filter;
+		uint64_t nextId = 1;
 		std::deque<LogEntry> entries;
 		std::vector<const LogEntry*> visibleEntries;
 	};

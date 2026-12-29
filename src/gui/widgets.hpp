@@ -49,6 +49,8 @@ namespace gui {
 	void coloredText(const ImVec4 &color, std::string_view text);
 	/** One line that ends with an ellipsis at the limit, and then has the whole text in a tooltip. */
 	void clippedText(const ImVec4 &color, std::string_view text, float right);
+	/** Bytes of the text before the character boundary that is nearest to the distance from its start. */
+	[[nodiscard]] size_t offsetAt(std::string_view text, float distance);
 	void drawMarker(const Marker &marker, const ImVec2 &center);
 
 	[[nodiscard]] float buttonWidth(const ButtonSpec &spec);

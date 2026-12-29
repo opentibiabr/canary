@@ -78,6 +78,18 @@ namespace gui {
 			return local ? fmt::format("{:02}:{:02}:{:02}", local->tm_hour, local->tm_min, local->tm_sec) : std::string("--:--:--");
 		}
 
+		std::string formatLine(const LogEntry &entry) {
+			return fmt::format("[{}] [{}] {}\n", formatTime(entry.time), styleOf(entry.level).tag, entry.text);
+		}
+
+		constexpr float LogIndent = 4.0F;
+		constexpr float LogMarkerWidth = 14.0F;
+
+		/** From the start of a log line to its text, after the time and the marker. */
+		float logTextStart(const LogEntry &entry) {
+			return px(LogIndent) + ImGui::CalcTextSize(formatTime(entry.time).c_str()).x + px(LogMarkerWidth) + ImGui::GetStyle().ItemSpacing.x * 2.0F;
+		}
+
 		std::string reloadName(Reload_t type) {
 			constexpr std::string_view prefix = "RELOAD_TYPE_";
 			auto name = std::string(magic_enum::enum_name(type).substr(prefix.size()));
@@ -206,6 +218,12 @@ namespace gui {
 				framesToDraw = std::max(framesToDraw, 2);
 			}
 
+			isSelectingLog = isSelectingLog && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+			if (isSelectingLog) {
+				// The log keeps scrolling while the mouse is held still outside it.
+				framesToDraw = std::max(framesToDraw, 2);
+			}
+
 			if (framesToDraw > 0) {
 				--framesToDraw;
 				updateTheme(backend, settings.theme);
@@ -229,7 +247,7 @@ namespace gui {
 	bool ServerWindow::receiveUpdates() {
 		auto batch = state->logs->drain();
 		const bool hasLogs = !batch.entries.empty();
-		history.append(std::move(batch));
+		droppedLogRows += history.append(std::move(batch));
 
 		auto latest = state->snapshots.latest();
 		const bool hasSnapshot = latest != snapshot;
@@ -749,10 +767,13 @@ namespace gui {
 			}
 		}
 		filter.levels[static_cast<size_t>(LogLevel::Critical)] = filter.levels[static_cast<size_t>(LogLevel::Error)];
-		history.setFilter(filter);
+		if (filter != history.getFilter()) {
+			selection.clear();
+			history.setFilter(filter);
+		}
 
 		sameLineIfFits(toggleWidth(tr(Text::Follow)));
-		const bool wasFollowing = settings.followLog && !isLogPaused;
+		const bool wasFollowing = isFollowingLog();
 		bool isFollowing = wasFollowing;
 		toggle(tr(Text::Follow), isFollowing);
 		ImGui::SetItemTooltip("%s", tr(Text::FollowHint));
@@ -761,6 +782,7 @@ namespace gui {
 			newSettings.followLog = isFollowing;
 			changeSettings(newSettings);
 			isLogPaused = false;
+			selection.clear();
 		}
 
 		const auto tool = [this](Text label, const char* icon) {
@@ -774,15 +796,12 @@ namespace gui {
 			alignRight(toolsWidth);
 		}
 		if (button(copy)) {
-			std::string text;
-			for (const auto* entry : history.visible()) {
-				text += fmt::format("[{}] [{}] {}\n", formatTime(entry->time), styleOf(entry->level).tag, entry->text);
-			}
-			ImGui::SetClipboardText(text.c_str());
+			copyLog();
 		}
 		ImGui::SameLine();
 		if (button(clear)) {
 			history.clear();
+			selection.clear();
 		}
 		ImGui::SameLine();
 		ImGui::BeginDisabled(logFilePath.empty());
@@ -793,6 +812,9 @@ namespace gui {
 	}
 
 	void ServerWindow::drawLogLines() {
+		if (const auto dropped = std::exchange(droppedLogRows, 0); dropped > 0 && !isFollowingLog()) {
+			ImGui::SetNextWindowScroll({ -1.0F, std::max(logScroll - static_cast<float>(dropped) * logRowHeight, 0.0F) });
+		}
 		if (ImGui::BeginChild("##log", ImGui::GetContentRegionAvail(), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar)) {
 			updateFollowLog();
 			ImGui::PushFont(fonts().monospace, MonospaceSize);
@@ -802,6 +824,9 @@ namespace gui {
 				coloredText(palette().muted, tr(Text::NoMatchingLines));
 			}
 			ImGuiListClipper clipper;
+			logScroll = ImGui::GetScrollY();
+			logRowHeight = ImGui::GetTextLineHeightWithSpacing();
+			updateLogSelection();
 			clipper.Begin(static_cast<int>(entries.size()));
 			while (clipper.Step()) {
 				for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
@@ -810,8 +835,9 @@ namespace gui {
 			}
 			ImGui::PopStyleVar();
 			ImGui::PopFont();
+			drawLogMenu();
 
-			if (settings.followLog && !isLogPaused) {
+			if (isFollowingLog()) {
 				ImGui::SetScrollY(ImGui::GetScrollMaxY());
 			}
 		}
@@ -839,6 +865,105 @@ namespace gui {
 		}
 	}
 
+	bool ServerWindow::isFollowingLog() const {
+		return settings.followLog && !isLogPaused && selection.isEmpty();
+	}
+
+	void ServerWindow::updateLogSelection() {
+		const auto &entries = history.visible();
+		if (entries.empty() || selection.lastLine() < entries.front()->id) {
+			// The history dropped what was selected.
+			selection.clear();
+		}
+		if (entries.empty()) {
+			return;
+		}
+
+		const auto &io = ImGui::GetIO();
+		const auto mouse = io.MousePos;
+		const auto origin = ImGui::GetCursorScreenPos();
+		const auto start = ImGui::GetWindowPos();
+		const float scrollBar = ImGui::GetStyle().ScrollbarSize;
+		const ImVec2 end {
+			start.x + ImGui::GetWindowWidth() - (ImGui::GetScrollMaxY() > 0.0F ? scrollBar : 0.0F),
+			start.y + ImGui::GetWindowHeight() - (ImGui::GetScrollMaxX() > 0.0F ? scrollBar : 0.0F)
+		};
+		const float row = (std::clamp(mouse.y, start.y, std::max(start.y, end.y - 1.0F)) - origin.y) / ImGui::GetTextLineHeightWithSpacing();
+		const auto &entry = *entries[std::min(static_cast<size_t>(std::max(row, 0.0F)), entries.size() - 1)];
+		const auto position = [&] {
+			const bool isBelowTheText = row >= static_cast<float>(entries.size());
+			return LogPosition { entry.id, isBelowTheText ? entry.text.size() : offsetAt(entry.text, mouse.x - origin.x - logTextStart(entry)) };
+		};
+
+		if (ImGui::IsWindowHovered() && mouse.x < end.x && mouse.y < end.y) {
+			ImGui::SetMouseCursor(ImGuiMouseCursor_TextInput);
+			if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+				selection.selectWord(position(), entry.text);
+			} else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+				isSelectingLog = true;
+				if (!io.KeyShift || !selection.hasStart()) {
+					selection.start(position());
+				}
+				selection.extend(position());
+			}
+		}
+
+		if (isSelectingLog && ImGui::IsMousePosValid() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+			selection.extend(position());
+			// Beyond an edge, the farther the mouse is, the faster the log scrolls.
+			const auto beyond = [](float value, float low, float high) { return std::min(value - low, 0.0F) + std::max(value - high, 0.0F); };
+			const float speed = io.DeltaTime * 10.0F;
+			if (const float distance = beyond(mouse.x, start.x, end.x); distance != 0.0F) {
+				ImGui::SetScrollX(std::max(ImGui::GetScrollX() + distance * speed, 0.0F));
+			}
+			if (const float distance = beyond(mouse.y, start.y, end.y); distance != 0.0F) {
+				ImGui::SetScrollY(std::max(ImGui::GetScrollY() + distance * speed, 0.0F));
+			}
+		}
+
+		if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_A)) {
+			selectWholeLog();
+		}
+		// From the whole window, unless a text field uses it.
+		if (!selection.isEmpty() && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_C, ImGuiInputFlags_RouteGlobal)) {
+			copyLog();
+		}
+	}
+
+	void ServerWindow::drawLogMenu() {
+		if (!ImGui::BeginPopupContextWindow("##logmenu", ImGuiPopupFlags_MouseButtonRight)) {
+			return;
+		}
+		if (ImGui::MenuItem(tr(Text::Copy), "Ctrl+C", false, !selection.isEmpty())) {
+			copyLog();
+		}
+		if (ImGui::MenuItem(tr(Text::SelectAll), "Ctrl+A", false, !history.visible().empty())) {
+			selectWholeLog();
+		}
+		ImGui::EndPopup();
+	}
+
+	void ServerWindow::selectWholeLog() {
+		const auto &entries = history.visible();
+		if (!entries.empty()) {
+			selection.start({ entries.front()->id, 0 });
+			selection.extend({ entries.back()->id, entries.back()->text.size() });
+		}
+	}
+
+	void ServerWindow::copyLog() const {
+		std::string text;
+		for (const auto* entry : history.visible()) {
+			if (selection.isEmpty() || (selection.hasWholeLines() && selection.contains(*entry))) {
+				text += formatLine(*entry);
+			} else if (selection.contains(*entry)) {
+				const auto [first, last] = selection.rangeIn(*entry);
+				text = entry->text.substr(first, last - first);
+			}
+		}
+		ImGui::SetClipboardText(text.c_str());
+	}
+
 	void ServerWindow::drawLogEntry(const LogEntry &entry) const {
 		const auto &style = styleOf(entry.level);
 		const auto &color = palette().*style.color;
@@ -848,12 +973,25 @@ namespace gui {
 			ImGui::GetWindowDrawList()->AddRectFilled(start, { start.x + ImGui::GetWindowWidth(), start.y + height }, ImGui::GetColorU32(palette().*style.row));
 		}
 
-		ImGui::Indent(px(4.0F));
+		if (selection.contains(entry)) {
+			const auto origin = ImGui::GetCursorScreenPos();
+			ImVec2 start { ImGui::GetWindowPos().x, origin.y - px(1.0F) };
+			ImVec2 end { start.x + ImGui::GetWindowWidth(), start.y + height };
+			if (!selection.hasWholeLines()) {
+				const auto [first, last] = selection.rangeIn(entry);
+				const auto* text = entry.text.data();
+				start.x = origin.x + logTextStart(entry) + ImGui::CalcTextSize(text, text + first).x;
+				end.x = start.x + ImGui::CalcTextSize(text + first, text + last).x;
+			}
+			ImGui::GetWindowDrawList()->AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_TextSelectedBg));
+		}
+
+		ImGui::Indent(px(LogIndent));
 		coloredText(entry.level == LogLevel::Critical ? color : palette().muted, formatTime(entry.time));
-		ImGui::Unindent(px(4.0F));
+		ImGui::Unindent(px(LogIndent));
 		ImGui::SameLine();
 		const auto position = ImGui::GetCursorScreenPos();
-		ImGui::Dummy({ px(14.0F), ImGui::GetTextLineHeight() });
+		ImGui::Dummy({ px(LogMarkerWidth), ImGui::GetTextLineHeight() });
 		if (style.row) {
 			drawMarker({ .shape = style.shape, .color = color }, { position.x + px(6.0F), position.y + ImGui::GetTextLineHeight() / 2.0F });
 			ImGui::SetItemTooltip("%s", style.tag);

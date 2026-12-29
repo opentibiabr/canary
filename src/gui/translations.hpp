@@ -67,6 +67,7 @@ namespace gui {
 		Log,
 		NoMatchingLines,
 		Copy,
+		SelectAll,
 		Clear,
 		OpenLogFile,
 		Player,

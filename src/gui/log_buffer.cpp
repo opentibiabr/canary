@@ -95,13 +95,13 @@ namespace gui {
 	LogHistory::LogHistory(size_t capacity) :
 		capacity(std::max<size_t>(capacity, 1)) { }
 
-	void LogHistory::append(LogBuffer::Batch batch) {
+	size_t LogHistory::append(LogBuffer::Batch batch) {
 		if (batch.entries.empty()) {
-			return;
+			return 0;
 		}
 
 		if (batch.dropped > 0) {
-			entries.emplace_back(batch.entries.front().time, LogLevel::Warning, fmt::format("({} older log entries were not shown)", batch.dropped));
+			entries.emplace_back(batch.entries.front().time, LogLevel::Warning, fmt::format("({} older log entries were not shown)", batch.dropped), nextId++);
 		}
 
 		for (auto &entry : batch.entries) {
@@ -115,16 +115,21 @@ namespace gui {
 				}
 				// A trailing line break does not start another line.
 				if (begin == 0 || end < text.size() || !line.empty()) {
-					entries.emplace_back(entry.time, entry.level, std::move(line));
+					entries.emplace_back(entry.time, entry.level, std::move(line), nextId++);
 				}
 				begin = end + 1;
 			}
 		}
 
-		while (entries.size() > capacity) {
-			entries.pop_front();
+		size_t droppedVisible = 0;
+		if (entries.size() > capacity) {
+			const auto firstKept = entries.end() - static_cast<std::ptrdiff_t>(capacity);
+			const auto firstVisible = std::ranges::lower_bound(visibleEntries, firstKept->id, {}, &LogEntry::id);
+			droppedVisible = static_cast<size_t>(firstVisible - visibleEntries.begin());
+			entries.erase(entries.begin(), firstKept);
 		}
 		refreshVisible();
+		return droppedVisible;
 	}
 
 	void LogHistory::setFilter(const LogFilter &newFilter) {

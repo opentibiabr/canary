@@ -63,6 +63,11 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
   no longer on a screen, it opens with the default size.
 - **Follow** keeps the newest lines in view, and the choice is kept for the next start.
   Scrolling up only pauses it, until you go back to the end or click it.
+- Drag the mouse over the log to select, and press Ctrl+C or right-click to copy. A double
+  click selects a word, Shift+click extends the selection, and Ctrl+A selects every line
+  shown. A selection in one line copies only that text. With several lines, it copies the
+  whole lines with their time and level. The log stays still while something is selected,
+  until you click it. The **Copy** button copies the selection, or every line shown.
 - The window keeps the last 10,000 log lines. The complete log is in `logs/canary.log`,
   in the server folder, and **Open file** shows it. It continues from one run to the
   next. A file above 50 MB gets the date in its name when the server starts, and a new
@@ -70,6 +75,7 @@ that cache before the window existed, run `tools/configure_shared_solution_cache
   taken, it keeps growing until the next start. Nothing is deleted or overwritten, so
   remove old files when you no longer need them.
   What scripts `print` is only saved when the window replaced the console.
+  A build with the window also writes this file when it runs with `--no-gui`.
 - If the server fails to start, the window stays open with the error until it is
   closed.
 - The window opens whenever the server is built with it. If it cannot be created, or

@@ -100,6 +100,14 @@ namespace gui {
 		ImGui::PopStyleColor();
 	}
 
+	size_t offsetAt(std::string_view text, float distance) {
+		const auto* begin = text.data();
+		const auto* nearest = begin;
+		const float halfCharacter = ImGui::CalcTextSize("0").x / 2.0F;
+		ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize(), std::max(distance + halfCharacter, 0.0F), 0.0F, begin, begin + text.size(), &nearest);
+		return static_cast<size_t>(nearest - begin);
+	}
+
 	void clippedText(const ImVec4 &color, std::string_view text, float right) {
 		const auto* begin = text.data();
 		const auto* end = begin + text.size();

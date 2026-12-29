@@ -951,7 +951,7 @@ void Combat::CombatHealthFunc(const std::shared_ptr<Creature> &caster, const std
 			return;
 		}
 
-		if (charm->chance[attackerPlayer->getCharmTier(CHARM_FATAL)] <= normal_random(0, 100)) {
+		if (charm->chance[attackerPlayer->getCharmTier(CHARM_FATAL)] < uniform_random(1, 10000) / 100.0) {
 			return;
 		}
 

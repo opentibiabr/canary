@@ -385,6 +385,7 @@ end
 
 -- [[ GLOBAL FUNCTIONS DEFINITIONS ]]
 
+--- Returns whether every hireling was saved.
 function SaveHirelings()
 	local successCount = 0
 	local failedCount = 0
@@ -405,6 +406,8 @@ function SaveHirelings()
 	else
 		logger.warn("Failed to save {} hirelings.", failedCount)
 	end
+
+	return failedCount == 0
 end
 
 function getHirelingById(id)

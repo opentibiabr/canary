@@ -400,7 +400,7 @@ namespace gui {
 		ImGui::SameLine(0.0F, 0.0F);
 		beginPanel("##main", {}, palette().window, { px(12.0F), px(9.0F) });
 		drawModernTabs();
-		if (showPlayers) {
+		if (showPlayers && !state->startupFailed) {
 			ImGui::Separator();
 			drawPlayers();
 		} else {
@@ -412,16 +412,21 @@ namespace gui {
 	}
 
 	void ServerWindow::drawModernTabs() {
-		const auto drawTab = [this](const char* label, bool isPlayers) {
+		const bool isShowingPlayers = showPlayers && !state->startupFailed;
+		const auto drawTab = [this, isShowingPlayers](const char* label, bool isPlayers) {
 			if (button({ .label = label, .id = isPlayers ? "players" : "log", .tone = Tone::Quiet })) {
 				showPlayers = isPlayers;
 			}
-			if (showPlayers == isPlayers) {
+			if (isShowingPlayers == isPlayers) {
 				const auto corner = ImGui::GetItemRectMax();
 				ImGui::GetWindowDrawList()->AddRectFilled({ ImGui::GetItemRectMin().x, corner.y }, { corner.x, corner.y + px(3.0F) }, ImGui::GetColorU32(palette().accent));
 			}
 		};
 		drawTab(tr(Text::Log), false);
+		if (state->startupFailed) {
+			// Nobody is online, and the errors are in the log.
+			return;
+		}
 		ImGui::SameLine();
 		drawTab(fmt::format("{} {}", tr(Text::Players), snapshot->players).c_str(), true);
 	}

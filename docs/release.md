@@ -236,12 +236,19 @@ used by CI.
 ## Release From An Older Commit
 
 When `main` already supports a newer client, release the older one from a
-branch such as `release/15.25`. Create it from the last `main` commit with that
-client, cherry-pick the fixes you want and keep the `(#N)` at the end of each
-commit title. A tag runs the workflows of its own commit, so also bring the whole
-`.github/workflows` and `.github/scripts` folders from `main`: the release
-workflow calls the other ones. Check the branch with a manual run of the `CI`
-workflow and then push the tag from it. The release notes list the cherry-picked pull requests under **Also in this
+branch such as `release/15.25`:
+
+1. Create the branch from the last `main` commit with that client. Use commit
+   `4f01de4063` (client 15.25) or a newer one. Older commits do not have files
+   that the current workflows read, such as `.mise.toml`.
+2. Cherry-pick the fixes you want and keep the `(#N)` at the end of each commit
+   title.
+3. Bring the whole `.github` folder from `main`. A tag runs the workflows of its
+   own commit.
+4. Run the `CI` workflow manually on the branch.
+5. When it passes, push the tag from the branch.
+
+The release notes list the cherry-picked pull requests under **Also in this
 release**.
 
 ## Validation

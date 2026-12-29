@@ -7,7 +7,11 @@
  * Website: https://docs.opentibiabr.com/
  */
 
+#include "condition_test_helpers.hpp"
+
 #include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/condition_damage.hpp"
+#include "creatures/conditions/condition_rules.hpp"
 #include "enums/player_icons.hpp"
 
 namespace {
@@ -138,4 +142,61 @@ TEST(ConditionFactoryTest, OnlyBakragoreReceivesThePersistentFlag) {
 	for (const auto type : { CONDITION_GOSHNARTAINT, CONDITION_ROOTED, CONDITION_SERENE, CONDITION_ATTRIBUTES }) {
 		EXPECT_FALSE(Condition::create(CONDITIONID_COMBAT, type, -1, 0, false, 0, true)->isSaved());
 	}
+}
+
+TEST(ConditionFactoryTest, EachDamageHasItsCondition) {
+	EXPECT_EQ(COMBAT_EARTHDAMAGE, conditions::damageOf(CONDITION_POISON));
+	EXPECT_EQ(COMBAT_ICEDAMAGE, conditions::damageOf(CONDITION_FREEZING));
+	EXPECT_EQ(CONDITION_BLEEDING, conditions::conditionOf(COMBAT_PHYSICALDAMAGE));
+	EXPECT_EQ(CONDITION_CURSED, conditions::conditionOf(COMBAT_DEATHDAMAGE));
+	for (const auto type : damageTypes) {
+		SCOPED_TRACE(static_cast<int>(type));
+		EXPECT_EQ(type, conditions::conditionOf(conditions::damageOf(type)));
+	}
+	for (const auto type : otherTypes) {
+		SCOPED_TRACE(static_cast<int>(type));
+		EXPECT_EQ(COMBAT_NONE, conditions::damageOf(type));
+	}
+	// Numbers without a type are accepted.
+	EXPECT_EQ(COMBAT_NONE, conditions::damageOf(static_cast<ConditionType_t>(255)));
+	EXPECT_EQ(CONDITION_NONE, conditions::conditionOf(COMBAT_HEALING));
+	EXPECT_EQ(CONDITION_NONE, conditions::conditionOf(COMBAT_NONE));
+	EXPECT_EQ(CONDITION_NONE, conditions::conditionOf(static_cast<CombatType_t>(255)));
+}
+
+TEST(ConditionFactoryTest, MessagesNameTheCondition) {
+	EXPECT_EQ("poisoned", conditions::ruleOf(CONDITION_POISON).feeling);
+	EXPECT_TRUE(conditions::ruleOf(CONDITION_POISON).toldWhenInflicted);
+	// Burning and electrified are told only when they are cleansed.
+	for (const auto type : { CONDITION_FIRE, CONDITION_ENERGY }) {
+		EXPECT_FALSE(conditions::ruleOf(type).toldWhenInflicted);
+		EXPECT_TRUE(conditions::ruleOf(type).canBeCleansed);
+		EXPECT_FALSE(conditions::ruleOf(type).feeling.empty());
+	}
+	EXPECT_EQ(CONDITION_PARALYZE, conditions::ruleOf(CONDITION_HASTE).opposite);
+	EXPECT_EQ(CONDITION_HASTE, conditions::ruleOf(CONDITION_PARALYZE).opposite);
+}
+
+TEST(ConditionFactoryTest, SpreadsATotalDamageInHits) {
+	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, CONDITION_POISON);
+	condition->spreadDamage(20, 5, 2000);
+	EXPECT_EQ(20, condition->getTotalDamage());
+	EXPECT_GT(condition->getDuration(), 0);
+	EXPECT_EQ(0, condition->getDuration() % 2000);
+	EXPECT_FALSE(Condition::createDamage(CONDITIONID_COMBAT, CONDITION_HASTE, { .minimum = 1, .maximum = 2, .firstHit = 1, .interval = 1000 }));
+}
+
+TEST(ConditionFactoryTest, RegenerationOfAnItemIsPermanent) {
+	const auto condition = Condition::createRegeneration(static_cast<ConditionId_t>(8), { .health = 3, .healthInterval = 2000, .mana = 4 });
+	ASSERT_TRUE(condition);
+	EXPECT_EQ(CONDITION_REGENERATION, condition->getType());
+	EXPECT_EQ(8, condition->getId());
+	EXPECT_TRUE(condition->isPermanent());
+
+	// An interval of 0 is the default one, as when a script does not give it.
+	const auto expected = Condition::create(static_cast<ConditionId_t>(8), CONDITION_REGENERATION, -1);
+	expected->setParameter(CONDITION_PARAM_HEALTHGAIN, 3);
+	expected->setParameter(CONDITION_PARAM_HEALTHTICKS, 2000);
+	expected->setParameter(CONDITION_PARAM_MANAGAIN, 4);
+	EXPECT_EQ(condition_test::save(expected), condition_test::save(condition));
 }

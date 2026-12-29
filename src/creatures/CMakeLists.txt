@@ -17,6 +17,7 @@ target_sources(
             conditions/effects/recovery_effects.cpp
             conditions/effects/speed_effect.cpp
             conditions/effects/state_effects.cpp
+            conditions/player_conditions.cpp
             creature.cpp
             interactions/chat.cpp
             monsters/monster.cpp

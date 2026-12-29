@@ -33,6 +33,7 @@
     <ClInclude Include="..\src\creatures\combat\spells.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_archive.hpp" />
+    <ClInclude Include="..\src\creatures\conditions\condition_damage.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_effects.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_rules.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_set.hpp" />
@@ -47,6 +48,7 @@
     <ClInclude Include="..\src\creatures\conditions\effects\recovery_effects.hpp" />
     <ClInclude Include="..\src\creatures\conditions\effects\speed_effect.hpp" />
     <ClInclude Include="..\src\creatures\conditions\effects\state_effects.hpp" />
+    <ClInclude Include="..\src\creatures\conditions\player_conditions.hpp" />
     <ClInclude Include="..\src\creatures\creature.hpp" />
     <ClInclude Include="..\src\creatures\creatures_definitions.hpp" />
     <ClInclude Include="..\src\creatures\interactions\chat.hpp" />
@@ -339,6 +341,7 @@
     <ClCompile Include="..\src\creatures\conditions\effects\recovery_effects.cpp" />
     <ClCompile Include="..\src\creatures\conditions\effects\speed_effect.cpp" />
     <ClCompile Include="..\src\creatures\conditions\effects\state_effects.cpp" />
+    <ClCompile Include="..\src\creatures\conditions\player_conditions.cpp" />
     <ClCompile Include="..\src\creatures\creature.cpp" />
     <ClCompile Include="..\src\creatures\interactions\chat.cpp" />
     <ClCompile Include="..\src\creatures\monsters\monster.cpp" />

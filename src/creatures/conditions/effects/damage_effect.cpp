@@ -11,6 +11,7 @@
 
 #include "creatures/combat/combat.hpp"
 #include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/condition_damage.hpp"
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"
 #include "items/tile.hpp"
@@ -20,6 +21,7 @@
 	#include <algorithm>
 	#include <cmath>
 	#include <limits>
+	#include <tuple>
 #endif
 
 namespace conditions {
@@ -76,6 +78,17 @@ namespace conditions {
 				return Ground::NoField;
 			}
 			return field->getCombatType() == damageType ? Ground::SameDamage : Ground::OtherDamage;
+		}
+
+		bool canHurt(const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target) {
+			return target->isAttackable() && Combat::canDoCombat(attacker, target, true) == RETURNVALUE_NOERROR;
+		}
+
+		void showNothingHappened(const std::shared_ptr<Creature> &target) {
+			const bool isHidden = target->isInGhostMode() || target->getNpc();
+			if (!isHidden) {
+				g_game().addMagicEffect(target->getPosition(), CONST_ME_POFF);
+			}
 		}
 
 		int32_t subtractTime(int32_t time, uint32_t elapsed) {
@@ -230,7 +243,7 @@ namespace conditions {
 			return Clock::Runs;
 		}
 
-		const Ground ground = groundUnder(context.creature(), Combat::ConditionToDamageType(context.type()));
+		const Ground ground = groundUnder(context.creature(), damageOf(context.type()));
 		const Clock clock = ground == Ground::SameDamage ? Clock::Stands : Clock::Runs;
 		HitRun &first = hits.front();
 		first.timeLeft = subtractTime(first.timeLeft, elapsed);
@@ -257,22 +270,18 @@ namespace conditions {
 	}
 
 	void DamageEffect::renew(const EffectContext &context, const Condition &other, const DamageEffect &from) {
-		// The next hit keeps its time.
+		// The next hit keeps its time, and the way this condition was started does not change.
 		const int32_t wait = hits.empty() ? from.interval : hits.front().timeLeft;
+		const auto kept = std::tuple { periodicWaited, delayed, fromField, forceUpdate };
+		*this = from;
+		std::tie(periodicWaited, delayed, fromField, forceUpdate) = kept;
 		context.setOwner(other.getOwner());
-		minimum = from.minimum;
-		maximum = from.maximum;
-		firstHit = from.firstHit;
-		interval = from.interval;
-		periodicValue = from.periodicValue;
-		source = from.source;
-		hits = from.hits;
 
-		if (periodicValue == 0 && hits.empty() && !generate(context)) {
+		const bool hasDamage = periodicValue != 0 || !hits.empty() || generate(context);
+		if (!hasDamage) {
 			context.setDuration(0);
 			return;
 		}
-
 		if (!hits.empty()) {
 			hits.front().timeLeft = wait;
 		}
@@ -291,29 +300,29 @@ namespace conditions {
 		}
 	}
 
-	bool DamageEffect::hit(const EffectContext &context, int32_t value, bool laterHit) const {
-		const auto &target = context.creature();
-		const auto attacker = findOwner(context.owner());
-		const auto attackerPlayer = attacker ? attacker->getPlayer() : nullptr;
-		if (target->isSuppress(context.type(), attackerPlayer != nullptr)) {
-			return true;
-		}
-
+	CombatDamage DamageEffect::prepare(const EffectContext &context, int32_t value, const std::shared_ptr<Player> &attacker) const {
+		const bool isFieldOfPlayer = fromField && attacker && context.player();
 		CombatDamage damage;
 		damage.origin = ORIGIN_CONDITION;
-		damage.primary.type = Combat::ConditionToDamageType(context.type());
-		damage.primary.value = value;
-		if (attackerPlayer && source != SPELL_UNDEFINED) {
-			damage.damageMultiplier += attackerPlayer->getVirtuePartyBonusPercent(VOCATION_SORCERER_CIP);
+		damage.primary.type = damageOf(context.type());
+		// Fields hurt less between players.
+		damage.primary.value = isFieldOfPlayer ? static_cast<int32_t>(divideRounded(value, 2)) : value;
+		if (attacker && source != SPELL_UNDEFINED) {
+			damage.damageMultiplier += attacker->getVirtuePartyBonusPercent(VOCATION_SORCERER_CIP);
 		}
-		if (fromField && attackerPlayer && target->getPlayer()) {
-			damage.primary.value = static_cast<int32_t>(divideRounded(value, 2));
-		}
+		return damage;
+	}
 
-		if (!target->isAttackable() || Combat::canDoCombat(attacker, target, true) != RETURNVALUE_NOERROR) {
-			if (!target->isInGhostMode() && !target->getNpc()) {
-				g_game().addMagicEffect(target->getPosition(), CONST_ME_POFF);
-			}
+	bool DamageEffect::hit(const EffectContext &context, int32_t value, bool laterHit) const {
+		const auto attacker = findOwner(context.owner());
+		const auto player = attacker ? attacker->getPlayer() : nullptr;
+		const auto &target = context.creature();
+		if (target->isSuppress(context.type(), player != nullptr)) {
+			return true;
+		}
+		CombatDamage damage = prepare(context, value, player);
+		if (!canHurt(attacker, target)) {
+			showNothingHappened(target);
 			return false;
 		}
 		if (g_game().combatBlockHit(damage, attacker, target, false, false, fromField, laterHit)) {

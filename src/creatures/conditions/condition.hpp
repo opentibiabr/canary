@@ -45,6 +45,22 @@ struct LoadedCondition {
 	std::shared_ptr<Condition> condition;
 };
 
+// What a regeneration gives and how often, in milliseconds.
+struct RegenerationValues {
+	uint32_t health = 0;
+	uint32_t healthInterval = 0;
+	uint32_t mana = 0;
+	uint32_t manaInterval = 0;
+};
+
+// A damage that is drawn between two totals and spread in hits, from the first one down. 0 as the first hit chooses it.
+struct DamageRange {
+	int32_t minimum = 0;
+	int32_t maximum = 0;
+	int32_t firstHit = 0;
+	int32_t interval = 0;
+};
+
 // A state of a creature. This class has what all types share. What a type does is in its effect, and what is only data is in
 // the table of rules. While it is in a ConditionSet, only the set starts, ticks and ends it.
 class Condition final {
@@ -64,6 +80,10 @@ public:
 	[[nodiscard]] static std::shared_ptr<Condition> create(ConditionId_t id, ConditionType_t type, int32_t duration, int32_t number = 0, bool buff = false, uint32_t subId = 0, bool persistent = false);
 	// Returns null when the type is not a type of damage.
 	[[nodiscard]] static std::shared_ptr<Condition> createDamage(ConditionId_t id, ConditionType_t type, uint32_t subId = 0);
+	// The first hit waits for the interval. Returns null when the type is not a type of damage.
+	[[nodiscard]] static std::shared_ptr<Condition> createDamage(ConditionId_t id, ConditionType_t type, const DamageRange &range);
+	// A permanent regeneration, such as the one of an item. An interval of 0 is the default one.
+	[[nodiscard]] static std::shared_ptr<Condition> createRegeneration(ConditionId_t id, const RegenerationValues &values);
 	[[nodiscard]] static LoadedCondition load(PropStream &stream);
 	// Writes everything except the final byte.
 	void save(PropWriteStream &stream) const;
@@ -81,6 +101,9 @@ public:
 	bool setMonsterLook(const std::string &monsterName);
 	// With -1 rounds the same hit repeats for ever.
 	bool addDamage(int32_t rounds, int32_t interval, int32_t value);
+	// Adds the hits that spread a total damage, from the first hit down to 1. The numbers are positive.
+	void spreadDamage(int32_t total, int32_t firstHit, int32_t interval);
+	bool setRegeneration(const RegenerationValues &values);
 	bool setDamageSource(SpellType_t source);
 	// From 0 to 50.
 	bool setShieldAttackReduction(uint8_t reduction);

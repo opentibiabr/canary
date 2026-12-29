@@ -542,11 +542,14 @@ The code is in `src/creatures/conditions/`:
 | `effects/` | What each effect does |
 | `effect_context.*` | What an effect can see and ask, and the default of each step |
 | `condition_archive.hpp` | Reads and writes the saved format |
+| `condition_damage.hpp` | Which condition leaves each kind of damage |
+| `player_conditions.*` | `PlayerConditions`: messages, icons, end of a fight, mount, mute and vocation of a player |
 
 - `Condition` is one final class for all types. What a type does is in its effect, a plain value inside a `std::variant`.
   There are no virtual functions, and a copy of the condition copies the effect.
-- What is only data is in the table of rules: effect, icon, refresh rule, death, cleanse and sounds. The build fails when a
-  type has no row.
+- What is only data is in the table of rules: effect, icon, refresh rule, death, cleanse, sounds, the word of the messages and
+  the opposite type. The build fails when a type has no row, or when a message has no word.
+- `Creature` and `Player` only say what happened. What it changes in the player is in `PlayerConditions`.
 - An effect declares its saved values once, in the function `saved`. The same declaration reads and writes them.
 - An effect remembers what it gave to the creature and takes back exactly that.
 

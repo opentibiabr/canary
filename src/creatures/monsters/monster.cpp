@@ -12,6 +12,7 @@
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
 #include "creatures/combat/spells.hpp"
+#include "creatures/conditions/condition_damage.hpp"
 #include "creatures/monsters/monster_combat_intention.hpp"
 #include "creatures/monsters/monster_pathfinding.hpp"
 #include "creatures/monsters/monster_targeting.hpp"
@@ -3834,7 +3835,7 @@ MonsterPathTraits Monster::capturePathTraits(const NavRegionSnapshot &navigation
 		const bool immune = isImmune(combatType);
 		const bool canWalk = canWalkOnFieldType(combatType);
 		traits.fieldAllowed[index] = immune || ignoresFieldDamage || canWalk;
-		traits.fieldPenalty[index] = !immune && !canWalk && !hasCondition(Combat::DamageToConditionType(combatType));
+		traits.fieldPenalty[index] = !immune && !canWalk && !hasCondition(conditions::conditionOf(combatType));
 	}
 	return traits;
 }

@@ -95,6 +95,8 @@ namespace conditions {
 		bool generate(const EffectContext &context);
 		// The hit that happens at once, at the start or at a refresh.
 		bool hitNow(const EffectContext &context);
+		// The attacker is null when it is not a player.
+		[[nodiscard]] CombatDamage prepare(const EffectContext &context, int32_t value, const std::shared_ptr<Player> &attacker) const;
 		bool hit(const EffectContext &context, int32_t value, bool laterHit) const;
 	};
 } // namespace conditions

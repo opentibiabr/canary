@@ -91,6 +91,29 @@ std::shared_ptr<Condition> Condition::createDamage(ConditionId_t id, ConditionTy
 	return isDamageType(type) ? create(id, type, 0, 0, false, subId) : nullptr;
 }
 
+std::shared_ptr<Condition> Condition::createDamage(ConditionId_t id, ConditionType_t type, const DamageRange &range) {
+	auto condition = createDamage(id, type);
+	if (condition) {
+		auto* damage = conditions::effectAs<conditions::DamageEffect>(condition->m_effect);
+		damage->minimum = conditions::magnitude(range.minimum);
+		damage->maximum = conditions::magnitude(range.maximum);
+		damage->firstHit = conditions::magnitude(range.firstHit);
+		damage->interval = conditions::magnitude(range.interval);
+		damage->delayed = true;
+	}
+	return condition;
+}
+
+std::shared_ptr<Condition> Condition::createRegeneration(ConditionId_t id, const RegenerationValues &values) {
+	auto condition = create(id, CONDITION_REGENERATION, -1);
+	const conditions::RegenerationEffect standard;
+	RegenerationValues complete = values;
+	complete.healthInterval = values.healthInterval != 0 ? values.healthInterval : standard.health.interval;
+	complete.manaInterval = values.manaInterval != 0 ? values.manaInterval : standard.mana.interval;
+	condition->setRegeneration(complete);
+	return condition;
+}
+
 LoadedCondition Condition::load(PropStream &stream) {
 	SavedIdentity identity;
 	conditions::OrderedReader identityReader(stream);
@@ -212,6 +235,21 @@ bool Condition::setMonsterLook(const std::string &monsterName) {
 bool Condition::addDamage(int32_t rounds, int32_t interval, int32_t value) {
 	auto* damage = conditions::effectAs<conditions::DamageEffect>(m_effect);
 	return damage && damage->addHits(EffectContext(*this, noCreature, nullptr), rounds, interval, value);
+}
+
+void Condition::spreadDamage(int32_t total, int32_t firstHit, int32_t interval) {
+	for (const int32_t size : generateDamageHits(total, firstHit)) {
+		addDamage(1, interval, -size);
+	}
+}
+
+bool Condition::setRegeneration(const RegenerationValues &values) {
+	auto* regeneration = conditions::effectAs<conditions::RegenerationEffect>(m_effect);
+	if (regeneration) {
+		regeneration->health.take({ .interval = values.healthInterval, .amount = values.health });
+		regeneration->mana.take({ .interval = values.manaInterval, .amount = values.mana });
+	}
+	return regeneration != nullptr;
 }
 
 bool Condition::setDamageSource(SpellType_t source) {

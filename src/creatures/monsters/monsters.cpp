@@ -44,20 +44,6 @@ bool MonsterType::canSpawn(const Position &pos) const {
 	return canSpawn;
 }
 
-std::shared_ptr<Condition> Monsters::getDamageCondition(ConditionType_t conditionType, int32_t maxDamage, int32_t minDamage, int32_t startDamage, uint32_t tickInterval) const {
-	const auto condition = Condition::createDamage(CONDITIONID_COMBAT, conditionType);
-	if (!condition) {
-		return nullptr;
-	}
-
-	condition->setParameter(CONDITION_PARAM_TICKINTERVAL, tickInterval);
-	condition->setParameter(CONDITION_PARAM_MINVALUE, minDamage);
-	condition->setParameter(CONDITION_PARAM_MAXVALUE, maxDamage);
-	condition->setParameter(CONDITION_PARAM_STARTVALUE, startDamage);
-	condition->setParameter(CONDITION_PARAM_DELAYED, 1);
-	return condition;
-}
-
 bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spellBlock_t &sb, const std::string &description) const {
 	if (!spell->scriptName.empty()) {
 		spell->isScripted = true;
@@ -255,7 +241,7 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 			maxDamage = minDamage;
 		}
 
-		const auto condition = getDamageCondition(spell->conditionType, maxDamage, minDamage, startDamage, tickInterval);
+		const auto condition = Condition::createDamage(CONDITIONID_COMBAT, spell->conditionType, { .minimum = minDamage, .maximum = maxDamage, .firstHit = startDamage, .interval = static_cast<int32_t>(tickInterval) });
 		if (!condition) {
 			g_logger().error("[Monsters::deserializeSpell] - "
 			                 "Invalid damage condition type {} for: {}",

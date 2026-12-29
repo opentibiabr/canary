@@ -16,6 +16,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/condition_damage.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
@@ -333,70 +334,6 @@ void Combat::getCombatArea(const Position &centerPos, const Position &targetPos,
 		area->getList(centerPos, targetPos, list, getDirectionTo(targetPos, centerPos));
 	} else {
 		list.emplace_back(g_game().map.getOrCreateTile(targetPos));
-	}
-}
-
-CombatType_t Combat::ConditionToDamageType(ConditionType_t type) {
-	switch (type) {
-		case CONDITION_FIRE:
-			return COMBAT_FIREDAMAGE;
-
-		case CONDITION_ENERGY:
-			return COMBAT_ENERGYDAMAGE;
-
-		case CONDITION_BLEEDING:
-			return COMBAT_PHYSICALDAMAGE;
-
-		case CONDITION_DROWN:
-			return COMBAT_DROWNDAMAGE;
-
-		case CONDITION_POISON:
-			return COMBAT_EARTHDAMAGE;
-
-		case CONDITION_FREEZING:
-			return COMBAT_ICEDAMAGE;
-
-		case CONDITION_DAZZLED:
-			return COMBAT_HOLYDAMAGE;
-
-		case CONDITION_CURSED:
-			return COMBAT_DEATHDAMAGE;
-
-		default:
-			break;
-	}
-
-	return COMBAT_NONE;
-}
-
-ConditionType_t Combat::DamageToConditionType(CombatType_t type) {
-	switch (type) {
-		case COMBAT_FIREDAMAGE:
-			return CONDITION_FIRE;
-
-		case COMBAT_ENERGYDAMAGE:
-			return CONDITION_ENERGY;
-
-		case COMBAT_DROWNDAMAGE:
-			return CONDITION_DROWN;
-
-		case COMBAT_EARTHDAMAGE:
-			return CONDITION_POISON;
-
-		case COMBAT_ICEDAMAGE:
-			return CONDITION_FREEZING;
-
-		case COMBAT_HOLYDAMAGE:
-			return CONDITION_DAZZLED;
-
-		case COMBAT_DEATHDAMAGE:
-			return CONDITION_CURSED;
-
-		case COMBAT_PHYSICALDAMAGE:
-			return CONDITION_BLEEDING;
-
-		default:
-			return CONDITION_NONE;
 	}
 }
 
@@ -1210,7 +1147,7 @@ void Combat::CombatConditionFunc(const std::shared_ptr<Creature> &caster, const 
 			&& data->elementalSpellCast.converted
 			&& Condition::isDamageType(condition->getType());
 		if (convertedDamageCondition) {
-			const auto convertedType = DamageToConditionType(data->elementalSpellCast.resolvedType);
+			const auto convertedType = conditions::conditionOf(data->elementalSpellCast.resolvedType);
 			if (convertedType != CONDITION_NONE) {
 				appliedConditionType = convertedType;
 			}

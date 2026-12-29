@@ -16,6 +16,7 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
 	#include <cstdint>
+	#include <string_view>
 #endif
 
 namespace conditions {
@@ -49,6 +50,12 @@ namespace conditions {
 		bool canBeCleansed = false;
 		// It can receive the persistent mark.
 		bool canPersist = false;
+		// How a player with it feels. It completes the messages "You are" and "You are no longer".
+		std::string_view feeling = {};
+		// The player reads the message when combat adds it.
+		bool toldWhenInflicted = false;
+		// It takes this other type out of the creature when it enters.
+		ConditionType_t opposite = CONDITION_NONE;
 
 		[[nodiscard]] constexpr bool exists() const {
 			return effect != noEffect;
@@ -58,39 +65,39 @@ namespace conditions {
 	// One row for each type, in the order of the numbers.
 	inline constexpr std::array<ConditionRule, CONDITION_COUNT> conditionRules { {
 		{ .type = CONDITION_NONE },
-		{ .type = CONDITION_POISON, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Poison, .refresh = RefreshPolicy::Always, .canBeCleansed = true },
-		{ .type = CONDITION_FIRE, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Burn, .refresh = RefreshPolicy::Always, .canBeCleansed = true },
-		{ .type = CONDITION_ENERGY, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Energy, .refresh = RefreshPolicy::Always, .canBeCleansed = true },
-		{ .type = CONDITION_BLEEDING, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Bleeding, .refresh = RefreshPolicy::Always, .canBeCleansed = true },
-		{ .type = CONDITION_HASTE, .effect = effectIndex<SpeedEffect>(), .icon = PlayerIcon::Haste, .refresh = RefreshPolicy::AnyDuration },
-		{ .type = CONDITION_PARALYZE, .effect = effectIndex<SpeedEffect>(), .icon = PlayerIcon::Paralyze, .refresh = RefreshPolicy::AnyDuration, .canBeCleansed = true },
+		{ .type = CONDITION_POISON, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Poison, .refresh = RefreshPolicy::Always, .canBeCleansed = true, .feeling = "poisoned", .toldWhenInflicted = true },
+		{ .type = CONDITION_FIRE, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Burn, .refresh = RefreshPolicy::Always, .canBeCleansed = true, .feeling = "burning" },
+		{ .type = CONDITION_ENERGY, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Energy, .refresh = RefreshPolicy::Always, .canBeCleansed = true, .feeling = "electrified" },
+		{ .type = CONDITION_BLEEDING, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Bleeding, .refresh = RefreshPolicy::Always, .canBeCleansed = true, .feeling = "bleeding", .toldWhenInflicted = true },
+		{ .type = CONDITION_HASTE, .effect = effectIndex<SpeedEffect>(), .icon = PlayerIcon::Haste, .refresh = RefreshPolicy::AnyDuration, .opposite = CONDITION_PARALYZE },
+		{ .type = CONDITION_PARALYZE, .effect = effectIndex<SpeedEffect>(), .icon = PlayerIcon::Paralyze, .refresh = RefreshPolicy::AnyDuration, .canBeCleansed = true, .feeling = "paralyzed", .toldWhenInflicted = true, .opposite = CONDITION_HASTE },
 		{ .type = CONDITION_OUTFIT, .effect = effectIndex<LookEffect>() },
 		{ .type = CONDITION_INVISIBLE, .effect = effectIndex<InvisibleEffect>(), .playsAddSound = true },
 		{ .type = CONDITION_LIGHT, .effect = effectIndex<LightEffect>() },
 		{ .type = CONDITION_MANASHIELD, .effect = effectIndex<ManaShieldEffect>(), .icon = PlayerIcon::ManaShield, .refresh = RefreshPolicy::Always },
 		{ .type = CONDITION_INFIGHT, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::Swords, .playsAddSound = true },
-		{ .type = CONDITION_DRUNK, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::Drunk, .playsAddSound = true },
+		{ .type = CONDITION_DRUNK, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::Drunk, .playsAddSound = true, .feeling = "drunk", .toldWhenInflicted = true },
 		{ .type = CONDITION_EXHAUST, .effect = effectIndex<PlainState>(), .playsAddSound = true },
 		{ .type = CONDITION_REGENERATION, .effect = effectIndex<RegenerationEffect>() },
 		{ .type = CONDITION_SOUL, .effect = effectIndex<SoulEffect>() },
-		{ .type = CONDITION_DROWN, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Drowning, .refresh = RefreshPolicy::Always },
+		{ .type = CONDITION_DROWN, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Drowning, .refresh = RefreshPolicy::Always, .feeling = "drowning", .toldWhenInflicted = true },
 		{ .type = CONDITION_MUTED, .effect = effectIndex<PlainState>(), .keptOnDeath = true, .playsAddSound = true },
 		{ .type = CONDITION_CHANNELMUTEDTICKS, .effect = effectIndex<PlainState>(), .playsAddSound = true },
 		{ .type = CONDITION_YELLTICKS, .effect = effectIndex<PlainState>(), .playsAddSound = true },
 		{ .type = CONDITION_ATTRIBUTES, .effect = effectIndex<ModifierEffect>() },
-		{ .type = CONDITION_FREEZING, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Freezing, .refresh = RefreshPolicy::Always, .canBeCleansed = true },
-		{ .type = CONDITION_DAZZLED, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Dazzled, .refresh = RefreshPolicy::Always, .canBeCleansed = true },
-		{ .type = CONDITION_CURSED, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Cursed, .refresh = RefreshPolicy::Always, .canBeCleansed = true },
+		{ .type = CONDITION_FREEZING, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Freezing, .refresh = RefreshPolicy::Always, .canBeCleansed = true, .feeling = "freezing", .toldWhenInflicted = true },
+		{ .type = CONDITION_DAZZLED, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Dazzled, .refresh = RefreshPolicy::Always, .canBeCleansed = true, .feeling = "dazzled", .toldWhenInflicted = true },
+		{ .type = CONDITION_CURSED, .effect = effectIndex<DamageEffect>(), .icon = PlayerIcon::Cursed, .refresh = RefreshPolicy::Always, .canBeCleansed = true, .feeling = "cursed", .toldWhenInflicted = true },
 		{ .type = CONDITION_EXHAUST_COMBAT, .effect = effectIndex<PlainState>(), .playsAddSound = true },
 		{ .type = CONDITION_EXHAUST_HEAL, .effect = effectIndex<PlainState>(), .playsAddSound = true },
 		{ .type = CONDITION_PACIFIED, .effect = effectIndex<PlainState>(), .playsAddSound = true },
 		{ .type = CONDITION_SPELLCOOLDOWN, .effect = effectIndex<CooldownEffect>(), .keptOnDeath = true },
 		{ .type = CONDITION_SPELLGROUPCOOLDOWN, .effect = effectIndex<CooldownEffect>(), .keptOnDeath = true },
-		{ .type = CONDITION_ROOTED, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::Rooted, .playsAddSound = true, .canBeCleansed = true },
-		{ .type = CONDITION_FEARED, .effect = effectIndex<FearEffect>(), .icon = PlayerIcon::Feared, .canBeCleansed = true },
-		{ .type = CONDITION_LESSERHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::LesserHex },
-		{ .type = CONDITION_INTENSEHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::IntenseHex },
-		{ .type = CONDITION_GREATERHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::GreaterHex },
+		{ .type = CONDITION_ROOTED, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::Rooted, .playsAddSound = true, .canBeCleansed = true, .feeling = "rooted", .toldWhenInflicted = true },
+		{ .type = CONDITION_FEARED, .effect = effectIndex<FearEffect>(), .icon = PlayerIcon::Feared, .canBeCleansed = true, .feeling = "feared", .toldWhenInflicted = true },
+		{ .type = CONDITION_LESSERHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::LesserHex, .feeling = "hexed", .toldWhenInflicted = true },
+		{ .type = CONDITION_INTENSEHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::IntenseHex, .feeling = "hexed", .toldWhenInflicted = true },
+		{ .type = CONDITION_GREATERHEX, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::GreaterHex, .feeling = "hexed", .toldWhenInflicted = true },
 		{ .type = CONDITION_BAKRAGORE, .effect = effectIndex<PlainState>(), .playsAddSound = true, .canPersist = true },
 		{ .type = CONDITION_GOSHNARTAINT, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::GoshnarTaint1, .iconsBySubId = 5, .keptOnDeath = true, .playsAddSound = true },
 		{ .type = CONDITION_POWERLESS, .effect = effectIndex<PlainState>(), .icon = PlayerIcon::Powerless, .playsAddSound = true },
@@ -100,7 +107,7 @@ namespace conditions {
 		{ .type = CONDITION_MENTOROTHER, .effect = effectIndex<ModifierEffect>(), .icon = PlayerIcon::MentorOther },
 	} };
 
-	// Each row is in the position of its type, so no type was forgotten or repeated.
+	// Each row is in the position of its type, so no type was forgotten or repeated, and every message has its word.
 	static_assert([] {
 		for (size_t number = 0; number < conditionRules.size(); ++number) {
 			const ConditionRule &rule = conditionRules[number];
@@ -108,10 +115,13 @@ namespace conditions {
 			if (rule.type != number || rule.exists() == isReserved) {
 				return false;
 			}
+			if ((rule.canBeCleansed || rule.toldWhenInflicted) && rule.feeling.empty()) {
+				return false;
+			}
 		}
 		return true;
 	}(),
-	              "the table of rules must have one row for each condition type, in order");
+	              "the table of rules must have one row for each condition type, in order, and a word for each message");
 
 	// The rule of a type. Any number is accepted: unknown ones get the row of "none", which cannot be created.
 	[[nodiscard]] constexpr const ConditionRule &ruleOf(ConditionType_t type) {

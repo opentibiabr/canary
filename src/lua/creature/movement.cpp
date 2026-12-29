@@ -619,25 +619,13 @@ uint32_t MoveEvent::EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const
 		player->sendIcons();
 
 		if (it.abilities->regeneration) {
-			const auto &condition = Condition::create(static_cast<ConditionId_t>(slot), CONDITION_REGENERATION, -1, 0);
-
-			if (it.abilities->getHealthGain() != 0) {
-				condition->setParameter(CONDITION_PARAM_HEALTHGAIN, it.abilities->getHealthGain());
-			}
-
-			if (it.abilities->getHealthTicks() != 0) {
-				condition->setParameter(CONDITION_PARAM_HEALTHTICKS, it.abilities->getHealthTicks());
-			}
-
-			if (it.abilities->getManaGain() != 0) {
-				condition->setParameter(CONDITION_PARAM_MANAGAIN, it.abilities->getManaGain());
-			}
-
-			if (it.abilities->getManaTicks() != 0) {
-				condition->setParameter(CONDITION_PARAM_MANATICKS, it.abilities->getManaTicks());
-			}
-
-			player->addCondition(condition);
+			const RegenerationValues values {
+				.health = it.abilities->getHealthGain(),
+				.healthInterval = it.abilities->getHealthTicks(),
+				.mana = it.abilities->getManaGain(),
+				.manaInterval = it.abilities->getManaTicks(),
+			};
+			player->addCondition(Condition::createRegeneration(static_cast<ConditionId_t>(slot), values));
 		}
 
 		// Skill and stats modifiers

@@ -179,6 +179,11 @@ void ConditionSet::remove(const std::shared_ptr<Creature> &creature, const std::
 	}
 }
 
+ConditionType_t ConditionSet::activeOpposite(const Creature &creature, ConditionType_t type) const {
+	const ConditionType_t opposite = conditions::ruleOf(type).opposite;
+	return opposite != CONDITION_NONE && has(creature, opposite) ? opposite : CONDITION_NONE;
+}
+
 bool ConditionSet::restore(const std::shared_ptr<Creature> &creature, ConditionType_t type) {
 	if (!creature || !contains(type)) {
 		return false;
@@ -229,38 +234,33 @@ void ConditionSet::tickOne(const std::shared_ptr<Creature> &creature, const std:
 	kept->tick(pass.creature(), elapsed, *this);
 }
 
-const std::shared_ptr<Condition>* ConditionSet::find(ConditionType_t type, ConditionId_t id, uint32_t subId) const {
-	if (contains(type)) {
-		for (const auto &place : m_places) {
-			if (place && place->getType() == type && place->getSubId() == subId && place->getId() == id && place->isRunning()) {
-				return &place;
-			}
+template <typename Predicate>
+const std::shared_ptr<Condition>* ConditionSet::findFirst(ConditionType_t type, Predicate &&matches) const {
+	if (!contains(type)) {
+		return nullptr;
+	}
+	for (const auto &place : m_places) {
+		if (place && place->getType() == type && matches(*place) && place->isRunning()) {
+			return &place;
 		}
 	}
 	return nullptr;
+}
+
+const std::shared_ptr<Condition>* ConditionSet::find(ConditionType_t type, ConditionId_t id, uint32_t subId) const {
+	return findFirst(type, [id, subId](const Condition &condition) { return condition.getSubId() == subId && condition.getId() == id; });
 }
 
 bool ConditionSet::has(const Creature &creature, ConditionType_t type, uint32_t subId) const {
 	if (!contains(type) || creature.isSuppress(type, false)) {
 		return false;
 	}
-	for (const auto &place : m_places) {
-		if (place && place->getType() == type && place->getSubId() == subId && place->isRunning() && place->isInTime()) {
-			return true;
-		}
-	}
-	return false;
+	return findFirst(type, [subId](const Condition &condition) { return condition.getSubId() == subId && condition.isInTime(); }) != nullptr;
 }
 
 std::shared_ptr<Condition> ConditionSet::get(ConditionType_t type) const {
-	if (contains(type)) {
-		for (const auto &condition : *this) {
-			if (condition->getType() == type) {
-				return condition;
-			}
-		}
-	}
-	return nullptr;
+	const auto* place = findFirst(type, [](const Condition &) { return true; });
+	return place ? *place : nullptr;
 }
 
 std::shared_ptr<Condition> ConditionSet::get(ConditionType_t type, ConditionId_t id, uint32_t subId) const {
@@ -288,6 +288,16 @@ ConditionSet::Places ConditionSet::all(ConditionType_t type) const {
 
 ConditionSet::Places ConditionSet::allCleansable() const {
 	return collect([](const Condition &condition) { return conditions::ruleOf(condition.getType()).canBeCleansed; });
+}
+
+int32_t ConditionSet::longestDuration(ConditionType_t type) const {
+	int32_t longest = 0;
+	if (contains(type)) {
+		for (const auto &condition : *this) {
+			longest = condition->getType() == type ? std::max(longest, condition->getDuration()) : longest;
+		}
+	}
+	return longest;
 }
 
 bool ConditionSet::isDefenseDisabled() const {

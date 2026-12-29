@@ -16,6 +16,7 @@
 #include "creatures/appearance/attached_effects/attached_effects.hpp"
 #include "creatures/combat/combat.hpp"
 #include "creatures/conditions/condition.hpp"
+#include "creatures/conditions/player_conditions.hpp"
 #include "creatures/interactions/chat.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
@@ -3212,18 +3213,8 @@ bool Player::hasLearnedInstantSpell(const std::string &spellName) const {
 	});
 }
 
-void Player::updateRegeneration() const {
-	if (!vocation) {
-		return;
-	}
-
-	const auto &condition = getCondition(CONDITION_REGENERATION, CONDITIONID_DEFAULT);
-	if (condition) {
-		condition->setParameter(CONDITION_PARAM_HEALTHGAIN, vocation->getHealthGainAmount());
-		condition->setParameter(CONDITION_PARAM_HEALTHTICKS, vocation->getHealthGainTicks());
-		condition->setParameter(CONDITION_PARAM_MANAGAIN, vocation->getManaGainAmount());
-		condition->setParameter(CONDITION_PARAM_MANATICKS, vocation->getManaGainTicks());
-	}
+void Player::updateRegeneration() {
+	PlayerConditions(*this).followVocation();
 }
 
 void Player::setScheduledSaleUpdate(bool scheduled) {
@@ -3560,18 +3551,8 @@ void Player::cancelPush() {
 	}
 }
 
-uint32_t Player::isMuted() const {
-	if (hasFlag(PlayerFlags_t::CannotBeMuted)) {
-		return 0;
-	}
-
-	int32_t muteTicks = 0;
-	for (const auto &condition : conditions) {
-		if (condition->getType() == CONDITION_MUTED && condition->getDuration() > muteTicks) {
-			muteTicks = condition->getDuration();
-		}
-	}
-	return static_cast<uint32_t>(muteTicks) / 1000;
+uint32_t Player::isMuted() {
+	return PlayerConditions(*this).mutedSeconds();
 }
 
 void Player::addMessageBuffer() {
@@ -3581,28 +3562,13 @@ void Player::addMessageBuffer() {
 }
 
 void Player::removeMessageBuffer() {
-	if (hasFlag(PlayerFlags_t::CannotBeMuted)) {
+	const int32_t limit = g_configManager().getNumber(MAX_MESSAGEBUFFER);
+	if (limit == 0 || MessageBufferCount > limit + 1 || hasFlag(PlayerFlags_t::CannotBeMuted)) {
 		return;
 	}
-
-	const int32_t maxMessageBuffer = g_configManager().getNumber(MAX_MESSAGEBUFFER);
-	if (maxMessageBuffer != 0 && MessageBufferCount <= maxMessageBuffer + 1) {
-		if (++MessageBufferCount > maxMessageBuffer) {
-			uint32_t muteCount = 1;
-			const auto it = muteCountMap.find(guid);
-			if (it != muteCountMap.end()) {
-				muteCount = it->second;
-			}
-
-			const uint32_t muteTime = 5 * muteCount * muteCount;
-			muteCountMap[guid] = muteCount + 1;
-			const auto &condition = Condition::create(CONDITIONID_DEFAULT, CONDITION_MUTED, muteTime * 1000, 0);
-			addCondition(condition);
-
-			std::ostringstream ss;
-			ss << "You are muted for " << muteTime << " seconds.";
-			sendTextMessage(MESSAGE_FAILURE, ss.str());
-		}
+	++MessageBufferCount;
+	if (MessageBufferCount > limit) {
+		PlayerConditions(*this).mute();
 	}
 }
 
@@ -6368,163 +6334,24 @@ void Player::updateItemsLight(bool internal /*=false*/) {
 
 void Player::onAddCondition(ConditionType_t type) {
 	Creature::onAddCondition(type);
-
-	if (type == CONDITION_PARALYZE) {
-		updateParalyzeWalkExhaust();
-	}
-
-	if (type == CONDITION_OUTFIT && isMounted()) {
-		dismount();
-		wasMounted = true;
-	}
-
-	sendIcons();
+	PlayerConditions(*this).entered(type);
 }
 
-void Player::onCleanseCondition(ConditionType_t type) const {
-	static const std::unordered_map<ConditionType_t, std::string_view> conditionMessages = {
-		{ CONDITION_POISON, "poisoned" },
-		{ CONDITION_FIRE, "burning" },
-		{ CONDITION_ENERGY, "electrified" },
-		{ CONDITION_FREEZING, "freezing" },
-		{ CONDITION_CURSED, "cursed" },
-		{ CONDITION_DAZZLED, "dazzled" },
-		{ CONDITION_BLEEDING, "bleeding" },
-		{ CONDITION_PARALYZE, "paralyzed" },
-		{ CONDITION_ROOTED, "rooted" },
-		{ CONDITION_FEARED, "feared" }
-	};
-
-	auto it = conditionMessages.find(type);
-	if (it != conditionMessages.end()) {
-		sendTextMessage(MESSAGE_PARTY, fmt::format("You are no longer {}. (cleanse charm)", it->second));
-	}
+void Player::onCleanseCondition(ConditionType_t type) {
+	PlayerConditions(*this).cleansed(type);
 }
 
 void Player::onAddCombatCondition(ConditionType_t type) {
-	if (type == CONDITION_PARALYZE) {
-		updateParalyzeWalkExhaust();
-	}
-
-	if (IsConditionSuppressible(type)) {
-		updateLastConditionTime(type);
-	}
-	switch (type) {
-		case CONDITION_POISON:
-			sendTextMessage(MESSAGE_FAILURE, "You are poisoned.");
-			break;
-
-		case CONDITION_DROWN:
-			sendTextMessage(MESSAGE_FAILURE, "You are drowning.");
-			break;
-
-		case CONDITION_PARALYZE:
-			sendTextMessage(MESSAGE_FAILURE, "You are paralyzed.");
-			break;
-
-		case CONDITION_DRUNK:
-			sendTextMessage(MESSAGE_FAILURE, "You are drunk.");
-			break;
-
-		case CONDITION_LESSERHEX:
-
-		case CONDITION_INTENSEHEX:
-
-		case CONDITION_GREATERHEX:
-
-			sendTextMessage(MESSAGE_FAILURE, "You are hexed.");
-			break;
-		case CONDITION_ROOTED:
-			sendTextMessage(MESSAGE_FAILURE, "You are rooted.");
-			break;
-
-		case CONDITION_FEARED:
-			sendTextMessage(MESSAGE_FAILURE, "You are feared.");
-			break;
-
-		case CONDITION_CURSED:
-			sendTextMessage(MESSAGE_FAILURE, "You are cursed.");
-			break;
-
-		case CONDITION_FREEZING:
-			sendTextMessage(MESSAGE_FAILURE, "You are freezing.");
-			break;
-
-		case CONDITION_DAZZLED:
-			sendTextMessage(MESSAGE_FAILURE, "You are dazzled.");
-			break;
-
-		case CONDITION_BLEEDING:
-			sendTextMessage(MESSAGE_FAILURE, "You are bleeding.");
-			break;
-
-		case CONDITION_AGONY:
-			sendTextMessage(MESSAGE_FAILURE, "You are in agony.");
-			break;
-
-		default:
-			break;
-	}
+	PlayerConditions(*this).inflicted(type);
 }
 
 void Player::onEndCondition(ConditionType_t type) {
 	Creature::onEndCondition(type);
-
-	const auto &conditionFight = getCondition(CONDITION_INFIGHT);
-	if (type == CONDITION_INFIGHT && !conditionFight) {
-		onIdleStatus();
-		const bool hasPzLockOnly = pzLockOnlyUntil > OTSYS_TIME();
-		if (hasPzLockOnly) {
-			pzLocked = true;
-		} else {
-			pzLockOnlyUntil = 0;
-			pzLocked = false;
-		}
-		clearAttacked();
-		sendOpenPvpSituations();
-
-		if (!hasPzLockOnly && getSkull() != SKULL_RED && getSkull() != SKULL_BLACK) {
-			setSkull(SKULL_NONE);
-		}
-	}
-
-	if (type == CONDITION_OUTFIT && wasMounted) {
-		toggleMount(true);
-	}
-
-	sendIcons();
+	PlayerConditions(*this).left(type);
 }
 
 void Player::onCombatRemoveCondition(const std::shared_ptr<Condition> &condition) {
-	if (!condition) {
-		return;
-	}
-
-	// Creature::onCombatRemoveCondition(condition);
-	if (condition->getId() > 0) {
-		// Means the condition is from an item, id == slot
-		if (g_game().getWorldType() == WORLD_TYPE_PVP_ENFORCED) {
-			const auto &item = getInventoryItem(static_cast<Slots_t>(condition->getId()));
-			if (item) {
-				// 25% chance to destroy the item
-				if (25 >= uniform_random(1, 100)) {
-					g_game().internalRemoveItem(item);
-				}
-			}
-		}
-	} else {
-		if (!canDoAction()) {
-			const uint32_t delay = getNextActionTime();
-			const int32_t ticks = delay - (delay % EVENT_CREATURE_THINK_INTERVAL);
-			if (ticks < 0 || condition->getType() == CONDITION_PARALYZE) {
-				removeCondition(condition);
-			} else {
-				condition->setDuration(ticks);
-			}
-		} else {
-			removeCondition(condition);
-		}
-	}
+	PlayerConditions(*this).dispel(condition);
 }
 
 void Player::onAttackedCreature(const std::shared_ptr<Creature> &target) {

@@ -114,12 +114,17 @@ public:
 	}
 	// The creature counts as having it: not suppressed and in time. Constant time when there is none of the type.
 	[[nodiscard]] bool has(const Creature &creature, ConditionType_t type, uint32_t subId = 0) const;
+	// The type that must leave when this one enters, such as paralysis for haste. It is "none" when the creature does not
+	// have it.
+	[[nodiscard]] ConditionType_t activeOpposite(const Creature &creature, ConditionType_t type) const;
 	// The first of the type, or null.
 	[[nodiscard]] std::shared_ptr<Condition> get(ConditionType_t type) const;
 	[[nodiscard]] std::shared_ptr<Condition> get(ConditionType_t type, ConditionId_t id, uint32_t subId = 0) const;
 	[[nodiscard]] Places all() const;
 	[[nodiscard]] Places all(ConditionType_t type) const;
 	[[nodiscard]] Places allCleansable() const;
+	// The longest remaining time among the ones of the type. It is 0 without one, and permanent ones do not count.
+	[[nodiscard]] int32_t longestDuration(ConditionType_t type) const;
 
 	// The defense is disabled while at least one condition disables it.
 	[[nodiscard]] bool isDefenseDisabled() const;
@@ -147,6 +152,9 @@ private:
 		Starting* outer = nullptr;
 	};
 
+	// The first place with a condition of the type that also matches, or null. Constant time when there is none of the type.
+	template <typename Predicate>
+	[[nodiscard]] const std::shared_ptr<Condition>* findFirst(ConditionType_t type, Predicate &&matches) const;
 	// The place of the condition, or null. A new condition can move the places, but the condition itself stays.
 	[[nodiscard]] const std::shared_ptr<Condition>* find(ConditionType_t type, ConditionId_t id, uint32_t subId) const;
 	void enter(std::shared_ptr<Condition> condition);

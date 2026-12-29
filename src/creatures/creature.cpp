@@ -1260,10 +1260,8 @@ void Creature::addDamagePoints(const std::shared_ptr<Creature> &attacker, int32_
 }
 
 void Creature::onAddCondition(ConditionType_t type) {
-	if (type == CONDITION_PARALYZE && hasCondition(CONDITION_HASTE)) {
-		removeCondition(CONDITION_HASTE);
-	} else if (type == CONDITION_HASTE && hasCondition(CONDITION_PARALYZE)) {
-		removeCondition(CONDITION_PARALYZE);
+	if (const auto opposite = conditions.activeOpposite(*this, type); opposite != CONDITION_NONE) {
+		removeCondition(opposite);
 	}
 }
 
@@ -1384,18 +1382,12 @@ bool Creature::addCondition(const std::shared_ptr<Condition> &condition, bool at
 }
 
 bool Creature::addCombatCondition(const std::shared_ptr<Condition> &condition, bool attackerPlayer /* = false*/) {
-	if (condition == nullptr) {
-		return false;
+	const auto type = condition ? condition->getType() : CONDITION_NONE;
+	const bool added = addCondition(condition, attackerPlayer);
+	if (added) {
+		onAddCombatCondition(type);
 	}
-
-	ConditionType_t type = condition->getType();
-
-	if (!addCondition(condition, attackerPlayer)) {
-		return false;
-	}
-
-	onAddCombatCondition(type);
-	return true;
+	return added;
 }
 
 void Creature::removeCondition(ConditionType_t type) {

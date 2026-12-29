@@ -660,7 +660,7 @@ public:
 	void onModalWindowHandled(uint32_t modalWindowId);
 
 	bool isPushable() override;
-	uint32_t isMuted() const;
+	uint32_t isMuted();
 	void addMessageBuffer();
 	void removeMessageBuffer();
 
@@ -940,7 +940,7 @@ public:
 	uint64_t getGainedExperience(const std::shared_ptr<Creature> &attacker) const override;
 
 	// combat event functions
-	void onCleanseCondition(ConditionType_t type) const;
+	void onCleanseCondition(ConditionType_t type);
 	void onAddCondition(ConditionType_t type) override;
 	void onAddCombatCondition(ConditionType_t type) override;
 	void onEndCondition(ConditionType_t type) override;
@@ -1276,7 +1276,7 @@ public:
 	void forgetInstantSpell(const std::string &spellName);
 	bool hasLearnedInstantSpell(const std::string &spellName) const;
 
-	void updateRegeneration() const;
+	void updateRegeneration();
 
 	void setScheduledSaleUpdate(bool scheduled);
 
@@ -2032,6 +2032,7 @@ private:
 	friend class MoveEvent;
 	friend class BedItem;
 	friend class PlayerWheel;
+	friend class PlayerConditions;
 	friend class IOLoginDataLoad;
 	friend class IOLoginDataSave;
 	friend class PlayerAchievement;

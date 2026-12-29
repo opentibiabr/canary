@@ -8270,7 +8270,7 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 					if (activeCharm == CHARM_PARRY) {
 						const auto &charm = g_iobestiary().getBestiaryCharm(activeCharm);
 						const auto charmTier = targetPlayer->getCharmTier(activeCharm);
-						if (charm && charm->type == CHARM_DEFENSIVE && (charm->chance[charmTier] >= normal_random(1, 10000) / 100.0)) {
+						if (charm && charm->type == CHARM_DEFENSIVE && (charm->chance[charmTier] >= uniform_random(1, 10000) / 100.0)) {
 							g_iobestiary().parseCharmCombat(charm, targetPlayer, attacker, (damage.primary.value + damage.secondary.value));
 						}
 					}
@@ -8973,7 +8973,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			if (minor != CHARM_NONE && minor != CHARM_CLEANSE) {
 				const auto &charm = g_iobestiary().getBestiaryCharm(minor);
 				const auto charmTier = targetPlayer->getCharmTier(minor);
-				if (charm && charm->type == CHARM_DEFENSIVE && charm->chance[charmTier] >= normal_random(1, 10000) / 100.0) {
+				if (charm && charm->type == CHARM_DEFENSIVE && charm->chance[charmTier] >= uniform_random(1, 10000) / 100.0) {
 					g_iobestiary().parseCharmCombat(charm, targetPlayer, attacker, (damage.primary.value + damage.secondary.value));
 				}
 			}
@@ -8981,7 +8981,7 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 			if (major != CHARM_NONE) {
 				const auto &charm = g_iobestiary().getBestiaryCharm(major);
 				const auto charmTier = targetPlayer->getCharmTier(major);
-				if (charm && charm->type == CHARM_DEFENSIVE && charm->chance[charmTier] >= normal_random(1, 10000) / 100.0) {
+				if (charm && charm->type == CHARM_DEFENSIVE && charm->chance[charmTier] >= uniform_random(1, 10000) / 100.0) {
 					g_iobestiary().parseCharmCombat(charm, targetPlayer, attacker, (damage.primary.value + damage.secondary.value));
 					if (charm->id == CHARM_DODGE) {
 						return true;
@@ -9588,7 +9588,7 @@ bool Game::combatChangeMana(const std::shared_ptr<Creature> &attacker, const std
 			if (mType && playerCharmRaceid == mType->info.raceid) {
 				const auto &charm = g_iobestiary().getBestiaryCharm(CHARM_VOIDINVERSION);
 				const auto charmTier = targetPlayer->getCharmTier(CHARM_VOIDINVERSION);
-				if (charm && (charm->chance[charmTier] > normal_random(0, 100)) && manaChange < 0) {
+				if (charm && (charm->chance[charmTier] >= uniform_random(1, 10000) / 100.0) && manaChange < 0) {
 					damage.primary.value = damage.primary.type == COMBAT_MANADRAIN ? -damage.primary.value : damage.primary.value;
 					damage.secondary.value = damage.secondary.type == COMBAT_MANADRAIN ? -damage.secondary.value : damage.secondary.value;
 					manaChange = damage.primary.value + damage.secondary.value;
@@ -9719,7 +9719,7 @@ bool Game::combatChangeMana(const std::shared_ptr<Creature> &attacker, const std
 				}
 
 				const auto charmTier = targetPlayer->getCharmTier(charmType);
-				if (charm->chance[charmTier] < normal_random(1, 10000) / 100.0) {
+				if (charm->chance[charmTier] < uniform_random(1, 10000) / 100.0) {
 					continue;
 				}
 

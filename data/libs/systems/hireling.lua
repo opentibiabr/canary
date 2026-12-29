@@ -1,6 +1,7 @@
-HIRELINGS = {}
-PLAYER_HIRELINGS = {}
-HIRELING_OUTFIT_CHANGING = {}
+-- A core reload runs this file again. The hirelings are only loaded on startup, so they have to survive it.
+HIRELINGS = HIRELINGS or {}
+PLAYER_HIRELINGS = PLAYER_HIRELINGS or {}
+HIRELING_OUTFIT_CHANGING = HIRELING_OUTFIT_CHANGING or {}
 
 -- This is for server registration only, high ids to avoid conflicting with the gamestore subaction
 HIRELING_SKILLS = {
@@ -122,7 +123,8 @@ local function spawnNPCs()
 	end
 end
 
-Hireling = {
+-- Stays the same table too, so the hirelings that exist get the reloaded functions.
+Hireling = Hireling or {
 	id = -1,
 	player_id = -1,
 	name = "hireling",

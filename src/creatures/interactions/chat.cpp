@@ -508,17 +508,31 @@ bool Chat::deleteChannel(const std::shared_ptr<Player> &player, uint16_t channel
 	return true;
 }
 
+void Chat::deletePartyChannel(const std::shared_ptr<Party> &party) {
+	partyChannels.erase(party);
+}
+
 std::shared_ptr<ChatChannel> Chat::addUserToChannel(const std::shared_ptr<Player> &player, uint16_t channelId) {
-	const auto &channel = getChannel(player, channelId);
-	if ((channel != nullptr) && channel->addUser(player)) {
+	auto channel = getChannel(player, channelId);
+	// These channels are created when they are first used, which can be before the player asks for the list.
+	if (!channel && (channelId == CHANNEL_GUILD || channelId == CHANNEL_PARTY)) {
+		channel = createChannel(player, channelId);
+	}
+
+	if (channel && channel->addUser(player)) {
 		return channel;
 	}
 	return nullptr;
 }
 
 bool Chat::removeUserFromChannel(const std::shared_ptr<Player> &player, uint16_t channelId) {
-	const auto &channel = getChannel(player, channelId);
-	if ((channel == nullptr) || !channel->removeUser(player)) {
+	auto channel = getChannel(player, channelId);
+	if (!channel) {
+		// A player who can no longer join the channel can still leave it.
+		channel = getChannelById(channelId);
+	}
+
+	if (!channel || !channel->removeUser(player)) {
 		return false;
 	}
 
@@ -580,7 +594,7 @@ bool Chat::talkToChannel(const std::shared_ptr<Player> &player, SpeakClasses typ
 		} else if (type != TALKTYPE_CHANNEL_Y) {
 			type = TALKTYPE_CHANNEL_Y;
 		}
-	} else if (type != TALKTYPE_CHANNEL_Y && (channelId == CHANNEL_PRIVATE || channelId == CHANNEL_PARTY)) {
+	} else if (type != TALKTYPE_CHANNEL_Y && (channelId == CHANNEL_PARTY || channel->getOwner() != 0)) {
 		type = TALKTYPE_CHANNEL_Y;
 	}
 

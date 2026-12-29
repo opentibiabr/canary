@@ -23,6 +23,20 @@
     "mbedtls"
   ],
   "features": {
+    "gui": {
+      "description": "Dear ImGui server window (Windows only)",
+      "dependencies": [
+        {
+          "name": "imgui",
+          "default-features": false,
+          "features": [
+            "dx11-binding",
+            "win32-binding"
+          ],
+          "platform": "windows"
+        }
+      ]
+    },
     "tests": {
       "description": "Dependencies required to build tests.",
       "dependencies": [

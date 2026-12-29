@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ImportGroup Label="PropertySheets" />
+  <PropertyGroup Label="Features">
+    <!-- Server window (Dear ImGui). False builds the server for the console only. -->
+    <FEATURE_GUI Condition="'$(FEATURE_GUI)' == ''">true</FEATURE_GUI>
+  </PropertyGroup>
   <PropertyGroup Label="UserMacros">
     <PREPROCESSOR_DEFS>
         WIN32;
@@ -176,6 +180,19 @@
     </OPENTELEMETRY_LIBS>
     <CANARY_LIBDEPS>$(CANARY_LIBDEPS);$(OPENTELEMETRY_LIBS)</CANARY_LIBDEPS>
     <CANARY_LIBDEPS_D>$(CANARY_LIBDEPS_D);$(OPENTELEMETRY_LIBS)</CANARY_LIBDEPS_D>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(FEATURE_GUI)' == 'true'">
+    <GUI_LIBS>
+      imgui.lib;
+      d3d11.lib;
+      dxgi.lib;
+      d3dcompiler.lib;
+      dwmapi.lib;
+      shell32.lib;
+    </GUI_LIBS>
+    <CANARY_LIBDEPS>$(CANARY_LIBDEPS);$(GUI_LIBS)</CANARY_LIBDEPS>
+    <CANARY_LIBDEPS_D>$(CANARY_LIBDEPS_D);$(GUI_LIBS)</CANARY_LIBDEPS_D>
   </PropertyGroup>
 
   <PropertyGroup>

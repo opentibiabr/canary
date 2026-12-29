@@ -193,6 +193,10 @@ void Raids::clear() {
 	g_dispatcher().stopEvent(checkRaidsEvent);
 	checkRaidsEvent = 0;
 
+	// A raid that does not repeat leaves the list when it starts.
+	if (running) {
+		running->stopEvents();
+	}
 	for (const auto &raid : raidList) {
 		raid->stopEvents();
 	}
@@ -269,7 +273,10 @@ void Raid::startRaid() {
 	if (raidEvent) {
 		state = RAIDSTATE_EXECUTING;
 		nextEventEvent = g_dispatcher().scheduleEvent(
-			raidEvent->getDelay(), [this, raidEvent] { executeRaidEvent(raidEvent); }, "Raid::executeRaidEvent", DispatcherLane::Maintenance
+			raidEvent->getDelay(), [weakRaid = weak_from_this(), raidEvent] {
+				if (const auto raid = weakRaid.lock()) {
+					raid->executeRaidEvent(raidEvent);
+				} }, "Raid::executeRaidEvent", DispatcherLane::Maintenance
 		);
 		if (nextEventEvent == 0) {
 			g_logger().warn("[Raid::startRaid] Failed to schedule the first event for raid {}", name);
@@ -283,14 +290,23 @@ void Raid::startRaid() {
 
 void Raid::executeRaidEvent(const std::shared_ptr<RaidEvent> &raidEvent) {
 	nextEventEvent = 0;
-	if (raidEvent->executeEvent()) {
+	const bool executed = raidEvent->executeEvent();
+	// The event can be a script that reloads the raids and starts another one.
+	if (g_game().raids.getRunning().get() != this) {
+		return;
+	}
+
+	if (executed) {
 		nextEvent++;
 		const auto newRaidEvent = getNextRaidEvent();
 
 		if (newRaidEvent) {
 			const uint32_t ticks = static_cast<uint32_t>(std::max<int32_t>(RAID_MINTICKS, newRaidEvent->getDelay() - raidEvent->getDelay()));
 			nextEventEvent = g_dispatcher().scheduleEvent(
-				ticks, [this, newRaidEvent] { executeRaidEvent(newRaidEvent); }, __FUNCTION__, DispatcherLane::Maintenance
+				ticks, [weakRaid = weak_from_this(), newRaidEvent] {
+					if (const auto raid = weakRaid.lock()) {
+						raid->executeRaidEvent(newRaidEvent);
+					} }, __FUNCTION__, DispatcherLane::Maintenance
 			);
 			if (nextEventEvent == 0) {
 				g_logger().warn("[Raid::executeRaidEvent] Failed to schedule the next event for raid {}", name);

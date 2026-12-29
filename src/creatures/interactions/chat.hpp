@@ -102,6 +102,7 @@ public:
 
 	std::shared_ptr<ChatChannel> createChannel(const std::shared_ptr<Player> &player, uint16_t channelId);
 	bool deleteChannel(const std::shared_ptr<Player> &player, uint16_t channelId);
+	void deletePartyChannel(const std::shared_ptr<Party> &party);
 
 	std::shared_ptr<ChatChannel> addUserToChannel(const std::shared_ptr<Player> &player, uint16_t channelId);
 	bool removeUserFromChannel(const std::shared_ptr<Player> &player, uint16_t channelId);

@@ -194,6 +194,15 @@
       }
     },
     {
+      "name": "windows-release-console",
+      "inherits": "windows-release",
+      "displayName": "Windows - Release (Console)",
+      "description": "Windows Release Build without the server window",
+      "cacheVariables": {
+        "FEATURE_GUI": "OFF"
+      }
+    },
+    {
       "name": "linux-release-metrics",
       "inherits": "linux-release",
       "displayName": "Linux - Release + Metrics",
@@ -293,6 +302,10 @@
     {
       "name": "windows-release-metrics",
       "configurePreset": "windows-release-metrics"
+    },
+    {
+      "name": "windows-release-console",
+      "configurePreset": "windows-release-console"
     },
     {
       "name": "linux-release-metrics",

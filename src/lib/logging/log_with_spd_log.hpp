@@ -17,6 +17,9 @@ public:
 
 	static Logger &getInstance();
 
+	/** Gives every sink of the default logger the format of the server log. */
+	static void applyPattern();
+
 	void setLevel(const std::string &name) const override;
 	std::string getLevel() const override;
 

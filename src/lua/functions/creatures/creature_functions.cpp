@@ -778,6 +778,13 @@ int CreatureFunctions::luaCreatureSetOutfit(lua_State* L) {
 	return 1;
 }
 
+/***
+ * @function Creature:getCondition
+ * @param conditionType number
+ * @param conditionId? number
+ * @param subId? number
+ * @return Condition|nil
+ */
 int CreatureFunctions::luaCreatureGetCondition(lua_State* L) {
 	// creature:getCondition(conditionType[, conditionId = CONDITIONID_COMBAT[, subId = 0]])
 	return withCreature(L, [L](const Creature &creature) {
@@ -789,6 +796,11 @@ int CreatureFunctions::luaCreatureGetCondition(lua_State* L) {
 	});
 }
 
+/***
+ * @function Creature:addCondition
+ * @param condition Condition
+ * @return boolean|nil
+ */
 int CreatureFunctions::luaCreatureAddCondition(lua_State* L) {
 	// creature:addCondition(condition)
 	return withCreature(L, [L](Creature &creature) {
@@ -800,6 +812,14 @@ int CreatureFunctions::luaCreatureAddCondition(lua_State* L) {
 	});
 }
 
+/***
+ * @function Creature:removeCondition
+ * @param conditionType number
+ * @param conditionId? number
+ * @param subId? number
+ * @param force? boolean
+ * @return boolean|nil
+ */
 int CreatureFunctions::luaCreatureRemoveCondition(lua_State* L) {
 	// creature:removeCondition(conditionType[, conditionId = CONDITIONID_COMBAT[, subId = 0[, force = false]]])
 	return withCreature(L, [L](Creature &creature) {
@@ -819,6 +839,12 @@ int CreatureFunctions::luaCreatureRemoveCondition(lua_State* L) {
 	});
 }
 
+/***
+ * @function Creature:hasCondition
+ * @param conditionType number
+ * @param subId? number
+ * @return boolean|nil
+ */
 int CreatureFunctions::luaCreatureHasCondition(lua_State* L) {
 	// creature:hasCondition(conditionType[, subId = 0])
 	return withCreature(L, [L](const Creature &creature) {
@@ -827,6 +853,11 @@ int CreatureFunctions::luaCreatureHasCondition(lua_State* L) {
 	});
 }
 
+/***
+ * @function Creature:isImmune
+ * @param conditionOrConditionType Condition|number
+ * @return boolean|nil
+ */
 int CreatureFunctions::luaCreatureIsImmune(lua_State* L) {
 	// creature:isImmune(condition or conditionType)
 	return withCreature(L, [L](const Creature &creature) {

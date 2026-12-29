@@ -9,6 +9,9 @@
 
 #include "canary_server.hpp"
 #include "lib/di/container.hpp"
+#ifdef FEATURE_GUI
+	#include "gui/server_gui.hpp"
+#endif
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <span>
@@ -29,6 +32,11 @@ namespace {
 }
 
 int main(int argc, char* argv[]) {
+#ifdef FEATURE_GUI
+	// Before the first log line and the first thread.
+	gui::prepareConsole(gui::isDisabledByArgument());
+#endif
+
 	auto &server = inject<CanaryServer>();
 	const std::span<char*> arguments(argv, static_cast<std::size_t>(argc));
 	if (hasArgument(arguments, GenerateLuaApiDocsOnlyArgument)) {

@@ -7,8 +7,11 @@
  * Website: https://docs.opentibiabr.com/
  */
 
+#include "lua/creature/creatureevent.hpp"
 #include "lua/functions/events/creature_event_functions.hpp"
 #include "lua/functions/events/global_event_functions.hpp"
+#include "lua/global/globalevent.hpp"
+#include "lua/scripts/scripts.hpp"
 
 #include "injection_fixture.hpp"
 
@@ -18,25 +21,32 @@
 class EventRegistrationTest : public ::testing::Test {
 protected:
 	void SetUp() override {
-		m_state.reset(luaL_newstate());
-		ASSERT_NE(nullptr, m_state);
-		luaL_openlibs(m_state.get());
-		CreatureEventFunctions::init(m_state.get());
-		GlobalEventFunctions::init(m_state.get());
+		// The scripts keep the functions of the events. Each test has its own state, so they take the new one first.
+		auto &scripts = g_scripts().getScriptInterface();
+		ASSERT_TRUE(scripts.initState());
+		m_state = scripts.getLuaState();
+		luaL_openlibs(m_state);
+		CreatureEventFunctions::init(m_state);
+		GlobalEventFunctions::init(m_state);
 	}
 
-	std::string run(const std::string &source) {
-		if (luaL_dostring(m_state.get(), source.c_str()) != 0) {
-			return std::string("error: ") + lua_tostring(m_state.get(), -1);
+	void TearDown() override {
+		g_creatureEvents().clear();
+		g_globalEvents().clear();
+	}
+
+	std::string run(const std::string &source) const {
+		if (luaL_dostring(m_state, source.c_str()) != 0) {
+			return std::string("error: ") + lua_tostring(m_state, -1);
 		}
-		const std::string result = lua_tostring(m_state.get(), -1);
-		lua_settop(m_state.get(), 0);
+		const std::string result = lua_tostring(m_state, -1);
+		lua_settop(m_state, 0);
 		return result;
 	}
 
 private:
 	InjectionFixture m_injection;
-	std::unique_ptr<lua_State, decltype(&lua_close)> m_state { nullptr, &lua_close };
+	lua_State* m_state = nullptr;
 };
 
 // A login event without its function would refuse every player.
@@ -45,9 +55,14 @@ TEST_F(EventRegistrationTest, AnEventWithoutAFunctionIsNotRegistered) {
 	EXPECT_EQ("false false", run("local e = GlobalEvent('NoFunction') e:type('startup') return tostring(e:onStartup(nil)) .. ' ' .. tostring(e:register())"));
 }
 
+TEST_F(EventRegistrationTest, AnEventWithItsFunctionIsRegistered) {
+	EXPECT_EQ("true true", run("local e = CreatureEvent('Function') e:type('login') return tostring(e:onLogin(function() return true end)) .. ' ' .. tostring(e:register())"));
+	EXPECT_EQ("true true", run("local e = GlobalEvent('Function') e:type('startup') return tostring(e:onStartup(function() return true end)) .. ' ' .. tostring(e:register())"));
+}
+
 TEST_F(EventRegistrationTest, OnlyAValidTimeIsAccepted) {
 	EXPECT_EQ("true", run("return tostring(GlobalEvent('Time'):time('06:30:00'))"));
-	for (const std::string time : { "", "abc", "24:00", "06:60:00", "06:00:60" }) {
+	for (const std::string time : { "", "abc", "24:00", "06:60:00", "06:00:60", "06:30abc" }) {
 		EXPECT_EQ("false", run(fmt::format("return tostring(GlobalEvent('Time'):time('{}'))", time))) << time;
 	}
 }

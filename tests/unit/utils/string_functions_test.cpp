@@ -138,7 +138,7 @@ TEST(ParseTimeOfDayTest, ReadsOneToThreeParts) {
 		{ "06:30", 6h + 30min },
 		{ "23:59:59", 23h + 59min + 59s },
 		{ " 6: 5", 6h + 5min },
-		{ "10:20:30:40", 10h + 20min + 30s },
+		{ "06:30 ", 6h + 30min },
 	};
 	for (const auto &[text, expected] : accepted) {
 		const auto time = parseTimeOfDay(text);
@@ -148,7 +148,7 @@ TEST(ParseTimeOfDayTest, ReadsOneToThreeParts) {
 }
 
 TEST(ParseTimeOfDayTest, RefusesWhatIsNotATime) {
-	for (const std::string text : { "", " ", "abc", "24:00", "06:60:00", "06:00:60", "-1:00", "06:xx", "06:", "99999999999" }) {
+	for (const std::string text : { "", " ", "abc", "24:00", "06:60:00", "06:00:60", "-1:00", "06:xx", "06:", "06:30abc", "6 30", "06:00:00:", "10:20:30:40", "99999999999" }) {
 		EXPECT_FALSE(parseTimeOfDay(text)) << text;
 	}
 }

@@ -178,6 +178,8 @@ protected:
 		// The interface can have the state of another test, which is closed.
 		ASSERT_TRUE(g_scripts().getScriptInterface().initState());
 		m_luaStackSize = lua_gettop(m_lua);
+		// The configuration is not loaded here, and creating the monster warns about it.
+		m_logger->reset();
 	}
 
 	void TearDown() override {

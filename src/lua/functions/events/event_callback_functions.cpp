@@ -78,8 +78,14 @@ int EventCallbackFunctions::luaEventCallbackType(lua_State* luaState) {
 	return 1;
 }
 
+/***
+ * Sets the priority. Without a value, returns the current one.
+ * @function EventCallback:priority
+ * @param value number
+ * @return boolean
+ * @overload fun(self: EventCallback): number
+ */
 int EventCallbackFunctions::luaEventCallbackPriority(lua_State* luaState) {
-	// callback:priority([value])
 	const auto &callback = Lua::getUserdataShared<EventCallback>(luaState, 1, "EventCallback");
 	if (!callback) {
 		Lua::reportErrorFunc("EventCallback is nil");

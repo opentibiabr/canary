@@ -1234,10 +1234,13 @@
     "EventCallback": [
       {
         "name": "priority",
-        "params": [
-          "value?: number"
+        "overloads": [
+          "fun(self: EventCallback): number"
         ],
-        "return": "boolean|number",
+        "params": [
+          "value: number"
+        ],
+        "return": "boolean",
         "source": "src/lua/functions/events/event_callback_functions.cpp"
       },
       {

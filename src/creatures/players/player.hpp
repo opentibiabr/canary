@@ -1811,6 +1811,7 @@ private:
 	int64_t lastUIInteraction = 0;
 	int64_t lastPing;
 	int64_t lastPong;
+	int64_t m_nextTimeoutLogout = 0;
 	int64_t nextAction = 0;
 	int64_t nextPotionAction = 0;
 	int64_t nextNecklaceAction = 0;
@@ -1953,7 +1954,6 @@ private:
 	mutable int64_t m_lastImbuementTrackerUpdate = 0;
 	mutable bool m_hasPendingImbuementTrackerUpdate = false;
 	mutable uint64_t m_pendingImbuementTrackerEventId = 0;
-	bool shouldForceLogout = true;
 	bool connProtected = false;
 
 	// Hazard system
@@ -2012,6 +2012,7 @@ private:
 	friend class IOLoginData;
 	friend class ProtocolGame;
 	friend class SkillAdvanceGameEventTest;
+	friend class PingTimeoutTest;
 	friend class MoveEvent;
 	friend class BedItem;
 	friend class PlayerWheel;

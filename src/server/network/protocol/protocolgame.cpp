@@ -1293,6 +1293,9 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 		return;
 	}
 
+	// Also when this connection is already lost, or the player could never log out.
+	foundPlayer->isConnecting = false;
+
 	if (isConnectionExpired()) {
 		// ProtocolGame::release() has been called at this point and the Connection object
 		// no longer exists, so we return to prevent leakage of the Player.
@@ -1308,7 +1311,6 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	player->clearModalWindows();
 	player->setOperatingSystem(operatingSystem);
 	player->setTacticsWithoutFightMode(hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode));
-	player->isConnecting = false;
 
 	player->client = getThis();
 	const bool suppressPreLoginPacketsBeforeConnectBootstrap = isCipsoft860Profile(protocolProfile);
@@ -1328,6 +1330,8 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 		player->setLoginProtection(g_configManager().getNumber(LOGIN_PROTECTION_TIME));
 	}
 	player->resetIdleTime();
+	// The new client did not have time to answer a ping yet.
+	player->receivePing();
 	acceptPackets = true;
 }
 

@@ -43,14 +43,14 @@ protected:
 	}
 
 	static std::shared_ptr<Guild> createGuild(uint32_t id) {
-		auto guild = std::make_shared<Guild>(id, "Guild " + std::to_string(id));
+		auto guild = std::make_shared<Guild>(id, fmt::format("Guild {}", id));
 		guild->addRank(id, "Member", 1);
 		return guild;
 	}
 
 	std::shared_ptr<Player> createPlayer(uint32_t guid, const std::shared_ptr<Guild> &guild) {
 		const auto player = std::make_shared<Player>();
-		player->setName("Player " + std::to_string(guid));
+		player->setName(fmt::format("Player {}", guid));
 		player->setGUID(guid);
 		player->setID();
 		player->setGuild(guild);
@@ -59,9 +59,12 @@ protected:
 		return player;
 	}
 
-	Game m_game;
+	Game &game() {
+		return m_game;
+	}
 
 private:
+	Game m_game;
 	di::extension::injector<> m_injector {};
 	di::extension::injector<>* m_previousContainer = nullptr;
 	std::vector<std::shared_ptr<Player>> m_players;
@@ -84,7 +87,7 @@ TEST_F(GuildWarListsTest, AWarStartsAndEndsForOnlinePlayers) {
 	EXPECT_FALSE(red->isInWar(blue));
 	EXPECT_EQ(red->getGuildEmblem(blue), GUILDEMBLEM_OTHER);
 
-	m_game.setGuildWarLists({ { 1, { 2 } }, { 2, { 1 } } });
+	game().setGuildWarLists({ { 1, { 2 } }, { 2, { 1 } } });
 	EXPECT_TRUE(red->isInWar(blue));
 	EXPECT_TRUE(blue->isInWar(red));
 	EXPECT_EQ(red->getGuildEmblem(blue), GUILDEMBLEM_ENEMY);
@@ -93,7 +96,7 @@ TEST_F(GuildWarListsTest, AWarStartsAndEndsForOnlinePlayers) {
 	EXPECT_TRUE(other->getGuildWarVector().empty());
 	EXPECT_TRUE(loner->getGuildWarVector().empty());
 
-	m_game.setGuildWarLists({});
+	game().setGuildWarLists({});
 	EXPECT_FALSE(red->isInWar(blue));
 	EXPECT_TRUE(blue->getGuildWarVector().empty());
 	EXPECT_EQ(red->getGuildEmblem(blue), GUILDEMBLEM_OTHER);
@@ -103,10 +106,10 @@ TEST_F(GuildWarListsTest, TheEndOfOneWarKeepsTheOthers) {
 	const auto red = createPlayer(1, createGuild(1));
 	const auto blue = createPlayer(2, createGuild(2));
 	const auto green = createPlayer(3, createGuild(3));
-	m_game.setGuildWarLists({ { 1, { 2, 3 } }, { 2, { 1 } }, { 3, { 1 } } });
+	game().setGuildWarLists({ { 1, { 2, 3 } }, { 2, { 1 } }, { 3, { 1 } } });
 	EXPECT_TRUE(red->isInWar(blue));
 
-	m_game.setGuildWarLists({ { 1, { 3 } }, { 3, { 1 } } });
+	game().setGuildWarLists({ { 1, { 3 } }, { 3, { 1 } } });
 	EXPECT_FALSE(red->isInWar(blue));
 	EXPECT_TRUE(red->isInWar(green));
 }
@@ -116,10 +119,10 @@ TEST_F(GuildWarListsTest, APlayerOfAnotherGuildGetsTheWarsOfTheNewGuild) {
 	const auto red = createPlayer(1, createGuild(1));
 	const auto player = createPlayer(2, createGuild(3));
 	const GuildWarLists warLists { { 1, { 2 } }, { 2, { 1 } } };
-	m_game.setGuildWarLists(warLists);
+	game().setGuildWarLists(warLists);
 	EXPECT_FALSE(red->isInWar(player));
 
 	player->setGuild(blueGuild);
-	m_game.setGuildWarLists(warLists);
+	game().setGuildWarLists(warLists);
 	EXPECT_TRUE(red->isInWar(player));
 }

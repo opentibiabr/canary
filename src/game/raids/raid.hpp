@@ -43,7 +43,7 @@ struct RaidMonsterGroup {
 struct RaidArea {
 	Position from;
 	Position to;
-	std::vector<RaidMonsterGroup> groups;
+	std::vector<RaidMonsterGroup> groups {};
 };
 
 struct RaidScript {
@@ -73,5 +73,5 @@ struct Raid {
 	// Without it, the raid leaves the list when the periodic check chooses it.
 	bool repeats = false;
 	// By time. Steps with the same time are in the order of the file.
-	std::vector<RaidStep> steps;
+	std::vector<RaidStep> steps {};
 };

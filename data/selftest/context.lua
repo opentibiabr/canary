@@ -1,0 +1,383 @@
+-- What a test receives as "t": checks, waits, cleanups and subjects.
+
+local Context = {}
+Context.__index = Context
+SelfTest.Context = Context
+
+-- Failures
+
+-- The line of the suite that is running, such as "conditions.lua:42".
+local function currentLine()
+	for level = 2, 30 do
+		local info = debug.getinfo(level, "Sl")
+		if not info then
+			return nil
+		end
+		local file = info.source:match("selftest[/\\]suites[/\\]([^/\\]+)$")
+		if file and info.currentline > 0 then
+			return string.format("%s:%d", file, info.currentline)
+		end
+	end
+end
+
+local function describe(value)
+	if type(value) == "string" then
+		return string.format("'%s'", value)
+	end
+	return tostring(value)
+end
+
+-- Every problem of a test is a table with the message, and with "isSkip" when the test cannot run here.
+local function raise(message, explanation)
+	if explanation then
+		message = explanation .. ": " .. message
+	end
+	local line = currentLine()
+	error({ isSelfTest = true, message = line and (line .. ": " .. message) or message })
+end
+
+-- Turns any error into this table, still in the place where it happened.
+function SelfTest.toFailure(problem)
+	if type(problem) == "table" and problem.isSelfTest then
+		return problem
+	end
+	local message = tostring(problem)
+	local line = currentLine()
+	if line and not message:find(line, 1, true) then
+		message = line .. ": " .. message
+	end
+	return { isSelfTest = true, message = "script error: " .. message }
+end
+
+-- Life
+
+-- "playerId" is the player who asked for the tests, if there is one. "announce" tells the report which line the server is going to
+-- write in the log.
+function SelfTest.newContext(playerId, announce)
+	return setmetatable({ playerId = playerId, announce = announce, cleanups = {} }, Context)
+end
+
+function Context:enter()
+	self.thread = coroutine.running()
+end
+
+-- Runs all the cleanups, the last one first. Returns the first problem, if there is one.
+function Context:close()
+	local firstProblem
+	for index = #self.cleanups, 1, -1 do
+		local done, problem = pcall(self.cleanups[index])
+		if not done and not firstProblem then
+			firstProblem = "the cleanup failed: " .. (type(problem) == "table" and problem.message or tostring(problem))
+		end
+	end
+	self.cleanups = {}
+	return firstProblem
+end
+
+-- Runs the function when the test ends, also when it fails or when its time ends. It cannot sleep.
+function Context:cleanup(action)
+	self.cleanups[#self.cleanups + 1] = action
+end
+
+-- Checks. The last argument is always an optional explanation, which comes before the values in the report.
+
+function Context:fail(message)
+	raise(message)
+end
+
+-- Ends the test without a result, when this server cannot run it.
+function Context:skip(reason)
+	error({ isSelfTest = true, isSkip = true, message = reason })
+end
+
+function Context:equal(actual, expected, explanation)
+	if actual ~= expected then
+		raise(string.format("expected %s, got %s", describe(expected), describe(actual)), explanation)
+	end
+end
+
+function Context:notEqual(actual, unwanted, explanation)
+	if actual == unwanted then
+		raise(string.format("expected another value than %s", describe(unwanted)), explanation)
+	end
+end
+
+function Context:near(actual, expected, tolerance, explanation)
+	if type(actual) ~= "number" or math.abs(actual - expected) > tolerance then
+		raise(string.format("expected %s, %s more or less, got %s", expected, tolerance, describe(actual)), explanation)
+	end
+end
+
+function Context:truthy(value, explanation)
+	if not value then
+		raise(string.format("expected a true value, got %s", describe(value)), explanation)
+	end
+end
+
+function Context:falsy(value, explanation)
+	if value then
+		raise(string.format("expected false or nil, got %s", describe(value)), explanation)
+	end
+end
+
+-- Looks for a value in a list, or for a part of a text.
+function Context:contains(container, value, explanation)
+	if type(container) == "string" then
+		if not container:find(value, 1, true) then
+			raise(string.format("expected %s inside %s", describe(value), describe(container)), explanation)
+		end
+		return
+	end
+	local values = {}
+	for _, entry in ipairs(container) do
+		if entry == value then
+			return
+		end
+		values[#values + 1] = describe(entry)
+	end
+	raise(string.format("expected %s in the list {%s}", describe(value), table.concat(values, ", ")), explanation)
+end
+
+-- The function must raise an error, and its message must have this text.
+function Context:raises(action, text, explanation)
+	local done, problem = pcall(action)
+	if done then
+		raise("expected an error", explanation)
+	end
+	if text then
+		self:contains(tostring(problem), text, explanation)
+	end
+end
+
+-- Time
+
+-- Lets the server work for this time. Only the test can call it, not a function that the server calls.
+function Context:sleep(milliseconds)
+	if coroutine.running() ~= self.thread then
+		raise("only the body of the test can sleep")
+	end
+	coroutine.yield("sleep", milliseconds)
+	self:checkCallbacks()
+end
+
+-- Sleeps until the function returns a true value, and returns that value. Fails when it takes longer than the limit.
+function Context:waitUntil(description, limit, condition)
+	local deadline = SelfTest.clock() + limit
+	while true do
+		local value = condition()
+		if value then
+			return value
+		end
+		if SelfTest.clock() >= deadline then
+			raise(string.format("waited %d ms until %s", limit, description))
+		end
+		self:sleep(100)
+	end
+end
+
+-- Functions of the server
+
+-- Runs the function out of the coroutine of the test, and returns what it returns. The server needs this to register events:
+-- "event.onDeath = ..." and "event:register()" fail inside a coroutine. The function cannot sleep.
+function Context:main(action)
+	if coroutine.running() ~= self.thread then
+		return action()
+	end
+	return self:unwrap(coroutine.yield("call", action))
+end
+
+function Context:unwrap(done, ...)
+	if not done then
+		error((...), 0)
+	end
+	return ...
+end
+
+-- Wraps a function that the server is going to call, such as one of an event. A check that fails inside of it fails the test,
+-- and not the server.
+function Context:callback(action)
+	local function collect(...)
+		return { n = select("#", ...), ... }
+	end
+	return function(...)
+		local results = collect(xpcall(action, SelfTest.toFailure, ...))
+		if results[1] then
+			return unpack(results, 2, results.n)
+		end
+		self.callbackFailure = self.callbackFailure or results[2]
+	end
+end
+
+function Context:checkCallbacks()
+	if self.callbackFailure then
+		error(self.callbackFailure)
+	end
+end
+
+-- Says that this test makes the server write a warning or an error with this text, once. The CI fails with any other warning,
+-- and also when this one does not appear.
+function Context:expectLog(text)
+	self.announce(text)
+end
+
+-- Subjects
+
+-- Monsters that do nothing: they do not walk, attack or defend themselves, and they have no immunity. The monsters of a server do
+-- not hurt each other, so the fighter belongs to a faction that has the others as enemies.
+local dummyName = "Self Test Dummy"
+local fighterName = "Self Test Fighter"
+local corpseId = 5964 -- a dead rat, which goes away in seconds
+-- How many places the search wants, and how far from the temple it goes.
+local wantedPlaces = 96
+local searchRadius = 100
+local places = nil
+
+local function registerDummy(name, faction, enemyFactions)
+	-- It fails when the type exists, and MonsterType(name) writes an error in the log when it does not. A reload of the monsters
+	-- removes it, so each creation tries again.
+	local isNew, monsterType = pcall(Game.createMonsterType, name)
+	if not isNew then
+		return
+	end
+	monsterType:register({
+		description = "a self test monster",
+		experience = 0,
+		outfit = { lookType = 128 },
+		health = 1000,
+		maxHealth = 1000,
+		race = "blood",
+		corpse = corpseId,
+		speed = 100,
+		faction = faction,
+		enemyFactions = enemyFactions,
+		changeTarget = { interval = 1000, chance = 0 },
+		flags = {
+			summonable = false,
+			attackable = true,
+			hostile = false,
+			convinceable = false,
+			pushable = false,
+			illusionable = false,
+			canPushItems = false,
+			canPushCreatures = false,
+			staticAttackChance = 100,
+			targetDistance = 1,
+			runHealth = 0,
+		},
+		defenses = { defense = 0, armor = 0, mitigation = 0 },
+		attacks = {},
+		loot = {},
+	})
+end
+
+-- Free tiles out of the protection zone, from the temple outwards. One tile between two of them stays empty.
+local function findPlaces(temple)
+	local found = {}
+	local function try(x, y)
+		local position = Position(temple.x + x, temple.y + y, temple.z)
+		local tile = Tile(position)
+		if tile and tile:isWalkable(true, true, true, true) and not tile:getHouse() then
+			found[#found + 1] = position
+		end
+		return #found == wantedPlaces
+	end
+
+	for radius = 2, searchRadius, 2 do
+		for offset = -radius, radius, 2 do
+			if try(offset, -radius) or try(offset, radius) then
+				return found
+			end
+			if math.abs(offset) < radius and (try(-radius, offset) or try(radius, offset)) then
+				return found
+			end
+		end
+	end
+	return found
+end
+
+-- A free place of the map that no other test uses until this one ends.
+function Context:place()
+	if not places then
+		places = {}
+		for _, town in ipairs(Game.getTowns()) do
+			local found = findPlaces(town:getTemplePosition())
+			if #found > #places then
+				places = found
+			end
+			if #places == wantedPlaces then
+				break
+			end
+		end
+	end
+
+	-- The first of the list is the one that nobody used for the longest time.
+	for index, position in ipairs(places) do
+		if not Tile(position):getTopCreature() then
+			table.remove(places, index)
+			self:cleanup(function()
+				places[#places + 1] = position
+			end)
+			return position
+		end
+	end
+	self:skip("the map has no free place near a temple")
+end
+
+-- Creates a monster, which leaves the map when the test ends. The default is a dummy with 1000 of health.
+-- Options: "name", for another monster, "fighter", for a dummy that can hurt the others, "health" and "position".
+function Context:monster(options)
+	options = options or {}
+	registerDummy(dummyName)
+	registerDummy(fighterName, FACTION_LION, { FACTION_DEFAULT })
+	local name = options.name or (options.fighter and fighterName or dummyName)
+	local position = options.position or self:place()
+	local monster = Game.createMonster(name, position, false, true)
+	if not monster then
+		raise(string.format("the monster '%s' could not be created", name))
+	end
+	self:cleanup(function()
+		if not monster:isRemoved() then
+			monster:remove()
+		end
+		local corpse = Tile(position):getItemById(corpseId)
+		if corpse then
+			corpse:remove()
+		end
+	end)
+	monster:setMoveLocked(true)
+	if options.health then
+		monster:setMaxHealth(options.health)
+		monster:setHealth(options.health)
+	end
+	return monster
+end
+
+-- The characters that schema.sql creates.
+local sampleNames = { "Knight Sample", "Paladin Sample", "Sorcerer Sample", "Druid Sample", "Monk Sample" }
+
+-- Loads one of the sample characters. Each call gives another copy, and nothing of it is saved. It is not on the map, so its
+-- conditions start and end but time does not pass for them, and Player(id) does not find it.
+-- Do not hurt it, because the combat needs the tile of the target. Do not change what the server keeps out of the character, such
+-- as its kv, its guild or its house.
+function Context:player()
+	for _, name in ipairs(sampleNames) do
+		if not Player(name) then
+			local result = db.storeQuery("SELECT `id` FROM `players` WHERE `name` = " .. db.escapeString(name))
+			if result then
+				Result.free(result)
+				return Game.getOfflinePlayer(name)
+			end
+		end
+	end
+	self:skip("the database has no sample character that is offline")
+end
+
+-- The player who asked for the tests, for what needs a client. Without one, as in the CI, the test is skipped.
+-- It is the character of a person: a cleanup must restore everything that the test changes.
+function Context:caller()
+	local player = self.playerId and Player(self.playerId)
+	if not player then
+		self:skip("it needs a player with a client, who uses /selftest")
+	end
+	return player
+end

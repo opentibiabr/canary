@@ -51,6 +51,11 @@ You can also run test executables directly if needed:
 ./build/linux-debug/tests/integration/canary_it
 ```
 
+### Server self tests
+
+The tests of `data/selftest` run inside a real server, with its map and its scripts. A god starts them in the game with `/selftest`,
+and the CI starts them without a client. See the [guide](../docs/development/self-tests.md).
+
 ### Adding tests
 
 Tests are added in the `tests` folder, in the root of the repository.

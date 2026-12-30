@@ -6,8 +6,9 @@ follow it too. Rules that already live elsewhere are linked, not repeated.
 
 ## Pinned review
 
-The report goes into the pull request, so it must name a commit. Uncommitted changes block the review,
-except local-only files. Commit the fixes of a round before the next round.
+Only for a review that writes the report for a pull request: the report must name a commit, so
+uncommitted changes block it, except local-only files, and the fixes of a round are committed before
+the next round. Any other review can read uncommitted changes.
 
 ## Read first
 
@@ -41,8 +42,9 @@ except local-only files. Commit the fixes of a round before the next round.
 
 ## Lua and datapacks
 
-- `addEvent` receives ids or positions, never a creature, item or player. The callback gets the object
-  again and handles `nil`.
+- `addEvent` receives plain values, ids or positions, never a creature, item or player, and its
+  callback captures none. The callback gets the object again and handles `nil`. A player id survives a
+  relog: if the action belongs to the old session, stop the event on logout or check the session.
 - Follow each changed function to its callers in `data`, `data-canary` and `data-otservbr-global`: a
   removed argument, return value or field fails only when the script runs.
 - Look for an existing function in `data/libs` and in the
@@ -50,7 +52,7 @@ except local-only files. Commit the fixes of a round before the next round.
 
 ## State, items and money
 
-- Reload: `/reload` runs the scripts again while players, monsters and NPCs stay in the world. Check
+- Reload: `/reload scripts` runs the scripts again while players, monsters and NPCs stay in the world. Check
   that nothing is registered twice, lost, or still points to the old script.
 - For each step that can fail (no space, no capacity, not enough money, logout, `nil`), write down
   what the player has before and after. Nothing may be lost, duplicated or charged twice.

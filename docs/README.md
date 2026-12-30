@@ -261,11 +261,10 @@ Contributors are encouraged to:
 
 Before contributing:
 
-1. Read `architecture.md`
-2. Read `development.md`
-3. Follow coding standards
-4. Run tests locally
-5. Update documentation when necessary
+1. Read [`CONTRIBUTING.md`](../CONTRIBUTING.md), `architecture.md` and `development.md`
+2. Follow coding standards
+3. Run tests locally
+4. Update documentation when necessary
 
 ---
 

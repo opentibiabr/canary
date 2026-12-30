@@ -54,7 +54,11 @@ You do not need a report when:
 - you did not use AI, or used it only for questions, translation or autocomplete of a few words;
 - the pull request changes only documentation, comments, maps, or values in data files, such as loot, spawns or prices;
 - the code change is small: about 20 lines or less, and it does not touch saved data, items, money, or packets;
-- a bot of the project opened the pull request.
+- an automation without AI opened the pull request, for example a dependency update.
+
+For a pull request written by Copilot or another AI bot, the person who started it runs the review.
+
+Later commits need a new run only when they change code beyond these exceptions.
 
 If you cannot run it, for example because your AI tool has no support for skills or you have no credits left, say so in the pull request and a maintainer decides. You never need to buy anything to contribute.
 

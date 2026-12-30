@@ -46,16 +46,24 @@ them each day. Use `--no-auto-update` if you do not want the hook.
 1. Commit your work. The review needs a commit, so uncommitted changes stop it.
 2. In the Canary folder, start a new session and run `/self-review` in Claude Code or `$self-review` in
    Codex. Use a strong model: weak models miss problems and report false ones.
+   The agent first says which branch it compares with. It must be `main` of opentibiabr/canary. If you
+   work in a fork, add the main repository once, so an old `main` in your fork is not used:
+   `git remote add upstream https://github.com/opentibiabr/canary.git`
 3. For each finding, choose one:
    - **fix**: the agent changes the code. Read the change and test it again.
    - **dismiss**: the finding is wrong or does not matter here. Give a reason a maintainer can check.
    - **defer**: it is real, but belongs to another pull request or issue.
 4. If something was fixed, commit it when the agent asks. A new round then checks the fixes, at most
    three rounds per run.
-5. Paste the newest report into the pull request. It is in `.agents/plans/<name>/`, which Git ignores:
+5. Check that the commit after **Reviewed** in the report is the last code commit you pushed. If a fix
+   came after the last round, run the skill once more.
+6. Paste the newest report into the pull request. It is in `.agents/plans/<name>/`, which Git ignores:
    `<name>.SELF-REVIEW.md`, then `-2`, `-3` and so on.
+
+Tip: open the pull request as a draft before the review. The skill then also checks its title and
+description. Without a pull request it checks only the code and the commit titles.
 
 A small change usually needs one or two rounds. Each round uses your own agent plan or credits.
 
-If you push more commits, run it again. It usually reviews only what changed, but can review everything
-after a rebase or a merge of `main`.
+If you push more code later, run it again, except for the small changes listed in the contributing guide.
+It usually reviews only what changed, but can review everything after a rebase or a merge of `main`.

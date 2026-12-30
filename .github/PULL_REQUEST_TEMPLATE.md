@@ -50,7 +50,7 @@ Delete this section if you did not use AI tools. See the [guidelines](https://gi
 ## Checklist
 
   - [ ] My code follows the style guidelines of this project
-  - [ ] I have performed a self-review of my own code
+  - [ ] I have read through my own changes
   - [ ] I checked the PR checks reports
   - [ ] I have commented my code, particularly in hard-to-understand areas
   - [ ] I have made corresponding changes to the documentation

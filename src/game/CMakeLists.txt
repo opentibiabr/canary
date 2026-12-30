@@ -9,6 +9,10 @@ target_sources(
             bank/bank.cpp
             movement/position.cpp
             movement/teleport.cpp
+            raids/raid_markers.cpp
+            raids/raid_reader.cpp
+            raids/raid_step.cpp
+            raids/raids.cpp
             scheduling/events_scheduler.cpp
             scheduling/dispatcher.cpp
             scheduling/dispatcher_budget.cpp

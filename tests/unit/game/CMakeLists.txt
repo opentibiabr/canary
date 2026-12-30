@@ -1,3 +1,5 @@
+add_subdirectory(raids)
+
 target_sources(
     canary_ut
     PRIVATE dispatcher_budget_test.cpp

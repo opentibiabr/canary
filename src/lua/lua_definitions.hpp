@@ -88,11 +88,6 @@ enum MoveEvent_t : uint8_t {
 	MOVE_EVENT_NONE
 };
 
-enum RaidState_t {
-	RAIDSTATE_IDLE,
-	RAIDSTATE_EXECUTING,
-};
-
 enum TalkActionResult_t {
 	TALKACTION_CONTINUE,
 	TALKACTION_BREAK,

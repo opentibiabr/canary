@@ -115,6 +115,11 @@
     <ClInclude Include="..\src\game\game_definitions.hpp" />
     <ClInclude Include="..\src\game\movement\position.hpp" />
     <ClInclude Include="..\src\game\movement\teleport.hpp" />
+    <ClInclude Include="..\src\game\raids\raid.hpp" />
+    <ClInclude Include="..\src\game\raids\raid_markers.hpp" />
+    <ClInclude Include="..\src\game\raids\raid_reader.hpp" />
+    <ClInclude Include="..\src\game\raids\raid_step.hpp" />
+    <ClInclude Include="..\src\game\raids\raids.hpp" />
     <ClInclude Include="..\src\game\scheduling\events_scheduler.hpp" />
     <ClInclude Include="..\src\game\scheduling\dispatcher.hpp" />
     <ClInclude Include="..\src\game\scheduling\dispatcher_budget.hpp" />
@@ -186,7 +191,6 @@
     <ClInclude Include="..\src\lua\creature\creatureevent.hpp" />
     <ClInclude Include="..\src\lua\creature\events.hpp" />
     <ClInclude Include="..\src\lua\creature\movement.hpp" />
-    <ClInclude Include="..\src\lua\creature\raids.hpp" />
     <ClInclude Include="..\src\lua\creature\talkaction.hpp" />
     <ClInclude Include="..\src\lua\docgen\lua_api_doc_generator.hpp" />
     <ClInclude Include="..\src\lua\functions\core\core_functions.hpp" />
@@ -404,6 +408,10 @@
     <ClCompile Include="..\src\game\zones\zone.cpp" />
     <ClCompile Include="..\src\game\movement\position.cpp" />
     <ClCompile Include="..\src\game\movement\teleport.cpp" />
+    <ClCompile Include="..\src\game\raids\raid_markers.cpp" />
+    <ClCompile Include="..\src\game\raids\raid_reader.cpp" />
+    <ClCompile Include="..\src\game\raids\raid_step.cpp" />
+    <ClCompile Include="..\src\game\raids\raids.cpp" />
     <ClCompile Include="..\src\game\scheduling\events_scheduler.cpp" />
     <ClCompile Include="..\src\game\scheduling\dispatcher.cpp" />
     <ClCompile Include="..\src\game\scheduling\dispatcher_budget.cpp" />
@@ -458,7 +466,6 @@
     <ClCompile Include="..\src\lua\creature\creatureevent.cpp" />
     <ClCompile Include="..\src\lua\creature\events.cpp" />
     <ClCompile Include="..\src\lua\creature\movement.cpp" />
-    <ClCompile Include="..\src\lua\creature\raids.cpp" />
     <ClCompile Include="..\src\lua\creature\talkaction.cpp" />
     <ClCompile Include="..\src\lua\docgen\lua_api_doc_generator.cpp" />
     <ClCompile Include="..\src\lua\functions\core\game\batch_update_functions.cpp" />

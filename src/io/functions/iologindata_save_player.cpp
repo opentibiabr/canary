@@ -14,6 +14,7 @@
 #include "creatures/conditions/condition.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/players/components/player_storage.hpp"
+#include "database/database.hpp"
 #include "game/game.hpp"
 #include "io/ioprey.hpp"
 #include "items/containers/depot/depotchest.hpp"

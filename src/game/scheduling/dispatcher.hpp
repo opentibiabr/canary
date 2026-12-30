@@ -329,6 +329,7 @@ private:
 	friend class ChatTest;
 	friend class ConnectionWriteDiagnosticsTest;
 	friend class DispatcherWakeTest;
+	friend class RaidsTest;
 };
 
 constexpr auto g_dispatcher = Dispatcher::getInstance;

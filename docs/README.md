@@ -14,6 +14,7 @@ references in the surrounding subdirectories:
 | [`README.md`](README.md)                  | Project overview and documentation index                            |
 | [`architecture.md`](architecture.md)      | System design, components and technical architecture                 |
 | [`development.md`](development.md)        | Development environment, coding standards and contribution workflow  |
+| [`development/self-review.md`](development/self-review.md) | Self-review of AI-assisted pull requests: when it is required, install and use |
 | [`operations.md`](operations.md)          | Deployment, monitoring, security, backups and production operations  |
 | [`building/recompile.md`](building/recompile.md) | Linux recompilation, executable history, crash analysis and WSL validation |
 | [`building/server-window.md`](building/server-window.md) | Server window of the Windows builds: how to use it, build without it and distribute it |

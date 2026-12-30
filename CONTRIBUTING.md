@@ -36,6 +36,30 @@ To contribute code to the project, please follow these guidelines:
    - Respects project maintainers' decisions. Some contributions may not be merged immediately or might be rejected due to internal project priorities.
 6. **Do Not Use Legacy Storage System**: Pull requests that introduce new features using the legacy storage system will not be accepted. Contributors must adopt the "KV System" to ensure compatibility with our modern approach.
 
+### AI-assisted Contributions
+
+You are welcome to use AI tools. You are the author of what you submit, whatever wrote it:
+
+- **Understand it**: be able to explain every change, and answer the review yourself.
+- **Test it**: review and test the change before you open the pull request, and list only tests that really ran.
+- **Say it**: name the AI tools you used in the pull request.
+- **Talk first**: discuss large or complex changes with the maintainers before you write them.
+
+#### Self-review report
+
+If an AI tool wrote or changed code in your pull request, run a [self-review](docs/development/self-review.md) with your own AI agent and paste its report into the pull request. This is **required**, for maintainers too.
+
+You do not need a report when:
+
+- you did not use AI, or used it only for questions, translation or autocomplete of a few words;
+- the pull request changes only documentation, comments, maps, or values in data files, such as loot, spawns or prices;
+- the code change is small: about 20 lines or less, and it does not touch saved data, items, money, or packets;
+- a bot of the project opened the pull request.
+
+If you cannot run it, for example because your AI tool has no support for skills or you have no credits left, say so in the pull request and a maintainer decides. You never need to buy anything to contribute.
+
+When a required report is missing, a maintainer asks for it before the review. Maintainers may close pull requests that never get one, or that were clearly generated without a proper review. A report does not replace your own tests or the review by a maintainer.
+
 ## Development Standards
 
 ### Code Quality

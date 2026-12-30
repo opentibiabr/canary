@@ -1,6 +1,6 @@
 # Self-review rules
 
-Canary rules for a review of your own change before a pull request. The
+Canary rules for a review of your own change before a maintainer reviews it. The
 [self-review skill](../../docs/development/self-review.md) reads this file; any other agent can
 follow it too. Rules that already live elsewhere are linked, not repeated.
 

@@ -65,6 +65,8 @@ Tip: open the pull request as a draft before the review. The skill then also che
 description. Without a pull request it checks only the code and the commit titles.
 
 A small change usually needs one or two rounds. Each round uses your own agent plan or credits.
+It also copies the repository to the temporary folder of your system: about 250 MB with a normal clone,
+much more if your clone has many remotes. You can delete these copies after the review.
 
 If you push more code later, run it again, except for the small changes listed in the contributing guide.
 It usually reviews only what changed, but can review everything after a rebase or a merge of `main`.

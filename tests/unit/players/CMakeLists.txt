@@ -10,6 +10,7 @@ target_sources(
             reward_iteration_test.cpp
             save_player_systems_test.cpp
             spell_cost_test.cpp
+            vocation_test.cpp
 )
 
 add_subdirectory(components)

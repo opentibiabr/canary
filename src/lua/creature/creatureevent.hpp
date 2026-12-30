@@ -88,7 +88,7 @@ public:
 
 	// global events
 	bool playerLogin(const std::shared_ptr<Player> &player) const;
-	bool playerLogout(const std::shared_ptr<Player> &player) const;
+	bool playerLogout(const std::shared_ptr<Player> &player, std::string* refusedBy = nullptr) const;
 	bool playerAdvance(const std::shared_ptr<Player> &player, skills_t, uint32_t, uint32_t) const;
 
 	std::shared_ptr<CreatureEvent> getEventByName(const std::string &name, bool forceLoaded = true);

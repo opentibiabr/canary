@@ -80,11 +80,14 @@ bool CreatureEvents::playerLogin(const std::shared_ptr<Player> &player) const {
 	return true;
 }
 
-bool CreatureEvents::playerLogout(const std::shared_ptr<Player> &player) const {
+bool CreatureEvents::playerLogout(const std::shared_ptr<Player> &player, std::string* refusedBy) const {
 	// fire global event if is registered
 	for (const auto &it : creatureEvents) {
 		if (it.second->isLoaded() && it.second->getEventType() == CREATURE_EVENT_LOGOUT) {
 			if (!it.second->executeOnLogout(player)) {
+				if (refusedBy) {
+					*refusedBy = it.second->getName();
+				}
 				return false;
 			}
 		}

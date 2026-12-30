@@ -38,6 +38,15 @@ struct VocationFactors {
 	float pvpDamageDealt = 1.0f;
 };
 
+// It gives an amount each time that the ticks, in milliseconds, pass. The soul is always one point.
+struct VocationRegeneration {
+	uint32_t healthTicks = 6;
+	uint32_t healthAmount = 1;
+	uint32_t manaTicks = 6;
+	uint32_t manaAmount = 1;
+	uint32_t soulTicks = 120000;
+};
+
 // What vocations.xml says about one vocation. An attribute that is not in the file keeps the value of here.
 struct VocationData {
 	std::string name = "none";
@@ -57,12 +66,7 @@ struct VocationData {
 	uint32_t healthGain = 5;
 	uint32_t manaGain = 5;
 
-	// The regeneration gives an amount each time that the ticks, in milliseconds, pass.
-	uint32_t healthTicks = 6;
-	uint32_t healthAmount = 1;
-	uint32_t manaTicks = 6;
-	uint32_t manaAmount = 1;
-	uint32_t soulTicks = 120000;
+	VocationRegeneration regeneration {};
 	uint8_t soulMax = 100;
 
 	// In milliseconds.

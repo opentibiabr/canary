@@ -152,10 +152,10 @@ TEST_F(VocationReloadTest, AGoodReloadReplacesTheVocations) {
 
 TEST_F(VocationReloadTest, TheRatesChangeTheRegenerationAndTheAttackSpeed) {
 	VocationData data;
-	data.healthTicks = 12000;
-	data.healthAmount = 3;
-	data.manaTicks = 3000;
-	data.manaAmount = 2;
+	data.regeneration.healthTicks = 12000;
+	data.regeneration.healthAmount = 3;
+	data.regeneration.manaTicks = 3000;
+	data.regeneration.manaAmount = 2;
 	data.attackSpeed = 2000;
 	const Vocation vocation(1, data, {});
 

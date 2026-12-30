@@ -48,15 +48,23 @@ namespace {
 		VocationAttribute { "gaincap", &VocationData::capacityGain },
 		VocationAttribute { "gainhp", &VocationData::healthGain },
 		VocationAttribute { "gainmana", &VocationData::manaGain },
-		VocationAttribute { "gainhpticks", &VocationData::healthTicks },
-		VocationAttribute { "gainhpamount", &VocationData::healthAmount },
-		VocationAttribute { "gainmanaticks", &VocationData::manaTicks },
-		VocationAttribute { "gainmanaamount", &VocationData::manaAmount },
-		VocationAttribute { "gainsoulticks", &VocationData::soulTicks },
 		VocationAttribute { "soulmax", &VocationData::soulMax },
 		VocationAttribute { "attackspeed", &VocationData::attackSpeed },
 		VocationAttribute { "basespeed", &VocationData::baseSpeed },
 		VocationAttribute { "manamultiplier", &VocationData::manaMultiplier },
+	};
+
+	struct RegenerationAttribute {
+		const char* name;
+		uint32_t VocationRegeneration::*field;
+	};
+
+	constexpr std::array regenerationAttributes {
+		RegenerationAttribute { "gainhpticks", &VocationRegeneration::healthTicks },
+		RegenerationAttribute { "gainhpamount", &VocationRegeneration::healthAmount },
+		RegenerationAttribute { "gainmanaticks", &VocationRegeneration::manaTicks },
+		RegenerationAttribute { "gainmanaamount", &VocationRegeneration::manaAmount },
+		RegenerationAttribute { "gainsoulticks", &VocationRegeneration::soulTicks },
 	};
 
 	struct FactorAttribute {
@@ -102,6 +110,14 @@ namespace {
 				continue;
 			}
 			std::visit([&attribute, &vocation](const auto member) { readValue(attribute, vocation.*member); }, field);
+		}
+	}
+
+	void readRegeneration(const pugi::xml_node &node, VocationRegeneration &regeneration) {
+		for (const auto &[name, field] : regenerationAttributes) {
+			if (const auto attribute = node.attribute(name)) {
+				readValue(attribute, regeneration.*field);
+			}
 		}
 	}
 
@@ -164,6 +180,7 @@ std::map<uint16_t, VocationData> readVocations(const pugi::xml_document &documen
 		// A repeated id continues with the values of the element before it.
 		auto &vocation = vocations[id];
 		readAttributes(node, vocation);
+		readRegeneration(node, vocation.regeneration);
 		for (const auto &child : node.children()) {
 			readChild(child, id, vocation);
 		}

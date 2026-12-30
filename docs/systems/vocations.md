@@ -156,7 +156,7 @@ The code is in `src/creatures/players/vocations/`:
 
 | File | Contents |
 | --- | --- |
-| `vocation_data.hpp` | `VocationData`: what the file says about one vocation, with the defaults. `VocationFactors`: the nine multipliers of damage, defense and mitigation. |
+| `vocation_data.hpp` | `VocationData`: what the file says about one vocation, with the defaults. `VocationRegeneration`: the times and amounts of the regeneration. `VocationFactors`: the nine multipliers of damage, defense and mitigation. |
 | `vocation_reader.*` | `readVocations`: from the XML document to those values |
 | `level_costs.*` | `LevelCosts`: the cost of each step of a progression, and the total up to a step |
 | `vocation.*` | `Vocation`: one vocation, with its costs and its supreme modifiers. `Vocations`: all of them, the load and the questions by id, name and promotion. |
@@ -193,7 +193,7 @@ together with levels above 1000.
 
 ## Adding an attribute
 
-1. Add a member with its default to `VocationData`, or to `VocationFactors` when it is a multiplier.
-2. Add its row to `vocationAttributes` or `factorAttributes` in `vocation_reader.cpp`.
-3. For a member of `VocationData`, add a getter to `Vocation`. The factors already have `getFactors`.
+1. Add a member with its default to `VocationData`, to `VocationRegeneration`, or to `VocationFactors` when it is a multiplier.
+2. Add its row to `vocationAttributes`, `regenerationAttributes` or `factorAttributes` in `vocation_reader.cpp`.
+3. For a member of `VocationData` or `VocationRegeneration`, add a getter to `Vocation`. The factors already have `getFactors`.
 4. Add it to the tests in `tests/unit/players/vocations/` and to the tables of this guide.

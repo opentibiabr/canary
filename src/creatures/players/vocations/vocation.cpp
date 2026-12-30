@@ -92,23 +92,23 @@ Vocation::Vocation(uint16_t id, VocationData data, std::vector<WheelGemSupremeMo
 	m_supremeGemModifiers(std::move(supremeGemModifiers)) { }
 
 uint32_t Vocation::getHealthGainTicks() const {
-	return divideByRate(m_data.healthTicks, RATE_HEALTH_REGEN_SPEED);
+	return divideByRate(m_data.regeneration.healthTicks, RATE_HEALTH_REGEN_SPEED);
 }
 
 uint32_t Vocation::getHealthGainAmount() const {
-	return multiplyByRate(m_data.healthAmount, RATE_HEALTH_REGEN);
+	return multiplyByRate(m_data.regeneration.healthAmount, RATE_HEALTH_REGEN);
 }
 
 uint32_t Vocation::getManaGainTicks() const {
-	return divideByRate(m_data.manaTicks, RATE_MANA_REGEN_SPEED);
+	return divideByRate(m_data.regeneration.manaTicks, RATE_MANA_REGEN_SPEED);
 }
 
 uint32_t Vocation::getManaGainAmount() const {
-	return multiplyByRate(m_data.manaAmount, RATE_MANA_REGEN);
+	return multiplyByRate(m_data.regeneration.manaAmount, RATE_MANA_REGEN);
 }
 
 uint32_t Vocation::getSoulGainTicks() const {
-	return divideByRate(m_data.soulTicks, RATE_SOUL_REGEN_SPEED);
+	return divideByRate(m_data.regeneration.soulTicks, RATE_SOUL_REGEN_SPEED);
 }
 
 uint32_t Vocation::getAttackSpeed() const {
@@ -147,7 +147,7 @@ bool Vocations::reload() {
 void Vocations::replaceAll(const std::map<uint16_t, VocationData> &loadedData) {
 	std::map<uint16_t, std::shared_ptr<Vocation>> vocations;
 	for (const auto &[id, data] : loadedData) {
-		vocations.emplace(id, std::make_shared<Vocation>(id, data, findSupremeModifiers(findBaseName(loadedData, id, data.baseId))));
+		vocations.try_emplace(id, std::make_shared<Vocation>(id, data, findSupremeModifiers(findBaseName(loadedData, id, data.baseId))));
 	}
 	m_vocations = std::move(vocations);
 }

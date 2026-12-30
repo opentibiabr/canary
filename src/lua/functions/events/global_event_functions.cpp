@@ -96,8 +96,10 @@ int GlobalEventFunctions::luaGlobalEventType(lua_State* L) {
 			global->setEventType(GLOBALEVENT_SAVE);
 		} else {
 			g_logger().error("[GlobalEventFunctions::luaGlobalEventType] - "
-			                 "Invalid type for global event: {}");
+			                 "Invalid type for global event: {}",
+			                 typeName);
 			Lua::pushBoolean(L, false);
+			return 1;
 		}
 		Lua::pushBoolean(L, true);
 	} else {

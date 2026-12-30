@@ -138,6 +138,7 @@ int CreatureEventFunctions::luaCreatureEventType(lua_State* L) {
 			                 "Invalid type for creature event: {}",
 			                 typeName);
 			Lua::pushBoolean(L, false);
+			return 1;
 		}
 		creatureEvent->setLoaded(true);
 		Lua::pushBoolean(L, true);

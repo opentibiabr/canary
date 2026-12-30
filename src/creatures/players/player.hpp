@@ -1321,7 +1321,7 @@ public:
 
 	void sendLootStats(const std::shared_ptr<Item> &item, uint8_t count);
 	void updateSupplyTracker(const std::shared_ptr<Item> &item);
-	void updateImpactTracker(CombatType_t type, int32_t amount) const;
+	void updateImpactTracker(CombatType_t primaryType, int32_t primaryAmount, CombatType_t secondaryType = COMBAT_NONE, int32_t secondaryAmount = 0) const;
 
 	void updateInputAnalyzer(CombatType_t type, int32_t amount, const std::string &target) const;
 

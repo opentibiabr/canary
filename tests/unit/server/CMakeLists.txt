@@ -15,6 +15,7 @@ target_sources(
             network/protocol/graphical_effects_test.cpp
             network/protocol/highscores_payload_test.cpp
             network/protocol/imbuing_dialog_payload_test.cpp
+            network/protocol/impact_tracker_payload_test.cpp
             network/protocol/inventory_ids_payload_test.cpp
             network/protocol/login_world_profile_payload_test.cpp
             network/protocol/message_dialog_payload_test.cpp

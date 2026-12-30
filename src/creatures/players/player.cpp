@@ -1777,9 +1777,9 @@ void Player::updateSupplyTracker(const std::shared_ptr<Item> &item) {
 	g_callbacks().executeCallback(EventCallback_t::playerOnRemoveCount, getPlayer(), item);
 }
 
-void Player::updateImpactTracker(CombatType_t type, int32_t amount) const {
+void Player::updateImpactTracker(CombatType_t primaryType, int32_t primaryAmount, CombatType_t secondaryType, int32_t secondaryAmount) const {
 	if (client) {
-		client->sendUpdateImpactTracker(type, amount);
+		client->sendUpdateImpactTracker(primaryType, primaryAmount, secondaryType, secondaryAmount);
 	}
 }
 

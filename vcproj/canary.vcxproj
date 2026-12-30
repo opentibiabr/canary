@@ -296,6 +296,7 @@
     <ClInclude Include="..\src\server\network\protocol\graphical_effects.hpp" />
     <ClInclude Include="..\src\server\network\protocol\highscores_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\imbuing_dialog_payload.hpp" />
+    <ClInclude Include="..\src\server\network\protocol\impact_tracker_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\login_world_profile_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\message_dialog_payload.hpp" />
     <ClInclude Include="..\src\server\network\protocol\object_info_payload.hpp" />

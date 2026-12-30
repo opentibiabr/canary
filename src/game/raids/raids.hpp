@@ -92,6 +92,8 @@ private:
 	// The margin of every raid counts from here.
 	uint64_t m_lastRaidEnd = 0;
 	uint64_t m_checkEventId = 0;
+	// Tells a load that the raids were cleared while it was reading.
+	uint64_t m_clearCount = 0;
 	bool m_isLoaded = false;
 	bool m_isStarted = false;
 	std::unique_ptr<LuaScriptInterface> m_lua;

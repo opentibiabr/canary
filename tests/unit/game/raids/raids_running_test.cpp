@@ -128,6 +128,18 @@ TEST_F(RaidsTest, ALoadInsideAnotherOneStays) {
 	EXPECT_EQ(takeLuaText("result"), "second");
 }
 
+TEST_F(RaidsTest, ALoadInsideAnotherOneThatFailsLeavesNoRaids) {
+	writeScript("first.lua", "function onRaid() return true end");
+	writeScript("second.lua", "local list = io.open('" + getRaidsDirectory() + "raids.xml', 'w') list:write('<raids') list:close() reloadRaids() function onRaid() return true end");
+	writeRaid("first.xml", R"(<script delay="1000" script="first.lua" />)");
+	writeRaid("second.xml", R"(<script delay="1000" script="second.lua" />)");
+	writeList(R"(<raid name="First" file="first.xml" interval2="1" margin="0" /><raid name="Second" file="second.xml" interval2="1" margin="0" />)");
+
+	EXPECT_FALSE(g_game().raids.loadFromXml());
+	EXPECT_EQ(g_game().raids.startRaid("First"), RETURNVALUE_NOSUCHRAIDEXISTS);
+	EXPECT_EQ(g_game().raids.startRaid("Second"), RETURNVALUE_NOSUCHRAIDEXISTS);
+}
+
 TEST_F(RaidsTest, AStepCanReplaceItsRaidByAnother) {
 	// The script returns false, which must not end the new raid.
 	writeScript("test.lua", "function onRaid() reloadRaids() result = startRaid('Second') return false end");

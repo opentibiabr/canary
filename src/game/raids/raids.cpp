@@ -68,10 +68,12 @@ bool Raids::loadFromXml() {
 		return true;
 	}
 
+	const auto clearCount = m_clearCount;
 	auto raids = readRaids(g_configManager().getString(DATA_DIRECTORY) + "/raids/", *m_lua);
-	// A script loaded the raids again while it was read. That load stays, because it also replaced the functions of the scripts.
-	if (m_isLoaded) {
-		return true;
+	// A script loaded the raids again while it was read, and this replaced the functions of the scripts. Only the result of that
+	// load is right.
+	if (m_clearCount != clearCount) {
+		return m_isLoaded;
 	}
 	if (!raids) {
 		return false;
@@ -109,6 +111,7 @@ void Raids::clear() {
 	m_isLoaded = false;
 	m_isStarted = false;
 	m_lastRaidEnd = 0;
+	++m_clearCount;
 	// The same interface stays, because one of its functions can be running now.
 	m_lua->reInitState();
 }

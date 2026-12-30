@@ -73,6 +73,17 @@ private:
 		int registryIndex;
 	};
 
+	/// A number of the caller that the script can replace: std::ref() of a number or of an enum.
+	template <typename T>
+	static constexpr bool kIsNumberReference = false;
+	template <typename T>
+	static constexpr bool kIsNumberReference<std::reference_wrapper<T>> = std::is_arithmetic_v<T> || std::is_enum_v<T>;
+
+	/// Reserves the script environment and pushes the function. When it returns false there is nothing to release.
+	[[nodiscard]] bool beginCall() const;
+	template <typename ArgT>
+	static void readNumberResult(lua_State* L, ArgT &arg, int &index);
+
 	template <typename ArgT>
 	static void pushCallbackArgument(lua_State* L, ArgT &&arg, std::vector<DamageRef> &damageRefs, int &argc);
 	static void pushDamageReference(lua_State* L, CombatDamage &damage, std::vector<DamageRef> &damageRefs, int &argc);
@@ -140,8 +151,22 @@ public:
 		return m_priority;
 	}
 
+	/// How many numbers of these arguments the script can replace.
+	template <typename... Args>
+	static constexpr int kNumberReferences = (0 + ... + static_cast<int>(kIsNumberReference<std::remove_cvref_t<Args>>));
+
+	/// For events that ask permission: false, nothing or an error in the script refuses.
 	template <typename... Args>
 	[[nodiscard]] bool execute(Args &&... args) const;
+
+	/// For events that ask for a reason: the script returns a ReturnValue, or a boolean as in execute().
+	template <typename... Args>
+	[[nodiscard]] ReturnValue executeForReason(Args &&... args) const;
+
+	/// For events that let the script change numbers: its results replace the arguments given with std::ref(), in order.
+	/// A result that is not a number keeps the argument as it is.
+	template <typename... Args>
+	void executeForNumbers(Args &&... args) const;
 
 	/**
 	 * @brief Retrieves the callback name.
@@ -188,23 +213,11 @@ public:
 
 template <typename... Args>
 [[nodiscard]] bool EventCallback::execute(Args &&... args) const {
-	if (!canExecute()) {
+	if (!beginCall()) {
 		return false;
 	}
-	if (!Lua::reserveScriptEnv()) {
-		g_logger().error("[EventCallback::execute] Call stack overflow. Too many lua script calls being nested.");
-		return false;
-	}
-
-	ScriptEnvironment* scriptEnvironment = Lua::getScriptEnv();
-	scriptEnvironment->setScriptId(getScriptId(), getScriptInterface());
 
 	lua_State* L = getScriptInterface()->getLuaState();
-	if (!getScriptInterface()->pushFunction(getScriptId())) {
-		g_logger().error("[EventCallback::execute] Failed to push callback '{}' to the stack", m_callbackName);
-		return false;
-	}
-
 	std::vector<DamageRef> damageRefs;
 	int argc = 0;
 	(pushCallbackArgument(L, std::forward<Args>(args), damageRefs, argc), ...);
@@ -214,6 +227,66 @@ template <typename... Args>
 	applyDamageReferences(L, damageRefs);
 
 	return result;
+}
+
+template <typename... Args>
+[[nodiscard]] ReturnValue EventCallback::executeForReason(Args &&... args) const {
+	if (!beginCall()) {
+		return RETURNVALUE_NOTPOSSIBLE;
+	}
+
+	lua_State* L = getScriptInterface()->getLuaState();
+	std::vector<DamageRef> damageRefs;
+	int argc = 0;
+	(pushCallbackArgument(L, std::forward<Args>(args), damageRefs, argc), ...);
+
+	auto reason = RETURNVALUE_NOTPOSSIBLE;
+	if (getScriptInterface()->callFunctionForResults(argc, 1)) {
+		if (lua_isnumber(L, -1)) {
+			reason = Lua::getNumber<ReturnValue>(L, -1);
+		} else if (Lua::getBoolean(L, -1)) {
+			reason = RETURNVALUE_NOERROR;
+		}
+		lua_pop(L, 1);
+		Lua::resetScriptEnv();
+	}
+
+	applyDamageReferences(L, damageRefs);
+	return reason;
+}
+
+template <typename... Args>
+void EventCallback::executeForNumbers(Args &&... args) const {
+	constexpr int results = kNumberReferences<Args...>;
+	static_assert(results > 0, "no argument was given with std::ref()");
+	if (!beginCall()) {
+		return;
+	}
+
+	lua_State* L = getScriptInterface()->getLuaState();
+	std::vector<DamageRef> damageRefs;
+	int argc = 0;
+	(pushCallbackArgument(L, args, damageRefs, argc), ...);
+
+	if (getScriptInterface()->callFunctionForResults(argc, results)) {
+		int index = -results;
+		(readNumberResult(L, args, index), ...);
+		lua_pop(L, results);
+		Lua::resetScriptEnv();
+	}
+
+	applyDamageReferences(L, damageRefs);
+}
+
+template <typename ArgT>
+void EventCallback::readNumberResult([[maybe_unused]] lua_State* L, [[maybe_unused]] ArgT &arg, [[maybe_unused]] int &index) {
+	if constexpr (kIsNumberReference<std::remove_cv_t<ArgT>>) {
+		using NumberT = typename std::remove_cv_t<ArgT>::type;
+		if (lua_isnumber(L, index)) {
+			arg.get() = Lua::getNumber<NumberT>(L, index);
+		}
+		++index;
+	}
 }
 
 template <typename ArgT>

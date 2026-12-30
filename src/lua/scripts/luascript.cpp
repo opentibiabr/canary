@@ -822,6 +822,17 @@ bool LuaScriptInterface::callFunction(int params) const {
 	return result;
 }
 
+bool LuaScriptInterface::callFunctionForResults(int params, int results) const {
+	metrics::lua_latency measure(getMetricsScope());
+	if (protectedCall(luaState, params, results) == 0) {
+		return true;
+	}
+
+	LuaScriptInterface::reportError(nullptr, LuaScriptInterface::popString(luaState));
+	resetScriptEnv();
+	return false;
+}
+
 void LuaScriptInterface::callVoidFunction(int params) const {
 	metrics::lua_latency measure(getMetricsScope());
 	const int size = lua_gettop(luaState);

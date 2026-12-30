@@ -85,6 +85,25 @@ bool EventCallback::canExecute() const {
 	return true;
 }
 
+bool EventCallback::beginCall() const {
+	if (!canExecute()) {
+		return false;
+	}
+	if (!Lua::reserveScriptEnv()) {
+		g_logger().error("[EventCallback::execute] Call stack overflow. Too many lua script calls being nested.");
+		return false;
+	}
+
+	Lua::getScriptEnv()->setScriptId(getScriptId(), getScriptInterface());
+	if (!getScriptInterface()->pushFunction(getScriptId())) {
+		g_logger().error("[EventCallback::execute] Failed to push callback '{}' to the stack", m_callbackName);
+		lua_pop(getScriptInterface()->getLuaState(), 1);
+		Lua::resetScriptEnv();
+		return false;
+	}
+	return true;
+}
+
 std::string EventCallback::getName() const {
 	return m_callbackName;
 }

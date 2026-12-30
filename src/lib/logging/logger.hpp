@@ -10,6 +10,17 @@
 
 #include "utils/transparent_string_hash.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <chrono>
+	#include <ctime>
+	#include <memory>
+	#include <string>
+	#include <unordered_map>
+	#include <utility>
+
+	#include <fmt/format.h>
+#endif
+
 namespace spdlog {
 	class logger;
 }

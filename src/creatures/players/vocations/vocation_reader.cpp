@@ -10,11 +10,13 @@
 #include "creatures/players/vocations/vocation_reader.hpp"
 
 #include "creatures/players/vocations/vocation_data.hpp"
+#include "lib/logging/log_with_spd_log.hpp"
 #include "utils/pugicast.hpp"
 #include "utils/tools.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
+	#include <map>
 	#include <string>
 	#include <string_view>
 	#include <variant>

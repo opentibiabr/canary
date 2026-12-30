@@ -24,7 +24,8 @@ creaturescripts_library_mazzinor:register()
 local creaturescripts_library_mazzinor = CreatureEvent("mazzinorHealth")
 
 function creaturescripts_library_mazzinor.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	creature:addHealth(primaryDamage or secondaryDamage)
+	-- The damage must keep hurting: no script gives the players a way to end this event, so healing here makes the boss immortal
+	creature:addHealth(primaryType == COMBAT_HEALING and primaryDamage or -primaryDamage)
 	primaryDamage = 0
 	secondaryDamage = 0
 	return primaryDamage, primaryType, secondaryDamage, secondaryType

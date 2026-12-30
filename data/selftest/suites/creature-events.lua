@@ -142,7 +142,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			calls = calls + 1
 			t:equal(creature, monster)
 			t:equal(from, attacker)
-			t:equal(primaryDamage, -60)
+			t:equal(primaryDamage, 60)
 			t:equal(primaryType, COMBAT_FIREDAMAGE)
 			t:equal(secondaryDamage, 0)
 			t:equal(secondaryType, COMBAT_NONE)
@@ -172,9 +172,8 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 
 	suite:test("onHealthChange replaces the damage", function(t)
 		local answers = {
-			{ "more damage", { -200, COMBAT_FIREDAMAGE, 0, COMBAT_NONE }, 800 },
-			{ "damage without the sign", { 200, COMBAT_FIREDAMAGE, 0, COMBAT_NONE }, 800 },
-			{ "two damages", { -100, COMBAT_FIREDAMAGE, -50, COMBAT_ICEDAMAGE }, 850 },
+			{ "more damage", { 200, COMBAT_FIREDAMAGE, 0, COMBAT_NONE }, 800 },
+			{ "two damages", { 100, COMBAT_FIREDAMAGE, 50, COMBAT_ICEDAMAGE }, 850 },
 			{ "no damage", { 0, COMBAT_FIREDAMAGE, 0, COMBAT_NONE }, 1000 },
 		}
 		for _, answer in ipairs(answers) do
@@ -186,6 +185,18 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			t:hurt(monster, 10)
 			t:equal(monster:getHealth(), health, where)
 		end
+	end)
+
+	suite:test("onHealthChange warns once about a negative damage", function(t)
+		local monster = t:monster()
+		local name = t:creatureEvent("onHealthChange", function(_, _, primaryDamage, primaryType, secondaryDamage, secondaryType)
+			return -primaryDamage, primaryType, secondaryDamage, secondaryType
+		end)
+		monster:registerEvent(name)
+		t:expectLog("Event " .. name .. "] Wrong return of onHealthChange")
+		t:hurt(monster, 10)
+		t:hurt(monster, 10)
+		t:equal(monster:getHealth(), 980, "the amount still counts as damage")
 	end)
 
 	suite:test("onHealthChange can turn damage into healing", function(t)
@@ -220,7 +231,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			end))
 		end
 		t:hurt(monster, 10)
-		t:equal(table.concat(seen, " "), "-10 -20 -40")
+		t:equal(table.concat(seen, " "), "10 20 40")
 		t:equal(monster:getHealth(), 920)
 	end)
 

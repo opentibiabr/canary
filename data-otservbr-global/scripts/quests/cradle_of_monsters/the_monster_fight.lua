@@ -101,12 +101,13 @@ function doctorHealth.onHealthChange(creature, attacker, primaryDamage, primaryT
 	if not creature then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
-	local newHealth = creature:getHealth() - primaryDamage - secondaryDamage
+	local amount = primaryDamage + secondaryDamage
+	local newHealth = creature:getHealth() + (primaryType == COMBAT_HEALING and amount or -amount)
 	if newHealth <= creature:getMaxHealth() * 0.5 then
 		creature:setHealth(creature:getMaxHealth())
 		creature:remove()
 		encounter:nextStage()
-		return false
+		return 0, primaryType, 0, secondaryType
 	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end

@@ -35,6 +35,10 @@ goshnarsMaliceReflection:register()
 local soulCageReflection = CreatureEvent("SoulCageHealthChange")
 
 function soulCageReflection.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	if not attacker or primaryType == COMBAT_HEALING then
+		return primaryDamage, primaryType, secondaryDamage, secondaryType
+	end
+
 	local player = attacker:getPlayer()
 	if player then
 		if primaryDamage > 0 then
@@ -789,7 +793,7 @@ function cloakOfTerrorHealthLoss.onHealthChange(creature, attacker, primaryDamag
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
 
-	if attacker:getPlayer() and primaryDamage > 0 or secondaryDamage > 0 then
+	if attacker:getPlayer() and primaryType ~= COMBAT_HEALING and (primaryDamage > 0 or secondaryDamage > 0) then
 		local position = creature:getPosition()
 		local tile = Tile(position)
 		if tile then
@@ -1067,7 +1071,7 @@ teleportStepRemoveIcon:register()
 local goshnarsCrueltyBuff = CreatureEvent("GoshnarsCrueltyBuff")
 
 function goshnarsCrueltyBuff.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	if creature and creature:isMonster() and attacker:isPlayer() and creature:getName() == "Goshnar's Cruelty" then
+	if creature and creature:isMonster() and attacker and attacker:isPlayer() and creature:getName() == "Goshnar's Cruelty" then
 		local newValue = SoulWarQuest.kvSoulWar:get("goshnars-cruelty-defense-drain") or SoulWarQuest.goshnarsCrueltyDefenseChange
 		if newValue ~= 0 then
 			local multiplier = math.max(0, 1 - (newValue / 100))

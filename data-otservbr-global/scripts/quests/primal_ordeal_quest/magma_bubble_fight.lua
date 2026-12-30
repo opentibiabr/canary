@@ -257,11 +257,12 @@ function theEndOfDaysHealth.onHealthChange(creature, attacker, primaryDamage, pr
 	if not creature then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
-	local newHealth = creature:getHealth() - primaryDamage - secondaryDamage
+	local amount = primaryDamage + secondaryDamage
+	local newHealth = creature:getHealth() + (primaryType == COMBAT_HEALING and amount or -amount)
 	if newHealth <= creature:getMaxHealth() * 0.5 then
 		creature:setHealth(creature:getMaxHealth())
 		encounter:spawnMonsters({ name = "Lava Creature", amount = 8 })
-		return false
+		return 0, primaryType, 0, secondaryType
 	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end

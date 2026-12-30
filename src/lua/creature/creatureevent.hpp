@@ -57,7 +57,7 @@ public:
 	bool executeAdvance(const std::shared_ptr<Player> &player, skills_t, uint32_t, uint32_t) const;
 	void executeModalWindow(const std::shared_ptr<Player> &player, uint32_t modalWindowId, uint8_t buttonId, uint8_t choiceId) const;
 	bool executeTextEdit(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::string &text) const;
-	void executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const;
+	void executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage);
 	void executeManaChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const;
 	void executeExtendedOpcode(const std::shared_ptr<Player> &player, uint8_t opcode, const std::string &buffer) const;
 
@@ -74,6 +74,7 @@ private:
 	std::string eventName;
 	CreatureEventType_t type = CREATURE_EVENT_NONE;
 	bool loaded = false;
+	bool m_warnedHealthChangeReturn = false;
 };
 
 class CreatureEvents {

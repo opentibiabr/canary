@@ -71,6 +71,11 @@
 #include "utils/tools.hpp"
 
 namespace {
+	// A script can return any number, and the sum of the progress and the gain has to fit in 64 bits.
+	[[nodiscard]] uint64_t limitGain(uint64_t gain, uint64_t progress) {
+		return std::min(gain, std::numeric_limits<uint64_t>::max() - progress);
+	}
+
 	constexpr uint16_t MASTER_OF_FLAMES_SPELL_ID = 304;
 	constexpr uint16_t MASTER_OF_THUNDER_SPELL_ID = 305;
 	constexpr uint16_t MASTER_OF_DECAY_SPELL_ID = 306;
@@ -1180,7 +1185,8 @@ void Player::addSkillAdvance(skills_t skill, uint64_t count) {
 	}
 
 	g_events().eventPlayerOnGainSkillTries(static_self_cast<Player>(), skill, count);
-	g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), std::ref(skill), std::ref(count));
+	g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), skill, std::ref(count));
+	count = limitGain(count, skills[skill].tries);
 	if (count == 0) {
 		return;
 	}
@@ -3502,7 +3508,8 @@ void Player::addManaSpent(uint64_t amount) {
 	}
 
 	g_events().eventPlayerOnGainSkillTries(static_self_cast<Player>(), SKILL_MAGLEVEL, amount);
-	g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), SKILL_MAGLEVEL, amount);
+	g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), SKILL_MAGLEVEL, std::ref(amount));
+	amount = limitGain(amount, manaSpent);
 	if (amount == 0) {
 		return;
 	}
@@ -3566,7 +3573,7 @@ void Player::addExperience(const std::shared_ptr<Creature> &target, uint64_t exp
 		return;
 	}
 
-	const auto rate = exp / rawExp;
+	const auto rate = rawExp > 0 ? exp / rawExp : 0;
 	const std::map<std::string, std::string> attrs({ { "player", getName() }, { "level", std::to_string(getLevel()) }, { "rate", std::to_string(rate) } });
 	if (sendText) {
 		g_metrics().addCounter("player_experience_raw", rawExp, attrs);
@@ -3688,6 +3695,8 @@ void Player::removeExperience(uint64_t exp, bool sendText /* = false*/) {
 
 	g_events().eventPlayerOnLoseExperience(static_self_cast<Player>(), exp);
 	g_callbacks().executeCallback(EventCallback_t::playerOnLoseExperience, getPlayer(), std::ref(exp));
+	// The script can ask for more than the player has.
+	exp = std::min(exp, experience);
 	if (exp == 0) {
 		return;
 	}
@@ -4055,7 +4064,9 @@ void Player::death(const std::shared_ptr<Creature> &lastHitCreature) {
 		g_logger().debug("[{}] - experience lost {}", __FUNCTION__, expLoss);
 
 		g_events().eventPlayerOnLoseExperience(static_self_cast<Player>(), expLoss);
-		g_callbacks().executeCallback(EventCallback_t::playerOnLoseExperience, getPlayer(), expLoss);
+		g_callbacks().executeCallback(EventCallback_t::playerOnLoseExperience, getPlayer(), std::ref(expLoss));
+		// The script can ask for more than the player has.
+		expLoss = std::min(expLoss, experience);
 
 		sendTextMessage(MESSAGE_EVENT_ADVANCE, "You are dead.");
 		std::ostringstream lostExp;
@@ -4070,7 +4081,7 @@ void Player::death(const std::shared_ptr<Creature> &lastHitCreature) {
 
 			sumSkillTries += skills[i].tries;
 
-			auto lostSkillTries = static_cast<uint32_t>(sumSkillTries * deathLossPercent);
+			auto lostSkillTries = static_cast<uint64_t>(sumSkillTries * deathLossPercent);
 			while (lostSkillTries > skills[i].tries) {
 				lostSkillTries -= skills[i].tries;
 
@@ -4085,8 +4096,9 @@ void Player::death(const std::shared_ptr<Creature> &lastHitCreature) {
 				skills[i].level--;
 			}
 
-			skills[i].tries = std::max<int32_t>(0, skills[i].tries - lostSkillTries);
-			skills[i].percent = Player::getPercentLevel(skills[i].tries, vocation->getReqSkillTries(i, skills[i].level));
+			// The loop above ends with a loss that fits in the tries of this level.
+			skills[i].tries -= lostSkillTries;
+			skills[i].percent = Player::getPercentLevel(skills[i].tries, vocation->getReqSkillTries(i, skills[i].level + 1));
 		}
 
 		sendTextMessage(MESSAGE_EVENT_ADVANCE, lostExp.str());
@@ -8035,6 +8047,7 @@ bool Player::addOfflineTrainingTries(skills_t skill, uint64_t tries) {
 
 		g_events().eventPlayerOnGainSkillTries(static_self_cast<Player>(), SKILL_MAGLEVEL, tries);
 		g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), SKILL_MAGLEVEL, std::ref(tries));
+		tries = limitGain(tries, manaSpent);
 
 		uint32_t currMagLevel = magLevel;
 		while ((manaSpent + tries) >= nextReqMana) {
@@ -8090,7 +8103,8 @@ bool Player::addOfflineTrainingTries(skills_t skill, uint64_t tries) {
 		oldPercentToNextLevel = static_cast<long double>(skills[skill].tries * 100) / nextReqTries;
 
 		g_events().eventPlayerOnGainSkillTries(static_self_cast<Player>(), skill, tries);
-		g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), skill, tries);
+		g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), skill, std::ref(tries));
+		tries = limitGain(tries, skills[skill].tries);
 		uint32_t currSkillLevel = skills[skill].level;
 
 		while ((skills[skill].tries + tries) >= nextReqTries) {

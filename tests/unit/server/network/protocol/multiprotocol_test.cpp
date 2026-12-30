@@ -26,6 +26,7 @@
 	#include <array>
 	#include <cstddef>
 	#include <cstring>
+	#include <limits>
 	#include <memory>
 #endif
 
@@ -174,6 +175,27 @@ TEST_F(SkillAdvanceGameEventTest, SendsClientSkillIdsOnRegularAdvances) {
 
 TEST_F(SkillAdvanceGameEventTest, SendsClientSkillIdsOnOfflineTrainingAdvances) {
 	expectGameplayAdvances(true);
+}
+
+TEST_F(SkillAdvanceGameEventTest, TheLargestGainNeverReducesTheProgress) {
+	constexpr auto largest = std::numeric_limits<uint64_t>::max();
+	player->addSkillAdvance(SKILL_SWORD, 10);
+	player->addSkillAdvance(SKILL_SWORD, largest);
+	EXPECT_GT(player->getBaseSkill(SKILL_SWORD), 50);
+
+	ASSERT_TRUE(player->addOfflineTrainingTries(SKILL_AXE, 10));
+	ASSERT_TRUE(player->addOfflineTrainingTries(SKILL_AXE, largest));
+	EXPECT_GT(player->getBaseSkill(SKILL_AXE), 50);
+
+	player->addManaSpent(10);
+	player->addManaSpent(largest);
+	EXPECT_GT(player->getBaseMagicLevel(), 20U);
+}
+
+TEST_F(SkillAdvanceGameEventTest, TheLargestOfflineManaGainNeverReducesTheProgress) {
+	ASSERT_TRUE(player->addOfflineTrainingTries(SKILL_MAGLEVEL, 100));
+	ASSERT_TRUE(player->addOfflineTrainingTries(SKILL_MAGLEVEL, std::numeric_limits<uint64_t>::max()));
+	EXPECT_GT(player->getBaseMagicLevel(), 20U);
 }
 
 TEST(ProtocolProfileRegistryTest, Version860ProfilesAreDifferentProfiles) {

@@ -266,7 +266,7 @@ void GlobalEvent::setScriptId(int32_t newScriptId) {
 }
 
 bool GlobalEvent::isLoadedScriptId() const {
-	return m_scriptId != 0;
+	return m_scriptId > 0;
 }
 
 std::string GlobalEvent::getScriptTypeName() const {

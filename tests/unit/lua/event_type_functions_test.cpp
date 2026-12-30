@@ -36,6 +36,11 @@ protected:
 		return result;
 	}
 
+	InMemoryLogger &logger() const {
+		return m_injection.logger();
+	}
+
+private:
 	InjectionFixture m_injection;
 	std::unique_ptr<lua_State, decltype(&lua_close)> m_state { nullptr, &lua_close };
 };
@@ -44,10 +49,10 @@ TEST_P(EventTypeFunctionsTest, OnlyAKnownTypeIsAccepted) {
 	const auto &[create, known] = GetParam();
 	EXPECT_EQ("true", run(fmt::format("return tostring({}:type('{}'))", create, known)));
 
-	const auto &logger = m_injection.logger();
+	const auto &log = logger();
 	EXPECT_EQ("false", run(fmt::format("return tostring({}:type('wrongName'))", create)));
-	ASSERT_EQ(1U, logger.logCount());
-	const auto [level, message] = logger.getLogEntry(0);
+	ASSERT_EQ(1U, log.logCount());
+	const auto [level, message] = log.getLogEntry(0);
 	EXPECT_EQ("error", level);
 	EXPECT_NE(std::string::npos, message.find("wrongName")) << message;
 }

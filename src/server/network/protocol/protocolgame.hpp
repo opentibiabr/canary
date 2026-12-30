@@ -690,6 +690,7 @@ private:
 	friend class PlayerVIP;
 	friend class PlayerAttachedEffects;
 	friend class LivestreamManager;
+	friend class PingTimeoutTest;
 
 	std::unordered_set<uint32_t> knownCreatureSet;
 	// Known creatures with an old emblem in the client. They are sent complete, as unknown ones, the next time they appear.

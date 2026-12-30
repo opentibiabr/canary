@@ -9,6 +9,11 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <chrono>
+	#include <optional>
+#endif
+
 namespace pugi {
 	struct xml_parse_result;
 }
@@ -72,10 +77,10 @@ void toLowerCaseString(std::string &source);
 [[nodiscard]] std::string toStartCaseWithSpace(const std::string &str);
 
 using StringVector = std::vector<std::string>;
-using IntegerVector = std::vector<int32_t>;
 
 StringVector explodeString(const std::string &inString, const std::string &separator, int32_t limit = -1);
-IntegerVector vectorAtoi(const StringVector &stringVector);
+/// Reads "hour", "hour:minute" or "hour:minute:second", from 00:00:00 to 23:59:59. Anything else gives no time.
+[[nodiscard]] std::optional<std::chrono::hh_mm_ss<std::chrono::seconds>> parseTimeOfDay(const std::string &text);
 [[nodiscard]] constexpr bool hasBitSet(uint32_t flag, uint32_t flags) {
 	return (flags & flag) != 0;
 }

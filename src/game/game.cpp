@@ -9056,17 +9056,11 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 					}
 
 					if (attackerPlayer) {
-						attackerPlayer->updateImpactTracker(damage.primary.type, damage.primary.value);
-						if (damage.secondary.type != COMBAT_NONE) {
-							attackerPlayer->updateImpactTracker(damage.secondary.type, damage.secondary.value);
-						}
+						attackerPlayer->updateImpactTracker(damage.primary.type, damage.primary.value, damage.secondary.type, damage.secondary.value);
 					}
 
 					if (targetPlayer) {
-						targetPlayer->updateImpactTracker(damage.primary.type, absorbedDamage);
-						if (damage.secondary.type != COMBAT_NONE) {
-							targetPlayer->updateImpactTracker(damage.secondary.type, damage.secondary.value);
-						}
+						targetPlayer->updateImpactTracker(damage.primary.type, absorbedDamage, damage.secondary.type, damage.secondary.value);
 					}
 				}
 			}
@@ -9228,10 +9222,7 @@ void Game::sendMessages(
 	TextMessage &message, const CreatureVector &spectators, int32_t realDamage
 ) const {
 	if (attackerPlayer) {
-		attackerPlayer->updateImpactTracker(damage.primary.type, damage.primary.value);
-		if (damage.secondary.type != COMBAT_NONE) {
-			attackerPlayer->updateImpactTracker(damage.secondary.type, damage.secondary.value);
-		}
+		attackerPlayer->updateImpactTracker(damage.primary.type, damage.primary.value, damage.secondary.type, damage.secondary.value);
 	}
 	if (targetPlayer) {
 		std::string cause = "(other)";

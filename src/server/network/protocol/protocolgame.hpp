@@ -575,7 +575,8 @@ private:
 	// analyzers
 	void sendKillTrackerUpdate(const std::shared_ptr<Container> &corpse, const std::string &name, Outfit_t creatureOutfit);
 	void sendUpdateSupplyTracker(const std::shared_ptr<Item> &item);
-	void sendUpdateImpactTracker(CombatType_t type, int32_t amount);
+	void sendUpdateImpactTracker(CombatType_t primaryType, int32_t primaryAmount, CombatType_t secondaryType, int32_t secondaryAmount);
+	void sendImpactTrackerPart(CombatType_t type, int32_t amount);
 	void sendUpdateInputAnalyzer(CombatType_t type, int32_t amount, const std::string &target);
 
 	// Hotkey equip/dequip item

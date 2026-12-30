@@ -274,6 +274,8 @@ local egg = creature("Dragon Egg", false, 500, 5000)
 scheduled = {}
 expect(hit("DragonEggHealthChange", egg, nil, 1000, COMBAT_FIREDAMAGE), 0, COMBAT_FIREDAMAGE, 0, COMBAT_NONE, "egg")
 assert(egg.health == 1500 and eruptions == 0, "fire heals the egg")
+expect(hit("DragonEggHealthChange", egg, creature("Player", true), 1000, COMBAT_FIREDAMAGE), 0, COMBAT_FIREDAMAGE, 0, COMBAT_NONE, "egg hit by a player")
+assert(egg.health == 1500 and eruptions == 0, "the server already healed the egg for a hit with an attacker")
 hit("DragonEggHealthChange", egg, nil, 4000, COMBAT_FIREDAMAGE)
 assert(egg.health == 500 and eruptions == 1 and melting.position == "center" and solid.position == "side")
 hit("DragonEggHealthChange", egg, nil, 5000, COMBAT_FIREDAMAGE)

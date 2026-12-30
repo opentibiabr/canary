@@ -70,7 +70,10 @@ function dragonEggHealthChange.onHealthChange(creature, attacker, primaryDamage,
 			return 0, primaryType, 0, secondaryType
 		end
 		if primaryType == COMBAT_FIREDAMAGE then
-			creature:addHealth(primaryDamage, true)
+			-- With an attacker, the fire healing of the monster was already applied before this event
+			if not attacker then
+				creature:addHealth(primaryDamage, true)
+			end
 			if creature:getHealth() == creature:getMaxHealth() then
 				creature:say("The egg sends out a fiery eruption!\n Weakening the frozen horror significantly!", TALKTYPE_MONSTER_SAY)
 				doTargetCombatHealth(0, creature, COMBAT_ICEDAMAGE, -4500, -4500, CONST_ME_MAGIC_GREEN)

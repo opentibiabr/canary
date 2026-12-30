@@ -89,6 +89,18 @@ def build_links(release: dict) -> str:
     return "\n".join(links)
 
 
+def classify(title: str) -> tuple[str, str]:
+    """Return the section of a pull request and its title without the type."""
+    typed = TYPE_RE.match(title)
+    if not typed:
+        return OTHER, title
+    kind = BREAKING if typed["breaking"] else typed["type"]
+    # A change in the release process itself is not news for the servers.
+    if typed["scope"] == "(release)" or kind not in SECTIONS:
+        kind = OTHER
+    return kind, typed["text"]
+
+
 def list_blocks(body: str) -> list[tuple[str, list[str]]]:
     changes: dict[str, list[str]] = {kind: [] for kind in SECTIONS}
     contributors: list[str] = []
@@ -102,15 +114,7 @@ def list_blocks(body: str) -> list[tuple[str, list[str]]]:
 
     # The notes group the pull requests by label. The newest ones come first here.
     for title, url in sorted(pulls, key=lambda pull: pull_number(pull[1]), reverse=True):
-        kind, text = OTHER, title
-        if typed := TYPE_RE.match(title):
-            text = typed["text"]
-            # A change in the release process itself is not news for the servers.
-            if typed["scope"] != "(release)":
-                if typed["breaking"]:
-                    kind = BREAKING
-                elif typed["type"] in SECTIONS:
-                    kind = typed["type"]
+        kind, text = classify(title)
         changes[kind].append(format_change(text, url))
 
     blocks = [(heading, changes[kind]) for kind, heading in SECTIONS.items() if changes[kind]]

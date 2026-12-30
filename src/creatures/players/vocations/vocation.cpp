@@ -17,8 +17,14 @@
 #include "enums/player_wheel.hpp"
 
 bool Vocations::reload() {
-	vocationsMap.clear();
-	return loadFromXml();
+	auto previousVocations = std::exchange(vocationsMap, {});
+	if (loadFromXml()) {
+		return true;
+	}
+
+	// A file that cannot be read must not leave the server without vocations.
+	vocationsMap = std::move(previousVocations);
+	return false;
 }
 
 Vocations &Vocations::getInstance() {

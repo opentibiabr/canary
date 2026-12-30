@@ -58,7 +58,7 @@ public:
 	bool isCallbackRegistered(const std::shared_ptr<EventCallback> &callback);
 
 	/**
-	 * @brief Adds a new event callback to the list.
+	 * @brief Adds a new event callback to the list, after the ones with the same or a higher priority.
 	 * @param callback Pointer to the EventCallback object to add.
 	 */
 	void addCallback(const std::shared_ptr<EventCallback> &callback);

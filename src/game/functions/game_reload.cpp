@@ -21,7 +21,6 @@
 #include "world/world_behaviors.hpp"
 #include "game/zones/zone.hpp"
 #include "lib/di/container.hpp"
-#include "lua/creature/events.hpp"
 #include "lua/modules/modules.hpp"
 #include "lua/scripts/lua_environment.hpp"
 #include "lua/scripts/scripts.hpp"
@@ -103,6 +102,10 @@ bool GameReload::reloadAll() {
 	reloadResults.reserve(magic_enum::enum_count<Reload_t>());
 
 	for (auto value : magic_enum::enum_values<Reload_t>()) {
+		if (value == Reload_t::RELOAD_TYPE_EVENTS) {
+			// The same work as RELOAD_TYPE_SCRIPTS, which is also in this list.
+			continue;
+		}
 		const auto name = magic_enum::enum_name(value);
 		g_logger().info("Reloading: {}", name);
 		if (value != Reload_t::RELOAD_TYPE_ALL) {
@@ -132,9 +135,8 @@ bool GameReload::reloadConfig() {
 }
 
 bool GameReload::reloadEvents() {
-	const bool result = g_events().loadFromXml();
-	logReloadStatus("Events", result);
-	return result;
+	// The event callbacks can be in any script, so they are reloaded with all of them.
+	return reloadScripts();
 }
 
 bool GameReload::reloadModules() {

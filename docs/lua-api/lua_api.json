@@ -1233,6 +1233,14 @@
     ],
     "EventCallback": [
       {
+        "name": "priority",
+        "params": [
+          "value?: number"
+        ],
+        "return": "boolean|number",
+        "source": "src/lua/functions/events/event_callback_functions.cpp"
+      },
+      {
         "name": "register",
         "params": [
           "...: any"

@@ -36,12 +36,21 @@
 #include "items/weapons/weapons.hpp"
 #include "lib/metrics/metrics.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
-#include "lua/creature/events.hpp"
 #include "map/spectators.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/components/wheel/wheel_definitions.hpp"
 
 namespace {
+	// Healing is positive and any other damage is negative; the primary type decides for both values.
+	void alignDamageSigns(CombatDamage &damage) {
+		damage.primary.value = std::abs(damage.primary.value);
+		damage.secondary.value = std::abs(damage.secondary.value);
+		if (damage.primary.type != COMBAT_HEALING) {
+			damage.primary.value = -damage.primary.value;
+			damage.secondary.value = -damage.secondary.value;
+		}
+	}
+
 	std::shared_ptr<Player> getExpertPvpActorPlayer(const std::shared_ptr<Creature> &actor) {
 		if (!actor) {
 			return nullptr;
@@ -452,11 +461,7 @@ ReturnValue Combat::canDoCombat(const std::shared_ptr<Creature> &caster, const s
 			}
 		}
 	}
-	ReturnValue ret = g_events().eventCreatureOnAreaCombat(caster, tile, aggressive);
-	if (ret == RETURNVALUE_NOERROR) {
-		ret = g_callbacks().dispatchReturnValue(EventCallback_t::creatureOnAreaCombat, caster, tile, aggressive);
-	}
-	return ret;
+	return g_callbacks().dispatchReturnValue(EventCallback_t::creatureOnAreaCombat, caster, tile, aggressive);
 }
 
 bool Combat::isInPvpZone(const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target) {
@@ -598,11 +603,7 @@ ReturnValue Combat::canDoCombat(const std::shared_ptr<Creature> &attacker, const
 			}
 		}
 	}
-	ReturnValue ret = g_events().eventCreatureOnTargetCombat(attacker, target);
-	if (ret == RETURNVALUE_NOERROR) {
-		ret = g_callbacks().dispatchReturnValue(EventCallback_t::creatureOnTargetCombat, attacker, target);
-	}
-	return ret;
+	return g_callbacks().dispatchReturnValue(EventCallback_t::creatureOnTargetCombat, attacker, target);
 }
 
 void Combat::setPlayerCombatValues(formulaType_t newFormulaType, double newMina, double newMinb, double newMaxa, double newMaxb) {
@@ -877,7 +878,7 @@ void Combat::CombatHealthFunc(const std::shared_ptr<Creature> &caster, const std
 	if (attackerPlayer) {
 		const auto &item = attackerPlayer->getWeapon();
 		damage = applyImbuementElementalDamage(attackerPlayer, item, damage);
-		g_events().eventPlayerOnCombat(attackerPlayer, target, item, damage);
+		alignDamageSigns(damage);
 		g_callbacks().executeCallback(EventCallback_t::playerOnCombat, attackerPlayer, target, item, std::ref(damage));
 
 		if (targetPlayer && targetPlayer->getSkull() != SKULL_BLACK) {

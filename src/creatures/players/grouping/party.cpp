@@ -18,7 +18,6 @@
 #include "game/game.hpp"
 #include "game/movement/position.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
-#include "lua/creature/events.hpp"
 
 uint32_t Party::nextNumber() {
 	static uint32_t lastNumber = 0;
@@ -100,10 +99,6 @@ uint8_t Party::getUniqueVocationsCount() const {
 }
 
 void Party::disband() {
-	if (!g_events().eventPartyOnDisband(getParty())) {
-		return;
-	}
-
 	if (!g_callbacks().checkCallback(EventCallback_t::partyOnDisband, getParty())) {
 		return;
 	}
@@ -195,11 +190,6 @@ bool Party::leaveParty(const std::shared_ptr<Player> &player, bool forceRemove /
 	}
 
 	if (player->getParty().get() != this && leader != player) {
-		return false;
-	}
-
-	bool canRemove = g_events().eventPartyOnLeave(getParty(), player);
-	if (!forceRemove && !canRemove) {
 		return false;
 	}
 
@@ -374,10 +364,6 @@ void Party::updateMantraHolder() {
 bool Party::joinParty(const std::shared_ptr<Player> &player) {
 	const auto &leader = getLeader();
 	if (!leader) {
-		return false;
-	}
-
-	if (!g_events().eventPartyOnJoin(getParty(), player)) {
 		return false;
 	}
 
@@ -628,7 +614,6 @@ void Party::shareExperience(uint64_t experience, const std::shared_ptr<Creature>
 	}
 
 	uint64_t shareExperience = experience;
-	g_events().eventPartyOnShareExperience(getParty(), shareExperience);
 	g_callbacks().executeCallback(EventCallback_t::partyOnShareExperience, getParty(), std::ref(shareExperience));
 
 	for (const auto &member : getMembers()) {

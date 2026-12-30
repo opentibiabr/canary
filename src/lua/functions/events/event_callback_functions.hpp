@@ -57,6 +57,17 @@ private:
 	static int luaEventCallbackType(lua_State* luaState);
 
 	/**
+	 * @brief Sets or gets the priority of an EventCallback object in Lua.
+	 *
+	 * The callbacks of an event run from the highest priority (1000) to the lowest (-1000); the default is 0.
+	 * It must be set before the callback is registered.
+	 *
+	 * @param luaState The Lua state.
+	 * @return Number of return values on the Lua stack.
+	 */
+	static int luaEventCallbackPriority(lua_State* luaState);
+
+	/**
 	 * @brief Registers an EventCallback object in Lua.
 	 *
 	 * This function is called from Lua to register an EventCallback object,

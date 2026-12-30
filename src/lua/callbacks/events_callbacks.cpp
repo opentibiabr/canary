@@ -57,7 +57,10 @@ void EventsCallbacks::addCallback(const std::shared_ptr<EventCallback> &callback
 	}
 
 	g_logger().trace("Registering event callback: {}", callback->getName());
-	callbackList.emplace_back(EventCallbackEntry { callback->getName(), callback });
+	const auto position = std::ranges::upper_bound(callbackList, callback->getPriority(), std::ranges::greater {}, [](const auto &entry) {
+		return entry.callback->getPriority();
+	});
+	callbackList.insert(position, EventCallbackEntry { callback->getName(), callback });
 }
 
 void EventsCallbacks::clear() {

@@ -275,6 +275,31 @@ namespace {
 		EXPECT_EQ(second.calls, 1);
 	}
 
+	TEST_F(EventCallbacksIntegrationTest, ThePriorityDecidesTheOrder) {
+		std::vector<int> order;
+		std::vector<std::unique_ptr<DummyScriptInterface>> scripts;
+		const auto add = [&order, &scripts](int id, int32_t priority) {
+			auto &script = scripts.emplace_back(std::make_unique<DummyScriptInterface>());
+			script->hook = [&order, id](lua_State*, int) {
+				order.push_back(id);
+			};
+			auto callback = createCallback(EventCallback_t::playerOnWalk, *script);
+			callback->setSkipDuplicationCheck(true);
+			callback->setPriority(priority);
+			g_callbacks().addCallback(callback);
+		};
+		add(1, 0);
+		add(2, -100);
+		add(3, 100);
+		add(4, 0);
+		add(5, 100);
+
+		g_callbacks().executeCallback(EventCallback_t::playerOnWalk, std::shared_ptr<Player> {}, Direction::DIRECTION_NORTH);
+
+		EXPECT_EQ((std::vector<int> { 3, 5, 1, 4, 2 }), order);
+		g_callbacks().clear();
+	}
+
 	TEST_F(EventCallbacksIntegrationTest, CreatureOnDrainHealthUpdatesDamageRefs) {
 		DummyScriptInterface iface;
 		CombatType_t primaryType = COMBAT_NONE;

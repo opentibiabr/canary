@@ -20,4 +20,6 @@ function callback.partyOnDisband(party)
 	return true
 end
 
+-- Runs before the other callbacks of this event.
+callback:priority(100)
 callback:register()

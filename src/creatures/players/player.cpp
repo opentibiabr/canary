@@ -118,6 +118,23 @@ namespace {
 		}
 	}
 
+	constexpr uint8_t FORGE_CONVERGENCE_CLASSIFICATION = 4;
+
+	// The same pairs that ProtocolGame::sendOpenForge offers. A client can send any other pair.
+	[[nodiscard]] bool canFuseForgeItems(const std::shared_ptr<Item> &firstItem, const std::shared_ptr<Item> &secondItem, bool convergence) {
+		if (!convergence) {
+			return firstItem->getID() == secondItem->getID();
+		}
+
+		const auto forgeSlot = [](const std::shared_ptr<Item> &item) {
+			const auto slotPosition = item->getSlotPosition();
+			return (slotPosition & SLOTP_TWO_HAND) != 0 ? static_cast<int32_t>(SLOTP_HAND) : slotPosition;
+		};
+		return firstItem->getClassification() == FORGE_CONVERGENCE_CLASSIFICATION
+			&& secondItem->getClassification() == FORGE_CONVERGENCE_CLASSIFICATION
+			&& forgeSlot(firstItem) == forgeSlot(secondItem);
+	}
+
 	[[nodiscard]] double getItemImbuementSkillEquipment(const std::shared_ptr<Item> &item, uint16_t skill) {
 		double imbuementSkill = 0.0;
 		for (uint8_t slotid = 0; slotid < item->getImbuementSlot(); slotid++) {
@@ -11134,56 +11151,49 @@ void Player::forgeFuseItems(ForgeAction_t actionType, uint16_t firstItemId, uint
 		return;
 	}
 
+	if (!canFuseForgeItems(firstForgingItem, secondForgingItem, convergence)) {
+		g_logger().error("[{}] Player {} tried to fuse items {} and {} of tier {}, convergence: {}", __FUNCTION__, getName(), firstItemId, secondItemId, tier, convergence);
+		sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
+		return;
+	}
+
 	// Pre-validate all resources before mutating player inventory.
-	// All parameters (convergence, success, bonus, coreCount, tier) are already
-	// known, so we can compute expected costs and abort before removing anything.
+	// The full cost is required whatever the roll was: a bonus only changes what is
+	// spent, and the answer to the request must not depend on a roll the player can repeat.
 	{
 		const auto configKey = convergence ? FORGE_CONVERGENCE_FUSION_DUST_COST : FORGE_FUSION_DUST_COST;
 		const auto dustCost = static_cast<uint64_t>(g_configManager().getNumber(configKey));
 
-		// Dust check: convergence always spends dust; success skips only on bonus 1.
-		if ((convergence || !success || bonus != 1) && getForgeDusts() < dustCost) {
+		if (getForgeDusts() < dustCost) {
 			g_logger().error("[{}] Not enough dust to forge for player {}", __FUNCTION__, getName());
 			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
 			return;
 		}
 
-		// Core check: convergence needs no cores; success skips on bonus 2.
-		if (!convergence && (!success || bonus != 2) && coreCount != 0
-		    && !hasItemCountById(ITEM_FORGE_CORE, coreCount, true)) {
+		// Convergence needs no cores.
+		if (!convergence && !hasItemCountById(ITEM_FORGE_CORE, coreCount, true)) {
 			g_logger().error("[{}] Not enough forge cores for player {}", __FUNCTION__, getName());
 			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
 			return;
 		}
 
-		// Gold check: only skipped when success && bonus == 3.
-		if (convergence || !success || bonus != 3) {
-			bool hasMatchingClassification = false;
-			uint64_t preGoldCost = 0;
-			for (const auto* itemClassification : g_game().getItemsClassifications()) {
-				if (!itemClassification || itemClassification->id != firstForgingItem->getClassification()) {
-					continue;
-				}
-				hasMatchingClassification = true;
-				if (!itemClassification->tiers.contains(tier + 1)) {
-					g_logger().error("[{}] Tier {} not found in classification {} for player {}", __FUNCTION__, tier + 1, itemClassification->id, getName());
-					sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
-					return;
-				}
-				const auto &tierPrices = itemClassification->tiers.at(tier + 1);
-				preGoldCost = convergence ? tierPrices.convergenceFusionPrice : tierPrices.regularPrice;
-				break;
-			}
-			if (!hasMatchingClassification) {
-				g_logger().error("[{}] Failed to find classification {} for player {}", __FUNCTION__, firstForgingItem->getClassification(), getName());
-				sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
-				return;
-			}
-			if (getMoney() + getBankBalance() < preGoldCost) {
-				g_logger().error("[{}] Not enough money to forge for player {}", __FUNCTION__, getName());
-				sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
-				return;
-			}
+		const auto* itemClassification = g_game().getItemsClassification(firstForgingItem->getClassification(), false);
+		if (!itemClassification) {
+			g_logger().error("[{}] Failed to find classification {} for player {}", __FUNCTION__, firstForgingItem->getClassification(), getName());
+			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
+			return;
+		}
+		const auto tierPrices = itemClassification->tiers.find(tier + 1);
+		if (tierPrices == itemClassification->tiers.end()) {
+			g_logger().error("[{}] Tier {} not found in classification {} for player {}", __FUNCTION__, tier + 1, itemClassification->id, getName());
+			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
+			return;
+		}
+		const auto goldCost = convergence ? tierPrices->second.convergenceFusionPrice : tierPrices->second.regularPrice;
+		if (getMoney() + getBankBalance() < goldCost) {
+			g_logger().error("[{}] Not enough money to forge for player {}", __FUNCTION__, getName());
+			sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
+			return;
 		}
 	}
 
@@ -11431,6 +11441,11 @@ void Player::forgeTransferItemTier(ForgeAction_t actionType, uint16_t donorItemI
 	const auto &receiveItem = getForgeItemFromId(receiveItemId, 0, donorItem);
 	if (!receiveItem) {
 		g_logger().error("[Log 2] Player with name {} failed to transfer item with id {}", getName(), receiveItemId);
+		sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
+		return;
+	}
+	if (convergence && donorItem->getClassification() != FORGE_CONVERGENCE_CLASSIFICATION) {
+		g_logger().error("[{}] Player {} tried a convergence transfer with item classification {}", __FUNCTION__, getName(), donorItem->getClassification());
 		sendForgeError(RETURNVALUE_CONTACTADMINISTRATOR);
 		return;
 	}

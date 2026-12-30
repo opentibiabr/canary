@@ -300,6 +300,23 @@ namespace {
 		g_callbacks().clear();
 	}
 
+	TEST_F(EventCallbacksIntegrationTest, ThePriorityStaysInItsLimits) {
+		DummyScriptInterface iface;
+		const auto callback = createCallback(EventCallback_t::playerOnWalk, iface);
+		constexpr auto infinity = std::numeric_limits<lua_Number>::infinity();
+
+		callback->setPriority(infinity);
+		EXPECT_EQ(1000, callback->getPriority());
+		callback->setPriority(std::numeric_limits<lua_Number>::quiet_NaN());
+		EXPECT_EQ(1000, callback->getPriority());
+		callback->setPriority(-infinity);
+		EXPECT_EQ(-1000, callback->getPriority());
+		callback->setPriority(1e300);
+		EXPECT_EQ(1000, callback->getPriority());
+		callback->setPriority(7);
+		EXPECT_EQ(7, callback->getPriority());
+	}
+
 	TEST_F(EventCallbacksIntegrationTest, CreatureOnDrainHealthUpdatesDamageRefs) {
 		DummyScriptInterface iface;
 		CombatType_t primaryType = COMBAT_NONE;

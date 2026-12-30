@@ -97,7 +97,7 @@ int EventCallbackFunctions::luaEventCallbackPriority(lua_State* luaState) {
 		return 1;
 	}
 
-	callback->setPriority(Lua::getNumber<int32_t>(luaState, 2));
+	callback->setPriority(lua_tonumber(luaState, 2));
 	Lua::pushBoolean(luaState, true);
 	return 1;
 }

@@ -68,6 +68,8 @@ protected:
 		m_tile = std::make_shared<DynamicTile>(position);
 
 		m_player = std::make_shared<Player>();
+		m_player->lastPing = OTSYS_TIME();
+		m_player->lastPong = m_player->lastPing;
 		m_player->setName("Ping Timeout");
 		m_player->setGUID(1);
 		m_player->setID();
@@ -107,13 +109,16 @@ protected:
 		m_player->m_nextTimeoutLogout -= milliseconds;
 	}
 
-	void setConnecting() const {
-		m_player->isConnecting = true;
+	// The last client that asked for the player waits for this task.
+	void setPendingConnectTask(uint32_t task) const {
+		m_player->m_pendingConnectTask = task;
 	}
 
-	// A new client that is lost before it takes the player.
-	void connectLostClient() const {
-		std::make_shared<ProtocolGame>(nullptr)->connect(m_player->getName(), CLIENTOS_WINDOWS, m_player->getAccountId());
+	// The task of a client that is lost before it takes the player.
+	void connectLostClient(uint32_t task) const {
+		const auto client = std::make_shared<ProtocolGame>(nullptr);
+		client->eventConnect = task;
+		client->connect(m_player->getName(), CLIENTOS_WINDOWS, m_player->getAccountId());
 	}
 
 	[[nodiscard]] const std::shared_ptr<Player> &player() const {
@@ -189,12 +194,24 @@ TEST_F(PingTimeoutTest, APlayerThatAnswersAgainStays) {
 }
 
 TEST_F(PingTimeoutTest, AClientLostWhileItTakesThePlayerDoesNotHoldTheLogout) {
-	setConnecting();
+	setPendingConnectTask(1);
 	passTime(60000);
 	player()->sendPing();
 	EXPECT_FALSE(player()->isRemoved());
 
-	connectLostClient();
+	connectLostClient(1);
+	player()->sendPing();
+	EXPECT_TRUE(player()->isRemoved());
+}
+
+TEST_F(PingTimeoutTest, AClientLostWhileANewerOneWaitsKeepsThePlayer) {
+	setPendingConnectTask(2);
+	passTime(60000);
+	connectLostClient(1);
+	player()->sendPing();
+	EXPECT_FALSE(player()->isRemoved());
+
+	connectLostClient(2);
 	player()->sendPing();
 	EXPECT_TRUE(player()->isRemoved());
 }

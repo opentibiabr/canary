@@ -1938,7 +1938,8 @@ private:
 	bool pzLocked = false;
 	int64_t pzLockOnlyUntil = 0;
 	uint64_t pzLockEventId = 0;
-	bool isConnecting = false;
+	// Task of the client that will take this player, or zero. It holds the logout.
+	uint32_t m_pendingConnectTask = 0;
 	bool addAttackSkillPoint = false;
 	bool inventoryAbilities[CONST_SLOT_LAST + 1] = {};
 	bool quickLootFallbackToMainContainer = false;

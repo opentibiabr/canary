@@ -6787,7 +6787,7 @@ void Player::setFamiliarLooktype(uint16_t familiarLooktype) {
 }
 
 bool Player::canLogout() {
-	if (isConnecting) {
+	if (m_pendingConnectTask != 0) {
 		return false;
 	}
 

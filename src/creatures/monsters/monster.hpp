@@ -293,7 +293,8 @@ public:
 
 	bool isForgeCreature() const;
 
-	void setForgeMonster(bool forge) const;
+	// Only for this monster. The other monsters of the same type do not change.
+	void setForgeMonster(bool forge);
 
 	uint16_t getForgeStack() const;
 
@@ -468,6 +469,7 @@ private:
 	bool soulPit = false;
 
 	bool m_isDead = false;
+	bool m_canBeForged = true;
 	bool m_isImmune = false;
 	bool lastHitSuppressCharms = false;
 

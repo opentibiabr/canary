@@ -457,7 +457,7 @@ std::optional<std::chrono::hh_mm_ss<std::chrono::seconds>> parseTimeOfDay(const 
 	std::array<int32_t, limits.size()> values {};
 
 	const auto parts = explodeString(text, ":");
-	for (size_t i = 0; i < std::min(parts.size(), limits.size()); ++i) {
+	for (size_t i = 0; i < limits.size() && i < parts.size(); ++i) {
 		const auto &part = parts[i];
 		const auto* first = part.data() + std::min(part.find_first_not_of(' '), part.size());
 		const auto [end, error] = std::from_chars(first, part.data() + part.size(), values[i]);

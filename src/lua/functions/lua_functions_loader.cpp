@@ -733,12 +733,6 @@ void Lua::pushFullCombatDamage(lua_State* L, const CombatDamage &damage) {
 	lua_pushnumber(L, damage.healingMultiplier);
 	lua_setfield(L, -2, "healingMultiplier");
 
-	lua_pushnumber(L, damage.baseDamageAugment);
-	lua_setfield(L, -2, "baseDamageAugment");
-
-	lua_pushnumber(L, damage.baseHealingAugment);
-	lua_setfield(L, -2, "baseHealingAugment");
-
 	lua_pushnumber(L, damage.manaLeech);
 	lua_setfield(L, -2, "manaLeech");
 

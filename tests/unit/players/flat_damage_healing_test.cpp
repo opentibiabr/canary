@@ -87,3 +87,28 @@ TEST(FlatDamageHealingTest, OnlyBaseAugmentsLeaveOutTheLevelPart) {
 	EXPECT_DOUBLE_EQ(damage.getDamageBonusPercent(), 320.0);
 	EXPECT_DOUBLE_EQ(damage.getHealingBonusPercent(), 105.75);
 }
+
+TEST(FlatDamageHealingTest, BonusWithoutLevelPartIsFullyAugmented) {
+	// Roll of 500 with 100 from the level, and then 10 from a skill: the augment raises 410 of the 510.
+	const auto share = FlatDamageHealing::augmentableShare(-500, 100);
+	EXPECT_NEAR(FlatDamageHealing::augmentableShareAfterBonus(share, -500, -510) * 510, 410.0, 1e-9);
+	EXPECT_NEAR(FlatDamageHealing::augmentableShareAfterBonus(share, 500, 510) * 510, 410.0, 1e-9);
+	EXPECT_DOUBLE_EQ(FlatDamageHealing::augmentableShareAfterBonus(share, -500, -500), share);
+	EXPECT_DOUBLE_EQ(FlatDamageHealing::augmentableShareAfterBonus(1.0, 0, 0), 1.0);
+}
+
+TEST(FlatDamageHealingTest, AugmentKeepsTheLastPointOfAWholeBonus) {
+	CombatDamage damage;
+	damage.baseDamageAugment = 380;
+	for (int32_t roll = 105; roll <= 5000; roll += 5) {
+		// 380% of a multiple of 5 is a whole number.
+		const int32_t expected = (roll - 100) / 5 * 19;
+		damage.augmentableShare = FlatDamageHealing::augmentableShare(-roll, 100);
+		EXPECT_EQ(FlatDamageHealing::wholePart(roll * damage.getDamageBonusPercent() / 100.), expected) << "roll=" << roll;
+		EXPECT_EQ(FlatDamageHealing::wholePart(-roll * damage.getDamageBonusPercent() / 100.), -expected) << "roll=" << roll;
+	}
+
+	EXPECT_EQ(FlatDamageHealing::wholePart(3.55), 3);
+	EXPECT_EQ(FlatDamageHealing::wholePart(-3.55), -3);
+	EXPECT_EQ(FlatDamageHealing::wholePart(0.0), 0);
+}

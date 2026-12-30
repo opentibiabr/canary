@@ -11,6 +11,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
+	#include <cmath>
 	#include <cstdint>
 	#include <limits>
 #endif
@@ -64,5 +65,19 @@ namespace FlatDamageHealing {
 			return 0.0;
 		}
 		return static_cast<double>(total - levelPart) / static_cast<double>(total);
+	}
+
+	// The share after a bonus without level part raised the amount.
+	[[nodiscard]] constexpr double augmentableShareAfterBonus(double share, int64_t amountBefore, int64_t amountAfter) {
+		if (amountAfter == 0) {
+			return share;
+		}
+		return (static_cast<double>(amountBefore) * share + static_cast<double>(amountAfter - amountBefore)) / static_cast<double>(amountAfter);
+	}
+
+	// Drops the fraction. A whole number that the floating point math left just below itself keeps its last point.
+	[[nodiscard]] inline int32_t wholePart(double amount) {
+		constexpr double tolerance = 1e-6;
+		return static_cast<int32_t>(amount + std::copysign(tolerance, amount));
 	}
 }

@@ -2292,6 +2292,7 @@ void WeaponProficiency::applySkillSpellPercentage(CombatDamage &damage, bool hea
 		return;
 	}
 
+	const auto amountBefore = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
 	for (const auto &[skill, skillPercentage] : m_skillPercentages) {
 		const auto skillPercentageValue = healing ? skillPercentage.spellHealing : skillPercentage.spellDamage;
 		if (skillPercentageValue <= 0) {
@@ -2307,6 +2308,9 @@ void WeaponProficiency::applySkillSpellPercentage(CombatDamage &damage, bool hea
 			damage.secondary.value += (damage.secondary.value < 0 ? -bonusDamage : bonusDamage);
 		}
 	}
+
+	const auto amountAfter = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
+	damage.augmentableShare = FlatDamageHealing::augmentableShareAfterBonus(damage.augmentableShare, amountBefore, amountAfter);
 }
 
 void WeaponProficiency::applyOn(WeaponProficiencyHealth_t healthType, WeaponProficiencyGain_t gainType) const {

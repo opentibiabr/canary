@@ -23,6 +23,7 @@
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npc.hpp"
 #include "creatures/npcs/npcs.hpp"
+#include "creatures/players/flat_damage_healing.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/grouping/team_finder.hpp"
 #include "creatures/players/highscore_category.hpp"
@@ -8517,7 +8518,7 @@ float Game::pvpLevelDifferenceDamageMultiplier(const std::shared_ptr<Player> &at
 
 // Wheel of destiny combat helpers
 void Game::applyWheelOfDestinyHealing(CombatDamage &damage, const std::shared_ptr<Player> &attackerPlayer, std::shared_ptr<Creature> target) {
-	damage.primary.value += (damage.primary.value * damage.getHealingBonusPercent()) / 100.;
+	damage.primary.value += FlatDamageHealing::wholePart(damage.primary.value * damage.getHealingBonusPercent() / 100.);
 
 	if (attackerPlayer) {
 		damage.primary.value += attackerPlayer->wheel().getStat(WheelStat_t::HEALING);
@@ -8568,8 +8569,8 @@ void Game::applyWheelOfDestinyEffectsToDamage(CombatDamage &damage, const std::s
 	}
 
 	if (const double damageBonusPercent = damage.getDamageBonusPercent(); damageBonusPercent > 0) {
-		damage.primary.value += (damage.primary.value * damageBonusPercent) / 100.;
-		damage.secondary.value += (damage.secondary.value * damageBonusPercent) / 100.;
+		damage.primary.value += FlatDamageHealing::wholePart(damage.primary.value * damageBonusPercent / 100.);
+		damage.secondary.value += FlatDamageHealing::wholePart(damage.secondary.value * damageBonusPercent / 100.);
 	}
 
 	if (attackerPlayer) {

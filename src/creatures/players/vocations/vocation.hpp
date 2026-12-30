@@ -9,135 +9,159 @@
 
 #pragma once
 
-#include "creatures/creatures_definitions.hpp"
+#include "creatures/players/vocations/level_costs.hpp"
+#include "creatures/players/vocations/vocation_data.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <array>
+	#include <cstdint>
+	#include <map>
+	#include <memory>
+	#include <string>
+	#include <vector>
+
+	#include <absl/numeric/int128.h>
+#endif
 
 enum class WheelGemQuality_t : uint8_t;
 enum class WheelGemSupremeModifier_t : uint8_t;
 
+// One vocation. It never changes, so a player can keep it while the registry loads the file again.
+//
+// The combat asks for the costs, the ids and the factors in every hit, so they are ready since the construction.
 class Vocation {
 public:
-	explicit Vocation(uint16_t initId) :
-		id(initId) { }
+	// With the default of every value and without supreme modifiers.
+	explicit Vocation(uint16_t id);
+	Vocation(uint16_t id, VocationData data, std::vector<WheelGemSupremeModifier_t> supremeGemModifiers);
 
-	const std::string &getVocName() const;
-	const std::string &getVocDescription() const;
-	absl::uint128 getTotalSkillTries(uint8_t skill, uint16_t level);
-	uint64_t getReqSkillTries(uint8_t skill, uint16_t level);
-	absl::uint128 getTotalMana(uint32_t magLevel);
-	uint64_t getReqMana(uint32_t magLevel);
+	[[nodiscard]] uint16_t getId() const noexcept {
+		return m_id;
+	}
+	[[nodiscard]] uint8_t getClientId() const noexcept {
+		return m_data.clientId;
+	}
+	[[nodiscard]] uint8_t getBaseId() const noexcept {
+		return m_data.baseId;
+	}
+	[[nodiscard]] uint32_t getFromVocation() const noexcept {
+		return m_data.fromVocation;
+	}
+	[[nodiscard]] const std::string &getVocName() const noexcept {
+		return m_data.name;
+	}
+	[[nodiscard]] const std::string &getVocDescription() const noexcept {
+		return m_data.description;
+	}
+	[[nodiscard]] uint16_t getAvatarLookType() const noexcept {
+		return m_data.avatarLookType;
+	}
+	[[nodiscard]] bool getMagicShield() const noexcept {
+		return m_data.hasMagicShield;
+	}
+	[[nodiscard]] bool canCombat() const noexcept {
+		return m_data.canCombat;
+	}
+	[[nodiscard]] const VocationFactors &getFactors() const noexcept {
+		return m_data.factors;
+	}
 
-	uint16_t getId() const;
+	// The tries to go from the level before to this one. 0 for the first level, and when the level cannot be reached.
+	[[nodiscard]] uint64_t getReqSkillTries(uint8_t skill, uint16_t level) const noexcept {
+		return hasSkillStep(skill, level) ? m_skillCosts[skill].getCost(static_cast<uint32_t>(level - firstTrainedLevel)) : 0;
+	}
+	// The tries to go from the first level to this one.
+	[[nodiscard]] absl::uint128 getTotalSkillTries(uint8_t skill, uint16_t level) const noexcept {
+		return hasSkillStep(skill, level) ? m_skillCosts[skill].getTotal(static_cast<uint32_t>(level - firstTrainedLevel)) : absl::uint128(0);
+	}
+	// The same two questions about the mana to spend for a magic level.
+	[[nodiscard]] uint64_t getReqMana(uint32_t magLevel) const noexcept {
+		return magLevel > 0 ? m_manaCosts.getCost(magLevel - 1) : 0;
+	}
+	[[nodiscard]] absl::uint128 getTotalMana(uint32_t magLevel) const noexcept {
+		return magLevel > 0 ? m_manaCosts.getTotal(magLevel - 1) : absl::uint128(0);
+	}
 
-	uint8_t getClientId() const;
+	// What a player gains with each level. The capacity is in hundredths.
+	[[nodiscard]] uint32_t getHPGain() const noexcept {
+		return m_data.healthGain;
+	}
+	[[nodiscard]] uint32_t getManaGain() const noexcept {
+		return m_data.manaGain;
+	}
+	[[nodiscard]] uint32_t getCapGain() const noexcept {
+		return m_data.capacityGain * 100;
+	}
 
-	uint8_t getBaseId() const;
+	[[nodiscard]] uint8_t getSoulMax() const noexcept {
+		return m_data.soulMax;
+	}
+	[[nodiscard]] uint32_t getBaseAttackSpeed() const noexcept {
+		return m_data.attackSpeed;
+	}
+	[[nodiscard]] uint32_t getBaseSpeed() const noexcept {
+		return m_data.baseSpeed;
+	}
 
-	uint16_t getAvatarLookType() const;
+	// These include the rates of config.lua, which are read at each call.
+	[[nodiscard]] uint32_t getHealthGainTicks() const;
+	[[nodiscard]] uint32_t getHealthGainAmount() const;
+	[[nodiscard]] uint32_t getManaGainTicks() const;
+	[[nodiscard]] uint32_t getManaGainAmount() const;
+	[[nodiscard]] uint32_t getSoulGainTicks() const;
+	[[nodiscard]] uint32_t getAttackSpeed() const;
 
-	uint32_t getHPGain() const;
-	uint32_t getManaGain() const;
-	uint32_t getCapGain() const;
-
-	uint32_t getManaGainTicks() const;
-
-	uint32_t getManaGainAmount() const;
-
-	uint32_t getHealthGainTicks() const;
-
-	uint32_t getHealthGainAmount() const;
-
-	uint8_t getSoulMax() const;
-
-	uint32_t getSoulGainTicks() const;
-
-	uint32_t getBaseAttackSpeed() const;
-
-	uint32_t getAttackSpeed() const;
-
-	uint32_t getBaseSpeed() const;
-
-	uint32_t getFromVocation() const;
-
-	bool getMagicShield() const;
-	bool canCombat() const;
-
-	float meleeDamageMultiplier = 1.0f;
-	float distDamageMultiplier = 1.0f;
-	float defenseMultiplier = 1.0f;
-	float armorMultiplier = 1.0f;
-
-	float mitigationFactor = 1.0f;
-	float mitigationPrimaryShield = 1.0f;
-	float mitigationSecondaryShield = 1.0f;
-
-	float pvpDamageReceivedMultiplier = 1.0f;
-	float pvpDamageDealtMultiplier = 1.0f;
-
-	std::vector<WheelGemSupremeModifier_t> getSupremeGemModifiers();
-
-	uint16_t getWheelGemId(WheelGemQuality_t quality);
+	// The supreme modifiers that a gem of this vocation can have, in the order of the enum.
+	[[nodiscard]] const std::vector<WheelGemSupremeModifier_t> &getSupremeGemModifiers() const noexcept {
+		return m_supremeGemModifiers;
+	}
+	// The id of the item, or 0 when the vocation has no gem of this quality or the item does not exist.
+	[[nodiscard]] uint16_t getWheelGemId(WheelGemQuality_t quality) const;
 
 private:
-	friend class Vocations;
+	// Every skill begins at level 10, so this is the first level that costs something.
+	static constexpr uint16_t firstTrainedLevel = 11;
 
-	std::map<uint32_t, uint64_t> cacheMana;
-	std::map<uint32_t, absl::uint128> cacheManaTotal;
-	std::map<uint32_t, uint64_t> cacheSkill[SKILL_LAST + 1];
-	std::map<uint32_t, absl::uint128> cacheSkillTotal[SKILL_LAST + 1];
-	std::map<WheelGemQuality_t, std::string> wheelGems;
+	[[nodiscard]] bool hasSkillStep(uint8_t skill, uint16_t level) const noexcept {
+		return skill < m_skillCosts.size() && level >= firstTrainedLevel;
+	}
 
-	std::string name = "none";
-	std::string description;
-
-	float skillMultipliers[SKILL_LAST + 1] = { 1.5f, 2.0f, 2.0f, 2.0f, 2.0f, 1.5f, 1.1f };
-	float manaMultiplier = 4.0f;
-
-	uint32_t gainHealthTicks = 6;
-	uint32_t gainHealthAmount = 1;
-	uint32_t gainManaTicks = 6;
-	uint32_t gainManaAmount = 1;
-	uint32_t gainCap = 500;
-	uint32_t gainMana = 5;
-	uint32_t gainHP = 5;
-	uint32_t fromVocation = VOCATION_NONE;
-	uint32_t attackSpeed = 1500;
-	uint32_t baseSpeed = 110;
-	uint16_t id;
-
-	bool magicShield = false;
-	bool combat = true;
-
-	uint32_t gainSoulTicks = 120000;
-
-	uint8_t soulMax = 100;
-	uint8_t clientId = 0;
-	uint8_t baseId = 0;
-	uint16_t avatarLookType = 0;
-
+	uint16_t m_id = 0;
+	VocationData m_data;
+	std::array<LevelCosts, vocationSkillCount> m_skillCosts;
+	LevelCosts m_manaCosts;
 	std::vector<WheelGemSupremeModifier_t> m_supremeGemModifiers;
-
-	static uint32_t skillBase[SKILL_LAST + 1];
 };
 
+// All the vocations of the server. A load makes new ones, and who holds a vocation of before keeps it.
 class Vocations {
 public:
 	Vocations() = default;
 
 	Vocations(const Vocations &) = delete;
-	void operator=(const Vocations &) = delete;
+	Vocations &operator=(const Vocations &) = delete;
 
-	static Vocations &getInstance();
+	[[nodiscard]] static Vocations &getInstance();
 
-	bool loadFromXml();
-	bool reload();
+	// Reads XML/vocations.xml of the core directory and replaces all the vocations. False when the file cannot be read, and then
+	// nothing changes.
+	[[nodiscard]] bool loadFromXml();
+	[[nodiscard]] bool reload();
+	// Replaces all the vocations with new ones that have these values, by id.
+	void replaceAll(const std::map<uint16_t, VocationData> &loadedData);
 
-	std::shared_ptr<Vocation> getVocation(uint16_t id);
-	const std::map<uint16_t, std::shared_ptr<Vocation>> &getVocations() const;
-	uint16_t getVocationId(const std::string &name) const;
-	uint16_t getPromotedVocation(uint16_t vocationId) const;
+	// Null, with a warning, when the id does not exist.
+	[[nodiscard]] std::shared_ptr<Vocation> getVocation(uint16_t id) const;
+	[[nodiscard]] const std::map<uint16_t, std::shared_ptr<Vocation>> &getVocations() const noexcept {
+		return m_vocations;
+	}
+	// The first id with this name, in upper or lower case. VOCATION_NONE, which is also a vocation, when there is none.
+	[[nodiscard]] uint16_t getVocationId(const std::string &name) const;
+	// The first id, other than this one, that is a promotion of it. VOCATION_NONE when there is none.
+	[[nodiscard]] uint16_t getPromotedVocation(uint16_t vocationId) const;
 
 private:
-	std::map<uint16_t, std::shared_ptr<Vocation>> vocationsMap;
+	std::map<uint16_t, std::shared_ptr<Vocation>> m_vocations;
 };
 
 constexpr auto g_vocations = Vocations::getInstance;

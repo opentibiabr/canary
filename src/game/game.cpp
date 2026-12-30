@@ -8531,8 +8531,8 @@ void Game::notifySpectators(const CreatureVector &spectators, const Position &ta
 
 // Custom PvP System combat helpers
 void Game::applyPvPDamage(CombatDamage &damage, const std::shared_ptr<Player> &attacker, const std::shared_ptr<Player> &target) {
-	float targetDamageReceivedMultiplier = target->vocation->pvpDamageReceivedMultiplier;
-	float attackerDamageDealtMultiplier = attacker->vocation->pvpDamageDealtMultiplier;
+	float targetDamageReceivedMultiplier = target->vocation->getFactors().pvpDamageReceived;
+	float attackerDamageDealtMultiplier = attacker->vocation->getFactors().pvpDamageDealt;
 	float levelDifferenceDamageMultiplier = this->pvpLevelDifferenceDamageMultiplier(attacker, target);
 
 	float pvpDamageMultiplier = targetDamageReceivedMultiplier * attackerDamageDealtMultiplier * levelDifferenceDamageMultiplier;

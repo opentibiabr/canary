@@ -681,7 +681,7 @@ int32_t Player::getArmor() const {
 			armor += inventoryItem->getArmor();
 		}
 	}
-	return armor * static_cast<int32_t>(vocation->armorMultiplier);
+	return armor * static_cast<int32_t>(vocation->getFactors().armor);
 }
 
 int32_t Player::getMantra() const {
@@ -816,7 +816,7 @@ int32_t Player::getDefense(bool sendToClient /* = false*/) const {
 
 	auto defenseScalingFactor = shield ? 0.16f : (weapon && weapon->getDefense() > 0 ? 0.146f : 0.15f);
 
-	return ((defenseSkill / 4.0 + 2.23) * defenseValue * getDefenseFactor(sendToClient) * defenseScalingFactor) * vocation->defenseMultiplier;
+	return ((defenseSkill / 4.0 + 2.23) * defenseValue * getDefenseFactor(sendToClient) * defenseScalingFactor) * vocation->getFactors().defense;
 }
 
 uint16_t Player::getDefenseEquipment() const {

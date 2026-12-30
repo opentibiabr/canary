@@ -4118,9 +4118,9 @@ float PlayerWheel::calculateMitigation() const {
 	const auto &shield = m_player.inventory[CONST_SLOT_RIGHT];
 	if (shield) {
 		if (shield->isSpellBook() || shield->isQuiver()) {
-			distanceFactor = m_player.vocation->mitigationSecondaryShield;
+			distanceFactor = m_player.vocation->getFactors().secondaryShield;
 		} else {
-			shieldFactor = m_player.vocation->mitigationPrimaryShield;
+			shieldFactor = m_player.vocation->getFactors().primaryShield;
 		}
 		defenseValue = shield->getDefense();
 	}
@@ -4128,17 +4128,17 @@ float PlayerWheel::calculateMitigation() const {
 	const auto &weapon = m_player.inventory[CONST_SLOT_LEFT];
 	if (weapon) {
 		if (weapon->getAmmoType() == AMMO_BOLT || weapon->getAmmoType() == AMMO_ARROW) {
-			distanceFactor = m_player.vocation->mitigationSecondaryShield;
+			distanceFactor = m_player.vocation->getFactors().secondaryShield;
 		} else if (weapon->getSlotPosition() & SLOTP_TWO_HAND) {
 			defenseValue = weapon->getDefense() + weapon->getExtraDefense();
-			shieldFactor = m_player.vocation->mitigationSecondaryShield;
+			shieldFactor = m_player.vocation->getFactors().secondaryShield;
 		} else {
 			defenseValue += weapon->getExtraDefense();
-			shieldFactor = m_player.vocation->mitigationPrimaryShield;
+			shieldFactor = m_player.vocation->getFactors().primaryShield;
 		}
 	}
 
-	float mitigation = std::ceil(((((skill * m_player.vocation->mitigationFactor) + (shieldFactor * static_cast<float>(defenseValue))) / 100.0f) * fightFactor * distanceFactor) * 100.0f) / 100.0f;
+	float mitigation = std::ceil(((((skill * m_player.vocation->getFactors().mitigation) + (shieldFactor * static_cast<float>(defenseValue))) / 100.0f) * fightFactor * distanceFactor) * 100.0f) / 100.0f;
 	mitigation += (mitigation * static_cast<float>(getMitigationMultiplier())) / 100.f;
 	return mitigation;
 }

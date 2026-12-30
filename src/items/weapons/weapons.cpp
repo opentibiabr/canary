@@ -230,7 +230,7 @@ CombatDamage Weapon::getCombatDamage(CombatDamage combat, const std::shared_ptr<
 	const double weaponAttackProportion = static_cast<double>(weaponAttack) / static_cast<double>(totalAttack);
 
 	// Calculating damage
-	const int32_t maxDamage = static_cast<int32_t>(Weapons::getMaxWeaponDamage(level, playerSkill, totalAttack, attackFactor, true) * player->getVocation()->meleeDamageMultiplier * damageModifier / 100);
+	const int32_t maxDamage = static_cast<int32_t>(Weapons::getMaxWeaponDamage(level, playerSkill, totalAttack, attackFactor, true) * player->getVocation()->getFactors().meleeDamage * damageModifier / 100);
 	const int32_t minDamage = level / 5;
 	const int32_t realDamage = normal_random(minDamage, maxDamage);
 
@@ -659,7 +659,7 @@ int32_t WeaponMelee::getElementDamage(const std::shared_ptr<Player> &player, con
 	const int32_t maxValue = Weapons::getMaxWeaponDamage(level, attackSkill, attackValue, attackFactor, true);
 	const int32_t minValue = level / 5;
 
-	return -normal_random(minValue, static_cast<int32_t>(maxValue * player->getVocation()->meleeDamageMultiplier));
+	return -normal_random(minValue, static_cast<int32_t>(maxValue * player->getVocation()->getFactors().meleeDamage));
 }
 
 int16_t WeaponMelee::getElementDamageValue() const {
@@ -676,7 +676,7 @@ int32_t WeaponMelee::getWeaponDamage(const std::shared_ptr<Player> &player, cons
 	const float attackFactor = player->getAttackFactor();
 	const uint32_t level = player->getLevel();
 
-	const auto maxValue = static_cast<int32_t>(Weapons::getMaxWeaponDamage(level, attackSkill, combinedAttack, attackFactor, true) * player->getVocation()->meleeDamageMultiplier);
+	const auto maxValue = static_cast<int32_t>(Weapons::getMaxWeaponDamage(level, attackSkill, combinedAttack, attackFactor, true) * player->getVocation()->getFactors().meleeDamage);
 
 	const int32_t minValue = physicalAttack > 0 ? level / 5 : 0;
 
@@ -925,7 +925,7 @@ int32_t WeaponDistance::getElementDamage(const std::shared_ptr<Player> &player, 
 		}
 	}
 
-	return -normal_random(minValue, static_cast<int32_t>(maxValue * player->getVocation()->distDamageMultiplier));
+	return -normal_random(minValue, static_cast<int32_t>(maxValue * player->getVocation()->getFactors().distanceDamage));
 }
 
 int16_t WeaponDistance::getElementDamageValue() const {
@@ -972,7 +972,7 @@ int32_t WeaponDistance::getWeaponDamage(const std::shared_ptr<Player> &player, c
 		}
 	}
 
-	return -normal_random(minValue, (maxValue * static_cast<int32_t>(player->getVocation()->distDamageMultiplier)));
+	return -normal_random(minValue, (maxValue * static_cast<int32_t>(player->getVocation()->getFactors().distanceDamage)));
 }
 
 bool WeaponDistance::getSkillType(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &, skills_t &skill, uint32_t &skillpoint) const {

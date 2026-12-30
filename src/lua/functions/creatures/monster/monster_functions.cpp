@@ -157,6 +157,10 @@ int MonsterFunctions::luaMonsterSetType(lua_State* L) {
 		} else {
 			mType = g_monsters().getMonsterType(Lua::getString(L, 2));
 		}
+		if (!mType) {
+			Lua::pushBoolean(L, false);
+			return 1;
+		}
 		// Unregister creature events (current MonsterType)
 		for (const std::string &scriptName : monster->m_monsterType->info.scripts) {
 			if (!monster->unregisterCreatureEvent(scriptName)) {

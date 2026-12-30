@@ -360,6 +360,17 @@ for _, side in ipairs({ "first", "second" }) do
 	end)
 end
 
+test("a war without a limit does not end by kills", function()
+	local world = newWorld(0)
+	die(world.redPlayer, world.bluePlayer)
+	die(world.bluePlayer, world.redPlayer)
+
+	assertEqual(#kills, 2, "kills")
+	assertEqual(#world.redPlayer.messages, 2, "messages")
+	assertEqual(wars[7].status, 1, "status")
+	assertEqual(#broadcasts, 0, "broadcasts")
+end)
+
 test("a summon kill counts for its master", function()
 	local world = newWorld()
 	die(world.redPlayer, newMonster("demon", world.bluePlayer))

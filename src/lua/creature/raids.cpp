@@ -53,9 +53,7 @@ bool Raids::loadFromXml() {
 		if ((attr = raidNode.attribute("file"))) {
 			file = attr.as_string();
 		} else {
-			std::ostringstream ss;
-			ss << "raids/" << name << ".xml";
-			file = ss.str();
+			file = name + ".xml";
 			g_logger().warn("{} - "
 			                "'file' tag missing for raid: {} using default: {}",
 			                __FUNCTION__, name, file);
@@ -259,8 +257,8 @@ bool Raid::loadFromXml(const std::string &filename) {
 		}
 	}
 
-	// sort by delay time
-	std::ranges::sort(raidEvents, [](const std::shared_ptr<RaidEvent> &lhs, const std::shared_ptr<RaidEvent> &rhs) {
+	// Events with the same delay stay in the order of the file.
+	std::ranges::stable_sort(raidEvents, [](const std::shared_ptr<RaidEvent> &lhs, const std::shared_ptr<RaidEvent> &rhs) {
 		return lhs->getDelay() < rhs->getDelay();
 	});
 

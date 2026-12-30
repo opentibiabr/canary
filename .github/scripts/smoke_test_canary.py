@@ -332,6 +332,10 @@ def run_smoke(args: argparse.Namespace) -> None:
     probe_bytes = None
     probe_marker = None
     self_tests_path = None
+    self_tests_name = f"self_tests_{uuid.uuid4().hex}"
+    if args.self_tests:
+        # A wrong list of suites must fail before the database is created again.
+        self_tests_source = load_sibling("server_self_tests").build_start_script(self_tests_name, args.self_tests)
     try:
         prepare_map(args)
         initialize_database(args)
@@ -348,12 +352,10 @@ def run_smoke(args: argparse.Namespace) -> None:
                 stream.write(probe_bytes)
             probe_path = target
         if args.self_tests:
-            name = f"self_tests_{uuid.uuid4().hex}"
-            source = load_sibling("server_self_tests").build_start_script(name, args.self_tests)
-            target = REPO_ROOT / args.data_pack / "scripts" / f"{name}.lua"
+            target = REPO_ROOT / args.data_pack / "scripts" / f"{self_tests_name}.lua"
             with target.open("x", encoding="utf-8", newline="\n") as stream:
                 self_tests_path = target
-                stream.write(source)
+                stream.write(self_tests_source)
 
         log_dir = REPO_ROOT / "build/runtime-smoke-logs"
         log_dir.mkdir(parents=True, exist_ok=True)

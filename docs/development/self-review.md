@@ -1,8 +1,8 @@
 # Self-review with the Agent Toolkit
 
 `/self-review` is a skill for AI coding agents. A second agent, which did not see how the change was
-made, looks for problems in your branch before you open the pull request. You decide what to do with
-each finding, and the skill writes a short report.
+made, looks for problems in your branch before a maintainer reviews it. You decide what to do with each
+finding, and the skill writes a short report.
 
 Canary requires the report when AI wrote code in the pull request. The
 [contributing guide](../../CONTRIBUTING.md#self-review-report) lists the exceptions. It does not replace
@@ -55,8 +55,9 @@ them each day. Use `--no-auto-update` if you do not want the hook.
    - **defer**: it is real, but belongs to another pull request or issue.
 4. If something was fixed, commit it when the agent asks. A new round then checks the fixes, at most
    three rounds per run.
-5. Check that the commit after **Reviewed** in the report is the last code commit you pushed. If a fix
-   came after the last round, run the skill once more.
+5. Check that the commit after **Reviewed** in the report is the last code commit you pushed. If a
+   later commit is not in the review, run the skill once more, except for the small changes listed in
+   the contributing guide.
 6. Paste the newest report into the pull request. It is in `.agents/plans/<name>/`, which Git ignores:
    `<name>.SELF-REVIEW.md`, then `-2`, `-3` and so on.
 

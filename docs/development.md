@@ -644,7 +644,7 @@ Checklist:
 * No merge conflicts
 * Documentation updated
 * Lua scripts validated
-* [Self-review](development/self-review.md) report ready, if AI wrote code
+* [Self-review](development/self-review.md) report ready before you ask for a review, if AI wrote code
 
 ---
 

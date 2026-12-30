@@ -2345,8 +2345,9 @@ void WeaponProficiency::applyOn(WeaponProficiencyHealth_t healthType, WeaponProf
 
 void WeaponProficiency::applySpellAugment(CombatDamage &damage, uint16_t spellId) const {
 	if (auto it = m_spellsBonuses.find(spellId); it != m_spellsBonuses.end()) {
-		WeaponProficiencyCombat::applyOffensiveBonus(damage, it->second.increase.damage);
-		WeaponProficiencyCombat::applyHealingBonus(damage.primary, it->second.increase.heal);
+		const double augmentableShare = m_player.getAugmentableShare(damage);
+		WeaponProficiencyCombat::applyOffensiveBonus(damage, it->second.increase.damage * augmentableShare);
+		WeaponProficiencyCombat::applyHealingBonus(damage.primary, it->second.increase.heal * augmentableShare);
 		damage.criticalChance += WeaponProficiencyAugments::scaleFractionToModifier(it->second.increase.criticalChance);
 		damage.criticalDamage += WeaponProficiencyAugments::scaleFractionToModifier(it->second.increase.criticalDamage);
 		damage.lifeLeech += WeaponProficiencyAugments::scaleFractionToModifier(it->second.leech.life);

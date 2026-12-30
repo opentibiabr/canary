@@ -885,6 +885,7 @@ public:
 	 * @return A uint16_t representing the computed base damage/heal value for the player's current level.
 	 */
 	uint16_t calculateFlatDamageHealing() const;
+	[[nodiscard]] double getAugmentableShare(const CombatDamage &damage) const;
 	FlatDamageHealing::Stats getFlatDamageHealingStats() const;
 	uint16_t attackTotal(uint16_t flatBonus, uint16_t equipment, uint16_t skill) const;
 	uint16_t attackRawTotal(uint16_t flatBonus, uint16_t equipment, uint16_t skill) const;

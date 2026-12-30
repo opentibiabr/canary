@@ -55,4 +55,14 @@ namespace FlatDamageHealing {
 		const auto total = static_cast<uint16_t>(std::min<uint64_t>(static_cast<uint64_t>(base) + wheel, maxValue));
 		return { total, base, wheel };
 	}
+
+	// Share (0 to 1) of a rolled damage or healing that a "base damage" or "base healing" augment raises.
+	// The flat part that comes from the level is not base damage, so the augment must leave it out.
+	[[nodiscard]] constexpr double augmentableShare(int64_t amount, uint16_t levelPart) {
+		const int64_t total = amount < 0 ? -amount : amount;
+		if (total <= levelPart) {
+			return 0.0;
+		}
+		return static_cast<double>(total - levelPart) / static_cast<double>(total);
+	}
 }

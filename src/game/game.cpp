@@ -8517,7 +8517,7 @@ float Game::pvpLevelDifferenceDamageMultiplier(const std::shared_ptr<Player> &at
 
 // Wheel of destiny combat helpers
 void Game::applyWheelOfDestinyHealing(CombatDamage &damage, const std::shared_ptr<Player> &attackerPlayer, std::shared_ptr<Creature> target) {
-	damage.primary.value += (damage.primary.value * damage.healingMultiplier) / 100.;
+	damage.primary.value += (damage.primary.value * damage.getHealingBonusPercent()) / 100.;
 
 	if (attackerPlayer) {
 		damage.primary.value += attackerPlayer->wheel().getStat(WheelStat_t::HEALING);
@@ -8567,9 +8567,9 @@ void Game::applyWheelOfDestinyEffectsToDamage(CombatDamage &damage, const std::s
 		return;
 	}
 
-	if (damage.damageMultiplier > 0) {
-		damage.primary.value += (damage.primary.value * (damage.damageMultiplier)) / 100.;
-		damage.secondary.value += (damage.secondary.value * (damage.damageMultiplier)) / 100.;
+	if (const double damageBonusPercent = damage.getDamageBonusPercent(); damageBonusPercent > 0) {
+		damage.primary.value += (damage.primary.value * damageBonusPercent) / 100.;
+		damage.secondary.value += (damage.secondary.value * damageBonusPercent) / 100.;
 	}
 
 	if (attackerPlayer) {

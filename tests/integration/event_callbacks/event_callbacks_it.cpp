@@ -427,19 +427,20 @@ namespace {
 	};
 
 	TEST_F(EventCallbackResultsTest, TheReasonOfTheScriptReachesTheCaller) {
-		EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, targetCombat("return " + std::to_string(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER)));
-		EXPECT_EQ(RETURNVALUE_NOERROR, targetCombat("return " + std::to_string(RETURNVALUE_NOERROR)));
+		EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, targetCombat(fmt::format("return {}", static_cast<int>(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER))));
+		EXPECT_EQ(RETURNVALUE_NOERROR, targetCombat(fmt::format("return {}", static_cast<int>(RETURNVALUE_NOERROR))));
 	}
 
 	TEST_F(EventCallbackResultsTest, ABooleanIsAlsoAReason) {
 		EXPECT_EQ(RETURNVALUE_NOERROR, targetCombat("return true"));
 		EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, targetCombat("return false"));
 		EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, targetCombat("return"));
+		EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, targetCombat("return -1"));
 		EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, targetCombat("error('broken')"));
 	}
 
 	TEST_F(EventCallbackResultsTest, TheFirstReasonStopsTheNextCallbacks) {
-		ScriptedInterface first("return " + std::to_string(RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE));
+		ScriptedInterface first(fmt::format("return {}", static_cast<int>(RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE)));
 		DummyScriptInterface second;
 		g_callbacks().addCallback(createCallback(EventCallback_t::creatureOnTargetCombat, first));
 		auto next = createCallback(EventCallback_t::creatureOnTargetCombat, second);
@@ -460,6 +461,14 @@ namespace {
 		EXPECT_EQ(100, loseExperience("return", 100));
 		EXPECT_EQ(100, loseExperience("return true", 100));
 		EXPECT_EQ(100, loseExperience("error('broken')", 100));
+		EXPECT_EQ(100, loseExperience("return 0 / 0", 100));
+	}
+
+	TEST_F(EventCallbackResultsTest, ANumberThatDoesNotFitBecomesTheNearestOne) {
+		constexpr auto highest = std::numeric_limits<uint64_t>::max();
+		EXPECT_EQ(highest, loseExperience("return 1e100", 100));
+		EXPECT_EQ(highest, loseExperience("return math.huge", 100));
+		EXPECT_EQ(0, loseExperience("return -math.huge", 100));
 	}
 
 	TEST_F(EventCallbackResultsTest, TheNextCallbackReceivesTheNewNumber) {

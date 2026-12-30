@@ -692,6 +692,8 @@ private:
 	friend class LivestreamManager;
 
 	std::unordered_set<uint32_t> knownCreatureSet;
+	// Known creatures with an old emblem in the client. They are sent complete, as unknown ones, the next time they appear.
+	std::unordered_set<uint32_t> m_outdatedEmblems;
 	std::shared_ptr<Player> player = nullptr;
 
 	uint32_t eventConnect = 0;

@@ -2533,6 +2533,12 @@ void ProtocolGame::checkCreatureAsKnown(uint32_t id, bool &known, uint32_t &remo
 	if (auto [creatureKnown, creatureInserted] = knownCreatureSet.insert(id);
 	    !creatureInserted) {
 		known = true;
+		removedKnown = 0;
+		if (!m_outdatedEmblems.empty() && m_outdatedEmblems.erase(id) != 0) {
+			// A creature that replaces itself keeps its object in the client, and the attack or follow on it.
+			known = false;
+			removedKnown = id;
+		}
 		return;
 	}
 	known = false;
@@ -5753,25 +5759,14 @@ void ProtocolGame::sendCreatureShield(const std::shared_ptr<Creature> &creature)
 }
 
 void ProtocolGame::sendCreatureEmblem(const std::shared_ptr<Creature> &creature) {
-	if (!creature || !canSee(creature) || oldProtocol) {
+	// The emblem is only part of a complete creature, which an unknown one always gets when it appears.
+	if (!creature || !knownCreatureSet.contains(creature->getID())) {
 		return;
 	}
 
-	auto tile = creature->getTile();
-	if (!tile) {
-		return;
-	}
-
-	// Remove creature from client and re-add to update
-	Position pos = creature->getPosition();
-	int32_t stackpos = tile->getClientIndexOfCreature(player, creature);
-	sendRemoveTileThing(pos, stackpos);
-	NetworkMessage msg;
-	msg.addByte(0x6A);
-	msg.addPosition(pos);
-	msg.addByte(static_cast<uint8_t>(stackpos));
-	AddCreature(msg, creature, false, creature->getID());
-	writeToOutputBuffer(msg);
+	// Out of the view it stays outdated until it appears again.
+	m_outdatedEmblems.insert(creature->getID());
+	reloadCreature(creature);
 }
 
 void ProtocolGame::sendCreatureSkull(const std::shared_ptr<Creature> &creature) {
@@ -12032,7 +12027,9 @@ void ProtocolGame::reloadCreature(const std::shared_ptr<Creature> &creature) {
 		msg.addByte(0x6B);
 		msg.addPosition(creature->getPosition());
 		msg.addByte(static_cast<uint8_t>(stackpos));
-		AddCreature(msg, creature, false, 0);
+		// With another id, or none, the client makes a new object and loses the attack or follow on the old one.
+		const uint32_t replacedId = m_outdatedEmblems.erase(creature->getID()) != 0 ? creature->getID() : 0;
+		AddCreature(msg, creature, false, replacedId);
 	} else {
 		sendAddCreature(creature, creature->getPosition(), stackpos, false);
 	}

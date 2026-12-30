@@ -9,8 +9,14 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <unordered_map>
+	#include <vector>
+#endif
+
 class Guild;
 using GuildWarVector = std::vector<uint32_t>;
+using GuildWarLists = std::unordered_map<uint32_t, GuildWarVector>;
 
 class IOGuild {
 public:
@@ -18,4 +24,8 @@ public:
 	static void saveGuild(const std::shared_ptr<Guild> &guild);
 	static uint32_t getGuildIdByName(const std::string &name);
 	static void getWarList(uint32_t guildId, GuildWarVector &guildWarVector);
+	// Reads the enemies of every guild with an active war. Returns false, with the lists untouched, when the query fails.
+	static bool loadWarLists(GuildWarLists &warLists);
+	// Every list of enemies is sorted and without repeated guilds, so two lists can be compared.
+	static void addEnemy(GuildWarVector &guildWarVector, uint32_t enemyGuildId);
 };

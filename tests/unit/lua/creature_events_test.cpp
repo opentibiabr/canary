@@ -221,10 +221,17 @@ protected:
 		});
 	}
 
-	std::shared_ptr<Monster> m_creature;
-	InMemoryLogger* m_logger = nullptr;
+	[[nodiscard]] const std::shared_ptr<Monster> &creature() const {
+		return m_creature;
+	}
+
+	[[nodiscard]] InMemoryLogger &logger() const {
+		return *m_logger;
+	}
 
 private:
+	std::shared_ptr<Monster> m_creature;
+	InMemoryLogger* m_logger = nullptr;
 	di::extension::injector<>* m_previousContainer = nullptr;
 	std::unique_ptr<InjectionFixture> m_injection;
 	lua_State* m_lua = nullptr;
@@ -236,11 +243,11 @@ TEST_F(HealthChangeEventTest, BothPartsOfTheDamageArePositiveInTheScript) {
 	loadScript(event, PASS_ON);
 	auto damage = createDamage(-10, COMBAT_FIREDAMAGE, -3, COMBAT_ICEDAMAGE);
 
-	event.executeHealthChange(m_creature, nullptr, damage);
+	event.executeHealthChange(creature(), nullptr, damage);
 
 	EXPECT_EQ("10 1 3 9;", takeSeen());
 	expectDamage(damage, -10, COMBAT_FIREDAMAGE, -3, COMBAT_ICEDAMAGE);
-	EXPECT_TRUE(m_logger->logs.empty());
+	EXPECT_TRUE(logger().logs.empty());
 }
 
 TEST_F(HealthChangeEventTest, HealingIsPositiveInTheScript) {
@@ -248,11 +255,11 @@ TEST_F(HealthChangeEventTest, HealingIsPositiveInTheScript) {
 	loadScript(event, PASS_ON);
 	auto damage = createDamage(25, COMBAT_HEALING);
 
-	event.executeHealthChange(m_creature, nullptr, damage);
+	event.executeHealthChange(creature(), nullptr, damage);
 
 	EXPECT_EQ("25 7 0 255;", takeSeen());
 	expectDamage(damage, 25, COMBAT_HEALING, 0, COMBAT_NONE);
-	EXPECT_TRUE(m_logger->logs.empty());
+	EXPECT_TRUE(logger().logs.empty());
 }
 
 TEST_F(HealthChangeEventTest, TheNextEventReceivesWhatThePreviousOneReturned) {
@@ -262,12 +269,12 @@ TEST_F(HealthChangeEventTest, TheNextEventReceivesWhatThePreviousOneReturned) {
 	loadScript(second, PASS_ON);
 	auto damage = createDamage(-10, COMBAT_FIREDAMAGE, -3, COMBAT_ICEDAMAGE);
 
-	first.executeHealthChange(m_creature, nullptr, damage);
-	second.executeHealthChange(m_creature, nullptr, damage);
+	first.executeHealthChange(creature(), nullptr, damage);
+	second.executeHealthChange(creature(), nullptr, damage);
 
 	EXPECT_EQ("10 1 3 9;20 1 4 9;", takeSeen());
 	expectDamage(damage, -20, COMBAT_FIREDAMAGE, -4, COMBAT_ICEDAMAGE);
-	EXPECT_TRUE(m_logger->logs.empty());
+	EXPECT_TRUE(logger().logs.empty());
 }
 
 TEST_F(HealthChangeEventTest, TheReturnedTypeTurnsDamageIntoHealing) {
@@ -277,8 +284,8 @@ TEST_F(HealthChangeEventTest, TheReturnedTypeTurnsDamageIntoHealing) {
 	loadScript(second, PASS_ON);
 	auto damage = createDamage(-10, COMBAT_FIREDAMAGE);
 
-	first.executeHealthChange(m_creature, nullptr, damage);
-	second.executeHealthChange(m_creature, nullptr, damage);
+	first.executeHealthChange(creature(), nullptr, damage);
+	second.executeHealthChange(creature(), nullptr, damage);
 
 	EXPECT_EQ("10 1 0 255;10 7 0 255;", takeSeen());
 	expectDamage(damage, 10, COMBAT_HEALING, 0, COMBAT_NONE);
@@ -289,7 +296,7 @@ TEST_F(HealthChangeEventTest, TheLowestAmountStaysInTheRange) {
 	loadScript(event, PASS_ON);
 	auto damage = createDamage(std::numeric_limits<int32_t>::min(), COMBAT_FIREDAMAGE);
 
-	event.executeHealthChange(m_creature, nullptr, damage);
+	event.executeHealthChange(creature(), nullptr, damage);
 
 	EXPECT_EQ("2147483648 1 0 255;", takeSeen());
 	expectDamage(damage, -std::numeric_limits<int32_t>::max(), COMBAT_FIREDAMAGE, 0, COMBAT_NONE);
@@ -312,17 +319,17 @@ TEST_F(HealthChangeEventTest, AWrongReturnWarnsOnceUntilTheScriptsAreReloaded) {
 
 	for (const auto &wrong : wrongReturns) {
 		SCOPED_TRACE(wrong.code);
-		m_logger->reset();
+		logger().reset();
 		CreatureEvent event;
 		loadScript(event, wrong.code);
 
 		for (int hit = 0; hit < 3; ++hit) {
 			auto damage = createDamage(-10, COMBAT_FIREDAMAGE);
-			event.executeHealthChange(m_creature, nullptr, damage);
+			event.executeHealthChange(creature(), nullptr, damage);
 			expectDamage(damage, wrong.primary, wrong.primaryType, 0, COMBAT_PHYSICALDAMAGE);
 		}
-		ASSERT_EQ(1U, m_logger->logCount());
-		const auto [level, message] = m_logger->getLogEntry(0);
+		ASSERT_EQ(1U, logger().logCount());
+		const auto [level, message] = logger().getLogEntry(0);
 		EXPECT_EQ("warning", level);
 		EXPECT_NE(std::string::npos, message.find("Event Test]")) << message;
 		EXPECT_NE(std::string::npos, message.find("return 0, primaryType, 0, secondaryType")) << message;
@@ -330,8 +337,8 @@ TEST_F(HealthChangeEventTest, AWrongReturnWarnsOnceUntilTheScriptsAreReloaded) {
 		event.clearEvent();
 		loadScript(event, wrong.code);
 		auto damage = createDamage(-10, COMBAT_FIREDAMAGE);
-		event.executeHealthChange(m_creature, nullptr, damage);
-		EXPECT_EQ(2U, m_logger->logCount());
+		event.executeHealthChange(creature(), nullptr, damage);
+		EXPECT_EQ(2U, logger().logCount());
 	}
 }
 
@@ -340,7 +347,7 @@ TEST_F(HealthChangeEventTest, AScriptThatFailsKeepsTheDamage) {
 	loadScript(event, "error('failed')");
 	auto damage = createDamage(-10, COMBAT_FIREDAMAGE, -3, COMBAT_ICEDAMAGE);
 
-	event.executeHealthChange(m_creature, nullptr, damage);
+	event.executeHealthChange(creature(), nullptr, damage);
 
 	expectDamage(damage, -10, COMBAT_FIREDAMAGE, -3, COMBAT_ICEDAMAGE);
 	EXPECT_EQ(0U, countLogs("warning"));
@@ -353,7 +360,7 @@ TEST_F(HealthChangeEventTest, TheManaKeepsItsSign) {
 	loadScript(event, PASS_ON);
 	auto damage = createDamage(-10, COMBAT_MANADRAIN);
 
-	event.executeManaChange(m_creature, nullptr, damage);
+	event.executeManaChange(creature(), nullptr, damage);
 
 	EXPECT_EQ("-10 6 0 255;", takeSeen());
 	expectDamage(damage, -10, COMBAT_MANADRAIN, 0, COMBAT_NONE);

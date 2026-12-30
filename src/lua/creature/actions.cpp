@@ -542,7 +542,7 @@ void Action::setScriptId(int32_t newScriptId) {
 }
 
 bool Action::isLoadedScriptId() const {
-	return m_scriptId != 0;
+	return m_scriptId > 0;
 }
 
 ReturnValue Action::canExecuteAction(const std::shared_ptr<Player> &player, const Position &toPos) {

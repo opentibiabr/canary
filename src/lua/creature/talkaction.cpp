@@ -132,7 +132,7 @@ void TalkAction::setScriptId(int32_t newScriptId) {
 }
 
 bool TalkAction::isLoadedScriptId() const {
-	return m_scriptId != 0;
+	return m_scriptId > 0;
 }
 
 bool TalkAction::executeSay(const std::shared_ptr<Player> &player, const std::string &words, const std::string &param, SpeakClasses type) const {

@@ -193,7 +193,9 @@ bool Party::leaveParty(const std::shared_ptr<Player> &player, bool forceRemove /
 		return false;
 	}
 
-	if (!g_callbacks().checkCallback(EventCallback_t::partyOnLeave, getParty(), player)) {
+	// The scripts always run, but they cannot keep a player who is leaving the game.
+	const bool canLeave = g_callbacks().checkCallback(EventCallback_t::partyOnLeave, getParty(), player);
+	if (!canLeave && !forceRemove) {
 		return false;
 	}
 

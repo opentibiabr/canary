@@ -276,4 +276,6 @@ What changes in the code of a function:
 - `playerOnCombat` receives a `damage` table. Write to `damage.primary.value` and the other fields instead of returning them. Damage is negative and healing is positive.
 - Every event that can refuse the action needs a `return`; without one it refuses.
 
-`/reload events` now does the same as `/reload scripts`.
+`/reload events` now does the same as `/reload scripts`. The signal `SIGHUP` does not reload these scripts anymore.
+
+A refusal of `partyOnLeave` is ignored when the player leaves the game.

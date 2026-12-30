@@ -16,6 +16,14 @@
 #include "utils/tools.hpp"
 #include "enums/player_wheel.hpp"
 
+namespace {
+	// 0 means that the level cannot be reached, as when the cost does not fit in 64 bits.
+	[[nodiscard]] uint64_t toCost(double value) {
+		constexpr double firstTooLarge = 18446744073709551616.0; // 2^64
+		return value >= 0 && value < firstTooLarge ? static_cast<uint64_t>(value) : 0;
+	}
+}
+
 bool Vocations::reload() {
 	vocationsMap.clear();
 	return loadFromXml();
@@ -272,7 +280,7 @@ uint64_t Vocation::getReqSkillTries(uint8_t skill, uint16_t level) {
 		return it->second;
 	}
 
-	const auto tries = static_cast<uint64_t>(skillBase[skill] * std::pow(static_cast<double>(skillMultipliers[skill]), level - (minSkillLevel + 1)));
+	const auto tries = toCost(skillBase[skill] * std::pow(static_cast<double>(skillMultipliers[skill]), level - (minSkillLevel + 1)));
 	cacheSkill[skill][level] = tries;
 	return tries;
 }
@@ -301,7 +309,7 @@ uint64_t Vocation::getReqMana(uint32_t magLevel) {
 		return it->second;
 	}
 
-	const uint64_t reqMana = std::floor<uint64_t>(1600 * std::pow<double>(manaMultiplier, static_cast<int32_t>(magLevel) - 1));
+	const uint64_t reqMana = toCost(1600 * std::pow<double>(manaMultiplier, static_cast<int32_t>(magLevel) - 1));
 	cacheMana[magLevel] = reqMana;
 	return reqMana;
 }

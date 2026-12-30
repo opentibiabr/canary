@@ -4087,7 +4087,7 @@ void Player::death(const std::shared_ptr<Creature> &lastHitCreature) {
 
 			// The loop above ends with a loss that fits in the tries of this level.
 			skills[i].tries -= lostSkillTries;
-			skills[i].percent = Player::getPercentLevel(skills[i].tries, vocation->getReqSkillTries(i, skills[i].level));
+			skills[i].percent = Player::getPercentLevel(skills[i].tries, vocation->getReqSkillTries(i, skills[i].level + 1));
 		}
 
 		sendTextMessage(MESSAGE_EVENT_ADVANCE, lostExp.str());

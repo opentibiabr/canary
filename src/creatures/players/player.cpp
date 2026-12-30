@@ -3688,6 +3688,8 @@ void Player::removeExperience(uint64_t exp, bool sendText /* = false*/) {
 
 	g_events().eventPlayerOnLoseExperience(static_self_cast<Player>(), exp);
 	g_callbacks().executeCallback(EventCallback_t::playerOnLoseExperience, getPlayer(), std::ref(exp));
+	// The script can ask for more than the player has.
+	exp = std::min(exp, experience);
 	if (exp == 0) {
 		return;
 	}
@@ -4056,6 +4058,8 @@ void Player::death(const std::shared_ptr<Creature> &lastHitCreature) {
 
 		g_events().eventPlayerOnLoseExperience(static_self_cast<Player>(), expLoss);
 		g_callbacks().executeCallback(EventCallback_t::playerOnLoseExperience, getPlayer(), std::ref(expLoss));
+		// The script can ask for more than the player has.
+		expLoss = std::min(expLoss, experience);
 
 		sendTextMessage(MESSAGE_EVENT_ADVANCE, "You are dead.");
 		std::ostringstream lostExp;

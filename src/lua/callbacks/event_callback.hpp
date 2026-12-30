@@ -11,7 +11,9 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
+	#include <cmath>
 	#include <functional>
+	#include <limits>
 	#include <type_traits>
 	#include <utility>
 	#include <vector>
@@ -48,6 +50,12 @@ enum CombatType_t : uint8_t;
 enum CombatOrigin : uint8_t;
 enum TextColor_t : uint8_t;
 
+/// A number of the caller that a script can replace: std::ref() of a number or of an enum.
+template <typename T>
+struct IsNumberReference : std::false_type { };
+template <typename T>
+struct IsNumberReference<std::reference_wrapper<T>> : std::bool_constant<std::is_arithmetic_v<T> || std::is_enum_v<T>> { };
+
 /**
  * @class EventCallback
  * @brief Represents an individual event callback within the game.
@@ -73,14 +81,11 @@ private:
 		int registryIndex;
 	};
 
-	/// A number of the caller that the script can replace: std::ref() of a number or of an enum.
-	template <typename T>
-	static constexpr bool kIsNumberReference = false;
-	template <typename T>
-	static constexpr bool kIsNumberReference<std::reference_wrapper<T>> = std::is_arithmetic_v<T> || std::is_enum_v<T>;
-
 	/// Reserves the script environment and pushes the function. When it returns false there is nothing to release.
 	[[nodiscard]] bool beginCall() const;
+	/// A result that does not fit becomes the nearest number that does, and one that is not a number changes nothing.
+	template <typename NumberT>
+	static void setNumber(NumberT &number, lua_Number result);
 	template <typename ArgT>
 	static void readNumberResult(lua_State* L, ArgT &arg, int &index);
 
@@ -153,7 +158,7 @@ public:
 
 	/// How many numbers of these arguments the script can replace.
 	template <typename... Args>
-	static constexpr int kNumberReferences = (0 + ... + static_cast<int>(kIsNumberReference<std::remove_cvref_t<Args>>));
+	static constexpr int kNumberReferences = (0 + ... + static_cast<int>(IsNumberReference<std::remove_cvref_t<Args>>::value));
 
 	/// For events that ask permission: false, nothing or an error in the script refuses.
 	template <typename... Args>
@@ -243,7 +248,10 @@ template <typename... Args>
 	auto reason = RETURNVALUE_NOTPOSSIBLE;
 	if (getScriptInterface()->callFunctionForResults(argc, 1)) {
 		if (lua_isnumber(L, -1)) {
-			reason = Lua::getNumber<ReturnValue>(L, -1);
+			// A negative number is not a reason, and it must not become RETURNVALUE_NOERROR.
+			if (const auto number = lua_tonumber(L, -1); number >= 0) {
+				setNumber(reason, number);
+			}
 		} else if (Lua::getBoolean(L, -1)) {
 			reason = RETURNVALUE_NOERROR;
 		}
@@ -278,12 +286,32 @@ void EventCallback::executeForNumbers(Args &&... args) const {
 	applyDamageReferences(L, damageRefs);
 }
 
+template <typename NumberT>
+void EventCallback::setNumber(NumberT &number, lua_Number result) {
+	if constexpr (std::is_enum_v<NumberT>) {
+		auto value = static_cast<std::underlying_type_t<NumberT>>(number);
+		setNumber(value, result);
+		number = static_cast<NumberT>(value);
+	} else {
+		using Limits = std::numeric_limits<NumberT>;
+		if (std::isnan(result)) {
+			return;
+		}
+		if (result <= static_cast<lua_Number>(Limits::lowest())) {
+			number = Limits::lowest();
+		} else if (result >= static_cast<lua_Number>(Limits::max())) {
+			number = Limits::max();
+		} else {
+			number = static_cast<NumberT>(result);
+		}
+	}
+}
+
 template <typename ArgT>
 void EventCallback::readNumberResult([[maybe_unused]] lua_State* L, [[maybe_unused]] ArgT &arg, [[maybe_unused]] int &index) {
-	if constexpr (kIsNumberReference<std::remove_cv_t<ArgT>>) {
-		using NumberT = typename std::remove_cv_t<ArgT>::type;
+	if constexpr (IsNumberReference<std::remove_cv_t<ArgT>>::value) {
 		if (lua_isnumber(L, index)) {
-			arg.get() = Lua::getNumber<NumberT>(L, index);
+			setNumber(arg.get(), lua_tonumber(L, index));
 		}
 		++index;
 	}

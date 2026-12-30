@@ -177,7 +177,7 @@ The callbacks below receive numbers that they can replace. Return the new values
 | `partyOnShareExperience` | `party, exp` | `exp` |
 | `creatureOnDrainHealth` | `creature, attacker, typePrimary, damagePrimary, typeSecondary, damageSecondary, colorPrimary, colorSecondary` | `typePrimary, damagePrimary, typeSecondary, damageSecondary, colorPrimary, colorSecondary` |
 
-A value that is missing or is not a number stays as it was, so a callback that only watches the event does not need to return anything. If the script has an error, all the values stay as they were. When there are several callbacks for the same event, each one receives the values that the previous one returned.
+A value that is missing or is not a number stays as it was, so a callback that only watches the event does not need to return anything. A number that is too large becomes the largest one that fits, and the decimals are cut. If the script has an error, all the values stay as they were. When there are several callbacks for the same event, each one receives the values that the previous one returned.
 
 ```lua
 local callback = EventCallback("UniqueCallbackName")

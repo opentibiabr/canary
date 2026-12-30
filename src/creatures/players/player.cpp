@@ -4442,7 +4442,10 @@ void Player::addList() {
 
 void Player::removePlayer(bool displayEffect, bool forced /*= true*/) {
 	setAttackedCreature(nullptr);
-	g_creatureEvents().playerLogout(static_self_cast<Player>());
+	// The client runs the logout events itself when it can still refuse the removal.
+	if (!client || forced || isRemoved()) {
+		g_creatureEvents().playerLogout(static_self_cast<Player>());
+	}
 	if (client) {
 		client->logout(displayEffect, forced);
 	} else {

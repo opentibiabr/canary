@@ -685,6 +685,7 @@ private:
 	void parseAimAtTarget(NetworkMessage &msg);
 
 	friend class Player;
+	friend class PlayerRemovalTest;
 	friend class SkillAdvanceGameEventTest;
 	friend class PlayerWheel;
 	friend class PlayerVIP;

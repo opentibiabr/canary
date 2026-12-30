@@ -1,4 +1,4 @@
--- The rules are in docs/systems/vocations.md. The values are free to change in vocations.xml, so the tests only use the rules.
+-- The rules are in docs/systems/vocations.md. The values are free to change in vocations.xml, so the tests read that file.
 
 -- The tries of skill level 11. They do not come from the file.
 local firstTries = {
@@ -11,6 +11,27 @@ local firstTries = {
 	[SKILL_FISHING] = 20,
 }
 local firstMana = 1600
+
+-- The attributes of each vocation of the file, by id, and in "skills" the multiplier of each skill. The server uses its own value for
+-- what the file does not have.
+local function readVocations(t)
+	local text = SelfTest.readXml(CORE_DIRECTORY .. "/XML/vocations.xml")
+	t:truthy(text, "vocations.xml")
+	local vocations = {}
+	for element, children in text:gmatch("<vocation%s([^>]*)>(.-)</vocation>") do
+		local vocation = SelfTest.readAttributes(element)
+		vocation.skills = {}
+		for skill in children:gmatch("<skill%s([^>]*)>") do
+			local attributes = SelfTest.readAttributes(skill)
+			vocation.skills[tonumber(attributes.id)] = tonumber(attributes.multiplier)
+		end
+		vocations[tonumber(vocation.id)] = vocation
+	end
+	for name, id in pairs(VOCATION.ID) do
+		t:truthy(vocations[id], name .. " is in vocations.xml")
+	end
+	return vocations
+end
 
 local function allVocations()
 	local vocations = {}
@@ -56,30 +77,33 @@ SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of
 	end)
 
 	suite:test("each skill level costs the multiplier times more", function(t)
+		local file = readVocations(t)
 		for _, vocation in ipairs(allVocations()) do
 			for skill, tries in pairs(firstTries) do
 				local where = string.format("%s, skill %d", vocation:getName(), skill)
 				t:equal(vocation:getRequiredSkillTries(skill, 10), 0, where .. ", level 10")
 				t:equal(vocation:getRequiredSkillTries(skill, 11), tries, where .. ", level 11")
 
-				-- A high level gives the multiplier with precision, because its decimals were cut from a large number.
-				local multiplier = (vocation:getRequiredSkillTries(skill, 40) / tries) ^ (1 / 29)
-				for _, level in ipairs({ 12, 20, 30 }) do
+				local multiplier = file[vocation:getId()].skills[skill]
+				for _, level in ipairs(multiplier and { 12, 20, 30 } or {}) do
 					local expected = tries * multiplier ^ (level - 11)
-					t:near(vocation:getRequiredSkillTries(skill, level), expected, 1 + expected * 0.01, where .. ", level " .. level)
+					t:near(vocation:getRequiredSkillTries(skill, level), expected, 1 + expected * 0.001, where .. ", level " .. level)
 				end
 			end
 		end
 	end)
 
 	suite:test("each magic level costs the multiplier times more", function(t)
+		local file = readVocations(t)
 		for _, vocation in ipairs(allVocations()) do
 			local where = vocation:getName()
 			t:equal(vocation:getRequiredManaSpent(0), 0, where)
 			t:equal(vocation:getRequiredManaSpent(1), firstMana, where)
-			local multiplier = vocation:getRequiredManaSpent(2) / firstMana
-			local expected = firstMana * multiplier ^ 9
-			t:near(vocation:getRequiredManaSpent(10), expected, 1 + expected * 0.01, where)
+			local multiplier = tonumber(file[vocation:getId()].manamultiplier)
+			for _, level in ipairs(multiplier and { 2, 10 } or {}) do
+				local expected = firstMana * multiplier ^ (level - 1)
+				t:near(vocation:getRequiredManaSpent(level), expected, 1 + expected * 0.001, where .. ", level " .. level)
+			end
 		end
 	end)
 
@@ -91,13 +115,32 @@ SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of
 	end)
 
 	suite:test("the rates of the configuration change the attack and the regeneration", function(t)
-		local attackRate = configManager.getFloat(configKeys.RATE_ATTACK_SPEED)
-		local healthRate = configManager.getFloat(configKeys.RATE_HEALTH_REGEN)
+		-- A higher rate makes a time shorter and an amount larger. The CI has other rates than 1, which would hide a mistake.
+		local times = {
+			attackspeed = { "getAttackSpeed", configKeys.RATE_ATTACK_SPEED },
+			gainhpticks = { "getHealthGainTicks", configKeys.RATE_HEALTH_REGEN_SPEED },
+			gainmanaticks = { "getManaGainTicks", configKeys.RATE_MANA_REGEN_SPEED },
+			gainsoulticks = { "getSoulGainTicks", configKeys.RATE_SOUL_REGEN_SPEED },
+		}
+		local amounts = {
+			gainhpamount = { "getHealthGainAmount", configKeys.RATE_HEALTH_REGEN },
+			gainmanaamount = { "getManaGainAmount", configKeys.RATE_MANA_REGEN },
+		}
+		local file = readVocations(t)
 		for _, vocation in ipairs(allVocations()) do
-			local where = vocation:getName()
-			t:near(vocation:getAttackSpeed(), vocation:getBaseAttackSpeed() / attackRate, 1, where)
-			t:truthy(vocation:getHealthGainTicks() > 0, where)
-			t:truthy(healthRate <= 0 or vocation:getHealthGainAmount() > 0, where)
+			local function check(attribute, getter, factor)
+				local value = tonumber(file[vocation:getId()][attribute])
+				if value then
+					t:near(vocation[getter](vocation), value * factor, 1, vocation:getName() .. ", " .. attribute)
+				end
+			end
+			for attribute, row in pairs(times) do
+				local rate = configManager.getFloat(row[2])
+				check(attribute, row[1], rate > 0 and 1 / rate or 0)
+			end
+			for attribute, row in pairs(amounts) do
+				check(attribute, row[1], math.max(configManager.getFloat(row[2]), 0))
+			end
 		end
 	end)
 

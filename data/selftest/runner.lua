@@ -13,10 +13,10 @@ local suiteFiles = {
 	"conditions",
 	"vocations",
 	"event-callbacks",
-	"raids",
-	"chat",
 	"creature-events",
 	"global-events",
+	"raids",
+	"chat",
 	"reload",
 }
 
@@ -55,7 +55,8 @@ function Suite:test(name, options, body)
 end
 
 -- Adds a suite. The function receives it and adds the tests.
--- Options: "description", for the list. "onDemand", when "all" must leave it out. "exclusive", for all of its tests.
+-- Options: "description", for the list. "onDemand", for what a server with players should not run, such as a reload: "all" leaves it
+-- out, and the command only runs it when it can use /reload. "exclusive", for all of its tests.
 function SelfTest.suite(name, options, define)
 	if type(options) == "function" then
 		options, define = {}, options
@@ -171,7 +172,8 @@ local function finish(test, failure)
 		report("PASS", string.format("%s (%d ms)", fullName(test), time))
 	elseif failure.isSkip then
 		run.skipped = run.skipped + 1
-		report("SKIP", string.format("%s: %s", fullName(test), failure.message))
+		-- The script of the CI accepts only the tests that need a client.
+		report("SKIP", string.format("%s%s: %s", fullName(test), failure.needsClient and " (needs a client)" or "", failure.message))
 	else
 		run.failed = run.failed + 1
 		report("FAIL", string.format("%s (%d ms): %s", fullName(test), time, failure.message))

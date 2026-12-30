@@ -1,17 +1,4 @@
 -- The events that a script registers on one creature: CreatureEvent and creature:registerEvent.
---
--- A death is not immediate: the server ends what it is doing and then removes the creature, so the tests wait for it.
-
--- "attacker" is a fighter, or nil for damage without an owner.
-local function hurt(target, damage, attacker)
-	doTargetCombatHealth(attacker or 0, target, COMBAT_FIREDAMAGE, -damage, -damage, CONST_ME_NONE)
-end
-
-local function waitForDeath(t, monster)
-	t:waitUntil("the monster dies", 5000, function()
-		return monster:isRemoved()
-	end)
-end
 
 -- Registers an event that only writes in the list that it ran, and accepts.
 local function newLogger(t, calls, eventName, text)
@@ -33,9 +20,9 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		local registered, other = t:monster(), t:monster()
 		t:equal(registered:registerEvent(name), true)
 
-		hurt(other, 10)
+		t:hurt(other, 10)
 		t:equal(#calls, 0, "the other monster")
-		hurt(registered, 10)
+		t:hurt(registered, 10)
 		t:equal(#calls, 1, "the registered monster")
 	end)
 
@@ -45,7 +32,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		local monster = t:monster()
 		t:equal(monster:registerEvent(name), true)
 		t:equal(monster:registerEvent(name), false)
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(#calls, 1)
 	end)
 
@@ -58,12 +45,12 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		monster:registerEvent(kept)
 
 		t:equal(monster:unregisterEvent(removed), true)
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(table.concat(calls, " "), "kept")
 
 		t:equal(monster:unregisterEvent(kept), true)
 		t:equal(monster:unregisterEvent(kept), false, "it is not there anymore")
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(#calls, 1)
 	end)
 
@@ -86,7 +73,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 
 		local monster = t:monster()
 		monster:registerEvent(name)
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(table.concat(calls, " "), "first")
 	end)
 
@@ -114,16 +101,16 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		local monster = t:monster()
 		monster:registerEvent(early)
 
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(table.concat(calls, " "), "early", "the new event waits for the next time")
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(table.concat(calls, " "), "early late")
 		t:equal(monster:getHealth(), 980)
 	end)
 
 	-- Think
 
-	suite:test("onThink runs once per second until it is removed", function(t)
+	suite:test("onThink runs once per second until it is removed", { timeout = 60000 }, function(t)
 		local times = {}
 		local monster = t:monster()
 		local name = t:creatureEvent("onThink", function(creature, interval)
@@ -138,10 +125,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		monster:addCondition(light)
 		monster:registerEvent(name)
 
-		t:waitUntil("it runs three times", 15000, function()
-			return #times >= 3
-		end)
-		t:truthy(times[3] - times[1] >= 1000, "it does not run faster")
+		t:waitForPace(times, 1000)
 
 		monster:unregisterEvent(name)
 		local count = #times
@@ -158,16 +142,16 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			calls = calls + 1
 			t:equal(creature, monster)
 			t:equal(from, attacker)
-			t:equal(primaryDamage, -30)
+			t:equal(primaryDamage, -60)
 			t:equal(primaryType, COMBAT_FIREDAMAGE)
 			t:equal(secondaryDamage, 0)
 			t:equal(secondaryType, COMBAT_NONE)
 			t:equal(origin, ORIGIN_SPELL)
 			return primaryDamage, primaryType, secondaryDamage, secondaryType
 		end))
-		hurt(monster, 30, attacker)
+		t:hurt(monster, 60, attacker)
 		t:equal(calls, 1)
-		t:equal(monster:getHealth(), 970)
+		t:equal(monster:getHealth(), 940)
 	end)
 
 	suite:test("onHealthChange receives nil when nobody attacks", function(t)
@@ -178,7 +162,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			origins[#origins + 1] = origin
 			return primaryDamage, primaryType, secondaryDamage, secondaryType
 		end))
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		local poison = Condition(CONDITION_POISON)
 		poison:addDamage(1, 1000, -10)
 		monster:addCondition(poison)
@@ -199,7 +183,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			monster:registerEvent(t:creatureEvent("onHealthChange", function()
 				return unpack(values)
 			end))
-			hurt(monster, 10)
+			t:hurt(monster, 10)
 			t:equal(monster:getHealth(), health, where)
 		end
 	end)
@@ -210,7 +194,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		monster:registerEvent(t:creatureEvent("onHealthChange", function()
 			return 100, COMBAT_HEALING, 0, COMBAT_NONE
 		end))
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(monster:getHealth(), 600)
 	end)
 
@@ -235,7 +219,7 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 				return primaryDamage * 2, primaryType, secondaryDamage, secondaryType
 			end))
 		end
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(table.concat(seen, " "), "-10 -20 -40")
 		t:equal(monster:getHealth(), 920)
 	end)
@@ -245,10 +229,10 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		local calls = {}
 		other:registerEvent(newLogger(t, calls, "onHealthChange"))
 		monster:registerEvent(t:creatureEvent("onHealthChange", function(_, _, primaryDamage, ...)
-			hurt(other, 25)
+			t:hurt(other, 25)
 			return primaryDamage, ...
 		end))
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(#calls, 1)
 		t:equal(monster:getHealth(), 990)
 		t:equal(other:getHealth(), 975)
@@ -285,10 +269,10 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		for _, eventName in ipairs({ "onDeath", "onPrepareDeath", "onHealthChange" }) do
 			monster:registerEvent(newLogger(t, calls, eventName))
 		end
-		hurt(monster, 400)
+		t:hurt(monster, 400)
 		t:equal(table.concat(calls, " "), "onHealthChange", "the monster is still alive")
-		hurt(monster, 600)
-		waitForDeath(t, monster)
+		t:hurt(monster, 600)
+		t:waitForDeath(monster)
 		t:equal(table.concat(calls, " "), "onHealthChange onHealthChange onPrepareDeath onDeath")
 	end)
 
@@ -300,8 +284,8 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		monster:registerEvent(second)
 		monster:registerEvent(third)
 		monster:registerEvent(first)
-		hurt(monster, 1000)
-		waitForDeath(t, monster)
+		t:hurt(monster, 1000)
+		t:waitForDeath(monster)
 		t:equal(table.concat(calls, " "), "second third first")
 	end)
 
@@ -316,8 +300,8 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			t:equal(creature:getHealth(), 1000, "the damage comes later")
 			return true
 		end))
-		hurt(monster, 5000, killer)
-		waitForDeath(t, monster)
+		t:hurt(monster, 5000, killer)
+		t:waitForDeath(monster)
 		t:equal(calls, 1)
 	end)
 
@@ -333,15 +317,15 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		monster:registerEvent(newLogger(t, calls, "onPrepareDeath", "second"))
 		monster:registerEvent(newLogger(t, calls, "onDeath"))
 
-		hurt(monster, 5000)
+		t:hurt(monster, 5000)
 		t:sleep(500)
 		t:equal(table.concat(calls, " "), "onPrepareDeath", "the next events do not run")
 		t:equal(monster:isRemoved(), false)
 		t:equal(monster:getHealth(), 1000, "the damage is lost")
 
 		canDie = true
-		hurt(monster, 5000)
-		waitForDeath(t, monster)
+		t:hurt(monster, 5000)
+		t:waitForDeath(monster)
 		t:equal(table.concat(calls, " "), "onPrepareDeath onPrepareDeath second onDeath")
 	end)
 
@@ -361,9 +345,9 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			t:equal(mostDamageUnjustified, false)
 			return true
 		end))
-		hurt(monster, 900, most)
-		hurt(monster, 100, last)
-		waitForDeath(t, monster)
+		t:hurt(monster, 900, most)
+		t:hurt(monster, 100, last)
+		t:waitForDeath(monster)
 		t:equal(calls, 1)
 	end)
 
@@ -379,8 +363,8 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 			t:equal(select("#", ...), 4)
 			return true
 		end))
-		hurt(monster, 1000)
-		waitForDeath(t, monster)
+		t:hurt(monster, 1000)
+		t:waitForDeath(monster)
 		t:equal(calls, 1)
 	end)
 
@@ -406,9 +390,9 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 		most:registerEvent(name)
 		t:expectLog("event " .. name .. "] Deprecated use of onKill event")
 
-		hurt(monster, 900, most)
-		hurt(monster, 100, last)
-		waitForDeath(t, monster)
+		t:hurt(monster, 900, most)
+		t:hurt(monster, 100, last)
+		t:waitForDeath(monster)
 		t:equal(#killers, 1)
 		t:equal(killers[1], most:getId())
 	end)

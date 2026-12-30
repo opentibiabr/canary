@@ -31,9 +31,23 @@ end
 event:register()
 """
 
+# The rates of the server during the self tests. With 1, which is the default, nobody sees a rate that is ignored or applied twice.
+# The amounts of the regeneration have a larger one, because they are small and the test accepts a difference of 1.
+CONFIG = {
+    "rateSkill": "3",
+    "rateAttackSpeed": "2.0",
+    "rateHealthRegen": "3.0",
+    "rateHealthRegenSpeed": "2.0",
+    "rateManaRegen": "3.0",
+    "rateManaRegenSpeed": "2.0",
+    "rateSoulRegenSpeed": "2.0",
+}
+
 RECORD_START = re.compile(r"^\[\d{4}-\d{2}-\d{2} [\d:.]+\] ", re.MULTILINE)
 PROBLEM = re.compile(r"^\[[^\]]+\](?: \[thread \d+\])? \[(?:warning|error|critical)\] ")
 REPORT_LINE = re.compile(r"^\[[^\]]+\](?: \[thread \d+\])? \[info\] \[selftest\] ([A-Z]+) (.*?)\s*$")
+COUNTERS = re.compile(r"passed=(\d+) failed=(\d+) skipped=(\d+)")
+NEEDS_CLIENT = " (needs a client): "
 
 
 def build_start_script(name: str, suites: str) -> str:
@@ -46,23 +60,31 @@ def build_start_script(name: str, suites: str) -> str:
 class SelfTestReport:
     lines: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
+    # The tests that did not run and that do not need a client. Nothing else may be missing in the server of the CI.
+    skips: list[str] = field(default_factory=list)
     # The tests that began and did not end.
     unfinished: list[str] = field(default_factory=list)
     # The log lines that a test announced and the server did not write.
     missing_logs: list[str] = field(default_factory=list)
     has_started: bool = False
     is_done: bool = False
+    # How many PASS, FAIL and SKIP the last line of the report has, and how many of these lines there are.
+    counters: tuple[int, ...] = (0, 0, 0)
+    counted: tuple[int, ...] = (0, 0, 0)
     # What the server wrote besides the report and the announced lines.
     other_log: str = ""
 
     def problems(self) -> list[str]:
         problems = list(self.failures)
+        problems += [f"A test did not run: {text}" for text in self.skips]
         problems += [f"The server did not write the expected line: {text}" for text in self.missing_logs]
         if not self.has_started:
             problems.append("The self tests did not start")
         elif not self.is_done:
             running = ", ".join(self.unfinished) or "none"
             problems.append(f"The self tests did not finish. Tests that were running: {running}")
+        elif self.counters != self.counted:
+            problems.append(f"The report counts {self.counters} passed, failed and skipped tests, but the log has {self.counted}")
         return problems
 
 
@@ -78,27 +100,39 @@ def read_report(log_text: str) -> SelfTestReport:
     report = SelfTestReport()
     announced: list[str] = []
     others: list[str] = []
+    kinds: list[str] = []
     for record in split_records(log_text):
-        match = REPORT_LINE.match(record)
+        # Text without a date, such as a print of a script or the beginning of the other log, follows the line in the same record.
+        line, _, rest = record.partition("\n")
+        match = REPORT_LINE.match(line)
         if match is None:
             others.append(record)
             continue
+        if rest.strip():
+            others.append(rest)
 
         kind, text = match.groups()
         if kind == "RUN":
             report.unfinished.append(text)
             continue
         report.lines.append(f"{kind} {text}")
+        kinds.append(kind)
         if kind == "START":
             report.has_started = True
         elif kind == "DONE":
-            report.is_done = True
+            # The line can still be incomplete.
+            if counters := COUNTERS.fullmatch(text):
+                report.is_done = True
+                report.counters = tuple(int(number) for number in counters.groups())
         elif kind == "EXPECT":
             announced.append(text)
         else:
             report.unfinished = [name for name in report.unfinished if not text.startswith((f"{name} (", f"{name}: "))]
             if kind == "FAIL":
                 report.failures.append(text)
+            elif kind == "SKIP" and NEEDS_CLIENT not in text:
+                report.skips.append(text)
+    report.counted = tuple(kinds.count(kind) for kind in ("PASS", "FAIL", "SKIP"))
 
     for announcement in announced:
         expected = announcement.split(": ", 1)[1]

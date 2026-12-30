@@ -35,6 +35,28 @@ local function readParameters(param)
 	return table.concat(names, ","), isForced
 end
 
+-- The suites on demand load parts of the server again, so they have the rules of /reload. Returns the reason when they cannot run.
+local function prepareReload(suites)
+	local names = {}
+	for _, suite in ipairs(suites) do
+		if suite.onDemand then
+			names[#names + 1] = suite.name
+		end
+	end
+	if #names == 0 then
+		return nil
+	end
+	if not configManager.getBoolean(configKeys.ALLOW_RELOAD) then
+		return string.format("These suites need allowReload = true in config.lua: %s.", table.concat(names, ", "))
+	end
+
+	saveServer()
+	if not SaveHirelings() then
+		return "The hirelings could not be saved, see the server log."
+	end
+	return nil
+end
+
 local talkaction = TalkAction("/selftest")
 
 function talkaction.onSay(player, words, param)
@@ -61,6 +83,12 @@ function talkaction.onSay(player, words, param)
 	local suites, problem = selfTest.select(names)
 	if not suites then
 		player:sendTextMessage(MESSAGE_ADMINISTRATOR, problem .. " " .. usage)
+		return true
+	end
+
+	problem = prepareReload(suites)
+	if problem then
+		player:sendTextMessage(MESSAGE_ADMINISTRATOR, "The self tests did not start. " .. problem)
 		return true
 	end
 

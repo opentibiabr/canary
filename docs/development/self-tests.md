@@ -14,19 +14,23 @@ Only a god can use the command.
 | --- | --- |
 | `/selftest` or `/selftest all` | Runs every suite, except the ones on demand |
 | `/selftest conditions, vocations` | Runs only these suites |
+| `/selftest raids, chat, reload` | Runs the suites on demand |
 | `/selftest full` | Runs every suite, also the ones on demand |
 | `/selftest list` | Shows the suites |
 | `/selftest all force` | Runs also while other players are online |
 
-Without `force`, the command refuses to run while other players are online. The tests put monsters near a temple, and a suite can load
-the scripts of the server again. Run them in a test server.
+Without `force`, the command refuses to run while other players are online, because the tests put monsters near a temple. Run them in
+a test server.
+
+The suites on demand load parts of the server again, and every player sees some of what they do. So they follow the rules of `/reload`:
+they need `allowReload = true` in `config.lua`, and the command saves the server before it starts them.
 
 The result of each test goes to the player and to the log of the server:
 
 ```text
-[selftest] START tests=42 suites=conditions,vocations,chat
+[selftest] START tests=42 suites=conditions,vocations,raids
 [selftest] PASS conditions > delayed damage waits for the first interval (1844 ms)
-[selftest] SKIP chat > a reload keeps the members: it needs a player with a client, who uses /selftest
+[selftest] SKIP raids > two raids do not run at the same time: the server is running another raid
 [selftest] FAIL vocations > a player changes vocation (0 ms): vocations.lua:112: by name: expected true, got false
 [selftest] DONE passed=40 failed=1 skipped=1
 ```
@@ -48,14 +52,22 @@ python .github/scripts/smoke_test_canary.py --binary-path build/linux-release/bi
 The script **deletes and creates** the database of `--db-name`, so give it a name that nothing else uses. It writes a temporary
 `config.lua`, starts the server, waits for the report, stops the server and restores the `config.lua` that was there.
 
+This server has other rates than 1 for the skills, the speed of the attack and the regeneration. They are in `CONFIG` of
+`server_self_tests.py`. With 1, a test cannot see a rate that is ignored or applied twice.
+
 | Option | Meaning |
 | --- | --- |
 | `--self-tests` | Runs all the suites, also the ones on demand |
 | `--self-tests conditions,vocations` | Runs only these suites |
 | `--self-tests-timeout-seconds 180` | The limit for the whole report |
 
-It ends with an error when a test fails, when the report does not reach its last line, and when the log has a warning or an error
-that no test announced. If the server stops, the message has the tests that were running.
+It ends with an error when:
+
+- a test fails, or is skipped for another reason than the need of a client,
+- the report does not reach its last line, or its last line counts other results than the log has,
+- the log has a warning or an error that no test announced.
+
+If the server stops, the message has the tests that were running.
 
 ## Write a suite
 
@@ -80,7 +92,7 @@ end)
 | Option | Of | Meaning |
 | --- | --- | --- |
 | `description` | suite | The text of `/selftest list` |
-| `onDemand = true` | suite | `all` leaves it out. For what disturbs a server, such as a reload. |
+| `onDemand = true` | suite | `all` leaves it out, and the command asks for `allowReload`. For what disturbs a server, such as a reload. |
 | `exclusive = true` | suite or test | Nothing else runs at the same time. For a test that changes something global. |
 | `timeout` | test | The limit in milliseconds. The default is 30000. |
 
@@ -98,13 +110,14 @@ The last argument is an optional explanation, which appears in the report.
 | `t:contains(container, value)` | The list has the value, or the text has the other text |
 | `t:raises(action, text)` | The function raises an error with this text |
 | `t:fail(message)` | Never |
-| `t:skip(reason)` | It ends the test without a result |
+| `t:skip(reason)` | It ends the test without a result. In the CI this is an error. |
 
 ### Time
 
 `t:sleep(milliseconds)` lets the server work and then continues in the next line. `t:waitUntil(description, limit, condition)` asks
 again and again, and returns the value of the condition when it is true. Prefer it: a fixed sleep fails in a slow machine or wastes
-time in a fast one.
+time in a fast one. To check that something happens once per interval, write the times in a list and use
+`t:waitForPace(times, interval)`: to wait for the third time also passes when it is too slow or too fast.
 
 The waits and the limits count the time that the server works. When the machine stops for some seconds, the pause counts as half a
 second, so a test does not fail because of it. `systemTime()` is the real clock.
@@ -116,17 +129,19 @@ limit can end it.
 
 | Function | What it gives |
 | --- | --- |
-| `t:monster(options)` | A monster on its own free tile, out of the protection zone. The default is a dummy with 1000 of health, a speed of 100, no defense and no attack. The options are `name`, `health`, `position` and `fighter`. The monster and its corpse are removed at the end. |
-| `t:player()` | A new copy of a sample character of `schema.sql`, which is not in the game. It is never saved. |
+| `t:monster(options)` | A monster on its own free tile, out of the protection zone. The default is a dummy with 1000 of health, a speed of 100, no defense and no attack. The options are `name`, `health`, `position` and `fighter`. A monster with a `name` keeps its own health. The monster and its corpse are removed at the end. |
+| `t:player()` | A new copy of a sample character of `schema.sql`, which is not in the game. What a test changes in it is not saved. |
 | `t:place()` | A free position that no other test uses |
-| `t:caller()` | The player who used `/selftest`. Without one, as in the CI, the test is skipped. |
+| `t:caller()` | The player who used `/selftest`. Without one, as in the CI, the test is skipped. It is the only skip that the CI accepts. |
+| `t:hurt(monster, damage, attacker)` | Fire damage at once. Without the attacker, the damage has no owner. |
+| `t:waitForDeath(monster)` | Waits until the monster is removed, which happens a little after its last damage |
 
-Two normal monsters cannot hurt each other. A monster with `fighter = true` can hurt the others, so use it as the attacker:
-`doTargetCombatHealth(fighter, monster, COMBAT_FIREDAMAGE, -10, -10, CONST_ME_NONE)`. With `0` in the place of the attacker, the damage
-has no owner.
+Two normal monsters cannot hurt each other. A monster with `fighter = true` can hurt the others, so use it as the attacker of `t:hurt`.
 
 The character of `t:player()` is not on the map. Skills, bonuses, levels and vocations work. Time does not pass for its conditions,
 `Player(id)` does not find it, and **to hurt it stops the server**. Its `kv` and its house are the real ones, so do not touch them.
+To load it writes in the database only what a login also creates: the date of the account, when it has none, and the line of the
+character in `player_charms`.
 
 The caller is the character of a person. Restore everything with `t:cleanup`.
 
@@ -169,7 +184,9 @@ found")`. One announcement allows one line, and the CI also fails when that line
 
 - The name says the rule, such as `a refresh cannot end earlier`. The report must be clear without the code.
 - Take the rules from the guide of the system, not from the code.
-- Do not depend on values that a server can change, such as the rates or the numbers of `vocations.xml`.
+- Do not depend on values that a server can change, such as the rates or the numbers of `vocations.xml`. Read them from the
+  configuration or from the file, and not from the function that the test checks.
+- See the test fail once: put the defect of its name in the server, or replace a function in Lua.
 - The server skips work when it is late. The time of the clock passes anyway, so do not expect an exact number of hits, gains or steps
   in a short time. A global event does the opposite: it runs the calls that it missed one after the other.
 - The suite must work with both datapacks. The CI only uses `data-canary`.
@@ -183,9 +200,9 @@ found")`. One announcement allows one line, and the CI also fails when that line
 | `vocations` | Ids, names, promotions, costs of the levels, rates, change of vocation, gains of a level | The reader of the XML file and its wrong values, which have unit tests, the damage formulas, the Wheel of Destiny |
 | `creature-events` | Registration by creature, order, `onThink`, `onHealthChange`, `onManaChange` with a gain, `onPrepareDeath`, `onDeath`, `onKill`, `onAdvance` | `onLogin`, `onLogout`, `onReconnect`, `onModalWindow`, `onTextEdit`, `onExtendedOpcode`, damage and mana loss of a player, unjustified kills |
 | `event-callbacks` | Priority, order, repeated names, refusals, new values, outfit, combat, health drain, skill tries, experience, storage, zones, loot | The callbacks of parties, trades, moved items, looks, reports and the others that need a client |
-| `global-events` | `onThink`: interval, failure, repeated names. Wrong registrations. | `onStartup`, `onShutdown`, `onSave`, `onRecord` and `onPeriodChange`, because to run them is to do these things |
-| `raids` | Results of `Game.startRaid`, the monsters of one real raid, two raids at once, a reload in the middle | Raids that start by themselves, areas, scripts of raids, loot, what the players read |
-| `chat` | The channels of the file, who is not a member, the rules of the scripts of the channels, a reload | To open, close and talk with a client, private, party and guild channels |
+| `global-events` | `onThink`: interval, failure, repeated names. Events without an interval, without a function or with a wrong time. | `onStartup`, `onShutdown`, `onSave`, `onRecord` and `onPeriodChange`, because to run them is to do these things |
+| `raids` (on demand) | Results of `Game.startRaid`, the monsters of one real raid, two raids at once, a reload in the middle | Raids that start by themselves, areas, scripts of raids, loot, what the players read |
+| `chat` (on demand) | The channels of the file, who is not a member, the rules of the scripts of the channels, a reload | To open, close and talk with a client, private, party and guild channels |
 | `reload` (on demand) | After `/reload scripts`: events, login events, monsters, NPCs, global events, event callbacks, rates, and a daily event at its time | A real login, the items of a player, the other types of `/reload` |
 
 When you change the behavior of a system of this table, update its suite too.

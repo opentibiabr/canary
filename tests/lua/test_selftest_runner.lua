@@ -74,16 +74,20 @@ run(function()
 		suite:test("skipped", function(t)
 			t:skip("no reason")
 		end)
+		suite:test("played", function(t)
+			t:caller()
+		end)
 		suite:test("fast", function() end)
 	end)
 end)
 expect({
-	"START tests=4 suites=a",
+	"START tests=5 suites=a",
 	"SKIP a > skipped: no reason",
+	"SKIP a > played (needs a client): a player must run it with /selftest",
 	"PASS a > fast (0 ms)",
 	"PASS a > slow (1000 ms)",
 	"PASS a > alone (0 ms)",
-	"DONE passed=3 failed=0 skipped=1",
+	"DONE passed=3 failed=0 skipped=2",
 })
 
 -- A problem ends only its own test, and the cleanups always run, the last one first.

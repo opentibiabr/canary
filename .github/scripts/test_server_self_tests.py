@@ -19,7 +19,7 @@ class ReadReportTest(unittest.TestCase):
                 "[info] [selftest] RUN a > one",
                 "[info] [selftest] PASS a > one (3 ms)",
                 "[info] [selftest] RUN a > two",
-                "[info] [selftest] SKIP a > two: it needs a client",
+                "[info] [selftest] SKIP a > two (needs a client): use /selftest",
                 "[info] [selftest] DONE passed=1 failed=0 skipped=1",
             )
         )
@@ -37,6 +37,44 @@ class ReadReportTest(unittest.TestCase):
         )
         self.assertEqual(report.problems(), ["a > one (3 ms): a.lua:5: expected 1, got 2"])
 
+    def test_text_without_a_date_does_not_hide_a_line(self):
+        start = log("[info] [selftest] START tests=1 suites=a")
+        failure = log("[info] [selftest] FAIL a > one (3 ms): a.lua:5: expected 1, got 2")
+        done = log("[info] [selftest] DONE passed=0 failed=1 skipped=0")
+
+        report = server_self_tests.read_report(start + failure + "a print\nin two lines\n" + done)
+        self.assertEqual(report.problems(), ["a > one (3 ms): a.lua:5: expected 1, got 2"])
+        self.assertEqual(report.other_log, "a print\nin two lines\n")
+
+        # The text of the other log comes after the last line.
+        report = server_self_tests.read_report(start + failure + done + "\nsome text of stderr\n")
+        self.assertTrue(report.is_done)
+        self.assertEqual(report.other_log, "\nsome text of stderr\n")
+
+    def test_the_counters_find_a_line_that_was_lost(self):
+        start = log("[info] [selftest] START tests=1 suites=a")
+        failure = log("[info] [selftest] FAIL a > one (3 ms): a.lua:5: expected 1, got 2")
+        report = server_self_tests.read_report(start + "a text " + failure + log("[info] [selftest] DONE passed=0 failed=1 skipped=0"))
+        self.assertEqual(report.failures, [])
+        self.assertEqual(
+            report.problems(),
+            ["The report counts (0, 1, 0) passed, failed and skipped tests, but the log has (0, 0, 0)"],
+        )
+
+    def test_an_incomplete_last_line_is_not_the_end(self):
+        report = server_self_tests.read_report(log("[info] [selftest] START tests=1 suites=a", "[info] [selftest] DONE passed=0 fai"))
+        self.assertFalse(report.is_done)
+
+    def test_only_a_test_that_needs_a_client_can_be_skipped(self):
+        report = server_self_tests.read_report(
+            log(
+                "[info] [selftest] START tests=1 suites=a",
+                "[info] [selftest] SKIP a > one: the map has no free place near a temple",
+                "[info] [selftest] DONE passed=0 failed=0 skipped=1",
+            )
+        )
+        self.assertEqual(report.problems(), ["A test did not run: a > one: the map has no free place near a temple"])
+
     def test_a_run_without_an_end_names_the_tests_that_were_running(self):
         report = server_self_tests.read_report(
             log(
@@ -53,7 +91,7 @@ class ReadReportTest(unittest.TestCase):
 
     def test_an_announcement_allows_one_line(self):
         start = log("[info] [selftest] START tests=1 suites=a", "[info] [selftest] EXPECT a > one: old event")
-        done = log("[info] [selftest] DONE passed=1 failed=0 skipped=0")
+        done = log("[info] [selftest] PASS a > one (3 ms)", "[info] [selftest] DONE passed=1 failed=0 skipped=0")
         warning = log("[warning] old event\nin many lines", "[thread 7] [error] another problem")
 
         report = server_self_tests.read_report(start + warning + done)

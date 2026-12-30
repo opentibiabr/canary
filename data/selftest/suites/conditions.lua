@@ -7,7 +7,7 @@
 local function newCondition(conditionType, parameters, source, subId)
 	local condition = Condition(conditionType, source or CONDITIONID_COMBAT, subId or 0)
 	for name, value in pairs(parameters or {}) do
-		condition:setParameter(_G["CONDITION_PARAM_" .. name], value)
+		condition:setParameter(assert(_G["CONDITION_PARAM_" .. name], name), value)
 	end
 	return condition
 end
@@ -26,6 +26,14 @@ local function waitForHealth(t, creature, health)
 	end)
 end
 
+-- Waits until the health is another one, and returns it.
+local function waitForChange(t, creature)
+	local health = creature:getHealth()
+	return t:waitUntil("the health changes", 15000, function()
+		return creature:getHealth() ~= health and creature:getHealth()
+	end)
+end
+
 local function waitForEnd(t, creature, conditionType)
 	t:waitUntil("the condition ends", 15000, function()
 		return not creature:getCondition(conditionType)
@@ -35,10 +43,24 @@ end
 SelfTest.suite("conditions", { description = "damage, speed, looks and bonuses that last some time" }, function(suite)
 	-- Damage
 
-	suite:test("damage hits when it starts and then once per interval", function(t)
+	suite:test("damage hits when it starts and then once per interval", { timeout = 60000 }, function(t)
 		local monster = t:monster()
-		t:equal(monster:addCondition(newHits(CONDITION_POISON, 3, -10)), true)
+		local times = {}
+		monster:registerEvent(t:creatureEvent("onHealthChange", function(_, _, ...)
+			times[#times + 1] = systemTime()
+			return ...
+		end))
+		local poison = newCondition(CONDITION_POISON)
+		poison:addDamage(-1, 2000, -10)
+		t:equal(monster:addCondition(poison), true)
 		t:equal(monster:getHealth(), 990, "the first hit happens at once")
+		t:waitForPace(times, 2000)
+		t:equal(monster:getHealth(), 1000 - 10 * #times, "every hit is the same")
+	end)
+
+	suite:test("damage ends with its last hit", function(t)
+		local monster = t:monster()
+		monster:addCondition(newHits(CONDITION_POISON, 3, -10))
 		waitForHealth(t, monster, 970)
 		t:sleep(2500)
 		t:equal(monster:getHealth(), 970, "there are only three hits")
@@ -156,9 +178,7 @@ SelfTest.suite("conditions", { description = "damage, speed, looks and bonuses t
 	suite:test("damage kills", function(t)
 		local monster = t:monster({ health = 15 })
 		monster:addCondition(newHits(CONDITION_CURSED, 5, -10))
-		t:waitUntil("the monster dies", 15000, function()
-			return monster:isRemoved()
-		end)
+		t:waitForDeath(monster)
 	end)
 
 	-- Time
@@ -332,8 +352,8 @@ SelfTest.suite("conditions", { description = "damage, speed, looks and bonuses t
 		monster:setHealth(500)
 		monster:addCondition(newCondition(CONDITION_REGENERATION, { TICKS = -1, HEALTHGAIN = 20, HEALTHTICKS = 1000 }))
 		t:equal(monster:getHealth(), 500, "nothing at the start")
-		waitForHealth(t, monster, 520)
-		waitForHealth(t, monster, 540)
+		t:equal(waitForChange(t, monster), 520, "the first gain")
+		t:equal(waitForChange(t, monster), 540, "the second gain")
 
 		monster:removeCondition(CONDITION_REGENERATION)
 		local health = monster:getHealth()

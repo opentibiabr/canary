@@ -68,11 +68,24 @@ SelfTest.suite("global-events", { description = "events that run again and again
 		end)
 	end)
 
+	suite:test("an event without a function is refused", function(t)
+		t:expectLog("Failed to load event")
+		t:main(function()
+			local missing = GlobalEvent("SelfTest with a missing function")
+			missing.onThink = nil
+			missing:interval(1000)
+			t:equal(missing:register(), false, "with a function that does not exist")
+
+			local empty = GlobalEvent("SelfTest without a function")
+			empty:interval(1000)
+			t:equal(empty:register(), false, "without onThink")
+		end)
+	end)
+
 	suite:test("onTime with a wrong time is refused", function(t)
-		local times = { ["24:00"] = "Invalid hour", ["12:60"] = "Invalid minute", ["12:00:60"] = "Invalid minute" }
-		for time, message in pairs(times) do
+		for _, time in ipairs({ "24:00", "12:60", "12:00:60", "12:00:00:00", "-1:00", "noon" }) do
 			local name = "SelfTest at " .. time
-			t:expectLog(message)
+			t:expectLog(string.format("Invalid time %s for globalevent with name: %s", time, name))
 			t:main(function()
 				local event = GlobalEvent(name)
 				event.onTime = function()

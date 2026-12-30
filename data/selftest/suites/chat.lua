@@ -2,15 +2,14 @@
 --
 -- Only a client can open, close and talk, so most of these tests look at the channels of the file and at the rules of their scripts.
 -- The ones that use a member need a player who used /selftest with a channel open, and they do not change the channels of the player.
+-- The suite is on demand, because everybody reads what it writes in the channels and because it loads them again.
 
 local folder = CORE_DIRECTORY .. "/chatchannels/"
 
 -- The ids of chatchannels.xml.
 local function readChannelIds(t)
-	local file = io.open(folder .. "chatchannels.xml", "r")
-	t:truthy(file, "chatchannels.xml")
-	local text = file:read("*a"):gsub("<!%-%-.-%-%->", "")
-	file:close()
+	local text = SelfTest.readXml(folder .. "chatchannels.xml")
+	t:truthy(text, "chatchannels.xml")
 	local ids = {}
 	for id in text:gmatch('<channel%s[^>]*id="(%d+)"') do
 		ids[#ids + 1] = tonumber(id)
@@ -49,7 +48,7 @@ local function findMember(t)
 	t:skip("open a channel of the chat, such as the World Chat, before you run it")
 end
 
-SelfTest.suite("chat", { description = "channels of the file and the rules of their scripts" }, function(suite)
+SelfTest.suite("chat", { description = "channels of the file and the rules of their scripts", onDemand = true }, function(suite)
 	suite:test("every channel of the file exists", function(t)
 		for _, id in ipairs(readChannelIds(t)) do
 			t:equal(sendChannelMessage(id, TALKTYPE_CHANNEL_Y, "Self test of the chat channels."), true, "channel " .. id)

@@ -2,10 +2,6 @@
 --
 -- The callbacks of the scripts run together with the ones of the tests. The ones that change values have the priority 100.
 
-local function hurt(target, damage)
-	doTargetCombatHealth(0, target, COMBAT_FIREDAMAGE, -damage, -damage, CONST_ME_NONE)
-end
-
 -- The tests look at the order of the callbacks, so two of them cannot share the slots.
 SelfTest.suite("event-callbacks", { description = "order, refusals and new values of the event callbacks", exclusive = true }, function(suite)
 	-- Changes the outfit of a monster with these callbacks, which are { priority, text, answer }. Returns their order and the outfit.
@@ -104,7 +100,7 @@ SelfTest.suite("event-callbacks", { description = "order, refusals and new value
 					return reason
 				end)
 			end
-			hurt(monster, 100)
+			t:hurt(monster, 100)
 			t:equal(monster:getHealth(), isAllowed and 900 or 1000, "the answer " .. tostring(value))
 			t:equal(#calls, isAllowed and 2 or 1, "the answer " .. tostring(value))
 		end
@@ -203,7 +199,7 @@ SelfTest.suite("event-callbacks", { description = "order, refusals and new value
 			t:equal(damageSecondary, 0)
 			return COMBAT_ICEDAMAGE, 40, COMBAT_ENERGYDAMAGE, 3
 		end)
-		hurt(monster, 100)
+		t:hurt(monster, 100)
 		t:equal(calls, 1)
 		t:equal(monster:getHealth(), 957)
 	end)
@@ -219,7 +215,7 @@ SelfTest.suite("event-callbacks", { description = "order, refusals and new value
 				damage.primary.value = -250
 			end
 		end)
-		hurt(monster, 100)
+		t:hurt(monster, 100)
 		t:equal(monster:getHealth(), 750)
 	end)
 
@@ -293,10 +289,8 @@ SelfTest.suite("event-callbacks", { description = "order, refusals and new value
 				end
 			end)
 		end
-		hurt(monster, 1000)
-		t:waitUntil("the monster dies", 5000, function()
-			return monster:isRemoved()
-		end)
+		t:hurt(monster, 1000)
+		t:waitForDeath(monster)
 		t:equal(table.concat(calls, " "), "monsterOnDropLoot monsterPostDropLoot")
 	end)
 end)

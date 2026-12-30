@@ -169,6 +169,8 @@ def write_smoke_config(args: argparse.Namespace) -> None:
         "metricsEnablePrometheus": "false",
         "metricsEnableOstream": "false",
     }
+    if args.self_tests:
+        replacements.update(load_sibling("server_self_tests").CONFIG)
 
     for key, value in replacements.items():
         config = set_lua_value(config, key, value)
@@ -435,7 +437,6 @@ def parse_args() -> argparse.Namespace:
         "--self-tests",
         nargs="?",
         const="full",
-        default="",
         metavar="SUITES",
         help="Run the tests of data/selftest in the server. Without a list of suites, run all of them.",
     )
@@ -455,6 +456,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--skip-database-init", action="store_true")
     args = parser.parse_args()
 
+    if args.self_tests is not None and not args.self_tests.strip():
+        parser.error("--self-tests has an empty list of suites. Without a list, it runs all of them.")
     if not args.map_name:
         args.map_name = "canary" if args.data_pack == "data-canary" else "otservbr"
 

@@ -1,33 +1,16 @@
 -- The XML raids. The rules are in docs/systems/raids.md.
 --
 -- The tests run a real raid of the data pack: the fastest one that only announces and creates single monsters. It can also start by
--- itself, or already be running, and then the test is skipped. To load the raids again is the only way to stop one.
+-- itself, or already be running, and then the test is skipped. To load the raids again is the only way to stop one, and it also
+-- forgets when each raid ran, so the suite is on demand.
 
 local longestDelay = 5000
-
-local function readFile(path)
-	local file = io.open(path, "r")
-	if not file then
-		return ""
-	end
-	local text = file:read("*a")
-	file:close()
-	-- Without the comments, which can have old raids.
-	return (text:gsub("<!%-%-.-%-%->", ""))
-end
-
-local function readAttributes(text)
-	local attributes = {}
-	for name, value in text:gmatch('([%w_]+)%s*=%s*"([^"]*)"') do
-		attributes[name] = value
-	end
-	return attributes
-end
+local readAttributes = SelfTest.readAttributes
 
 -- The monsters of a raid and how long it takes, or nil when these tests cannot use it.
 local function readRaid(path)
 	local raid = { spawns = {}, time = 0, announces = false }
-	for element, text in readFile(path):gmatch("<(%a+)%s+(delay=[^>]*)>") do
+	for element, text in (SelfTest.readXml(path) or ""):gmatch("<(%a+)%s+(delay=[^>]*)>") do
 		local step = readAttributes(text)
 		if element == "announce" then
 			raid.announces = true
@@ -48,7 +31,7 @@ local function findRaid(t)
 	local sendsWebhook = configManager.getString(configKeys.DISCORD_WEBHOOK_URL) ~= ""
 	local folder = DATA_DIRECTORY .. "/raids/"
 	local best
-	for text in readFile(folder .. "raids.xml"):gmatch("<raid%s+([^>]*)>") do
+	for text in (SelfTest.readXml(folder .. "raids.xml") or ""):gmatch("<raid%s+([^>]*)>") do
 		local attributes = readAttributes(text)
 		local raid = attributes.file and readRaid(folder .. attributes.file)
 		-- An announcement also goes to the Discord of the server.
@@ -86,10 +69,14 @@ local function countNew(raid, before)
 	return count
 end
 
--- Gives a raid that is not running. When the test ends, nothing of it stays.
-local function prepareRaid(t)
-	local raid = findRaid(t)
-	local before = findMonsters(raid)
+-- Starts the raid. When the test ends, nothing of it stays. "before" has the monsters that were there.
+local function start(t, raid, before)
+	local result = Game.startRaid(raid.name)
+	-- That one is not of the tests, so it must not stop.
+	if result == RETURNVALUE_ANOTHERRAIDISALREADYEXECUTING then
+		t:skip("the server is running another raid")
+	end
+	t:equal(result, RETURNVALUE_NOERROR, raid.name)
 	t:cleanup(function()
 		Game.reload(RELOAD_TYPE_RAIDS)
 		for id, monster in pairs(findMonsters(raid)) do
@@ -98,18 +85,15 @@ local function prepareRaid(t)
 			end
 		end
 	end)
-	return raid, before
 end
 
-local function start(t, raid)
-	local result = Game.startRaid(raid.name)
-	if result == RETURNVALUE_ANOTHERRAIDISALREADYEXECUTING then
-		t:skip("the server is running another raid")
-	end
-	t:equal(result, RETURNVALUE_NOERROR, raid.name)
+-- Gives a raid and the monsters that are already there.
+local function prepareRaid(t)
+	local raid = findRaid(t)
+	return raid, findMonsters(raid)
 end
 
-SelfTest.suite("raids", { description = "raids of the XML files, started by name", exclusive = true }, function(suite)
+SelfTest.suite("raids", { description = "raids of the XML files, started by name", onDemand = true, exclusive = true }, function(suite)
 	suite:test("a raid that does not exist does not start", function(t)
 		t:equal(Game.startRaid("a raid of nobody"), RETURNVALUE_NOSUCHRAIDEXISTS)
 		t:equal(Game.startRaid(""), RETURNVALUE_NOSUCHRAIDEXISTS)
@@ -118,7 +102,7 @@ SelfTest.suite("raids", { description = "raids of the XML files, started by name
 	suite:test("a raid creates its monsters, and can run again", { timeout = 60000 }, function(t)
 		local raid, before = prepareRaid(t)
 		for run = 1, 2 do
-			start(t, raid)
+			start(t, raid, before)
 			t:equal(countNew(raid, before), #raid.spawns * (run - 1), "nothing appears at once")
 			t:waitUntil("the monsters appear", raid.time + 10000, function()
 				return countNew(raid, before) == #raid.spawns * run
@@ -129,21 +113,21 @@ SelfTest.suite("raids", { description = "raids of the XML files, started by name
 	end)
 
 	suite:test("the case of the name does not matter", function(t)
-		local raid = prepareRaid(t)
+		local raid, before = prepareRaid(t)
 		raid.name = raid.name:upper()
-		start(t, raid)
+		start(t, raid, before)
 	end)
 
 	suite:test("two raids do not run at the same time", function(t)
-		local raid = prepareRaid(t)
-		start(t, raid)
+		local raid, before = prepareRaid(t)
+		start(t, raid, before)
 		t:equal(Game.startRaid(raid.name), RETURNVALUE_ANOTHERRAIDISALREADYEXECUTING)
 		t:equal(Game.startRaid("a raid of nobody"), RETURNVALUE_NOSUCHRAIDEXISTS, "the name comes first")
 	end)
 
 	suite:test("a reload stops the raid, and its name can start again", function(t)
 		local raid, before = prepareRaid(t)
-		start(t, raid)
+		start(t, raid, before)
 		t:equal(Game.reload(RELOAD_TYPE_RAIDS), true)
 		t:sleep(raid.time + 2500)
 		t:equal(countNew(raid, before), 0, "no monster appears")

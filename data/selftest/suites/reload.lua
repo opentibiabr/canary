@@ -18,16 +18,6 @@ local function reload(t, afterwards)
 	end)
 end
 
-local function hurt(target, damage)
-	doTargetCombatHealth(0, target, COMBAT_FIREDAMAGE, -damage, -damage, CONST_ME_NONE)
-end
-
-local function waitForDeath(t, monster)
-	t:waitUntil("the monster dies", 5000, function()
-		return monster:isRemoved()
-	end)
-end
-
 -- The login events of the scripts that both data packs use. Without one of them the login of a player is not complete.
 local loginEvents = {
 	"AdventurerBlessingLogin",
@@ -45,6 +35,25 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		suite:test(name, { timeout = timeout }, body)
 	end
 
+	-- This is the first one, because after another reload the rates could already be wrong.
+	test("the rates of the scripts are applied once", function(t)
+		local function addTries()
+			local player = t:player()
+			player:setVocation(VOCATION.ID.KNIGHT)
+			player:setSkillLevel(SKILL_SWORD, 10)
+			player:addSkillTries(SKILL_SWORD, 1)
+			return player:getSkillLevel(SKILL_SWORD), player:getSkillTries(SKILL_SWORD)
+		end
+		local level, tries = addTries()
+		if level == 10 and tries == 1 then
+			t:skip("the skill rate of this server is 1, and to apply it twice changes nothing")
+		end
+		reload(t)
+		local newLevel, newTries = addTries()
+		t:equal(newLevel, level, "the level")
+		t:equal(newTries, tries, "the tries")
+	end)
+
 	test("an event of a monster works again with the new script", function(t)
 		local calls = {}
 		local function register(text)
@@ -59,8 +68,8 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 
 		reload(t)
 		t:equal(register("new"), name)
-		hurt(monster, 1000)
-		waitForDeath(t, monster)
+		t:hurt(monster, 1000)
+		t:waitForDeath(monster)
 		t:equal(table.concat(calls, " "), "new")
 	end)
 
@@ -69,12 +78,12 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		monster:registerEvent(t:creatureEvent("onPrepareDeath", function()
 			return false
 		end))
-		hurt(monster, 1000)
+		t:hurt(monster, 1000)
 		t:equal(monster:getHealth(), 1000, "before the reload it stops the death")
 
 		reload(t)
-		hurt(monster, 1000)
-		waitForDeath(t, monster)
+		t:hurt(monster, 1000)
+		t:waitForDeath(monster)
 	end)
 
 	test("an event that left the scripts does not refuse an advance", function(t)
@@ -119,7 +128,7 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		local monster = t:monster()
 		reload(t)
 		t:equal(monster:isRemoved(), false)
-		hurt(monster, 10)
+		t:hurt(monster, 10)
 		t:equal(monster:getHealth(), 990)
 		t:equal(t:monster({ name = "Cave Rat" }):getName(), "Cave Rat")
 	end)
@@ -186,19 +195,6 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		t:equal(table.concat(calls, " "), "new")
 	end)
 
-	test("the rates of the scripts are applied once", function(t)
-		local function addTries()
-			local player = t:player()
-			player:setVocation(VOCATION.ID.KNIGHT)
-			player:setSkillLevel(SKILL_SWORD, 10)
-			player:addSkillTries(SKILL_SWORD, 1)
-			return player:getSkillTries(SKILL_SWORD) + 1000 * player:getSkillLevel(SKILL_SWORD)
-		end
-		local before = addTries()
-		reload(t)
-		t:equal(addTries(), before)
-	end)
-
 	test("a daily event runs at its time, and false removes it", function(t)
 		local calls = {}
 		local expected
@@ -228,5 +224,7 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 			return register(0)
 		end)
 		t:equal(isRegistered, true, "its name is free again")
+		-- The new event can wait there until tomorrow, and only a reload removes it.
+		reload(t)
 	end)
 end)

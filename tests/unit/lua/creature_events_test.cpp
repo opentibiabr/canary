@@ -1,6 +1,6 @@
 /**
  * Canary - A free and open-source MMORPG server emulator
- * Copyright (©) 2019–present OpenTibiaBR <opentibiabr@outlook.com>
+ * Copyright (Â©) 2019â€“present OpenTibiaBR <opentibiabr@outlook.com>
  * Repository: https://github.com/opentibiabr/canary
  * License: https://github.com/opentibiabr/canary/blob/main/LICENSE
  * Contributors: https://github.com/opentibiabr/canary/graphs/contributors
@@ -10,6 +10,8 @@
 #include "lua/creature/creatureevent.hpp"
 
 #include "creatures/players/player.hpp"
+
+#include <gtest/gtest.h>
 
 namespace {
 	void registerLoaded(CreatureEvents &events, const std::string &name, CreatureEventType_t type) {

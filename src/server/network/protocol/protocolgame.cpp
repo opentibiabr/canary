@@ -5769,8 +5769,10 @@ void ProtocolGame::sendCreatureEmblem(const std::shared_ptr<Creature> &creature)
 		return;
 	}
 
-	// Out of the view it stays outdated until it appears again.
-	m_outdatedEmblems.insert(creature->getID());
+	// Out of the view it stays outdated until it appears again. The own creature is never replaced with itself.
+	if (creature != player) {
+		m_outdatedEmblems.insert(creature->getID());
+	}
 	reloadCreature(creature);
 }
 

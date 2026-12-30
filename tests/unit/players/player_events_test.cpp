@@ -60,6 +60,7 @@ protected:
 
 	void TearDown() override {
 		g_creatureEvents().clear();
+		g_game().setWorldType(m_originalWorldType);
 		for (const auto &player : m_players) {
 			g_game().removePlayer(player);
 		}
@@ -86,8 +87,7 @@ protected:
 
 	// Registers an event as a script does.
 	void registerEvent(const std::string &name, const std::string &type, const std::string &callback) const {
-		const auto code = fmt::format("local event = CreatureEvent('{}') event:type('{}') event:{} event:register()", name, type, callback);
-		ASSERT_EQ(luaL_dostring(m_lua, code.c_str()), 0) << lua_tostring(m_lua, -1);
+		runLua(fmt::format("local event = CreatureEvent('{}') event:type('{}') event:{} event:register()", name, type, callback));
 		ASSERT_NE(nullptr, g_creatureEvents().getEventByName(name));
 	}
 
@@ -105,11 +105,19 @@ protected:
 		return luaText("deathFlags");
 	}
 
+	void runLua(const std::string &code) const {
+		ASSERT_EQ(luaL_dostring(m_lua, code.c_str()), 0) << lua_tostring(m_lua, -1);
+	}
+
+	[[nodiscard]] const std::shared_ptr<DynamicTile> &tile() const {
+		return m_tile;
+	}
+
+private:
 	std::shared_ptr<DynamicTile> m_tile;
 	std::vector<std::shared_ptr<Player>> m_players;
 	lua_State* m_lua = nullptr;
-
-private:
+	WorldType_t m_originalWorldType = g_game().getWorldType();
 	std::filesystem::path m_originalWorkingDirectory;
 	std::string m_originalConfigFile;
 	size_t m_originalItemCount = 0;
@@ -152,6 +160,22 @@ TEST_F(PlayerEventsTest, AnUnjustifiedLastHitStillGivesTheOnlyFrag) {
 	EXPECT_FALSE(mostDamager->hasKilled(victim));
 }
 
+// There are no unjustified kills in such a world, so no flag may tell that there was one.
+TEST_F(PlayerEventsTest, DeathHasNoUnjustifiedKillInAnEnforcedWorld) {
+	g_game().setWorldType(WORLD_TYPE_PVP_ENFORCED);
+	const auto victim = createPlayer(1);
+	const auto lastHitter = createPlayer(2);
+	const auto mostDamager = createPlayer(3);
+	lastHitter->addAttacked(victim);
+	mostDamager->addAttacked(victim);
+	victim->addDamagePoints(mostDamager, 100);
+	victim->addDamagePoints(lastHitter, 10);
+
+	EXPECT_EQ("false false", killVictim(victim));
+	EXPECT_FALSE(lastHitter->hasKilled(victim));
+	EXPECT_FALSE(mostDamager->hasKilled(victim));
+}
+
 class PlayerRemovalTest : public PlayerEventsTest {
 protected:
 	void SetUp() override {
@@ -160,7 +184,7 @@ protected:
 		m_player = createPlayer(1, m_protocol);
 		m_protocol->player = m_player;
 		// The script refuses, so the player stays and only the number of runs is checked.
-		ASSERT_EQ(luaL_dostring(m_lua, "logoutRuns = 0"), 0);
+		runLua("logoutRuns = 0");
 		registerEvent("countLogout", "logout", "onLogout(function(player) logoutRuns = logoutRuns + 1 return false end)");
 	}
 
@@ -170,22 +194,27 @@ protected:
 		PlayerEventsTest::TearDown();
 	}
 
+	[[nodiscard]] const std::shared_ptr<Player> &player() const {
+		return m_player;
+	}
+
+private:
 	std::shared_ptr<ProtocolGame> m_protocol;
 	std::shared_ptr<Player> m_player;
 };
 
 TEST_F(PlayerRemovalTest, ARemovalThatCanBeRefusedRunsTheLogoutEventsOnce) {
-	m_player->removePlayer(true, false);
+	player()->removePlayer(true, false);
 
 	EXPECT_EQ("1", luaText("logoutRuns"));
-	EXPECT_FALSE(m_player->isRemoved());
+	EXPECT_FALSE(player()->isRemoved());
 }
 
 TEST_F(PlayerRemovalTest, ARemovalRefusedByTheTileDoesNotRunTheLogoutEvents) {
-	m_tile->setFlag(TILESTATE_NOLOGOUT);
+	tile()->setFlag(TILESTATE_NOLOGOUT);
 
-	m_player->removePlayer(true, false);
+	player()->removePlayer(true, false);
 
 	EXPECT_EQ("0", luaText("logoutRuns"));
-	EXPECT_FALSE(m_player->isRemoved());
+	EXPECT_FALSE(player()->isRemoved());
 }

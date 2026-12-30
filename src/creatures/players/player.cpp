@@ -6426,7 +6426,7 @@ bool Player::onKilledPlayerFrag(const std::shared_ptr<Player> &target, bool last
 						break;
 					}
 				}
-			} else if (target->getSkull() == SKULL_NONE && !isInWar(target)) {
+			} else if (target->getSkull() == SKULL_NONE && !isInWar(target) && g_game().getWorldType() != WORLD_TYPE_PVP_ENFORCED) {
 				unjustified = true;
 				addUnjustifiedDead(target, weight);
 			}

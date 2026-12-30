@@ -93,7 +93,12 @@ public:
 		}
 
 		for (const auto &entry : it->second) {
-			if (entry.callback && entry.callback->canExecute()) {
+			if (!entry.callback || !entry.callback->canExecute()) {
+				continue;
+			}
+			if constexpr (EventCallback::kNumberReferences<Args...> > 0) {
+				entry.callback->executeForNumbers(args...);
+			} else {
 				(void)entry.callback->execute(std::forward<Args>(args)...);
 			}
 		}
@@ -108,8 +113,8 @@ public:
 
 		for (const auto &entry : it->second) {
 			if (entry.callback && entry.callback->canExecute()) {
-				if (!entry.callback->execute(std::forward<Args>(args)...)) {
-					return RETURNVALUE_NOTPOSSIBLE;
+				if (const auto reason = entry.callback->executeForReason(std::forward<Args>(args)...); reason != RETURNVALUE_NOERROR) {
+					return reason;
 				}
 			}
 		}

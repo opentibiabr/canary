@@ -31,6 +31,34 @@ namespace {
 			Lua::resetScriptEnv();
 			return result;
 		}
+		bool callFunctionForResults(int params, int results) const override {
+			++calls;
+			if (hook) {
+				hook(L.get(), params);
+			}
+			for (int i = 0; i < results; ++i) {
+				lua_pushboolean(L.get(), result);
+			}
+			return true;
+		}
+	};
+
+	/// Runs a real Lua function: the text is the body of a function that receives the arguments of the event in "...".
+	struct ScriptedInterface final : LuaScriptInterface {
+		std::unique_ptr<lua_State, decltype(&lua_close)> L { luaL_newstate(), &lua_close };
+		std::string body;
+		explicit ScriptedInterface(std::string scriptBody) :
+			LuaScriptInterface("test"), body(std::move(scriptBody)) {
+			luaL_openlibs(L.get());
+			luaState = L.get();
+		}
+		~ScriptedInterface() override {
+			luaState = nullptr;
+		}
+
+		bool pushFunction(int32_t) const override {
+			return luaL_loadstring(L.get(), body.c_str()) == 0;
+		}
 	};
 
 	void setDamageTablePrimary(lua_State* L, int index, CombatType_t type, int32_t value) {
@@ -47,14 +75,14 @@ namespace {
 		lua_pop(L, 1);
 	}
 
-	std::shared_ptr<EventCallback> createCallback(EventCallback_t type, DummyScriptInterface &iface) {
+	std::shared_ptr<EventCallback> createCallback(EventCallback_t type, LuaScriptInterface &iface) {
 		auto cb = std::make_shared<EventCallback>("cb", false, &iface);
 		cb->setType(type);
 		cb->setScriptId(1);
 		return cb;
 	}
 
-	void addCallback(EventCallback_t type, DummyScriptInterface &iface) {
+	void addCallback(EventCallback_t type, LuaScriptInterface &iface) {
 		auto &mgr = g_callbacks();
 		mgr.clear();
 		mgr.addCallback(createCallback(type, iface));
@@ -350,6 +378,119 @@ namespace {
 		EXPECT_EQ(dmg.primary.type, COMBAT_FIREDAMAGE);
 		EXPECT_EQ(dmg.primary.value, 15);
 		EXPECT_EQ(iface.calls, 1);
+	}
+
+	class EventCallbackResultsTest : public EventCallbacksIntegrationTest {
+	protected:
+		static ReturnValue targetCombat(const std::string &body) {
+			ScriptedInterface iface(body);
+			addCallback(EventCallback_t::creatureOnTargetCombat, iface);
+			const auto reason = g_callbacks().dispatchReturnValue(EventCallback_t::creatureOnTargetCombat, std::shared_ptr<Creature> {}, std::shared_ptr<Creature> {});
+			EXPECT_EQ(0, lua_gettop(iface.L.get())) << body;
+			g_callbacks().clear();
+			return reason;
+		}
+
+		static uint64_t loseExperience(const std::string &body, uint64_t exp) {
+			ScriptedInterface iface(body);
+			addCallback(EventCallback_t::playerOnLoseExperience, iface);
+			g_callbacks().executeCallback(EventCallback_t::playerOnLoseExperience, std::shared_ptr<Player> {}, std::ref(exp));
+			EXPECT_EQ(0, lua_gettop(iface.L.get())) << body;
+			g_callbacks().clear();
+			return exp;
+		}
+	};
+
+	TEST_F(EventCallbackResultsTest, TheReasonOfTheScriptReachesTheCaller) {
+		EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, targetCombat(fmt::format("return {}", static_cast<int>(RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER))));
+		EXPECT_EQ(RETURNVALUE_NOERROR, targetCombat(fmt::format("return {}", static_cast<int>(RETURNVALUE_NOERROR))));
+	}
+
+	TEST_F(EventCallbackResultsTest, ABooleanIsAlsoAReason) {
+		EXPECT_EQ(RETURNVALUE_NOERROR, targetCombat("return true"));
+		EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, targetCombat("return false"));
+		EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, targetCombat("return"));
+		EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, targetCombat("return -1"));
+		EXPECT_EQ(RETURNVALUE_NOTPOSSIBLE, targetCombat("error('broken')"));
+	}
+
+	TEST_F(EventCallbackResultsTest, TheFirstReasonStopsTheNextCallbacks) {
+		ScriptedInterface first(fmt::format("return {}", static_cast<int>(RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE)));
+		DummyScriptInterface second;
+		g_callbacks().addCallback(createCallback(EventCallback_t::creatureOnTargetCombat, first));
+		auto next = createCallback(EventCallback_t::creatureOnTargetCombat, second);
+		next->setSkipDuplicationCheck(true);
+		g_callbacks().addCallback(next);
+
+		EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE, g_callbacks().dispatchReturnValue(EventCallback_t::creatureOnTargetCombat, std::shared_ptr<Creature> {}, std::shared_ptr<Creature> {}));
+		EXPECT_EQ(0, second.calls);
+	}
+
+	TEST_F(EventCallbackResultsTest, ANumberReplacesTheArgument) {
+		EXPECT_EQ(50, loseExperience("local player, exp = ... return exp / 2", 100));
+		EXPECT_EQ(0, loseExperience("return 0", 100));
+		EXPECT_EQ(0, loseExperience("return -1", 100));
+	}
+
+	TEST_F(EventCallbackResultsTest, WithoutANumberTheArgumentStays) {
+		EXPECT_EQ(100, loseExperience("return", 100));
+		EXPECT_EQ(100, loseExperience("return true", 100));
+		EXPECT_EQ(100, loseExperience("error('broken')", 100));
+		EXPECT_EQ(100, loseExperience("return 0 / 0", 100));
+	}
+
+	TEST_F(EventCallbackResultsTest, ANumberThatDoesNotFitBecomesTheNearestOne) {
+		constexpr auto highest = std::numeric_limits<uint64_t>::max();
+		EXPECT_EQ(highest, loseExperience("return 1e100", 100));
+		EXPECT_EQ(highest, loseExperience("return math.huge", 100));
+		EXPECT_EQ(0, loseExperience("return -math.huge", 100));
+	}
+
+	TEST_F(EventCallbackResultsTest, TheNextCallbackReceivesTheNewNumber) {
+		ScriptedInterface doubled("local player, exp = ... return exp * 2");
+		ScriptedInterface plusOne("local player, exp = ... return exp + 1");
+		g_callbacks().addCallback(createCallback(EventCallback_t::playerOnLoseExperience, doubled));
+		auto next = createCallback(EventCallback_t::playerOnLoseExperience, plusOne);
+		next->setSkipDuplicationCheck(true);
+		g_callbacks().addCallback(next);
+
+		uint64_t exp = 10;
+		g_callbacks().executeCallback(EventCallback_t::playerOnLoseExperience, std::shared_ptr<Player> {}, std::ref(exp));
+		EXPECT_EQ(21, exp);
+	}
+
+	TEST_F(EventCallbackResultsTest, OnlyTheReferencesAreReplacedInOrder) {
+		ScriptedInterface tries("local player, skill, tries = ... return tries * 3");
+		addCallback(EventCallback_t::playerOnGainSkillTries, tries);
+		const auto skill = SKILL_SWORD;
+		uint64_t count = 5;
+		g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, std::shared_ptr<Player> {}, skill, std::ref(count));
+		EXPECT_EQ(15, count);
+
+		ScriptedInterface drain("local creature, attacker, type1, value1, type2, value2, color1, color2 = ... return type1, value1 - 5, nil, value2 - 7, color2");
+		addCallback(EventCallback_t::creatureOnDrainHealth, drain);
+		auto primaryType = COMBAT_FIREDAMAGE;
+		int32_t primaryValue = -10;
+		auto secondaryType = COMBAT_ICEDAMAGE;
+		int32_t secondaryValue = -20;
+		auto primaryColor = TEXTCOLOR_RED;
+		auto secondaryColor = TEXTCOLOR_BLUE;
+		g_callbacks().executeCallback(EventCallback_t::creatureOnDrainHealth, std::shared_ptr<Creature> {}, std::shared_ptr<Creature> {}, std::ref(primaryType), std::ref(primaryValue), std::ref(secondaryType), std::ref(secondaryValue), std::ref(primaryColor), std::ref(secondaryColor));
+		EXPECT_EQ(COMBAT_FIREDAMAGE, primaryType);
+		EXPECT_EQ(-15, primaryValue);
+		EXPECT_EQ(COMBAT_ICEDAMAGE, secondaryType);
+		EXPECT_EQ(-27, secondaryValue);
+		EXPECT_EQ(TEXTCOLOR_BLUE, primaryColor);
+		EXPECT_EQ(TEXTCOLOR_BLUE, secondaryColor);
+		g_callbacks().clear();
+	}
+
+	TEST_F(EventCallbackResultsTest, AFunctionThatCannotBePushedLeavesNothingBehind) {
+		// More calls than the 16 script environments: each one has to be released.
+		for (int i = 0; i < 20; ++i) {
+			EXPECT_EQ(100, loseExperience("this is not Lua", 100));
+		}
+		EXPECT_EQ(50, loseExperience("return 50", 100));
 	}
 
 } // namespace

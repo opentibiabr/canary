@@ -20,7 +20,7 @@ on:
       - "vcproj/**"
       - "vcpkg.json"
       - ".mise.toml"
-      - ".github/requirements-cmake-format.txt"
+      - ".github/requirements-*.txt"
       - "vcpkg-configuration.json"
       - "vcpkg-registry/**"
       - "CMakeLists.txt"
@@ -45,7 +45,7 @@ on:
       - "vcproj/**"
       - "vcpkg.json"
       - ".mise.toml"
-      - ".github/requirements-cmake-format.txt"
+      - ".github/requirements-*.txt"
       - "vcpkg-configuration.json"
       - "vcpkg-registry/**"
       - "CMakeLists.txt"
@@ -53,9 +53,10 @@ on:
       - ".github/scripts/**"
       - ".github/workflows/**"
 
+# A push to main keeps its own run: a cancelled run shows the commit as failed.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   changes:
@@ -91,7 +92,7 @@ jobs:
               - "vcproj/**"
               - "vcpkg.json"
               - ".mise.toml"
-              - ".github/requirements-cmake-format.txt"
+              - ".github/requirements-*.txt"
               - ".github/workflows/update_vcpkg_baseline.yml"
               - "vcpkg-configuration.json"
               - "vcpkg-registry/**"

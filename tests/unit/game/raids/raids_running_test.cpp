@@ -110,6 +110,24 @@ TEST_F(RaidsTest, AScriptCanLoadTheRaidsAgain) {
 	EXPECT_EQ(g_game().raids.startRaid("Test"), RETURNVALUE_NOERROR);
 }
 
+TEST_F(RaidsTest, ALoadInsideAnotherOneStays) {
+	// The second load finds no function in the first script. The first raid must not call the one of the second script.
+	writeScript("first.lua", "if not isRead then isRead = true function onRaid() result = 'first' return true end end");
+	writeScript("second.lua", "if not isReloaded then isReloaded = true reloadRaids() end function onRaid() result = 'second' return true end");
+	writeRaid("first.xml", R"(<script delay="1000" script="first.lua" />)");
+	writeRaid("second.xml", R"(<script delay="1000" script="second.lua" />)");
+	writeList(R"(<raid name="First" file="first.xml" interval2="1" margin="0" /><raid name="Second" file="second.xml" interval2="1" margin="0" />)");
+	ASSERT_TRUE(g_game().raids.loadFromXml());
+
+	EXPECT_EQ(g_game().raids.startRaid("First"), RETURNVALUE_NOERROR);
+	EXPECT_TRUE(hasLog("warning", "[Raids] Raid First has no events"));
+	ASSERT_FALSE(isRunning());
+
+	EXPECT_EQ(g_game().raids.startRaid("Second"), RETURNVALUE_NOERROR);
+	EXPECT_TRUE(runStep());
+	EXPECT_EQ(takeLuaText("result"), "second");
+}
+
 TEST_F(RaidsTest, AStepCanReplaceItsRaidByAnother) {
 	// The script returns false, which must not end the new raid.
 	writeScript("test.lua", "function onRaid() reloadRaids() result = startRaid('Second') return false end");

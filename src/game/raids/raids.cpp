@@ -69,12 +69,14 @@ bool Raids::loadFromXml() {
 	}
 
 	auto raids = readRaids(g_configManager().getString(DATA_DIRECTORY) + "/raids/", *m_lua);
+	// A script loaded the raids again while it was read. That load stays, because it also replaced the functions of the scripts.
+	if (m_isLoaded) {
+		return true;
+	}
 	if (!raids) {
 		return false;
 	}
 
-	// A script that loads the raids again while it is read can have filled the list.
-	m_raids.clear();
 	m_raids.reserve(raids->size());
 	for (auto &raid : *raids) {
 		m_raids.push_back(std::make_shared<const Raid>(std::move(raid)));

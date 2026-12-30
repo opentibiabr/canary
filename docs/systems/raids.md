@@ -144,7 +144,7 @@ of a step. For this reason:
 - each run has a number that is never used again. After a step, `Raids` continues only if the same run is still there;
 - the raid is held by a `std::shared_ptr` while its step is done, because a reload empties the list;
 - the raids that a load reads go to the list only when all of them are ready. So the code outside `onRaid`, which runs while the
-  file is read, does not find the raids of that load.
+  file is read, does not find the raids of that load. When this code loads the raids again, only the raids of its load stay.
 
 The game asks to remove the mark of every creature that leaves it. When there are no marks, the answer is one comparison.
 

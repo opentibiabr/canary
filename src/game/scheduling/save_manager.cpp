@@ -11,6 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/players/grouping/guild.hpp"
+#include "database/database.hpp"
 #include "game/game.hpp"
 #include "io/ioguild.hpp"
 #include "io/iologindata.hpp"

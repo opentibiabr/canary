@@ -14,8 +14,8 @@
 #include "creatures/players/components/player_title.hpp"
 #include "creatures/players/grouping/familiars.hpp"
 #include "creatures/players/grouping/groups.hpp"
-#include "lua/creature/raids.hpp"
 #include "game/cyclopedia_donations.hpp"
+#include "game/raids/raids.hpp"
 #include "map/map.hpp"
 #include "modal_window/modal_window.hpp"
 #include "movement/position.hpp"
@@ -51,6 +51,7 @@ class Container;
 class ContainerIterator;
 class Item;
 class BedItem;
+class DBResult;
 class WildcardTreeNode;
 
 struct Achievement;
@@ -63,6 +64,7 @@ enum class HighscoreWorldType_t : uint8_t;
 enum class HighscoreBattlEyeType_t : uint8_t;
 
 using CreatureVector = std::vector<std::shared_ptr<Creature>>;
+using DBResult_ptr = std::shared_ptr<DBResult>;
 
 static constexpr uint16_t SERVER_BEAT = 0x32;
 static constexpr int32_t EVENT_MS = 10000;

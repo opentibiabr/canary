@@ -4,6 +4,5 @@ target_sources(
             creatureevent.cpp
             events.cpp
             movement.cpp
-            raids.cpp
             talkaction.cpp
 )

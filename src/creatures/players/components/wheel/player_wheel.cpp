@@ -17,6 +17,7 @@
 #include "creatures/conditions/condition.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/players/vocations/vocation.hpp"
+#include "database/database.hpp"
 #include "enums/player_wheel.hpp"
 #include "game/game.hpp"
 #include "io/io_wheel.hpp"

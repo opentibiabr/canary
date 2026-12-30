@@ -11,6 +11,7 @@
 #include "world/world_runtime.hpp"
 
 #include "config/configmanager.hpp"
+#include "database/database.hpp"
 #include "io/iologindata.hpp"
 #include "game/game.hpp"
 #include "items/bed.hpp"

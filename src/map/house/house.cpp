@@ -630,18 +630,11 @@ void House::calculateBidEndDate(uint8_t daysToEnd) {
 
 	const auto serverSaveTime = g_configManager().getString(GLOBAL_SERVER_SAVE_TIME);
 
-	std::vector<int32_t> params = vectorAtoi(explodeString(serverSaveTime, ":"));
-	int32_t hour = params.front();
-	int32_t min = 0;
-	int32_t sec = 0;
-	if (params.size() > 1) {
-		min = params[1];
-
-		if (params.size() > 2) {
-			sec = params[2];
-		}
+	const auto timeOfDay = parseTimeOfDay(serverSaveTime);
+	if (!timeOfDay) {
+		g_logger().error("[{}] Invalid globalServerSaveTime '{}', the bid ends at 06:00", __FUNCTION__, serverSaveTime);
 	}
-	std::chrono::system_clock::time_point targetTime = targetDay + std::chrono::hours(hour) + std::chrono::minutes(min) + std::chrono::seconds(sec);
+	const std::chrono::system_clock::time_point targetTime = targetDay + (timeOfDay ? timeOfDay->to_duration() : std::chrono::hours(6));
 	this->m_bidEndDate = static_cast<uint32_t>(
 		std::chrono::duration_cast<std::chrono::seconds>(targetTime.time_since_epoch()).count()
 	);

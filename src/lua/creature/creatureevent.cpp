@@ -140,7 +140,7 @@ void CreatureEvent::setScriptId(int32_t newScriptId) {
 }
 
 bool CreatureEvent::isLoadedScriptId() const {
-	return m_scriptId != 0;
+	return m_scriptId > 0;
 }
 
 void CreatureEvents::removeInvalidEvents() {

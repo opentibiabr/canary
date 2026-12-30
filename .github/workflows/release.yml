@@ -310,6 +310,19 @@ jobs:
 
           generated_notes="$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" "${notes_args[@]}" --jq .body)"
 
+          # A change cherry-picked to the previous release is still new for GitHub, so leave out what its notes have.
+          : > published.txt
+          if [[ -n "${PREVIOUS_TAG}" ]]; then
+            previous_notes="$(gh release view "${PREVIOUS_TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)" \
+              || echo "::warning::The notes of ${PREVIOUS_TAG} could not be read. Look for repeated changes in the new ones."
+            grep -oE "github\.com/${GITHUB_REPOSITORY}/pull/[0-9]+" <<<"${previous_notes}" | grep -oE '/pull/[0-9]+' | sort -u > published.txt || true
+            generated_notes="$(awk '
+              FILENAME == "published.txt" { published[$0]; next }
+              /^\* / && match($0, /\/pull\/[0-9]+$/) && (substr($0, RSTART) in published) { next }
+              { print }
+            ' published.txt - <<<"${generated_notes}")"
+          fi
+
           cat > release-notes.md <<EOF_NOTES
           #### Welcome! The OpenTibiaBR team is deeply committed to continuously enriching this project with new features and fixes. Your support, either financial or through code contributions and issue reports, is vital for our ongoing work.
 
@@ -332,7 +345,8 @@ jobs:
             git log --reverse --format=%s "${PREVIOUS_TAG}..${RELEASE_COMMIT_SHA}" \
               | sed -nE 's/^.*\(#([0-9]+)\)$/\1/p' > pull-requests.txt
             while read -r number; do
-              if ! grep -qE "/pull/${number}([^0-9]|$)" <<<"${generated_notes}"; then
+              if ! grep -qE "/pull/${number}([^0-9]|$)" <<<"${generated_notes}" \
+                && ! grep -qxF "/pull/${number}" published.txt; then
                 gh pr view "${number}" \
                   --repo "${GITHUB_REPOSITORY}" \
                   --json title,author,url \

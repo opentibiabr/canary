@@ -47,6 +47,21 @@ class BuildMessagesTest(unittest.TestCase):
         )
         self.assertIn("[Download Tibia Client 15.32](https://example.com/client)", embed["fields"][0]["value"])
 
+    def test_breaking_changes_come_first(self) -> None:
+        message = announce_release.build_messages(
+            release(
+                f"* feat: add bundles by @one in {PULLS}/3",
+                f"* refactor(events)!: move the scripts by @one in {PULLS}/1",
+                f"* fix!: rename a key by @one in {PULLS}/2",
+                f"* feat(release)!: change the workflow by @one in {PULLS}/4",
+            )
+        )[0]
+        self.assertEqual(
+            f"**Read before you update**\n- Rename a key ([#2]({PULLS}/2))\n- Move the scripts ([#1]({PULLS}/1))\n\n"
+            f"**New**\n- Add bundles ([#3]({PULLS}/3))\n\n**Other changes**\n- Change the workflow ([#4]({PULLS}/4))",
+            message["embeds"][0]["description"],
+        )
+
     def test_large_release_continues_in_more_messages(self) -> None:
         numbers = range(1000, 1600)
         kinds = ("feat", "fix", "perf", "docs")

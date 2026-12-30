@@ -109,7 +109,8 @@ that event returns; the running subscriber is never destroyed under itself.
 
 `playerOnGainExperience` runs at the start of `Player::addExperience`. Its `exp`
 is the value before the bonuses, not the experience the player receives:
-`Player:onGainExperience` in `data/events/scripts/player.lua` (XP boost, stamina,
+the event `playerOnCalculateExperience`
+(`data/scripts/eventcallbacks/player/on_calculate_experience.lua`: XP boost, stamina,
 low level bonus, base rate and others) and then the hazard and animus mastery
 bonuses are applied after it. A subscriber that changes `exp` changes the input
 of those bonuses. No event carries the final value yet.

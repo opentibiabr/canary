@@ -50,7 +50,6 @@ public:
 	int32_t getEvent(const std::string &eventName);
 	int32_t getEvent();
 	void removeEvent(int32_t eventId);
-	int32_t getMetaEvent(const std::string &globalName, const std::string &eventName);
 
 	const std::string &getInterfaceName() const {
 		return interfaceName;

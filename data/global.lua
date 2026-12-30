@@ -145,7 +145,7 @@ FAMILIARSNAME = {
 }
 
 function addStamina(playerId, ...)
-	-- Creature:onTargetCombat
+	-- creatureOnTargetCombat (scripts/eventcallbacks/creature/on_target_combat.lua)
 	if playerId then
 		local player = Player(playerId)
 		if configManager.getBoolean(configKeys.STAMINA_TRAINER) then
@@ -165,7 +165,7 @@ function addStamina(playerId, ...)
 		return not configManager.getBoolean(configKeys.STAMINA_TRAINER)
 	end
 
-	-- Player:onChangeZone
+	-- playerOnChangeZone (scripts/eventcallbacks/player/on_change_zone.lua)
 	local localPlayerId, delay = ...
 
 	if localPlayerId and delay then

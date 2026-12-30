@@ -192,7 +192,6 @@
     <ClInclude Include="..\src\lua\callbacks\events_callbacks.hpp" />
     <ClInclude Include="..\src\lua\creature\actions.hpp" />
     <ClInclude Include="..\src\lua\creature\creatureevent.hpp" />
-    <ClInclude Include="..\src\lua\creature\events.hpp" />
     <ClInclude Include="..\src\lua\creature\movement.hpp" />
     <ClInclude Include="..\src\lua\creature\talkaction.hpp" />
     <ClInclude Include="..\src\lua\docgen\lua_api_doc_generator.hpp" />
@@ -469,7 +468,6 @@
     <ClCompile Include="..\src\lua\callbacks\events_callbacks.cpp" />
     <ClCompile Include="..\src\lua\creature\actions.cpp" />
     <ClCompile Include="..\src\lua\creature\creatureevent.cpp" />
-    <ClCompile Include="..\src\lua\creature\events.cpp" />
     <ClCompile Include="..\src\lua\creature\movement.cpp" />
     <ClCompile Include="..\src\lua\creature\talkaction.cpp" />
     <ClCompile Include="..\src\lua\docgen\lua_api_doc_generator.cpp" />

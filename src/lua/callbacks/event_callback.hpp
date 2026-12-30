@@ -149,8 +149,11 @@ public:
 		return m_enabled;
 	}
 
-	void setPriority(int32_t priority) noexcept {
-		m_priority = std::clamp(priority, -1000, 1000);
+	/// It receives the number of the script, to be limited before it becomes an integer. One that is not a number changes nothing.
+	void setPriority(lua_Number priority) noexcept {
+		if (!std::isnan(priority)) {
+			m_priority = static_cast<int32_t>(std::clamp<lua_Number>(priority, -1000, 1000));
+		}
 	}
 	[[nodiscard]] int32_t getPriority() const noexcept {
 		return m_priority;

@@ -13,7 +13,6 @@
 #include "creatures/combat/combat.hpp"
 #include "creatures/players/components/weapon_proficiency_augments.hpp"
 #include "game/game.hpp"
-#include "lua/creature/events.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "lib/di/container.hpp"
 #include "lua/scripts/scripts.hpp"

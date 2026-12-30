@@ -40,6 +40,7 @@ Event callbacks are available for several categories of game entities, such as `
 - `(bool)` `playerOnTradeRequest`
 - `(bool)` `playerOnTradeAccept`
 - `(number)` `playerOnGainExperience`
+- `(number)` `playerOnCalculateExperience`
 - `(number)` `playerOnLoseExperience`
 - `(number)` `playerOnGainSkillTries`
 - `(void)` `playerOnRemoveCount`
@@ -172,6 +173,7 @@ The callbacks below receive numbers that they can replace. Return the new values
 | Callback | Arguments | Values to return |
 | --- | --- | --- |
 | `playerOnGainExperience` | `player, target, exp, rawExp` | `exp, rawExp` |
+| `playerOnCalculateExperience` | `player, target, exp, rawExp` | `exp, rawExp` |
 | `playerOnLoseExperience` | `player, exp` | `exp` |
 | `playerOnGainSkillTries` | `player, skill, tries` | `tries` |
 | `partyOnShareExperience` | `party, exp` | `exp` |
@@ -190,6 +192,8 @@ end
 
 callback:register()
 ```
+
+Experience has two events. `playerOnGainExperience` comes first and changes the experience before the rates. `playerOnCalculateExperience` applies the rates, stamina and bonuses, in `player/on_calculate_experience.lua`; another callback of this event receives the result of that file.
 
 `creatureOnCombat` and `playerOnCombat` receive the damage as a table. Change the fields of that table instead of returning values.
 
@@ -226,3 +230,52 @@ end
 
 example2:register()
 ```
+
+## Order of the Callbacks
+
+The callbacks of an event run from the highest priority to the lowest. The default is 0, the limits are 1000 and -1000, and callbacks with the same priority run in the order in which they were registered. Set it before `register`:
+
+```lua
+callback:priority(50)
+callback:register()
+```
+
+The scripts in the table of [Moving From data/events](#moving-from-dataevents) use 100, so they run before your callbacks. Only `player/on_move_item.lua` uses -100 and runs after them, because it counts how fast the player moves items and must not count a move that another callback refused.
+
+## Moving From data/events
+
+Older versions of the server ran the scripts of `data/events/scripts`, enabled in `data/events/events.xml`. They are gone: every event is an event callback now. The server ignores the old folder and writes a warning at startup while it exists.
+
+If you never changed those files, delete the `data/events` folder. If you did, move each change to the file of this folder in the table:
+
+| Old function | New file |
+| --- | --- |
+| `Creature:onChangeOutfit` | `creature/on_change_outfit.lua` |
+| `Creature:onTargetCombat` | `creature/on_target_combat.lua` |
+| `Party:onJoin` | `party/on_join.lua` |
+| `Party:onLeave` | `party/on_leave.lua` |
+| `Party:onDisband` | `party/on_disband.lua` |
+| `Party:onShareExperience` | `party/on_share_experience.lua` |
+| `Player:onChangeZone` | `player/on_change_zone.lua` |
+| `Player:onGainExperience` | `player/on_calculate_experience.lua` |
+| `Player:onGainSkillTries` | `player/on_gain_skill_tries.lua` |
+| `Player:onItemMoved` | `player/on_item_moved.lua` |
+| `Player:onLookInBattleList` | `player/on_look_in_battle_list.lua` |
+| `Player:onMoveCreature` | `player/on_move_creature.lua` |
+| `Player:onMoveItem` | `player/on_move_item.lua` |
+| `Player:onReportBug` | `player/on_report_bug.lua` |
+| `Player:onReportRuleViolation` | `player/on_report_rule_violation.lua` |
+| `Player:onTradeRequest` | `player/on_trade_request.lua` |
+| `Player:onTurn` | `player/on_turn.lua` |
+
+The old `Creature:onDrainHealth`, `Player:onCombat`, `Player:onLoseExperience` and `Player:onInventoryUpdate` did nothing, so they have no file. If you changed one of them, create a callback of `creatureOnDrainHealth`, `playerOnCombat`, `playerOnLoseExperience` or `playerOnInventoryUpdate`.
+
+What changes in the code of a function:
+
+- `self` is now the first argument, for example `function callback.playerOnTurn(player, direction)`.
+- `playerOnCombat` receives a `damage` table. Write to `damage.primary.value` and the other fields instead of returning them. Damage is negative and healing is positive.
+- Every event that can refuse the action needs a `return`; without one it refuses.
+
+`/reload events` now does the same as `/reload scripts`. The signal `SIGHUP` does not reload these scripts anymore.
+
+A refusal of `partyOnLeave` is ignored when the player leaves the game.

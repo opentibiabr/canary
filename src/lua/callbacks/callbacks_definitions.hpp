@@ -47,6 +47,7 @@ enum class EventCallback_t : uint16_t {
 	playerOnTradeRequest,
 	playerOnTradeAccept,
 	playerOnGainExperience,
+	playerOnCalculateExperience,
 	playerOnLoseExperience,
 	playerOnGainSkillTries,
 	playerOnRequestQuestLog,

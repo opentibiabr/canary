@@ -15,7 +15,6 @@
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
-#include "lua/creature/events.hpp"
 #include "map/spectators.hpp"
 #include "utils/pugicast.hpp"
 

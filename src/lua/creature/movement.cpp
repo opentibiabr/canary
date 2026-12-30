@@ -17,7 +17,6 @@
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
-#include "lua/creature/events.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
 #include "lua/scripts/scripts.hpp"
 #include "creatures/players/vocations/vocation.hpp"
@@ -331,7 +330,6 @@ uint32_t MoveEvents::onCreatureMove(const std::shared_ptr<Creature> &creature, c
 
 uint32_t MoveEvents::onPlayerEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck) {
 	if (const auto worldResult = g_game().worldLayers().behaviors().equip(item, player, slot, isCheck, true)) {
-		g_events().eventPlayerOnInventoryUpdate(player, item, slot, true);
 		g_callbacks().executeCallback(EventCallback_t::playerOnInventoryUpdate, player, item, slot, true);
 		return *worldResult;
 	}
@@ -343,14 +341,12 @@ uint32_t MoveEvents::onPlayerEquip(const std::shared_ptr<Player> &player, const 
 	if (!moveEvent) {
 		return 1;
 	}
-	g_events().eventPlayerOnInventoryUpdate(player, item, slot, true);
 	g_callbacks().executeCallback(EventCallback_t::playerOnInventoryUpdate, player, item, slot, true);
 	return moveEvent->fireEquip(player, item, slot, isCheck);
 }
 
 uint32_t MoveEvents::onPlayerDeEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot) {
 	if (const auto worldResult = g_game().worldLayers().behaviors().equip(item, player, slot, false, false)) {
-		g_events().eventPlayerOnInventoryUpdate(player, item, slot, false);
 		g_callbacks().executeCallback(EventCallback_t::playerOnInventoryUpdate, player, item, slot, false);
 		return *worldResult;
 	}
@@ -361,7 +357,6 @@ uint32_t MoveEvents::onPlayerDeEquip(const std::shared_ptr<Player> &player, cons
 	if (!moveEvent) {
 		return 1;
 	}
-	g_events().eventPlayerOnInventoryUpdate(player, item, slot, false);
 	g_callbacks().executeCallback(EventCallback_t::playerOnInventoryUpdate, player, item, slot, false);
 	return moveEvent->fireEquip(player, item, slot, false);
 }

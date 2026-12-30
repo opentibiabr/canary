@@ -837,6 +837,13 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 
 ### EventCallback
 
+#### `EventCallback:priority(value: number)`
+
+- Overloads:
+  - `fun(self: EventCallback): number`
+- Returns: `boolean`
+- Source: `src/lua/functions/events/event_callback_functions.cpp`
+
 #### `EventCallback.register(...: any)`
 
 - Returns: `boolean`

@@ -686,6 +686,11 @@ function CreatureEvent:type(callback) end
 ---@class EventCallback
 EventCallback = {}
 
+---@overload fun(self: EventCallback): number
+---@param value number
+---@return boolean
+function EventCallback:priority(value) end
+
 ---@param ... any
 ---@return boolean
 function EventCallback.register(...) end

@@ -30,7 +30,6 @@
 #include "io/ioprey.hpp"
 #include "lib/thread/thread_pool.hpp"
 #include "lua/docgen/lua_api_doc_generator.hpp"
-#include "lua/creature/events.hpp"
 #include "lua/modules/modules.hpp"
 #include "lua/scripts/lua_environment.hpp"
 #include "lua/scripts/scripts.hpp"
@@ -59,6 +58,14 @@ namespace {
 	constexpr auto expertPvpWorldType = "expert-pvp";
 	constexpr auto legacyRetroPvpWorldType = "pvp";
 	constexpr auto retroPvpWorldType = "retro-pvp";
+
+	// The server used to run the scripts of this folder, and a server that updates can still have its own changes there.
+	void warnAboutOldEventScripts(const std::string &coreFolder) {
+		const auto oldFile = coreFolder + "/events/events.xml";
+		if (std::filesystem::exists(oldFile)) {
+			g_logger().warn("The file '{}' and the scripts next to it are no longer used. Move your changes to event callbacks, as explained in '{}/scripts/eventcallbacks/README.md', and delete the folder.", oldFile, coreFolder);
+		}
+	}
 
 	[[nodiscard]] constexpr std::string_view getLuaRuntimeDisplayVersion() {
 #if defined(LUAJIT_VERSION)
@@ -648,9 +655,7 @@ void CanaryServer::loadModules() {
 		return g_npcs().load(true, false);
 	});
 
-	timedLoad("events/events.xml", [] {
-		return g_events().loadFromXml();
-	});
+	warnAboutOldEventScripts(coreFolder);
 	timedLoad("modules/modules.xml", [] {
 		return g_modules().loadFromXml();
 	});

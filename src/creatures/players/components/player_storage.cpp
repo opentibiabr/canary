@@ -15,7 +15,6 @@
 #include "creatures/players/storages/storages.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
-#include "lua/creature/events.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
@@ -82,7 +81,6 @@ void PlayerStorage::add(const uint32_t key, const int32_t value, const bool shou
 		if (!shouldStorageUpdate) {
 			auto currentFrameTime = g_dispatcher().getDispatcherCycle();
 			const auto &player = m_player.getPlayer();
-			g_events().eventOnStorageUpdate(player, key, value, oldValue, currentFrameTime);
 			g_callbacks().executeCallback(EventCallback_t::playerOnStorageUpdate, player, key, value, oldValue, currentFrameTime);
 		}
 	} else {

@@ -29,6 +29,7 @@
 void EventCallbackFunctions::init(lua_State* luaState) {
 	Lua::registerSharedClass<EventCallback>(luaState, "", EventCallbackFunctions::luaEventCallbackCreate);
 	Lua::registerMethod(luaState, "EventCallback", "type", EventCallbackFunctions::luaEventCallbackType);
+	Lua::registerMethod(luaState, "EventCallback", "priority", EventCallbackFunctions::luaEventCallbackPriority);
 	Lua::registerMethod(luaState, "EventCallback", "register", EventCallbackFunctions::luaEventCallbackRegister);
 }
 
@@ -73,6 +74,30 @@ int EventCallbackFunctions::luaEventCallbackType(lua_State* luaState) {
 		return 1;
 	}
 
+	Lua::pushBoolean(luaState, true);
+	return 1;
+}
+
+/***
+ * Sets the priority. Without a value, returns the current one.
+ * @function EventCallback:priority
+ * @param value number
+ * @return boolean
+ * @overload fun(self: EventCallback): number
+ */
+int EventCallbackFunctions::luaEventCallbackPriority(lua_State* luaState) {
+	const auto &callback = Lua::getUserdataShared<EventCallback>(luaState, 1, "EventCallback");
+	if (!callback) {
+		Lua::reportErrorFunc("EventCallback is nil");
+		return 0;
+	}
+
+	if (lua_gettop(luaState) == 1) {
+		lua_pushnumber(luaState, callback->getPriority());
+		return 1;
+	}
+
+	callback->setPriority(lua_tonumber(luaState, 2));
 	Lua::pushBoolean(luaState, true);
 	return 1;
 }

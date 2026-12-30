@@ -19,7 +19,6 @@
 #include "game/scheduling/events_scheduler.hpp"
 #include "game/zones/zone.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
-#include "lua/creature/events.hpp"
 #include "map/spectators.hpp"
 #include "utils/pugicast.hpp"
 

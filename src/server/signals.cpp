@@ -16,7 +16,6 @@
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "game/scheduling/save_manager.hpp"
-#include "lua/creature/events.hpp"
 #include "lua/global/globalevent.hpp"
 #include "lua/scripts/lua_environment.hpp"
 #include "lib/di/container.hpp"
@@ -154,9 +153,6 @@ void Signals::sighupHandler() {
 
 	g_game().mounts->reload();
 	g_logger().info("Reloaded mounts");
-
-	g_events().loadFromXml();
-	g_logger().info("Reloaded events");
 
 	g_chat().load();
 	g_logger().info("Reloaded chatchannels");

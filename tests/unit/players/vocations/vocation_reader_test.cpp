@@ -91,7 +91,7 @@ TEST_F(VocationReaderTest, ReadsEveryFactor) {
 	struct FactorCase {
 		std::string_view element;
 		std::string_view attribute;
-		float VocationFactors::* factor = nullptr;
+		float VocationFactors::*factor = nullptr;
 	};
 	const std::vector<FactorCase> cases {
 		{ "formula", "meleeDamage", &VocationFactors::meleeDamage },

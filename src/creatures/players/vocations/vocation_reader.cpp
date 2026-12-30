@@ -62,7 +62,7 @@ namespace {
 	struct FactorAttribute {
 		std::string_view element;
 		const char* name;
-		float VocationFactors::* factor;
+		float VocationFactors::*factor;
 	};
 
 	constexpr std::array factorAttributes {

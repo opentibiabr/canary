@@ -23,10 +23,11 @@ import urllib.request
 WEBHOOK_RE = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+", re.ASCII)
 CONTRIBUTOR_RE = re.compile(r"^\* @(?P<name>\S+) made their first contribution in ")
 CLIENT_RE = re.compile(r"\[(?P<label>Download Tibia Client [^\]]+)\]\((?P<url>https://[^)]+)\)")
-TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?P<scope>\([^)]*\))?!?:\s*(?P<text>\S.*)$")
+TYPE_RE = re.compile(r"^(?P<type>[a-z]+)(?P<scope>\([^)]*\))?(?P<breaking>!?):\s*(?P<text>\S.*)$")
 
+BREAKING = "breaking"
 OTHER = "other"
-SECTIONS = {"feat": "New", "fix": "Fixed", "perf": "Faster", OTHER: "Other changes"}
+SECTIONS = {BREAKING: "Read before you update", "feat": "New", "fix": "Fixed", "perf": "Faster", OTHER: "Other changes"}
 # Discord accepts 4096 characters in the description of a message.
 MAX_DESCRIPTION = 4000
 MAX_TITLE = 120
@@ -105,7 +106,9 @@ def list_blocks(body: str) -> list[tuple[str, list[str]]]:
         if typed := TYPE_RE.match(title):
             text = typed["text"]
             # A change in the release process itself is not news for the servers.
-            if typed["type"] in SECTIONS and typed["scope"] != "(release)":
+            if typed["breaking"]:
+                kind = BREAKING
+            elif typed["type"] in SECTIONS and typed["scope"] != "(release)":
                 kind = typed["type"]
         changes[kind].append(format_change(text, url))
 

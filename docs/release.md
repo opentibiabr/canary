@@ -251,6 +251,8 @@ branch such as `release/15.25`:
 
 The release notes list the cherry-picked pull requests under **Also in this
 release**.
+The next release leaves out the pull requests that the notes of the
+previous one already list.
 
 ## Validation
 
@@ -277,7 +279,9 @@ request.
 
 After the release is published, the workflow posts a message in Discord with the
 changes, the new contributors and the download links. A long list continues in
-more messages, and only the first one notifies the role. It reads:
+more messages, and only the first one notifies the role. A pull request with `!`
+in its title, as in `refactor(events)!: ...`, is a breaking change and comes first,
+under **Read before you update**. The announcement reads:
 
 - the secret `DISCORD_RELEASE_WEBHOOK`: the webhook URL of the announcement
   channel. Without it, the announcement is skipped and the release continues;

@@ -292,6 +292,8 @@ api.getDamageBonus = api.rules.getDamageBonus
 api.getLifeLeechBonus = api.rules.getLifeLeechBonus
 api.onMonsterKilled = api.rules.onMonsterKilled
 rawset(_G, "Taskboard", api)
+local creatureEventsOfTheModule = next(registeredCreatureEvents)
+dofile("data/scripts/creaturescripts/player/taskboard_login.lua")
 dofile("data/scripts/eventcallbacks/creature/on_combat_taskboard.lua")
 dofile("data/scripts/eventcallbacks/player/on_kill_taskboard.lua")
 dofile("data/scripts/eventcallbacks/player/on_login_complete_taskboard.lua")
@@ -501,6 +503,19 @@ test("active tasks define viewer-specific creature icons", function()
 	end)
 	player.raceIconOverlays = originalOverlays
 	assert_true(succeeded, failure)
+end)
+
+test("the module registers no creature event, because /reload scripts would clear it", function()
+	assert_equal(nil, creatureEventsOfTheModule)
+end)
+
+test("the login event accepts the player when the module is not loaded", function()
+	local taskboard = rawget(_G, "Taskboard")
+	rawset(_G, "Taskboard", nil)
+	local accepted = registeredCreatureEvents.TaskboardLogin.onLogin(player)
+	rawset(_G, "Taskboard", taskboard)
+	assert_equal(true, accepted)
+	assert_equal(true, registeredCreatureEvents.TaskboardLogin.onLogin(player))
 end)
 
 test("task board registers creature icon initialization on login", function()

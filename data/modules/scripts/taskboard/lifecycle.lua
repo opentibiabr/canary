@@ -20,10 +20,4 @@ return function(api)
 		end
 		return true
 	end
-
-	local loginEvent = CreatureEvent("TaskboardLogin")
-	function loginEvent.onLogin(player)
-		return lifecycle.onLogin(player)
-	end
-	loginEvent:register()
 end

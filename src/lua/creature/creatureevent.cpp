@@ -63,7 +63,8 @@ CreatureEvents &CreatureEvents::getInstance() {
 bool CreatureEvents::playerLogin(const std::shared_ptr<Player> &player) const {
 	// fire global event if is registered
 	for (const auto &it : creatureEvents) {
-		if (it.second->getEventType() == CREATURE_EVENT_LOGIN) {
+		// A reload that does not register the event again leaves it here unloaded, and it must not refuse the player
+		if (it.second->isLoaded() && it.second->getEventType() == CREATURE_EVENT_LOGIN) {
 			if (!it.second->executeOnLogin(player)) {
 				return false;
 			}
@@ -75,7 +76,7 @@ bool CreatureEvents::playerLogin(const std::shared_ptr<Player> &player) const {
 bool CreatureEvents::playerLogout(const std::shared_ptr<Player> &player) const {
 	// fire global event if is registered
 	for (const auto &it : creatureEvents) {
-		if (it.second->getEventType() == CREATURE_EVENT_LOGOUT) {
+		if (it.second->isLoaded() && it.second->getEventType() == CREATURE_EVENT_LOGOUT) {
 			if (!it.second->executeOnLogout(player)) {
 				return false;
 			}
@@ -91,7 +92,7 @@ bool CreatureEvents::playerAdvance(
 	uint32_t newLevel
 ) const {
 	for ([[maybe_unused]] const auto &[eventName, eventPtr] : creatureEvents) {
-		if (eventPtr->getEventType() == CREATURE_EVENT_ADVANCE) {
+		if (eventPtr->isLoaded() && eventPtr->getEventType() == CREATURE_EVENT_ADVANCE) {
 			if (!eventPtr->executeAdvance(player, skill, oldLevel, newLevel)) {
 				return false;
 			}

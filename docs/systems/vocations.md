@@ -91,7 +91,8 @@ The ids 7 to 12 are the critical hit and the leeches. They are accepted, but the
 | The same `id` twice | The second one changes only what it says. The rest stays as in the first one. |
 | A `skill` without `id`, or with an id above 12 | A warning, and the skill is left out. |
 | A `skill` without `multiplier` | An error in the log, and the multiplier is 0, not the default. |
-| A `gem` with a quality above 2 | It is ignored. |
+| A `gem` with a quality from 3 to 255 | It is ignored. |
+| A `gem` with a quality above 255, negative or without a number | It changes the gem of quality 0, with an error in the log. |
 | A `baseid` that does not exist | A warning. The gems of the vocation can only have the general supreme modifiers. |
 | A whole number with text or decimals, such as `5abc` or `1.5` | It is 0, without a log. |
 | A whole number that is empty, negative, too large or not a number | It is 0, with an error in the log. |
@@ -135,8 +136,10 @@ A good reload creates new vocations. A player who is online keeps the old one un
 - the gains, the costs, the factors and the attack speed of the player are the old ones;
 - what the server asks by id is already new: the promotion of a vocation, the gains of vocation 0 up to level 8 and the highscores.
 
-The regeneration also has its own copy, which includes the rates. So after a change of
-`config.lua`, a new `rateHealthRegen` reaches a player in the next login, but a new `rateAttackSpeed` reaches everyone at once.
+The regeneration of the food keeps its own copy of the amounts and times, with the rates of `config.lua` already in them. To eat more
+only makes it last longer. The copy is made again in the login, when the vocation of the player changes, and when the player eats
+after the food ended. So a new `rateHealthRegen` reaches each player in one of these moments, but a new `rateAttackSpeed` reaches
+everyone at once.
 
 ## Surprising, but intended
 

@@ -80,7 +80,10 @@
     <ClInclude Include="..\src\creatures\players\management\waitlist.hpp" />
     <ClInclude Include="..\src\creatures\players\storages\storages.hpp" />
     <ClInclude Include="..\src\creatures\players\player.hpp" />
+    <ClInclude Include="..\src\creatures\players\vocations\level_costs.hpp" />
     <ClInclude Include="..\src\creatures\players\vocations\vocation.hpp" />
+    <ClInclude Include="..\src\creatures\players\vocations\vocation_data.hpp" />
+    <ClInclude Include="..\src\creatures\players\vocations\vocation_reader.hpp" />
     <ClInclude Include="..\src\creatures\players\components\wheel\wheel_gems.hpp" />
     <ClInclude Include="..\src\creatures\players\components\player_achievement.hpp" />
     <ClInclude Include="..\src\creatures\players\components\player_attached_effects.hpp" />
@@ -379,7 +382,9 @@
     <ClCompile Include="..\src\creatures\players\management\waitlist.cpp" />
     <ClCompile Include="..\src\creatures\players\storages\storages.cpp" />
     <ClCompile Include="..\src\creatures\players\player.cpp" />
+    <ClCompile Include="..\src\creatures\players\vocations\level_costs.cpp" />
     <ClCompile Include="..\src\creatures\players\vocations\vocation.cpp" />
+    <ClCompile Include="..\src\creatures\players\vocations\vocation_reader.cpp" />
     <ClCompile Include="..\src\creatures\players\components\wheel\wheel_gems.cpp" />
     <ClCompile Include="..\src\creatures\players\components\player_achievement.cpp" />
     <ClCompile Include="..\src\creatures\players\components\player_attached_effects.cpp" />

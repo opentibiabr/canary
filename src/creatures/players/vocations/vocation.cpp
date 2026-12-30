@@ -10,29 +10,118 @@
 #include "creatures/players/vocations/vocation.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/players/vocations/vocation_reader.hpp"
+#include "enums/player_wheel.hpp"
 #include "items/item.hpp"
 #include "lib/di/container.hpp"
-#include "utils/pugicast.hpp"
 #include "utils/tools.hpp"
-#include "enums/player_wheel.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <optional>
+	#include <string_view>
+	#include <utility>
+
+	#include <magic_enum/magic_enum.hpp>
+	#include <pugixml.hpp>
+#endif
+
+static_assert(static_cast<size_t>(WheelGemQuality_t::Greater) + 1 == vocationGemCount);
 
 namespace {
-	// 0 means that the level cannot be reached, as when the cost does not fit in 64 bits.
-	[[nodiscard]] uint64_t toCost(double value) {
-		constexpr double firstTooLarge = 18446744073709551616.0; // 2^64
-		return value >= 0 && value < firstTooLarge ? static_cast<uint64_t>(value) : 0;
+	// The cost of the first level that is trained. The critical hit and the leeches, which are the last skills, cannot be trained.
+	constexpr std::array<uint32_t, vocationSkillCount> firstSkillTries { 50, 50, 50, 50, 30, 100, 20 };
+	constexpr uint32_t firstLevelMana = 1600;
+
+	[[nodiscard]] std::array<LevelCosts, vocationSkillCount> calculateSkillCosts(const std::array<float, vocationSkillCount> &multipliers) {
+		std::array<LevelCosts, vocationSkillCount> costs;
+		for (size_t skill = 0; skill < costs.size(); ++skill) {
+			costs[skill] = LevelCosts(firstSkillTries[skill], multipliers[skill]);
+		}
+		return costs;
+	}
+
+	// A rate can be 0 or negative, and a result that is not possible becomes 0.
+	[[nodiscard]] uint32_t withoutDecimals(float value) {
+		constexpr float firstTooLarge = 4294967296.0f; // 2^32
+		const bool isValid = value >= 0.0f && value < firstTooLarge;
+		return isValid ? static_cast<uint32_t>(value) : 0;
+	}
+
+	[[nodiscard]] uint32_t divideByRate(uint32_t value, ConfigKey_t rate) {
+		return withoutDecimals(static_cast<float>(value) / g_configManager().getFloat(rate));
+	}
+
+	[[nodiscard]] uint32_t multiplyByRate(uint32_t value, ConfigKey_t rate) {
+		return withoutDecimals(static_cast<float>(value) * g_configManager().getFloat(rate));
+	}
+
+	// The name of a supreme modifier begins with the vocations that can have it, such as "SorcererDruid_UltimateHealing". The ones
+	// that begin with "General" are for everyone, also for a vocation without a base.
+	[[nodiscard]] std::vector<WheelGemSupremeModifier_t> findSupremeModifiers(const std::optional<std::string> &baseName) {
+		std::vector<WheelGemSupremeModifier_t> modifiers;
+		for (const auto &[modifier, modifierName] : magic_enum::enum_entries<WheelGemSupremeModifier_t>()) {
+			const auto owners = asLowerCaseString(std::string(modifierName.substr(0, modifierName.find('_'))));
+			const bool isOfBase = baseName && owners.find(*baseName) != std::string::npos;
+			if (isOfBase || owners == "general") {
+				modifiers.push_back(modifier);
+			}
+		}
+		return modifiers;
+	}
+
+	// In lower case. Nothing, with a warning, when the base does not exist.
+	[[nodiscard]] std::optional<std::string> findBaseName(const std::map<uint16_t, VocationData> &loadedData, uint16_t id, uint8_t baseId) {
+		const auto base = loadedData.find(baseId);
+		if (base == loadedData.end()) {
+			g_logger().warn("[Vocations] Vocation {} has a base vocation that does not exist: {}", id, baseId);
+			return std::nullopt;
+		}
+		return asLowerCaseString(base->second.name);
 	}
 }
 
-bool Vocations::reload() {
-	auto previousVocations = std::exchange(vocationsMap, {});
-	if (loadFromXml()) {
-		return true;
-	}
+Vocation::Vocation(uint16_t id) :
+	Vocation(id, {}, {}) { }
 
-	// A file that cannot be read must not leave the server without vocations.
-	vocationsMap = std::move(previousVocations);
-	return false;
+Vocation::Vocation(uint16_t id, VocationData data, std::vector<WheelGemSupremeModifier_t> supremeGemModifiers) :
+	m_id(id),
+	m_data(std::move(data)),
+	m_skillCosts(calculateSkillCosts(m_data.skillMultipliers)),
+	m_manaCosts(firstLevelMana, m_data.manaMultiplier),
+	m_supremeGemModifiers(std::move(supremeGemModifiers)) { }
+
+uint32_t Vocation::getHealthGainTicks() const {
+	return divideByRate(m_data.regeneration.healthTicks, RATE_HEALTH_REGEN_SPEED);
+}
+
+uint32_t Vocation::getHealthGainAmount() const {
+	return multiplyByRate(m_data.regeneration.healthAmount, RATE_HEALTH_REGEN);
+}
+
+uint32_t Vocation::getManaGainTicks() const {
+	return divideByRate(m_data.regeneration.manaTicks, RATE_MANA_REGEN_SPEED);
+}
+
+uint32_t Vocation::getManaGainAmount() const {
+	return multiplyByRate(m_data.regeneration.manaAmount, RATE_MANA_REGEN);
+}
+
+uint32_t Vocation::getSoulGainTicks() const {
+	return divideByRate(m_data.regeneration.soulTicks, RATE_SOUL_REGEN_SPEED);
+}
+
+uint32_t Vocation::getAttackSpeed() const {
+	return divideByRate(m_data.attackSpeed, RATE_ATTACK_SPEED);
+}
+
+uint16_t Vocation::getWheelGemId(WheelGemQuality_t quality) const {
+	const auto index = static_cast<size_t>(quality);
+	if (index >= m_data.gemNames.size() || m_data.gemNames[index].empty()) {
+		return 0;
+	}
+	// The items are loaded after the vocations, and they can be loaded again.
+	return Item::items.getItemIdByName(m_data.gemNames[index]);
 }
 
 Vocations &Vocations::getInstance() {
@@ -40,386 +129,48 @@ Vocations &Vocations::getInstance() {
 }
 
 bool Vocations::loadFromXml() {
-	pugi::xml_document doc;
-	auto folder = g_configManager().getString(CORE_DIRECTORY) + "/XML/vocations.xml";
-	pugi::xml_parse_result result = doc.load_file(folder.c_str());
-	if (!result) {
-		printXMLError(__FUNCTION__, folder, result);
+	const auto file = g_configManager().getString(CORE_DIRECTORY) + "/XML/vocations.xml";
+	pugi::xml_document document;
+	if (const auto result = document.load_file(file.c_str()); !result) {
+		printXMLError("Vocations", file, result);
 		return false;
 	}
 
-	for (const auto &vocationNode : doc.child("vocations").children()) {
-		pugi::xml_attribute attr;
-		if (!((attr = vocationNode.attribute("id")))) {
-			g_logger().warn("[{}] - Missing vocation id", __FUNCTION__);
-			continue;
-		}
-
-		auto id = pugi::cast<uint16_t>(attr.value());
-
-		auto [fst, snd] = vocationsMap.emplace(std::piecewise_construct, std::forward_as_tuple(id), std::forward_as_tuple(std::make_shared<Vocation>(id)));
-		const auto voc = fst->second;
-
-		if ((attr = vocationNode.attribute("name"))) {
-			voc->name = attr.as_string();
-		}
-
-		if ((attr = vocationNode.attribute("clientid"))) {
-			voc->clientId = pugi::cast<uint16_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("baseid"))) {
-			voc->baseId = pugi::cast<uint16_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("description"))) {
-			voc->description = attr.as_string();
-		}
-
-		if ((attr = vocationNode.attribute("magicshield"))) {
-			voc->magicShield = attr.as_bool();
-		}
-
-		if ((attr = vocationNode.attribute("gaincap"))) {
-			voc->gainCap = pugi::cast<uint32_t>(attr.value()) * 100;
-		}
-
-		if ((attr = vocationNode.attribute("gainhp"))) {
-			voc->gainHP = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("gainmana"))) {
-			voc->gainMana = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("gainhpticks"))) {
-			voc->gainHealthTicks = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("gainhpamount"))) {
-			voc->gainHealthAmount = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("gainmanaticks"))) {
-			voc->gainManaTicks = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("gainmanaamount"))) {
-			voc->gainManaAmount = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("manamultiplier"))) {
-			voc->manaMultiplier = pugi::cast<float>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("attackspeed"))) {
-			voc->attackSpeed = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("basespeed"))) {
-			voc->baseSpeed = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("soulmax"))) {
-			voc->soulMax = pugi::cast<uint16_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("gainsoulticks"))) {
-			voc->gainSoulTicks = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("fromvoc"))) {
-			voc->fromVocation = pugi::cast<uint32_t>(attr.value());
-		}
-
-		if ((attr = vocationNode.attribute("canCombat"))) {
-			voc->combat = attr.as_bool();
-		}
-
-		if ((attr = vocationNode.attribute("avatarlooktype"))) {
-			voc->avatarLookType = pugi::cast<uint16_t>(attr.value());
-		}
-
-		for (const auto &childNode : vocationNode.children()) {
-			if (strcasecmp(childNode.name(), "skill") == 0) {
-				pugi::xml_attribute skillIdAttribute = childNode.attribute("id");
-				if (skillIdAttribute) {
-					auto skill_id = pugi::cast<uint16_t>(skillIdAttribute.value());
-					if (skill_id <= SKILL_LAST) {
-						voc->skillMultipliers[skill_id] = pugi::cast<float>(childNode.attribute("multiplier").value());
-					} else {
-						g_logger().warn("[Vocations::loadFromXml] - "
-						                "No valid skill id: {} for vocation: {}",
-						                skill_id, voc->id);
-					}
-				} else {
-					g_logger().warn("[Vocations::loadFromXml] - "
-					                "Missing skill id for vocation: {}",
-					                voc->id);
-				}
-			} else if (strcasecmp(childNode.name(), "mitigation") == 0) {
-				pugi::xml_attribute factorAttribute = childNode.attribute("multiplier");
-				if (factorAttribute) {
-					voc->mitigationFactor = pugi::cast<float>(factorAttribute.value());
-				}
-
-				pugi::xml_attribute primaryShieldAttribute = childNode.attribute("primaryShield");
-				if (primaryShieldAttribute) {
-					voc->mitigationPrimaryShield = pugi::cast<float>(primaryShieldAttribute.value());
-				}
-
-				pugi::xml_attribute secondaryShieldAttribute = childNode.attribute("secondaryShield");
-				if (secondaryShieldAttribute) {
-					voc->mitigationSecondaryShield = pugi::cast<float>(secondaryShieldAttribute.value());
-				}
-			} else if (strcasecmp(childNode.name(), "formula") == 0) {
-				pugi::xml_attribute meleeDamageAttribute = childNode.attribute("meleeDamage");
-				if (meleeDamageAttribute) {
-					voc->meleeDamageMultiplier = pugi::cast<float>(meleeDamageAttribute.value());
-				}
-
-				pugi::xml_attribute distDamageAttribute = childNode.attribute("distDamage");
-				if (distDamageAttribute) {
-					voc->distDamageMultiplier = pugi::cast<float>(distDamageAttribute.value());
-				}
-
-				pugi::xml_attribute defenseAttribute = childNode.attribute("defense");
-				if (defenseAttribute) {
-					voc->defenseMultiplier = pugi::cast<float>(defenseAttribute.value());
-				}
-
-				pugi::xml_attribute armorAttribute = childNode.attribute("armor");
-				if (armorAttribute) {
-					voc->armorMultiplier = pugi::cast<float>(armorAttribute.value());
-				}
-			} else if (strcasecmp(childNode.name(), "pvp") == 0) {
-				pugi::xml_attribute pvpDamageReceivedMultiplier = childNode.attribute("damageReceivedMultiplier");
-				if (pvpDamageReceivedMultiplier) {
-					voc->pvpDamageReceivedMultiplier = pugi::cast<float>(pvpDamageReceivedMultiplier.value());
-				}
-
-				pugi::xml_attribute pvpDamageDealtMultiplier = childNode.attribute("damageDealtMultiplier");
-				if (pvpDamageDealtMultiplier) {
-					voc->pvpDamageDealtMultiplier = pugi::cast<float>(pvpDamageDealtMultiplier.value());
-				}
-			} else if (strcasecmp(childNode.name(), "gem") == 0) {
-				pugi::xml_attribute qualityAttr = childNode.attribute("quality");
-				pugi::xml_attribute nameAttr = childNode.attribute("name");
-				auto quality = pugi::cast<uint8_t>(qualityAttr.value());
-				const auto name = nameAttr.as_string();
-				voc->wheelGems[static_cast<WheelGemQuality_t>(quality)] = name;
-			}
-		}
-	}
+	replaceAll(readVocations(document));
 	return true;
 }
 
-std::shared_ptr<Vocation> Vocations::getVocation(uint16_t id) {
-	auto it = vocationsMap.find(id);
-	if (it == vocationsMap.end()) {
-		g_logger().warn("[Vocations::getVocation] - "
-		                "Vocation {} not found",
-		                id);
-		return nullptr;
-	}
-	return it->second;
+bool Vocations::reload() {
+	return loadFromXml();
 }
 
-const std::map<uint16_t, std::shared_ptr<Vocation>> &Vocations::getVocations() const {
-	return vocationsMap;
+void Vocations::replaceAll(const std::map<uint16_t, VocationData> &loadedData) {
+	std::map<uint16_t, std::shared_ptr<Vocation>> vocations;
+	for (const auto &[id, data] : loadedData) {
+		vocations.try_emplace(id, std::make_shared<Vocation>(id, data, findSupremeModifiers(findBaseName(loadedData, id, data.baseId))));
+	}
+	m_vocations = std::move(vocations);
+}
+
+std::shared_ptr<Vocation> Vocations::getVocation(uint16_t id) const {
+	const auto found = m_vocations.find(id);
+	if (found == m_vocations.end()) {
+		g_logger().warn("[Vocations] Vocation {} not found", id);
+		return nullptr;
+	}
+	return found->second;
 }
 
 uint16_t Vocations::getVocationId(const std::string &name) const {
-	for (const auto &[vocationId, vocationPtr] : vocationsMap) {
-		if (caseInsensitiveCompare(vocationPtr->name, name)) {
-			return vocationId;
-		}
-	}
-	return VOCATION_NONE;
+	const auto found = std::ranges::find_if(m_vocations, [&name](const auto &entry) {
+		return caseInsensitiveCompare(entry.second->getVocName(), name);
+	});
+	return found != m_vocations.end() ? found->first : static_cast<uint16_t>(VOCATION_NONE);
 }
 
 uint16_t Vocations::getPromotedVocation(uint16_t vocationId) const {
-	for (const auto &[currentVocationId, vocationPtr] : vocationsMap) {
-		if (vocationPtr->fromVocation == vocationId && currentVocationId != vocationId) {
-			return currentVocationId;
-		}
-	}
-	return VOCATION_NONE;
-}
-
-uint32_t Vocation::skillBase[SKILL_LAST + 1] = { 50, 50, 50, 50, 30, 100, 20 };
-constexpr uint16_t minSkillLevel = 10;
-
-const std::string &Vocation::getVocName() const {
-	return name;
-}
-
-const std::string &Vocation::getVocDescription() const {
-	return description;
-}
-
-absl::uint128 Vocation::getTotalSkillTries(uint8_t skill, uint16_t level) {
-	if (skill > SKILL_LAST) {
-		return 0;
-	}
-
-	auto it = cacheSkillTotal[skill].find(level);
-	if (it != cacheSkillTotal[skill].end()) {
-		return it->second;
-	}
-
-	absl::uint128 totalTries = 0;
-	for (uint16_t i = minSkillLevel; i <= level; ++i) {
-		totalTries += getReqSkillTries(skill, i);
-	}
-	cacheSkillTotal[skill][level] = totalTries;
-	return totalTries;
-}
-
-uint64_t Vocation::getReqSkillTries(uint8_t skill, uint16_t level) {
-	if (skill > SKILL_LAST || level <= minSkillLevel) {
-		return 0;
-	}
-
-	auto it = cacheSkill[skill].find(level);
-	if (it != cacheSkill[skill].end()) {
-		return it->second;
-	}
-
-	const auto tries = toCost(skillBase[skill] * std::pow(static_cast<double>(skillMultipliers[skill]), level - (minSkillLevel + 1)));
-	cacheSkill[skill][level] = tries;
-	return tries;
-}
-
-absl::uint128 Vocation::getTotalMana(uint32_t magLevel) {
-	if (magLevel == 0) {
-		return 0;
-	}
-	auto it = cacheManaTotal.find(magLevel);
-	if (it != cacheManaTotal.end()) {
-		return it->second;
-	}
-	absl::uint128 totalMana = 0;
-	for (uint32_t i = 1; i <= magLevel; ++i) {
-		totalMana += getReqMana(i);
-	}
-	return totalMana;
-}
-
-uint64_t Vocation::getReqMana(uint32_t magLevel) {
-	if (magLevel == 0) {
-		return 0;
-	}
-	auto it = cacheMana.find(magLevel);
-	if (it != cacheMana.end()) {
-		return it->second;
-	}
-
-	const uint64_t reqMana = toCost(1600 * std::pow<double>(manaMultiplier, static_cast<int32_t>(magLevel) - 1));
-	cacheMana[magLevel] = reqMana;
-	return reqMana;
-}
-
-uint16_t Vocation::getId() const {
-	return id;
-}
-
-uint8_t Vocation::getClientId() const {
-	return clientId;
-}
-
-uint8_t Vocation::getBaseId() const {
-	return baseId;
-}
-
-uint16_t Vocation::getAvatarLookType() const {
-	return avatarLookType;
-}
-
-uint32_t Vocation::getHPGain() const {
-	return gainHP;
-}
-
-uint32_t Vocation::getManaGain() const {
-	return gainMana;
-}
-
-uint32_t Vocation::getCapGain() const {
-	return gainCap;
-}
-
-uint32_t Vocation::getManaGainTicks() const {
-	return gainManaTicks / g_configManager().getFloat(RATE_MANA_REGEN_SPEED);
-}
-
-uint32_t Vocation::getManaGainAmount() const {
-	return gainManaAmount * g_configManager().getFloat(RATE_MANA_REGEN);
-}
-
-uint32_t Vocation::getHealthGainTicks() const {
-	return gainHealthTicks / g_configManager().getFloat(RATE_HEALTH_REGEN_SPEED);
-}
-
-uint32_t Vocation::getHealthGainAmount() const {
-	return gainHealthAmount * g_configManager().getFloat(RATE_HEALTH_REGEN);
-}
-
-uint8_t Vocation::getSoulMax() const {
-	return soulMax;
-}
-
-uint32_t Vocation::getSoulGainTicks() const {
-	return gainSoulTicks / g_configManager().getFloat(RATE_SOUL_REGEN_SPEED);
-}
-
-uint32_t Vocation::getBaseAttackSpeed() const {
-	return attackSpeed;
-}
-
-uint32_t Vocation::getAttackSpeed() const {
-	return attackSpeed / g_configManager().getFloat(RATE_ATTACK_SPEED);
-}
-
-uint32_t Vocation::getBaseSpeed() const {
-	return baseSpeed;
-}
-
-uint32_t Vocation::getFromVocation() const {
-	return fromVocation;
-}
-
-bool Vocation::getMagicShield() const {
-	return magicShield;
-}
-
-bool Vocation::canCombat() const {
-	return combat;
-}
-
-std::vector<WheelGemSupremeModifier_t> Vocation::getSupremeGemModifiers() {
-	if (!m_supremeGemModifiers.empty()) {
-		return m_supremeGemModifiers;
-	}
-	const auto baseVocation = g_vocations().getVocation(getBaseId());
-	auto vocationName = asLowerCaseString(baseVocation->getVocName());
-	auto allModifiers = magic_enum::enum_entries<WheelGemSupremeModifier_t>();
-	g_logger().debug("Loading supreme gem modifiers for vocation: {}", vocationName);
-
-	for (const auto &[value, modifierName] : allModifiers) {
-		std::string targetVocation(modifierName.substr(0, modifierName.find('_')));
-		toLowerCaseString(targetVocation);
-		g_logger().debug("Checking supreme gem modifier: {}, targetVocation: {}", modifierName, targetVocation);
-		if (targetVocation == "general" || targetVocation.find(vocationName) != std::string::npos) {
-			m_supremeGemModifiers.emplace_back(value);
-		}
-	}
-	return m_supremeGemModifiers;
-}
-
-uint16_t Vocation::getWheelGemId(WheelGemQuality_t quality) {
-	if (!wheelGems.contains(quality)) {
-		return 0;
-	}
-	const auto &gemName = wheelGems[quality];
-	return Item::items.getItemIdByName(gemName);
+	const auto found = std::ranges::find_if(m_vocations, [vocationId](const auto &entry) {
+		return entry.first != vocationId && entry.second->getFromVocation() == vocationId;
+	});
+	return found != m_vocations.end() ? found->first : static_cast<uint16_t>(VOCATION_NONE);
 }

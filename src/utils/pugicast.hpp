@@ -9,6 +9,19 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <charconv>
+	#include <limits>
+	#include <stdexcept>
+	#include <string>
+	#include <string_view>
+	#include <system_error>
+
+	#include <fmt/format.h>
+	#include <pugixml.hpp>
+#endif
+
 namespace pugi {
 	void logError(const std::string &str);
 

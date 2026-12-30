@@ -9,6 +9,13 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <cstddef>
+	#include <functional>
+	#include <string>
+	#include <string_view>
+#endif
+
 class TransparentStringHasher {
 public:
 	using is_transparent = void;

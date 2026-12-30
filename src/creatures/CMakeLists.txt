@@ -63,5 +63,7 @@ target_sources(
             players/components/player_vip.cpp
             players/components/wheel/wheel_gems.cpp
             players/components/weapon_proficiency.cpp
+            players/vocations/level_costs.cpp
             players/vocations/vocation.cpp
+            players/vocations/vocation_reader.cpp
 )

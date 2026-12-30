@@ -6873,7 +6873,7 @@ void ProtocolGame::sendCyclopediaCharacterDefenceStats() {
 												  .total = player->getMitigation() / 100.,
 												  .equipment = 0.0,
 												  .defence = player->getDefenseEquipment() / 10000.,
-												  .skill = player->getSkillLevel(SKILL_SHIELD) * player->getVocation()->mitigationFactor / 10000.,
+												  .skill = player->getSkillLevel(SKILL_SHIELD) * player->getVocation()->getFactors().mitigation / 10000.,
 												  .skillWheel = wheelMultiplier / 100.,
 											  });
 

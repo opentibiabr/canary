@@ -40,6 +40,7 @@ enum PlayerSex_t : uint8_t;
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <random>
+	#include <source_location>
 	#include <string_view>
 #endif
 

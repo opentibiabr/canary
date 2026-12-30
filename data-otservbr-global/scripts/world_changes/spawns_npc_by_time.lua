@@ -1,4 +1,6 @@
-local activeNpcRefs = {}
+-- Kept across /reload scripts, or the NPCs that are already in the world would never leave it.
+local activeNpcRefs = rawget(_G, "NpcByTimeRefs") or {}
+rawset(_G, "NpcByTimeRefs", activeNpcRefs)
 
 local npcSpawns = {
 	{
@@ -56,7 +58,7 @@ function spawnsNpcByTime.onPeriodChange(period)
 					npc:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 					activeNpcRefs[entry.index] = npc:getId()
 				else
-					logger.error("NpcByTime: Failed to spawn:", entry.data.name)
+					logger.error("NpcByTime: Failed to spawn: {}", entry.data.name)
 				end
 			end
 		end, 5000)
@@ -100,7 +102,7 @@ function spawnsNpcBySpawn.onStartup()
 					activeNpcRefs[entry.index] = npc:getId()
 					logger.info("NpcByTime: " .. entry.data.name .. " spawned successfully.")
 				else
-					logger.error("NpcByTime: Failed to spawn:", entry.data.name)
+					logger.error("NpcByTime: Failed to spawn: {}", entry.data.name)
 				end
 			end
 		end, 5000)

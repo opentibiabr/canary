@@ -14,7 +14,7 @@ The implementation intentionally derives behavior from the official packet contr
 - `wire.lua` is the only component that writes Task Board and resource-balance packets.
 - `actions.lua` parses client actions and rejects incomplete or trailing payloads.
 - `soulpit.lua` handles the 0xBA selection contract and calls an optional server-provided `SoulPit.startSoloFight` adapter.
-- `lifecycle.lua` restores viewer-specific task icons when a player logs in.
+- `lifecycle.lua` restores viewer-specific task icons when a player logs in. The event that calls it is registered in `data/scripts/creaturescripts/player/taskboard_login.lua`: `/reload scripts` clears every creature event and loads only the scripts folders again, so an event registered inside a module would be lost.
 - `on_login_complete_taskboard.lua` sends the Bounty and Weekly snapshots after the login packet sequence is complete, restoring client trackers without interleaving custom packets with the handshake.
 
 The module registrations are in `data/modules/modules.xml`. Both 0x5F and 0xBA are routed to the Task Board entry point. Because the module loader evaluates that entry point once per registered opcode, its composition is idempotent and both callbacks retain the same Task Board instance.

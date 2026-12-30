@@ -17,7 +17,7 @@
 #include "lib/di/container.hpp"
 
 NpcType::NpcType(const std::string &initName) :
-	name(initName), m_lowerName(asLowerCaseString(initName)), typeName(initName), nameDescription(initName) {};
+	name(initName), m_lowerName(asLowerCaseString(initName)), typeName(initName), nameDescription(initName) { }
 
 bool NpcType::canSpawn(const Position &pos) const {
 	bool canSpawn = true;
@@ -149,17 +149,37 @@ bool Npcs::load(bool loadLibs /* = true*/, bool loadNpcs /* = true*/, bool reloa
 bool Npcs::reload() {
 	// Load the "npclib" folder
 	if (load(true, false, true)) {
+		// The NPCs in the world share these types, so the scripts fill the same ones again
+		startScriptReload();
+
 		// Load the npcs scripts folder
-		if (!load(false, true, true)) {
+		const bool loaded = load(false, true, true);
+		finishScriptReload();
+		if (!loaded) {
 			return false;
 		}
 
-		npcs.clear();
 		scriptInterface.reset();
 		g_game().resetNpcs();
 		return true;
 	}
 	return false;
+}
+
+void Npcs::startScriptReload() {
+	typesToRefill.clear();
+	refilledTypesInWorld.clear();
+	for (const auto &[name, npcType] : npcs) {
+		typesToRefill.emplace(name);
+	}
+}
+
+void Npcs::finishScriptReload() {
+	typesToRefill.clear();
+	for (const auto &npcType : refilledTypesInWorld) {
+		npcType->onPlacedInWorld();
+	}
+	refilledTypesInWorld.clear();
 }
 
 Npcs &Npcs::getInstance() {
@@ -177,6 +197,15 @@ std::shared_ptr<NpcType> Npcs::getNpcType(const std::string &name, bool create /
 	auto it = npcs.find(key);
 
 	if (it != npcs.end()) {
+		if (create && typesToRefill.erase(key) > 0) {
+			const auto &npcType = it->second;
+			npcType->info = {};
+			// The script may add the shop before the currency, so the prices wait for the end
+			if (npcType->placedInWorld) {
+				npcType->placedInWorld = false;
+				refilledTypesInWorld.emplace_back(npcType);
+			}
+		}
 		return it->second;
 	}
 

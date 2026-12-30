@@ -1597,7 +1597,8 @@ CreatureEventList Creature::getCreatureEvents(CreatureEventType_t type) const {
 	}
 
 	for (const auto &creatureEventPtr : eventsList) {
-		if (creatureEventPtr->getEventType() == type) {
+		// Without its script an event would answer false, and an unloaded onPrepareDeath would stop the death
+		if (creatureEventPtr->isLoaded() && creatureEventPtr->getEventType() == type) {
 			tmpEventList.emplace_back(creatureEventPtr);
 		}
 	}

@@ -18,6 +18,11 @@
 #endif
 
 namespace ImpactTrackerPayload {
+	// OTCv8 can report an official operating system, so its version is checked too.
+	[[nodiscard]] constexpr bool readsSingleAmount(bool isOtc, bool isOtcr, uint16_t otcV8Version) {
+		return isOtc || isOtcr || otcV8Version > 0;
+	}
+
 	inline void writeHeal(NetworkMessage &msg, uint32_t amount) {
 		msg.addByte(0xCC);
 		msg.addByte(ANALYZER_HEAL);

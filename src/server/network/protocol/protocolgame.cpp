@@ -11589,8 +11589,7 @@ void ProtocolGame::sendUpdateImpactTracker(CombatType_t primaryType, int32_t pri
 	};
 	const bool primaryIsPhysical = primaryType == COMBAT_PHYSICALDAMAGE;
 	const bool isOneHit = isDamage(primaryType) && isDamage(secondaryType) && primaryIsPhysical != (secondaryType == COMBAT_PHYSICALDAMAGE);
-	const bool isOfficialClient = !isOTC && !isOTCR && otclientV8 == 0;
-	if (isOfficialClient && isOneHit) {
+	if (isOneHit && !ImpactTrackerPayload::readsSingleAmount(isOTC, isOTCR, otclientV8)) {
 		NetworkMessage msg;
 		if (primaryIsPhysical) {
 			ImpactTrackerPayload::writeDamageDealt(msg, primaryAmount, secondaryAmount, getCipbiaElement(secondaryType));
@@ -11614,7 +11613,7 @@ void ProtocolGame::sendImpactTrackerPart(CombatType_t type, int32_t amount) {
 	NetworkMessage msg;
 	if (type == COMBAT_HEALING) {
 		ImpactTrackerPayload::writeHeal(msg, amount);
-	} else if (isOTC || isOTCR || otclientV8 > 0) {
+	} else if (ImpactTrackerPayload::readsSingleAmount(isOTC, isOTCR, otclientV8)) {
 		ImpactTrackerPayload::writeSingleDamageDealt(msg, amount, clientElement);
 	} else if (type == COMBAT_PHYSICALDAMAGE) {
 		ImpactTrackerPayload::writeDamageDealt(msg, amount, 0, clientElement);

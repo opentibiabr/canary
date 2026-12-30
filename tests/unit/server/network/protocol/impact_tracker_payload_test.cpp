@@ -44,3 +44,10 @@ TEST(ImpactTrackerPayloadTest, KeepsOneAmountForOTClient) {
 	ImpactTrackerPayload::writeSingleDamageDealt(msg, 457, CIPBIA_ELEMENTAL_FIRE);
 	expectBytes(msg, { 0xCC, 0x01, 0xC9, 0x01, 0x00, 0x00, 0x01 });
 }
+
+TEST(ImpactTrackerPayloadTest, SelectsTheFormatOfTheClient) {
+	EXPECT_FALSE(ImpactTrackerPayload::readsSingleAmount(false, false, 0));
+	EXPECT_TRUE(ImpactTrackerPayload::readsSingleAmount(true, false, 0));
+	EXPECT_TRUE(ImpactTrackerPayload::readsSingleAmount(false, true, 0));
+	EXPECT_TRUE(ImpactTrackerPayload::readsSingleAmount(false, false, 260));
+}

@@ -29,7 +29,8 @@ the next round. Any other review can read uncommitted changes.
 
 - Pointers and callbacks: a creature, item or player can be gone, or replaced after a relog, when a
   scheduled task runs. See "Deferred Callback Lifetime Safety" in `AGENTS.md`.
-- Threads: name the thread that runs the code (dispatcher, network, thread pool, database). Shared
+- Threads: name the thread that runs the code (dispatcher, network, thread pool, monster compute
+  workers). Async database queries run in the thread pool and their callbacks on the dispatcher. Shared
   game state changes only in serial dispatcher tasks. The parallel tasks of a creature may update its
   own AI state; the rest goes through `safeCall` or a dispatcher event.
 - Numbers: check subtraction of unsigned values, multiplication before a cast, and values from Lua,

@@ -42,7 +42,7 @@ them each day. Use `--no-auto-update` if you do not want the hook.
 
 ## Use
 
-1. Commit your work. The review needs a commit, so uncommitted changes stop it.
+1. Format the code and commit your work. The review needs a commit, so uncommitted changes stop it.
 2. In the Canary folder, start a new session and run `/self-review` in Claude Code or `$self-review` in
    Codex. Use a strong model: weak models miss problems and report false ones.
    The agent first says which branch it compares with. It must be `main` of opentibiabr/canary. If you
@@ -55,7 +55,8 @@ them each day. Use `--no-auto-update` if you do not want the hook.
 4. If something was fixed, commit it when the agent asks. A new round then checks the fixes, at most
    three rounds per run.
 5. Push your branch. The commit after **Reviewed** in the report must be the last commit of the pull
-   request. If there is a newer one, run the skill once more.
+   request. If there is a newer one, for example from the format bot, run `git pull` and then the skill
+   once more.
 6. Paste the newest report into the pull request. It is in `.agents/plans/<name>/`, which Git ignores:
    `<name>.SELF-REVIEW.md`, then `-2`, `-3` and so on.
 

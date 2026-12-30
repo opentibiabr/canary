@@ -149,17 +149,27 @@ bool Npcs::load(bool loadLibs /* = true*/, bool loadNpcs /* = true*/, bool reloa
 bool Npcs::reload() {
 	// Load the "npclib" folder
 	if (load(true, false, true)) {
+		// The NPCs in the world share these types, so the scripts fill the same ones again
+		clearScriptLists();
+
 		// Load the npcs scripts folder
 		if (!load(false, true, true)) {
 			return false;
 		}
 
-		npcs.clear();
 		scriptInterface.reset();
 		g_game().resetNpcs();
 		return true;
 	}
 	return false;
+}
+
+void Npcs::clearScriptLists() const {
+	for (const auto &[name, npcType] : npcs) {
+		npcType->info.shopItemVector.clear();
+		npcType->info.voiceVector.clear();
+		npcType->info.soundVector.clear();
+	}
 }
 
 Npcs &Npcs::getInstance() {

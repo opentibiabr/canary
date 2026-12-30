@@ -127,6 +127,10 @@ public:
 	bool load(bool loadLibs = true, bool loadNpcs = true, bool reloading = false) const;
 	bool reload();
 
+	// Empties what the scripts add to, item by item, so a reload does not repeat
+	// it. The types stay registered: without them no new NPC could be created.
+	void clearScriptLists() const;
+
 private:
 	std::unique_ptr<LuaScriptInterface> scriptInterface;
 	std::map<std::string, std::shared_ptr<NpcType>> npcs;

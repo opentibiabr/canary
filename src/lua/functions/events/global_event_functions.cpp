@@ -96,8 +96,10 @@ int GlobalEventFunctions::luaGlobalEventType(lua_State* L) {
 			global->setEventType(GLOBALEVENT_SAVE);
 		} else {
 			g_logger().error("[GlobalEventFunctions::luaGlobalEventType] - "
-			                 "Invalid type for global event: {}");
+			                 "Invalid type for global event: {}",
+			                 typeName);
 			Lua::pushBoolean(L, false);
+			return 1;
 		}
 		Lua::pushBoolean(L, true);
 	} else {
@@ -145,49 +147,24 @@ int GlobalEventFunctions::luaGlobalEventTime(lua_State* L) {
 	// globalevent:time(time)
 	const auto &globalevent = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
 	if (globalevent) {
-		std::string timer = Lua::getString(L, 2);
-		const std::vector<int32_t> params = vectorAtoi(explodeString(timer, ":"));
-
-		const int32_t hour = params.front();
-		if (hour < 0 || hour > 23) {
+		const std::string timer = Lua::getString(L, 2);
+		const auto timeOfDay = parseTimeOfDay(timer);
+		if (!timeOfDay) {
 			g_logger().error("[GlobalEventFunctions::luaGlobalEventTime] - "
-			                 "Invalid hour {} for globalevent with name: {}",
+			                 "Invalid time {} for globalevent with name: {}",
 			                 timer, globalevent->getName());
 			Lua::pushBoolean(L, false);
 			return 1;
 		}
 
+		const auto hour = static_cast<int>(timeOfDay->hours().count());
 		globalevent->setInterval(hour << 16);
-
-		int32_t min = 0;
-		int32_t sec = 0;
-		if (params.size() > 1) {
-			min = params[1];
-			if (min < 0 || min > 59) {
-				g_logger().error("[GlobalEventFunctions::luaGlobalEventTime] - "
-				                 "Invalid minute: {} for globalevent with name: {}",
-				                 timer, globalevent->getName());
-				Lua::pushBoolean(L, false);
-				return 1;
-			}
-
-			if (params.size() > 2) {
-				sec = params[2];
-				if (sec < 0 || sec > 59) {
-					g_logger().error("[GlobalEventFunctions::luaGlobalEventTime] - "
-					                 "Invalid minute: {} for globalevent with name: {}",
-					                 timer, globalevent->getName());
-					Lua::pushBoolean(L, false);
-					return 1;
-				}
-			}
-		}
 
 		const time_t current_time = time(nullptr);
 		tm* timeinfo = localtime(&current_time);
 		timeinfo->tm_hour = hour;
-		timeinfo->tm_min = min;
-		timeinfo->tm_sec = sec;
+		timeinfo->tm_min = static_cast<int>(timeOfDay->minutes().count());
+		timeinfo->tm_sec = static_cast<int>(timeOfDay->seconds().count());
 
 		auto difference = static_cast<time_t>(difftime(mktime(timeinfo), current_time));
 		// If the difference is negative, add 86400 seconds (1 day) to it

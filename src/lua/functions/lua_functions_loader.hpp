@@ -359,7 +359,12 @@ public:
 	}
 
 	static bool reserveScriptEnv() {
-		return ++scriptEnvIndex < 16;
+		// The callers do not release an environment that they did not get, so a refusal must not take one
+		if (scriptEnvIndex >= 15) {
+			return false;
+		}
+		++scriptEnvIndex;
+		return true;
 	}
 
 	static void resetScriptEnv() {

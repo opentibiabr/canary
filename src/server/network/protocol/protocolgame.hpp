@@ -691,6 +691,7 @@ private:
 	friend class PlayerVIP;
 	friend class PlayerAttachedEffects;
 	friend class LivestreamManager;
+	friend class PingTimeoutTest;
 
 	std::unordered_set<uint32_t> knownCreatureSet;
 	std::shared_ptr<Player> player = nullptr;

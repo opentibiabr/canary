@@ -129,3 +129,26 @@ TEST(HashFunctionsTest, TransformToSHA256MatchesCanonicalVectors) {
 	EXPECT_EQ("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", transformToSHA256(""));
 	EXPECT_EQ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", transformToSHA256("abc"));
 }
+
+TEST(ParseTimeOfDayTest, ReadsOneToThreeParts) {
+	using namespace std::chrono_literals;
+	const std::vector<std::pair<std::string, std::chrono::seconds>> accepted {
+		{ "00:00:00", 0s },
+		{ "6", 6h },
+		{ "06:30", 6h + 30min },
+		{ "23:59:59", 23h + 59min + 59s },
+		{ " 6: 5", 6h + 5min },
+		{ "06:30 ", 6h + 30min },
+	};
+	for (const auto &[text, expected] : accepted) {
+		const auto time = parseTimeOfDay(text);
+		ASSERT_TRUE(time) << text;
+		EXPECT_EQ(expected, time->to_duration()) << text;
+	}
+}
+
+TEST(ParseTimeOfDayTest, RefusesWhatIsNotATime) {
+	for (const std::string text : { "", " ", "abc", "24:00", "06:60:00", "06:00:60", "-1:00", "06:xx", "06:", "06:30abc", "6 30", "06:00:00:", "10:20:30:40", "99999999999" }) {
+		EXPECT_FALSE(parseTimeOfDay(text)) << text;
+	}
+}

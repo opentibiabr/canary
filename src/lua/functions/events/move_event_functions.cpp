@@ -106,6 +106,7 @@ int MoveEventFunctions::luaMoveEventType(lua_State* L) {
 			                 "No valid event name: {}",
 			                 typeName);
 			Lua::pushBoolean(L, false);
+			return 1;
 		}
 		Lua::pushBoolean(L, true);
 	} else {

@@ -23,6 +23,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
+	#include <charconv>
 	#include <cstddef>
 	#include <cstdint>
 	#include <span>
@@ -451,12 +452,27 @@ StringVector explodeString(const std::string &inString, const std::string &separ
 	return returnVector;
 }
 
-IntegerVector vectorAtoi(const StringVector &stringVector) {
-	IntegerVector returnVector;
-	for (const auto &string : stringVector) {
-		returnVector.push_back(std::stoi(string));
+std::optional<std::chrono::hh_mm_ss<std::chrono::seconds>> parseTimeOfDay(const std::string &text) {
+	constexpr std::array limits { 24, 60, 60 };
+	std::array<int32_t, limits.size()> values {};
+
+	auto parts = explodeString(text, ":");
+	for (size_t i = 0; i < parts.size(); ++i) {
+		if (i >= limits.size()) {
+			return std::nullopt;
+		}
+
+		auto &part = parts[i];
+		trimString(part);
+		const auto* last = part.data() + part.size();
+		const auto [end, error] = std::from_chars(part.data(), last, values[i]);
+		if (error != std::errc {} || end != last || values[i] < 0 || values[i] >= limits[i]) {
+			return std::nullopt;
+		}
 	}
-	return returnVector;
+
+	using namespace std::chrono;
+	return hh_mm_ss<seconds> { hours(values[0]) + minutes(values[1]) + seconds(values[2]) };
 }
 
 std::mt19937 &getRandomGenerator() {

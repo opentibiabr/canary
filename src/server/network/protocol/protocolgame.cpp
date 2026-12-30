@@ -1266,14 +1266,13 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 
 		if (foundPlayer->client) {
 			foundPlayer->client->sendSessionEndInformation(SESSION_END_TAKEOVER);
-			foundPlayer->isConnecting = true;
 
 			eventConnect = scheduleProtocolTask(
 				1000,
 				[self = getThis(), playerName = foundPlayer->getName(), operatingSystem, accountId] { self->connect(playerName, operatingSystem, accountId); }, "ProtocolGame::connect"
 			);
+			foundPlayer->m_pendingConnectTask = eventConnect;
 			if (eventConnect == 0) {
-				foundPlayer->isConnecting = false;
 				return;
 			}
 		} else {
@@ -1285,7 +1284,7 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 }
 
 void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t operatingSystem, uint32_t accountId) {
-	eventConnect = 0;
+	const uint32_t connectTask = std::exchange(eventConnect, 0);
 
 	std::shared_ptr<Player> foundPlayer = g_game().getPlayerByName(playerName);
 	if (!foundPlayer || foundPlayer->getAccountId() != accountId) {
@@ -1294,6 +1293,10 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	}
 
 	if (isConnectionExpired()) {
+		// Without this the player could never log out. A newer client that is still waiting keeps its own task.
+		if (foundPlayer->m_pendingConnectTask == connectTask) {
+			foundPlayer->m_pendingConnectTask = 0;
+		}
 		// ProtocolGame::release() has been called at this point and the Connection object
 		// no longer exists, so we return to prevent leakage of the Player.
 		return;
@@ -1308,7 +1311,7 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	player->clearModalWindows();
 	player->setOperatingSystem(operatingSystem);
 	player->setTacticsWithoutFightMode(hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode));
-	player->isConnecting = false;
+	player->m_pendingConnectTask = 0;
 
 	player->client = getThis();
 	const bool suppressPreLoginPacketsBeforeConnectBootstrap = isCipsoft860Profile(protocolProfile);
@@ -1328,6 +1331,8 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 		player->setLoginProtection(g_configManager().getNumber(LOGIN_PROTECTION_TIME));
 	}
 	player->resetIdleTime();
+	// The new client did not have time to answer a ping yet.
+	player->receivePing();
 	acceptPackets = true;
 }
 

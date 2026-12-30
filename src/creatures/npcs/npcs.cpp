@@ -168,6 +168,7 @@ bool Npcs::reload() {
 
 void Npcs::startScriptReload() {
 	typesToRefill.clear();
+	refilledTypesInWorld.clear();
 	for (const auto &[name, npcType] : npcs) {
 		typesToRefill.emplace(name);
 	}
@@ -175,6 +176,10 @@ void Npcs::startScriptReload() {
 
 void Npcs::finishScriptReload() {
 	typesToRefill.clear();
+	for (const auto &npcType : refilledTypesInWorld) {
+		npcType->onPlacedInWorld();
+	}
+	refilledTypesInWorld.clear();
 }
 
 Npcs &Npcs::getInstance() {
@@ -193,10 +198,13 @@ std::shared_ptr<NpcType> Npcs::getNpcType(const std::string &name, bool create /
 
 	if (it != npcs.end()) {
 		if (create && typesToRefill.erase(key) > 0) {
-			auto &info = it->second->info;
-			info.shopItemVector.clear();
-			info.voiceVector.clear();
-			info.soundVector.clear();
+			const auto &npcType = it->second;
+			npcType->info = {};
+			// The script may add the shop before the currency, so the prices wait for the end
+			if (npcType->placedInWorld) {
+				npcType->placedInWorld = false;
+				refilledTypesInWorld.emplace_back(npcType);
+			}
 		}
 		return it->second;
 	}

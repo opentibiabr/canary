@@ -128,8 +128,10 @@ public:
 	bool reload();
 
 	// Between these two, a script that creates a registered type again gets the
-	// same type with an empty shop, voices and sounds, so nothing is repeated. A
-	// type that no script creates again, like the one of a hireling, stays as it is.
+	// same type with the default settings, so nothing is repeated and what left the
+	// script leaves the type. The prices of the types in the world are registered at
+	// the end. A type that no script creates again, like the one of a hireling, stays
+	// as it is.
 	void startScriptReload();
 	void finishScriptReload();
 
@@ -137,6 +139,7 @@ private:
 	std::unique_ptr<LuaScriptInterface> scriptInterface;
 	std::map<std::string, std::shared_ptr<NpcType>> npcs;
 	std::set<std::string> typesToRefill;
+	std::vector<std::shared_ptr<NpcType>> refilledTypesInWorld;
 };
 
 constexpr auto g_npcs = Npcs::getInstance;

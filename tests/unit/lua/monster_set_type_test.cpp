@@ -16,6 +16,11 @@
 	#include <gtest/gtest.h>
 #endif
 
+template <>
+struct LuaUserdataTraits<Monster> {
+	static constexpr std::string_view name = "Monster";
+};
+
 TEST(MonsterSetTypeTest, AnUnknownNameIsRefusedAndKeepsTheMonster) {
 	const std::unique_ptr<lua_State, decltype(&lua_close)> state { luaL_newstate(), &lua_close };
 	lua_State* L = state.get();
@@ -25,8 +30,7 @@ TEST(MonsterSetTypeTest, AnUnknownNameIsRefusedAndKeepsTheMonster) {
 
 	lua_getglobal(L, "Monster");
 	lua_getfield(L, -1, "setType");
-	Lua::pushUserdata<Monster>(L, monster);
-	Lua::setMetatable(L, -1, "Monster");
+	Lua::pushSharedUserdata<Monster>(L, monster);
 	lua_pushstring(L, "no monster has this name");
 
 	ASSERT_EQ(lua_pcall(L, 2, 1, 0), 0) << lua_tostring(L, -1);

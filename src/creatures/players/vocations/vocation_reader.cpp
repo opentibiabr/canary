@@ -124,12 +124,12 @@ namespace {
 	}
 
 	void readFactors(const pugi::xml_node &node, VocationFactors &factors) {
-		for (const auto &[element, name, factor] : factorAttributes) {
-			if (!caseInsensitiveCompare(element, node.name())) {
+		for (const auto &row : factorAttributes) {
+			if (!caseInsensitiveCompare(row.element, node.name())) {
 				continue;
 			}
-			if (const auto attribute = node.attribute(name)) {
-				readValue(attribute, factors.*factor);
+			if (const auto attribute = node.attribute(row.name)) {
+				readValue(attribute, factors.*row.factor);
 			}
 		}
 	}

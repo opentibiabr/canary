@@ -3931,11 +3931,11 @@ bool Monster::canBeForgeMonster() const {
 }
 
 bool Monster::isForgeCreature() const {
-	return m_monsterType->info.isForgeCreature;
+	return m_canBeForged && m_monsterType->info.isForgeCreature;
 }
 
-void Monster::setForgeMonster(bool forge) const {
-	m_monsterType->info.isForgeCreature = forge;
+void Monster::setForgeMonster(bool forge) {
+	m_canBeForged = forge;
 }
 
 uint16_t Monster::getForgeStack() const {

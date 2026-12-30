@@ -70,6 +70,11 @@
 #include "utils/tools.hpp"
 
 namespace {
+	// A script can return any number, and the sum of the progress and the gain has to fit in 64 bits.
+	[[nodiscard]] uint64_t limitGain(uint64_t gain, uint64_t progress) {
+		return std::min(gain, std::numeric_limits<uint64_t>::max() - progress);
+	}
+
 	constexpr uint16_t MASTER_OF_FLAMES_SPELL_ID = 304;
 	constexpr uint16_t MASTER_OF_THUNDER_SPELL_ID = 305;
 	constexpr uint16_t MASTER_OF_DECAY_SPELL_ID = 306;
@@ -1179,6 +1184,7 @@ void Player::addSkillAdvance(skills_t skill, uint64_t count) {
 	}
 
 	g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), skill, std::ref(count));
+	count = limitGain(count, skills[skill].tries);
 	if (count == 0) {
 		return;
 	}
@@ -3498,6 +3504,7 @@ void Player::addManaSpent(uint64_t amount) {
 	}
 
 	g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), SKILL_MAGLEVEL, std::ref(amount));
+	amount = limitGain(amount, manaSpent);
 	if (amount == 0) {
 		return;
 	}
@@ -8030,6 +8037,7 @@ bool Player::addOfflineTrainingTries(skills_t skill, uint64_t tries) {
 		oldPercentToNextLevel = static_cast<long double>(manaSpent * 100) / nextReqMana;
 
 		g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), SKILL_MAGLEVEL, std::ref(tries));
+		tries = limitGain(tries, manaSpent);
 
 		uint32_t currMagLevel = magLevel;
 		while ((manaSpent + tries) >= nextReqMana) {
@@ -8085,6 +8093,7 @@ bool Player::addOfflineTrainingTries(skills_t skill, uint64_t tries) {
 		oldPercentToNextLevel = static_cast<long double>(skills[skill].tries * 100) / nextReqTries;
 
 		g_callbacks().executeCallback(EventCallback_t::playerOnGainSkillTries, getPlayer(), skill, std::ref(tries));
+		tries = limitGain(tries, skills[skill].tries);
 		uint32_t currSkillLevel = skills[skill].level;
 
 		while ((skills[skill].tries + tries) >= nextReqTries) {

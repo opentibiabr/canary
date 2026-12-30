@@ -127,13 +127,16 @@ public:
 	bool load(bool loadLibs = true, bool loadNpcs = true, bool reloading = false) const;
 	bool reload();
 
-	// Empties what the scripts add to, item by item, so a reload does not repeat
-	// it. The types stay registered: without them no new NPC could be created.
-	void clearScriptLists() const;
+	// Between these two, a script that creates a registered type again gets the
+	// same type with an empty shop, voices and sounds, so nothing is repeated. A
+	// type that no script creates again, like the one of a hireling, stays as it is.
+	void startScriptReload();
+	void finishScriptReload();
 
 private:
 	std::unique_ptr<LuaScriptInterface> scriptInterface;
 	std::map<std::string, std::shared_ptr<NpcType>> npcs;
+	std::set<std::string> typesToRefill;
 };
 
 constexpr auto g_npcs = Npcs::getInstance;

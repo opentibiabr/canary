@@ -17,7 +17,7 @@
 #include "lib/di/container.hpp"
 
 NpcType::NpcType(const std::string &initName) :
-	name(initName), m_lowerName(asLowerCaseString(initName)), typeName(initName), nameDescription(initName) {};
+	name(initName), m_lowerName(asLowerCaseString(initName)), typeName(initName), nameDescription(initName) { }
 
 bool NpcType::canSpawn(const Position &pos) const {
 	bool canSpawn = true;
@@ -150,10 +150,12 @@ bool Npcs::reload() {
 	// Load the "npclib" folder
 	if (load(true, false, true)) {
 		// The NPCs in the world share these types, so the scripts fill the same ones again
-		clearScriptLists();
+		startScriptReload();
 
 		// Load the npcs scripts folder
-		if (!load(false, true, true)) {
+		const bool loaded = load(false, true, true);
+		finishScriptReload();
+		if (!loaded) {
 			return false;
 		}
 
@@ -164,12 +166,15 @@ bool Npcs::reload() {
 	return false;
 }
 
-void Npcs::clearScriptLists() const {
+void Npcs::startScriptReload() {
+	typesToRefill.clear();
 	for (const auto &[name, npcType] : npcs) {
-		npcType->info.shopItemVector.clear();
-		npcType->info.voiceVector.clear();
-		npcType->info.soundVector.clear();
+		typesToRefill.emplace(name);
 	}
+}
+
+void Npcs::finishScriptReload() {
+	typesToRefill.clear();
 }
 
 Npcs &Npcs::getInstance() {
@@ -187,6 +192,12 @@ std::shared_ptr<NpcType> Npcs::getNpcType(const std::string &name, bool create /
 	auto it = npcs.find(key);
 
 	if (it != npcs.end()) {
+		if (create && typesToRefill.erase(key) > 0) {
+			auto &info = it->second->info;
+			info.shopItemVector.clear();
+			info.voiceVector.clear();
+			info.soundVector.clear();
+		}
 		return it->second;
 	}
 

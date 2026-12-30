@@ -11,19 +11,44 @@
 
 #include "creatures/npcs/npcs.hpp"
 
-// The NPCs in the world share the registered types. A reload fills the same types again: if they left
-// the registry, no new NPC could be created until the next restart.
-TEST(NpcsReloadTest, TheTypesStayRegisteredWithoutTheirScriptLists) {
+namespace {
+	std::shared_ptr<NpcType> filledType(Npcs &npcs, const std::string &name) {
+		const auto type = npcs.getNpcType(name, true);
+		type->info.shopItemVector.emplace_back();
+		type->info.voiceVector.push_back({ "Hello", false });
+		type->info.soundVector.emplace_back();
+		return type;
+	}
+}
+
+// The NPCs in the world share the registered types, so the scripts must fill the same ones again.
+TEST(NpcsReloadTest, AScriptThatRunsAgainGetsTheSameTypeWithEmptyLists) {
 	Npcs npcs;
-	const auto type = npcs.getNpcType("Talila", true);
-	type->info.shopItemVector.emplace_back();
-	type->info.voiceVector.push_back({ "Hello", false });
-	type->info.soundVector.emplace_back();
+	const auto type = filledType(npcs, "Talila");
 
-	npcs.clearScriptLists();
-
-	EXPECT_EQ(type, npcs.getNpcType("Talila"));
+	npcs.startScriptReload();
+	EXPECT_EQ(type, npcs.getNpcType("Talila", true));
 	EXPECT_TRUE(type->info.shopItemVector.empty());
 	EXPECT_TRUE(type->info.voiceVector.empty());
 	EXPECT_TRUE(type->info.soundVector.empty());
+
+	// Asking for the type once more in the same reload keeps what the script added
+	type->info.shopItemVector.emplace_back();
+	npcs.getNpcType("Talila", true);
+	npcs.finishScriptReload();
+	EXPECT_EQ(1u, type->info.shopItemVector.size());
+}
+
+// The type of a hireling is created when it is placed, and no script creates it again on a reload.
+TEST(NpcsReloadTest, ATypeThatNoScriptCreatesAgainStaysAsItIs) {
+	Npcs npcs;
+	const auto type = filledType(npcs, "Hireling Bob");
+
+	npcs.startScriptReload();
+	npcs.finishScriptReload();
+
+	EXPECT_EQ(type, npcs.getNpcType("Hireling Bob", true));
+	EXPECT_EQ(1u, type->info.shopItemVector.size());
+	EXPECT_EQ(1u, type->info.voiceVector.size());
+	EXPECT_EQ(1u, type->info.soundVector.size());
 }

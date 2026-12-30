@@ -55,8 +55,8 @@ them each day. Use `--no-auto-update` if you do not want the hook.
    - **defer**: it is real, but belongs to another pull request or issue.
 4. If something was fixed, commit it when the agent asks. A new round then checks the fixes, at most
    three rounds per run.
-5. Check that the commit after **Reviewed** in the report includes your last code change. If it does
-   not, run the skill once more, except for the small changes listed in the contributing guide.
+5. Check that the commit after **Reviewed** in the report is pushed and includes your last code change.
+   If a code change is missing, run the skill once more, except for the small changes listed in the contributing guide.
 6. Paste the newest report into the pull request. It is in `.agents/plans/<name>/`, which Git ignores:
    `<name>.SELF-REVIEW.md`, then `-2`, `-3` and so on.
 

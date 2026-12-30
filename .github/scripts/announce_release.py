@@ -106,10 +106,11 @@ def list_blocks(body: str) -> list[tuple[str, list[str]]]:
         if typed := TYPE_RE.match(title):
             text = typed["text"]
             # A change in the release process itself is not news for the servers.
-            if typed["breaking"]:
-                kind = BREAKING
-            elif typed["type"] in SECTIONS and typed["scope"] != "(release)":
-                kind = typed["type"]
+            if typed["scope"] != "(release)":
+                if typed["breaking"]:
+                    kind = BREAKING
+                elif typed["type"] in SECTIONS:
+                    kind = typed["type"]
         changes[kind].append(format_change(text, url))
 
     blocks = [(heading, changes[kind]) for kind, heading in SECTIONS.items() if changes[kind]]

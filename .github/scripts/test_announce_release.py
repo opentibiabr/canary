@@ -53,11 +53,12 @@ class BuildMessagesTest(unittest.TestCase):
                 f"* feat: add bundles by @one in {PULLS}/3",
                 f"* refactor(events)!: move the scripts by @one in {PULLS}/1",
                 f"* fix!: rename a key by @one in {PULLS}/2",
+                f"* feat(release)!: change the workflow by @one in {PULLS}/4",
             )
         )[0]
         self.assertEqual(
             f"**Read before you update**\n- Rename a key ([#2]({PULLS}/2))\n- Move the scripts ([#1]({PULLS}/1))\n\n"
-            f"**New**\n- Add bundles ([#3]({PULLS}/3))",
+            f"**New**\n- Add bundles ([#3]({PULLS}/3))\n\n**Other changes**\n- Change the workflow ([#4]({PULLS}/4))",
             message["embeds"][0]["description"],
         )
 

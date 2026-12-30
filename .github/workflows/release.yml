@@ -315,7 +315,7 @@ jobs:
           if [[ -n "${PREVIOUS_TAG}" ]]; then
             previous_notes="$(gh release view "${PREVIOUS_TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body)" \
               || echo "::warning::The notes of ${PREVIOUS_TAG} could not be read. Look for repeated changes in the new ones."
-            grep -oE '/pull/[0-9]+' <<<"${previous_notes}" | sort -u > published.txt || true
+            grep -oE "github\.com/${GITHUB_REPOSITORY}/pull/[0-9]+" <<<"${previous_notes}" | grep -oE '/pull/[0-9]+' | sort -u > published.txt || true
             generated_notes="$(awk '
               FILENAME == "published.txt" { published[$0]; next }
               /^\* / && match($0, /\/pull\/[0-9]+$/) && (substr($0, RSTART) in published) { next }

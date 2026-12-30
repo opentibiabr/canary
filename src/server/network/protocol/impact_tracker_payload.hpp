@@ -34,7 +34,7 @@ namespace ImpactTrackerPayload {
 		msg.addByte(element);
 	}
 
-	// OTClient still reads one amount and its element.
+	// OTClient and OTCv8 still read one amount and its element.
 	inline void writeSingleDamageDealt(NetworkMessage &msg, uint32_t amount, Cipbia_Elementals_t element) {
 		msg.addByte(0xCC);
 		msg.addByte(ANALYZER_DAMAGE_DEALT);

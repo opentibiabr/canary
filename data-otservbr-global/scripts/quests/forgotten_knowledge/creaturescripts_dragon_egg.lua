@@ -29,7 +29,12 @@ local function changeHorror()
 	end
 
 	local meltingCreature = meltingTile:getTopCreature()
+	if not meltingCreature then
+		return
+	end
+
 	local pos = 0
+	local swapped = false
 	local specs, spec = Game.getSpectators(Position(32269, 31091, 14), false, false, 12, 12, 12, 12)
 	for i = 1, #specs do
 		spec = specs[i]
@@ -37,9 +42,13 @@ local function changeHorror()
 			pos = spec:getPosition()
 			spec:teleportTo(Position(32267, 31071, 14))
 			meltingCreature:teleportTo(pos)
+			swapped = true
 		end
 	end
-	addEvent(revertHorror, 20 * 1000)
+	-- An eruption while the horrors are swapped must not plan a second return, which would remove the boss
+	if swapped then
+		addEvent(revertHorror, 20 * 1000)
+	end
 end
 
 local dragonEggPrepareDeath = CreatureEvent("DragonEggPrepareDeath")
@@ -58,17 +67,19 @@ function dragonEggHealthChange.onHealthChange(creature, attacker, primaryDamage,
 	if creature:getName():lower() == "dragon egg" then
 		if primaryType == COMBAT_HEALING then
 			doTargetCombatHealth(0, creature, COMBAT_ICEDAMAGE, -primaryDamage, -primaryDamage, CONST_ME_MAGIC_GREEN)
-			return true
+			return 0, primaryType, 0, secondaryType
 		end
 		if primaryType == COMBAT_FIREDAMAGE then
-			primaryType = COMBAT_HEALING
-			creature:addHealth(primaryDamage, true)
+			-- With an attacker, the fire healing of the monster was already applied before this event
+			if not attacker then
+				creature:addHealth(primaryDamage, true)
+			end
 			if creature:getHealth() == creature:getMaxHealth() then
 				creature:say("The egg sends out a fiery eruption!\n Weakening the frozen horror significantly!", TALKTYPE_MONSTER_SAY)
 				doTargetCombatHealth(0, creature, COMBAT_ICEDAMAGE, -4500, -4500, CONST_ME_MAGIC_GREEN)
 				changeHorror()
 			end
-			return true
+			return 0, primaryType, 0, secondaryType
 		end
 	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType

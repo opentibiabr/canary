@@ -6,6 +6,7 @@ target_sources(
             flat_damage_healing_test.cpp
             mantra_test.cpp
             player_depot_test.cpp
+            player_events_test.cpp
             player_item_batch_test.cpp
             reward_iteration_test.cpp
             save_player_systems_test.cpp

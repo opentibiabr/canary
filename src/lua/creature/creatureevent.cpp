@@ -14,10 +14,35 @@
 #include "lua/scripts/scripts.hpp"
 #include "lib/di/container.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <cmath>
+	#include <limits>
+#endif
+
 namespace {
 	/// A field, a condition or a script can hurt and kill with no creature behind it.
 	std::string nameOrNil(const std::shared_ptr<Creature> &creature) {
 		return creature ? creature->getName() : "nil";
+	}
+
+	/// The size of the amount that the script returned. What is not a number counts as zero.
+	int32_t getReturnedSize(lua_State* L, int32_t index) {
+		constexpr auto highest = std::numeric_limits<int32_t>::max();
+		const double size = std::fabs(lua_tonumber(L, index));
+		if (std::isnan(size)) {
+			return 0;
+		}
+		return size < highest ? static_cast<int32_t>(size) : highest;
+	}
+
+	/// True for amount, type, amount and type at the top of the stack, with no negative amount.
+	bool isHealthChangeReturn(lua_State* L) {
+		for (int32_t index = -4; index <= -1; ++index) {
+			if (!LuaScriptInterface::isNumber(L, index)) {
+				return false;
+			}
+		}
+		return lua_tonumber(L, -4) >= 0 && lua_tonumber(L, -2) >= 0;
 	}
 }
 
@@ -205,6 +230,7 @@ void CreatureEvent::copyEvent(const std::shared_ptr<CreatureEvent> &creatureEven
 void CreatureEvent::clearEvent() {
 	setScriptId(0);
 	loaded = false;
+	m_warnedHealthChangeReturn = false;
 }
 
 bool CreatureEvent::executeOnLogin(const std::shared_ptr<Player> &player) const {
@@ -443,7 +469,7 @@ bool CreatureEvent::executeTextEdit(const std::shared_ptr<Player> &player, const
 	return getScriptInterface()->callFunction(3);
 }
 
-void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const {
+void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) {
 	// onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	if (!LuaScriptInterface::reserveScriptEnv()) {
 		g_logger().error("[CreatureEvent::executeHealthChange - "
@@ -468,14 +494,30 @@ void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creatur
 		lua_pushnil(L);
 	}
 
-	LuaScriptInterface::pushCombatDamage(L, damage);
+	// The engine keeps damage as a negative number. The scripts receive the size, and the type tells damage from healing.
+	// The size is a double, because the lowest int32_t has no positive value.
+	lua_pushnumber(L, std::fabs(static_cast<double>(damage.primary.value)));
+	lua_pushnumber(L, damage.primary.type);
+	lua_pushnumber(L, std::fabs(static_cast<double>(damage.secondary.value)));
+	lua_pushnumber(L, damage.secondary.type);
+	lua_pushnumber(L, damage.origin);
 
 	if (LuaScriptInterface::protectedCall(L, 7, 4) != 0) {
 		LuaScriptInterface::reportError(nullptr, LuaScriptInterface::popString(L));
 	} else {
-		damage.primary.value = std::abs(LuaScriptInterface::getNumber<int32_t>(L, -4));
+		if (!m_warnedHealthChangeReturn && !isHealthChangeReturn(L)) {
+			m_warnedHealthChangeReturn = true;
+			g_logger().warn("[CreatureEvent::executeHealthChange - Event {}] "
+			                "Wrong return of onHealthChange in {}. Return primaryDamage, primaryType, secondaryDamage, secondaryType. "
+			                "The amounts are never negative, the type tells damage from healing. "
+			                "To block the change, return 0, primaryType, 0, secondaryType. "
+			                "This event does not warn again until the scripts are reloaded.",
+			                getName(), getScriptInterface()->getFileById(getScriptId()));
+		}
+
+		damage.primary.value = getReturnedSize(L, -4);
 		damage.primary.type = LuaScriptInterface::getNumber<CombatType_t>(L, -3);
-		damage.secondary.value = std::abs(LuaScriptInterface::getNumber<int32_t>(L, -2));
+		damage.secondary.value = getReturnedSize(L, -2);
 		damage.secondary.type = LuaScriptInterface::getNumber<CombatType_t>(L, -1);
 
 		lua_pop(L, 4);

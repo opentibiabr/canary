@@ -36,6 +36,23 @@ To contribute code to the project, please follow these guidelines:
    - Respects project maintainers' decisions. Some contributions may not be merged immediately or might be rejected due to internal project priorities.
 6. **Do Not Use Legacy Storage System**: Pull requests that introduce new features using the legacy storage system will not be accepted. Contributors must adopt the "KV System" to ensure compatibility with our modern approach.
 
+### AI-assisted Contributions
+
+You are welcome to use AI tools. You are the author of what you submit, whatever wrote it:
+
+- **Understand it**: be able to explain every change, and answer the review yourself.
+- **Test it**: review and test the change before you open the pull request, and list only tests that really ran.
+- **Say it**: name the AI tools you used in the pull request.
+- **Talk first**: discuss large or complex changes with the maintainers before you write them.
+
+#### Self-review report
+
+If you used AI tools to prepare your pull request, fully or partly, run a [self-review](docs/development/self-review.md) with your own AI agent and paste its report into the pull request. This is **required** for every AI-assisted pull request, of any size, also for documentation and data, and for maintainers too. Without AI, you do not need a report.
+
+If you change the pull request after the report, run the review again. For a pull request written by Copilot or another AI bot, the person who started it runs the review.
+
+Maintainers can reject any AI-assisted pull request without a report, or one that was clearly generated without a proper review. If you cannot run it, say why in the pull request and a maintainer decides. A report does not replace your own tests or the review by a maintainer.
+
 ## Development Standards
 
 ### Code Quality

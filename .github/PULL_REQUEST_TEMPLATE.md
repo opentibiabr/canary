@@ -36,10 +36,21 @@ Please describe the tests that you ran to verify your changes. Provide instructi
   - Client:
   - Operating System:
 
+## AI assistance
+
+Delete this section if you did not use AI tools. See the [guidelines](https://github.com/opentibiabr/canary/blob/main/CONTRIBUTING.md#ai-assisted-contributions).
+
+  - Tools used:
+  - [ ] I reviewed and understand every change, and the tests above really ran
+
+**Self-review report** (required if you used AI):
+
+<!-- Paste the report here, or say why you could not run it. -->
+
 ## Checklist
 
   - [ ] My code follows the style guidelines of this project
-  - [ ] I have performed a self-review of my own code
+  - [ ] I have read through my own changes
   - [ ] I checked the PR checks reports
   - [ ] I have commented my code, particularly in hard-to-understand areas
   - [ ] I have made corresponding changes to the documentation

@@ -2,6 +2,10 @@
 
 The global Git, commit, PR, C++ header, exception, and documentation policies apply. This file only records Canary-specific gates.
 
+## Reviewing Changes
+
+- When asked to review or self-review a change, also read `.agents/docs/self-review-rules.md`.
+
 ## Recurring Defect Prevention
 
 - For a reusable defect, inspect analogous paths by behavior and ownership, fix confirmed siblings atomically, and keep the audit proportional; do not turn a one-off into a speculative refactor.

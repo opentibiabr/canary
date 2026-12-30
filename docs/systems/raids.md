@@ -51,7 +51,10 @@ The file of a raid has its steps:
 | `script` | Calls the function `onRaid()` of a file in `raids/scripts/`. |
 
 When something is wrong, the server logs it and leaves out only that raid or that step. When one monster of an `areaspawn` is
-wrong, the whole step is left out. An element with another name is ignored without a log.
+wrong, the whole step is left out.
+
+In the file of a raid, a step with another element name is ignored without a log. In `raids.xml` and inside an `areaspawn` the
+element name is not checked: every element is read as a raid or as a monster. To turn a raid off, put it in a comment or remove it.
 
 ## What the server does
 

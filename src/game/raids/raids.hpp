@@ -48,7 +48,7 @@ public:
 	// The periodic check needs to be started again after this.
 	bool reload();
 
-	// Starts the raid with this name, in any case, without looking at its interval, its margin or the periodic check.
+	// Starts the raid with this name, in upper or lower case, without looking at its interval, its margin or the periodic check.
 	[[nodiscard]] ReturnValue startRaid(const std::string &name);
 
 	// The marks do not depend on the raids of the files, so scripts can use them too. See RaidMarkers.

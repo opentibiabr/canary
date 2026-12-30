@@ -47,22 +47,11 @@ You are welcome to use AI tools. You are the author of what you submit, whatever
 
 #### Self-review report
 
-If an AI tool wrote or changed code in your pull request, run a [self-review](docs/development/self-review.md) with your own AI agent and paste its report into the pull request. This is **required**, for maintainers too.
+If you used AI tools to prepare your pull request, fully or partly, run a [self-review](docs/development/self-review.md) with your own AI agent and paste its report into the pull request. This is **required** for every AI-assisted pull request, of any size, also for documentation and data, and for maintainers too. Without AI, you do not need a report.
 
-You do not need a report when:
+If you change the pull request after the report, run the review again. For a pull request written by Copilot or another AI bot, the person who started it runs the review.
 
-- you did not use AI, or used it only for questions, translation or autocomplete of a few words;
-- the pull request changes only documentation, comments, maps, or values in data files, such as loot, spawns or prices;
-- the code change is small: about 20 lines or less, and it does not touch saved data, items, money, or packets;
-- an automation without AI opened the pull request, for example a dependency update.
-
-For a pull request written by Copilot or another AI bot, the person who started it runs the review.
-
-Later commits need a new run only when they change code beyond these exceptions.
-
-If you cannot run it, for example because your AI tool has no support for skills or you have no credits left, say so in the pull request and a maintainer decides. You never need to buy anything to contribute.
-
-When a required report is missing, a maintainer asks for it before the review. Maintainers may close pull requests that never get one, or that were clearly generated without a proper review. A report does not replace your own tests or the review by a maintainer.
+Maintainers can reject any AI-assisted pull request without a report, or one that was clearly generated without a proper review. If you cannot run it, say why in the pull request and a maintainer decides. A report does not replace your own tests or the review by a maintainer.
 
 ## Development Standards
 

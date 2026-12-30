@@ -43,9 +43,9 @@ Delete this section if you did not use AI tools. See the [guidelines](https://gi
   - Tools used:
   - [ ] I reviewed and understand every change, and the tests above really ran
 
-**Self-review report** (required if AI wrote code, see the guidelines for the exceptions):
+**Self-review report** (required if you used AI):
 
-<!-- Paste the report here, or say why it is not needed or why you could not run it. -->
+<!-- Paste the report here, or say why you could not run it. -->
 
 ## Checklist
 

@@ -4,9 +4,8 @@
 made, looks for problems in your branch before a maintainer reviews it. You decide what to do with each
 finding, and the skill writes a short report.
 
-Canary requires the report when AI wrote code in the pull request. The
-[contributing guide](../../CONTRIBUTING.md#self-review-report) lists the exceptions. It does not replace
-testing or the review by a maintainer.
+Canary [requires the report](../../CONTRIBUTING.md#self-review-report) in every AI-assisted pull request.
+It does not replace testing or the review by a maintainer.
 
 The skill belongs to the [Agent Toolkit](https://github.com/eai-org/agent-toolkit) (MIT),
 and the idea comes from [AzerothCore](https://www.azerothcore.org/wiki/agentic-engineering). Canary
@@ -55,8 +54,8 @@ them each day. Use `--no-auto-update` if you do not want the hook.
    - **defer**: it is real, but belongs to another pull request or issue.
 4. If something was fixed, commit it when the agent asks. A new round then checks the fixes, at most
    three rounds per run.
-5. Check that the commit after **Reviewed** in the report is pushed and includes your last code change.
-   If a code change is missing, run the skill once more, except for the small changes listed in the contributing guide.
+5. Check that the commit after **Reviewed** in the report is the last commit you pushed. If it
+   is not, run the skill once more.
 6. Paste the newest report into the pull request. It is in `.agents/plans/<name>/`, which Git ignores:
    `<name>.SELF-REVIEW.md`, then `-2`, `-3` and so on.
 
@@ -67,5 +66,5 @@ A small change usually needs one or two rounds. Each round uses your own agent p
 It also copies the repository to the temporary folder of your system: about 250 MB with a normal clone,
 much more if your clone has many remotes. You can delete these copies after the review.
 
-If you push more code later, run it again, except for the small changes listed in the contributing guide.
-It usually reviews only what changed, but can review everything after a rebase or a merge of `main`.
+If you change the pull request later, run it again. It usually reviews only what changed, but can
+review everything after a rebase or a merge of `main`.

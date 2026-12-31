@@ -133,7 +133,11 @@ void DatabaseManager::updateDatabase() {
 
 	const bool isAdditionalWorld = world_schema::isAdditionalWorld();
 	if (isAdditionalWorld) {
-		Lua::registerMethod(L, "db", "query", InternalDBManager::queryOwnTables);
+		// Not registerMethod: the documentation of the Lua API would take this one for the db.query of the scripts.
+		lua_getglobal(L, "db");
+		lua_pushcfunction(L, InternalDBManager::queryOwnTables);
+		lua_setfield(L, -2, "query");
+		lua_pop(L, 1);
 	}
 
 	for (const auto &[fileVersion, scriptPath] : migrations) {

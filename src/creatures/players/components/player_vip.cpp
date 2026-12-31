@@ -201,9 +201,9 @@ void PlayerVIP::addGroup(const std::string &name, bool customizable /*= true */)
 
 	uint32_t savedId = 0;
 	if (m_player.account) {
-		savedId = IOLoginData::addVIPGroupEntry(m_player.account->getID(), name, customizable);
+		savedId = IOLoginData::addVIPGroupEntry(m_player.account->getID(), name, customizable, lastID);
 		if (savedId == 0) {
-			m_player.sendCancelMessage("The group could not be created. Please try again.");
+			m_player.sendCancelMessage(fmt::format("The group could not be created. Your account may already have {} groups.", lastID));
 			return;
 		}
 	}

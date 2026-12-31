@@ -79,9 +79,19 @@ TEST_F(VipGroupsDBTest, TwoCharactersOfTheAccountCreateGroupsAtTheSameTime) {
 		const auto second = login();
 		first->vip().addGroup("First");
 		second->vip().addGroup("Second");
+		first->vip().addGroup("Both");
+		second->vip().addGroup("Both");
+		for (const auto* name : { "A", "B", "C" }) { // the account has six groups, and each character sees five
+			first->vip().addGroup(name);
+			second->vip().addGroup(std::string("Not ") + name);
+		}
 
 		const auto player = login();
-		EXPECT_NE(0, groupId(player, "First"));
-		EXPECT_NE(0, groupId(player, "Second"));
+		EXPECT_EQ(8, player->vip().getGroups().size());
+		for (const auto* name : { "First", "Second", "Both", "A", "Not A" }) {
+			EXPECT_NE(0, groupId(player, name)) << name;
+		}
+		EXPECT_EQ(0, groupId(first, "B"));
+		EXPECT_EQ(0, groupId(second, "Not B"));
 	})();
 }

@@ -68,8 +68,8 @@ public:
 	static void editVIPEntry(uint32_t accountId, uint32_t guid, const std::string &description, uint32_t icon, bool notify);
 	static void removeVIPEntry(uint32_t accountId, uint32_t guid);
 
-	// Returns the id of the new group, or 0 when it was not saved.
-	static uint32_t addVIPGroupEntry(uint32_t accountId, const std::string &groupName, bool customizable);
+	// Returns the id of the group, or 0 when it was not saved, as when the account has maxGroups already.
+	static uint32_t addVIPGroupEntry(uint32_t accountId, const std::string &groupName, bool customizable, uint8_t maxGroups);
 	static void editVIPGroupEntry(uint32_t savedId, uint32_t accountId, const std::string &groupName, bool customizable);
 	static void removeVIPGroupEntry(uint32_t savedId, uint32_t accountId);
 	static void addGuidVIPGroupEntry(uint32_t savedId, uint32_t accountId, uint32_t guid);

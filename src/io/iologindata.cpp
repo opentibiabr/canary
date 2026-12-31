@@ -445,23 +445,24 @@ void IOLoginData::removeVIPEntry(uint32_t accountId, uint32_t guid) {
 	g_database().executeQuery(query);
 }
 
-uint32_t IOLoginData::addVIPGroupEntry(uint32_t accountId, const std::string &groupName, bool customizable) {
-	// The database chooses the id, because another character of the account can create a group at the same time.
+uint32_t IOLoginData::addVIPGroupEntry(uint32_t accountId, const std::string &groupName, bool customizable, uint8_t maxGroups) {
+	// Another character of the account can create groups at the same time. So the database chooses the id,
+	// and one query checks the limit and the name and adds the group. A group that is already there is used.
 	const auto name = g_database().escapeString(groupName);
 	const std::string query = fmt::format(
-		"INSERT INTO `account_vipgroups` (`account_id`, `name`, `customizable`) VALUES ({}, {}, {})",
+		"INSERT INTO `account_vipgroups` (`account_id`, `name`, `customizable`) SELECT {0}, {1}, {2} FROM DUAL "
+		"WHERE (SELECT COUNT(*) FROM `account_vipgroups` WHERE `account_id` = {0}) < {3} "
+		"AND NOT EXISTS (SELECT 1 FROM `account_vipgroups` WHERE `account_id` = {0} AND `name` = BINARY {1})",
 		accountId,
 		name,
-		customizable
+		customizable,
+		maxGroups
 	);
 	if (g_database().executeQuery(query)) {
-		if (const auto &result = g_database().storeQuery(fmt::format("SELECT MAX(`id`) AS `id` FROM `account_vipgroups` WHERE `account_id` = {} AND `name` = {}", accountId, name))) {
-			if (const auto savedId = result->getNumber<uint32_t>("id"); savedId != 0) {
-				return savedId;
-			}
+		if (const auto &result = g_database().storeQuery(fmt::format("SELECT `id` FROM `account_vipgroups` WHERE `account_id` = {} AND `name` = BINARY {} ORDER BY `id` LIMIT 1", accountId, name))) {
+			return result->getNumber<uint32_t>("id");
 		}
 	}
-	g_logger().error("Failed to add VIP Group entry for account {}. QUERY: {}", accountId, query);
 	return 0;
 }
 

@@ -13,7 +13,7 @@
     },
     {
       "file": "../../startup/tables/create_item.lua",
-      "sha256": "d2fb83bc9d6167d1dd8e54efc127e315c466558427bafb610fa7be64abcffc9f"
+      "sha256": "91ceec6e48469f59663ea60acdea830008ce26c0e021cadd50afb99658ad60dc"
     },
     {
       "file": "../../startup/tables/door_key.lua",
@@ -29,7 +29,7 @@
     },
     {
       "file": "../../startup/tables/item.lua",
-      "sha256": "47813c52059b27a6102729fe9c297b76956e9026fb5178c069e2f59167cf87c0"
+      "sha256": "a7085091c17b4e1a2473bd3a69f4a896192f00e9721ffd00672cf088c0914405"
     },
     {
       "file": "../../startup/tables/item_unmovable.lua",
@@ -29876,7 +29876,7 @@
         "table": "ItemAction",
         "key": "40004",
         "declaration": 1,
-        "fingerprint": "d9adc38e85ff5dc6fdac267d0978c4afe59969048417706fcc8f96762e442dda"
+        "fingerprint": "311f04d65f42023940c98974f6aa34c88b9e7b67f9ac327ba3589fbc4da2b729"
       },
       "occurrence": "1.item",
       "object": "legacy.itemaction.40004.d7899bc3b88e",
@@ -29890,7 +29890,7 @@
         "table": "ItemAction",
         "key": "40004",
         "declaration": 1,
-        "fingerprint": "d9adc38e85ff5dc6fdac267d0978c4afe59969048417706fcc8f96762e442dda"
+        "fingerprint": "311f04d65f42023940c98974f6aa34c88b9e7b67f9ac327ba3589fbc4da2b729"
       },
       "occurrence": "2.item",
       "object": "legacy.itemaction.40004.4e30ceecc40c",
@@ -29904,7 +29904,7 @@
         "table": "ItemAction",
         "key": "40004",
         "declaration": 1,
-        "fingerprint": "d9adc38e85ff5dc6fdac267d0978c4afe59969048417706fcc8f96762e442dda"
+        "fingerprint": "311f04d65f42023940c98974f6aa34c88b9e7b67f9ac327ba3589fbc4da2b729"
       },
       "occurrence": "3.item",
       "object": "legacy.itemaction.40004.683e9bde9c0f",
@@ -29918,7 +29918,7 @@
         "table": "ItemAction",
         "key": "40004",
         "declaration": 1,
-        "fingerprint": "d9adc38e85ff5dc6fdac267d0978c4afe59969048417706fcc8f96762e442dda"
+        "fingerprint": "311f04d65f42023940c98974f6aa34c88b9e7b67f9ac327ba3589fbc4da2b729"
       },
       "occurrence": "4.item",
       "object": "legacy.itemaction.40004.0874be06c127",
@@ -35980,7 +35980,7 @@
         "table": "ItemUnique",
         "key": "3193",
         "declaration": 1,
-        "fingerprint": "9a65132c8b7c5f122da3e2ef048702ce08f05a5b014df4713280d490d4732c02"
+        "fingerprint": "ef6d3345c359c3f645cf4d3a9723f7a7ce68263ac1ee8d6e6207600c9dbf1a77"
       },
       "occurrence": "item",
       "object": "legacy.itemunique.3193.f4b3191ede1f",
@@ -35994,7 +35994,7 @@
         "table": "ItemUnique",
         "key": "3194",
         "declaration": 1,
-        "fingerprint": "179d5eaa05ee88b6ffc8bb79610650835b8d7d557dbe9792e72dbad8771ad00b"
+        "fingerprint": "fd7620451dfcc23e144f5071e51a9dde2f636cdfbf9c6c4d82a1cb739f167ba3"
       },
       "occurrence": "item",
       "object": "legacy.itemunique.3194.d51db44a6e7a",
@@ -36008,7 +36008,7 @@
         "table": "ItemUnique",
         "key": "3195",
         "declaration": 1,
-        "fingerprint": "0a4112556aa85521cfcb21701065fcdf987986fd699ffb6d77fb8f31b80aab80"
+        "fingerprint": "ba2b7ff015f96b5c432f95255abb48bd6c52573a7f64c951754579794ffb66f2"
       },
       "occurrence": "item",
       "object": "legacy.itemunique.3195.0dd996ab982e",
@@ -36022,7 +36022,7 @@
         "table": "ItemUnique",
         "key": "3196",
         "declaration": 1,
-        "fingerprint": "2583277863229fd1f528134bf94bcb8404b36b1e410b59e7f71cf69a1124121e"
+        "fingerprint": "2d7352c7a1b5cb0813b310cb4727aac73c84a6de7dc86be98522a5df251a9ecb"
       },
       "occurrence": "item",
       "object": "legacy.itemunique.3196.d67e58d30fdf",
@@ -38136,7 +38136,7 @@
         "table": "ItemUnique",
         "key": "57505",
         "declaration": 1,
-        "fingerprint": "3e9f6a480b48ecbc464544eb3295edd7ae61b112eb8705132b6510121e4507c4"
+        "fingerprint": "6b802f26217fa5b174b746c4405817297b4d6e14a4256cdb6f699ea7f828ed1d"
       },
       "occurrence": "item",
       "object": "legacy.itemunique.57505.59acd7bd4df7",
@@ -38150,7 +38150,7 @@
         "table": "ItemUnique",
         "key": "57506",
         "declaration": 1,
-        "fingerprint": "1ad347232739abac7d056284fff205ff6613aa62964ca6ce47de525e5aca540e"
+        "fingerprint": "ace4683d305014f7e932da6f457a95f7c030056be3b5243fb18f1be8784b87d6"
       },
       "occurrence": "item",
       "object": "legacy.itemunique.57506.3b138295b998",
@@ -38164,7 +38164,7 @@
         "table": "ItemUnique",
         "key": "57507",
         "declaration": 1,
-        "fingerprint": "df924d1f3edd9826058e2a3bbe216c3b23fa5bc86c6c4fde7ee65247c92f2dfa"
+        "fingerprint": "1dd039e3185cef602b42bddc1a59153ebd621e5113b16cd0495ddbdd3b9cbbe7"
       },
       "occurrence": "item",
       "object": "legacy.itemunique.57507.1e00a8414ce8",
@@ -54574,7 +54574,7 @@
         "table": "CreateItemOnMap",
         "key": "11402",
         "declaration": 1,
-        "fingerprint": "e2fb8bf1b15f330ba7d699f0c80d5034fe3fab9cedb8d4e4277ee86740228645"
+        "fingerprint": "2be41cacb811276634caed912cdeb572c25a6a20352f2226b4a09b8fbf440051"
       },
       "occurrence": "1.item",
       "object": "legacy.createitemonmap.11402.88654effc88d",

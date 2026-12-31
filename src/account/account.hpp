@@ -103,6 +103,17 @@ public:
 
 	std::string getPassword();
 
+	/**
+	 * @brief Reads the premium time from the database again.
+	 * @note Call it before adding or removing days: the website can change them while the player is online.
+	 */
+	[[nodiscard]] bool refreshPremium();
+
+	/**
+	 * @brief Goes back to the account as it was before a change that could not be saved, so no later save writes it.
+	 */
+	void restore(const AccountInfo &before);
+	[[nodiscard]] AccountInfo getInfo() const;
 	void addPremiumDays(const int32_t &days);
 	void setPremiumDays(const int32_t &days);
 	[[nodiscard]] uint32_t getPremiumRemainingDays() const;

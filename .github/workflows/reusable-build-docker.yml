@@ -90,9 +90,26 @@ jobs:
         run: |
           set -euo pipefail
 
-          revision="$(docker buildx imagetools inspect "${IMAGE}" --format '{{json .Image}}' \
-            | jq -r '[.. | objects | .["org.opencontainers.image.revision"] // empty] | first // empty')" \
-            || echo "::warning::${IMAGE} could not be read, so this build replaces it."
+          image=""
+          for attempt in 1 2 3; do
+            if image="$(docker buildx imagetools inspect "${IMAGE}" --format '{{json .Image}}' 2>inspect-error.txt)"; then
+              break
+            fi
+            cat inspect-error.txt >&2
+            # The registry refuses access to a package that does not exist yet, as in a new fork.
+            if grep -qE ': not found|denied|403 Forbidden' inspect-error.txt; then
+              echo "::notice::${IMAGE} does not exist yet."
+              image="{}"
+              break
+            fi
+            if [[ "${attempt}" == 3 ]]; then
+              echo "::error::${IMAGE} could not be read, so this build could replace a newer image."
+              exit 1
+            fi
+            sleep 10
+          done
+          rm -f inspect-error.txt
+          revision="$(jq -r '[.. | objects | .["org.opencontainers.image.revision"] // empty] | first // empty' <<<"${image}")"
 
           newer=false
           if [[ -n "${revision}" && "${revision}" != "${GITHUB_SHA}" ]] \

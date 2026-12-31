@@ -610,17 +610,15 @@ int GlobalFunctions::luaDoChallengeCreature(lua_State* L) {
 
 int GlobalFunctions::luaAddEvent(lua_State* L) {
 	// addEvent(callback, delay, ...)
-	lua_State* globalState = g_luaEnvironment().getLuaState();
-	if (!globalState) {
+	// L can be a coroutine. It shares the registry with the main state, so the arguments stay in the stack of the caller.
+	if (!g_luaEnvironment().getLuaState()) {
 		Lua::reportErrorFunc("No valid script interface!");
 		Lua::pushBoolean(L, false);
 		return 1;
-	} else if (globalState != L) {
-		lua_xmove(L, globalState, lua_gettop(L));
 	}
 
-	const int parameters = lua_gettop(globalState);
-	if (!Lua::isFunction(globalState, -parameters)) { // -parameters means the first parameter from left to right
+	const int parameters = lua_gettop(L);
+	if (!Lua::isFunction(L, 1)) {
 		Lua::reportErrorFunc("callback parameter should be a function.");
 		Lua::pushBoolean(L, false);
 		return 1;
@@ -629,7 +627,7 @@ int GlobalFunctions::luaAddEvent(lua_State* L) {
 	if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) || g_configManager().getBoolean(CONVERT_UNSAFE_SCRIPTS)) {
 		std::vector<std::pair<int32_t, LuaData_t>> indexes;
 		for (int i = 3; i <= parameters; ++i) {
-			if (lua_getmetatable(globalState, i) == 0) {
+			if (lua_getmetatable(L, i) == 0) {
 				continue;
 			}
 			lua_rawgeti(L, -1, 't');
@@ -638,7 +636,7 @@ int GlobalFunctions::luaAddEvent(lua_State* L) {
 			if (type != LuaData_t::Unknown && type <= LuaData_t::Npc) {
 				indexes.emplace_back(i, type);
 			}
-			lua_pop(globalState, 2);
+			lua_pop(L, 2);
 		}
 
 		if (!indexes.empty()) {
@@ -677,24 +675,24 @@ int GlobalFunctions::luaAddEvent(lua_State* L) {
 						case LuaData_t::Item:
 						case LuaData_t::Container:
 						case LuaData_t::Teleport: {
-							lua_getglobal(globalState, "Item");
-							lua_getfield(globalState, -1, "getUniqueId");
+							lua_getglobal(L, "Item");
+							lua_getfield(L, -1, "getUniqueId");
 							break;
 						}
 						case LuaData_t::Player:
 						case LuaData_t::Monster:
 						case LuaData_t::Npc: {
-							lua_getglobal(globalState, "Creature");
-							lua_getfield(globalState, -1, "getId");
+							lua_getglobal(L, "Creature");
+							lua_getfield(L, -1, "getId");
 							break;
 						}
 						default:
 							break;
 					}
-					lua_replace(globalState, -2);
-					lua_pushvalue(globalState, entry.first);
-					lua_call(globalState, 1, 1);
-					lua_replace(globalState, entry.first);
+					lua_replace(L, -2);
+					lua_pushvalue(L, entry.first);
+					lua_call(L, 1, 1);
+					lua_replace(L, entry.first);
 				}
 			}
 		}
@@ -702,13 +700,13 @@ int GlobalFunctions::luaAddEvent(lua_State* L) {
 
 	LuaTimerEventDesc eventDesc;
 	for (int i = 0; i < parameters - 2; ++i) { // -2 because addEvent needs at least two parameters
-		eventDesc.parameters.push_back(luaL_ref(globalState, LUA_REGISTRYINDEX));
+		eventDesc.parameters.push_back(luaL_ref(L, LUA_REGISTRYINDEX));
 	}
 
-	const uint32_t delay = std::max<uint32_t>(100, Lua::getNumber<uint32_t>(globalState, 2));
-	lua_pop(globalState, 1);
+	const uint32_t delay = std::max<uint32_t>(100, Lua::getNumber<uint32_t>(L, 2));
+	lua_settop(L, 1); // only the callback stays, also when there is no delay
 
-	eventDesc.function = luaL_ref(globalState, LUA_REGISTRYINDEX);
+	eventDesc.function = luaL_ref(L, LUA_REGISTRYINDEX);
 	eventDesc.scriptId = Lua::getScriptEnv()->getScriptId();
 	eventDesc.scriptName = Lua::getScriptEnv()->getScriptInterface()->getLoadingScriptName();
 
@@ -719,9 +717,9 @@ int GlobalFunctions::luaAddEvent(lua_State* L) {
 		"LuaEnvironment::executeTimerEvent"
 	);
 	if (eventDesc.eventId == 0) {
-		luaL_unref(globalState, LUA_REGISTRYINDEX, eventDesc.function);
+		luaL_unref(L, LUA_REGISTRYINDEX, eventDesc.function);
 		for (const auto parameter : eventDesc.parameters) {
-			luaL_unref(globalState, LUA_REGISTRYINDEX, parameter);
+			luaL_unref(L, LUA_REGISTRYINDEX, parameter);
 		}
 		Lua::pushBoolean(L, false);
 		return 1;

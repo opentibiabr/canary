@@ -68,29 +68,25 @@ SelfTest.suite("event-callbacks", { description = "order, refusals and new value
 	suite:test("a callback that is registered by a running event begins with the next one", function(t)
 		local monster = t:monster()
 		local calls = {}
-		local isOver = false
-		t:cleanup(function()
-			isOver = true
-		end)
 		local function note(text)
 			return function(creature)
-				if creature == monster and not isOver then
+				if creature == monster then
 					calls[#calls + 1] = text
 				end
 				return true
 			end
 		end
 
+		-- Only this test uses the priority 5. The first run registers these callbacks, and the next runs find them in their slots.
+		-- There are many of them so the list has to grow.
+		local slots = SelfTest.slots["creatureOnChangeOutfit 5"] or {}
+		local fromOtherRuns = #slots
 		local isRegistered = false
 		t:eventCallback("creatureOnChangeOutfit", function(creature)
 			if creature == monster and not isRegistered then
 				isRegistered = true
-				-- Not with t:eventCallback, because its callback can be older than the test. These stay until the next reload, and
-				-- there are many of them so the list has to grow.
-				for number = 1, 20 do
-					local callback = EventCallback(string.format("SelfTest new %d %d", systemTime(), number))
-					callback.creatureOnChangeOutfit = note("new")
-					t:equal(callback:register(), true)
+				for _ = 1, 20 do
+					t:eventCallback("creatureOnChangeOutfit", note("new"), 5)
 				end
 			end
 			return note("old")(creature)
@@ -98,7 +94,7 @@ SelfTest.suite("event-callbacks", { description = "order, refusals and new value
 		t:eventCallback("creatureOnChangeOutfit", note("last"), -10)
 
 		monster:setOutfit({ lookType = 130 })
-		t:equal(table.concat(calls, " "), "old last")
+		t:equal(table.concat(calls, " "), "old " .. string.rep("new ", fromOtherRuns) .. "last")
 		calls = {}
 		monster:setOutfit({ lookType = 131 })
 		t:equal(table.concat(calls, " "), "old " .. string.rep("new ", 20) .. "last")

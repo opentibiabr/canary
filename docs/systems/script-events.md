@@ -201,9 +201,11 @@ A script can reload the scripts while an event runs. The rest of its own functio
 | `src/lua/callbacks/event_callback.*` | `EventCallback`: one callback of a script, with its event, its priority and its `ScriptFunction` |
 | `src/lua/callbacks/events_callbacks.*` | `EventsCallbacks`: the callbacks of each event, the three ways to raise an event, and the subscribers in C++ of the [extensions](extensions/system-contract.md) |
 
-The call of an event says what the script can change. An argument given with `std::ref` is replaced by the result of the script, and all
-the others only go in. A `CombatDamage` goes as a table, and the callback reads its fields back after the function, also when the function
-had an error. The compiler refuses a `CombatDamage` without `std::ref`.
+The call of an event says what the script can change: only the arguments given with `std::ref`.
+
+- **A number** is replaced by the result of the script that has its place. When this result is not a number, the argument stays.
+- **A `CombatDamage`** goes as a table, and the script changes the fields of this table. The result of the function does not replace it.
+  The fields are read back after the function, also when it had an error. The compiler refuses a `CombatDamage` without `std::ref`.
 
 | Choice | Reason | Cost | When another one is better |
 | --- | --- | --- | --- |

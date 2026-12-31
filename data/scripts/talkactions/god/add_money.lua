@@ -15,7 +15,7 @@ function addMoney.onSay(player, words, param)
 	end
 
 	local split = param:split(",")
-	local name = split[1]:trim()
+	local name = (split[1] or ""):trim()
 
 	local normalizedName = Game.getNormalizedPlayerName(name)
 	if not normalizedName then
@@ -30,7 +30,8 @@ function addMoney.onSay(player, words, param)
 	end
 
 	-- Check if the coins is valid
-	if amount <= 0 or amount == nil then
+	-- The bank keeps more than the coins that a player can carry, so the limit is only what its 64 bits hold.
+	if not amount or not (amount >= 1 and amount < 2 ^ 63) or amount ~= math.floor(amount) then
 		player:sendCancelMessage("Invalid amount.")
 		return true
 	end

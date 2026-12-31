@@ -6,7 +6,7 @@ function sendMessage.onSay(player, words, param)
 
 	if param == "" or param == nil then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Message type is missing, please enter a message type.")
-		return
+		return true
 	end
 
 	local split = param:split(",")

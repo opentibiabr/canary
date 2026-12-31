@@ -548,8 +548,8 @@ function Player:setFiendish()
 	position:getNextPosition(self:getDirection())
 
 	local tile = Tile(position)
-	local thing = tile:getTopVisibleThing(self)
-	if not tile or thing and not thing:isMonster() then
+	local thing = tile and tile:getTopVisibleThing(self)
+	if not thing or not thing:isMonster() then
 		self:sendCancelMessage("Monster not found.")
 		return false
 	end

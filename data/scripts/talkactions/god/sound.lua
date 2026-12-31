@@ -133,7 +133,7 @@ function ambientSoundCommand.onSay(player, words, param)
 	local soundId = tonumber(param)
 	if not soundId then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Uso correto: /ambientsound <id> ou /ambientsound disable")
-		return false
+		return true
 	end
 
 	player:sendAmbientSoundEffect(soundId)
@@ -152,7 +152,7 @@ function musicSoundCommand.onSay(player, words, param)
 	local soundId = tonumber(param)
 	if not soundId then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Uso correto: /musicsound <id> ou /musicsound disable")
-		return false
+		return true
 	end
 
 	player:sendMusicSoundEffect(soundId)

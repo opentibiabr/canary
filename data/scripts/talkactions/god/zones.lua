@@ -25,15 +25,15 @@ function zones.onSay(player, words, param)
 	end
 
 	local function zoneFromParam()
-		local zoneName = params[2]:trim()
+		local zoneName = params[2] and params[2]:trim()
 		if not zoneName then
 			player:sendTextMessage(MESSAGE_HEALED, "Zone not found.")
-			return true
+			return
 		end
 		local zone = Zone.getByName(zoneName)
 		if not zone then
 			player:sendTextMessage(MESSAGE_HEALED, "Zone not found.")
-			return true
+			return
 		end
 		return zone
 	end
@@ -95,7 +95,8 @@ function zones.onSay(player, words, param)
 	if not zone then
 		return true
 	end
-	return command(zone)
+	command(zone)
+	return true
 end
 
 zones:separator(" ")

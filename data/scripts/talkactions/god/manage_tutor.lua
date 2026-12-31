@@ -13,7 +13,7 @@ function addTutor.onSay(player, words, param)
 	end
 
 	local split = param:split(",")
-	local name = split[1]
+	local name = split[1] or ""
 
 	-- Check if player is online
 	local targetPlayer = Player(name)
@@ -55,7 +55,7 @@ function removeTutor.onSay(player, words, param)
 	end
 
 	local split = param:split(",")
-	local name = split[1]
+	local name = split[1] or ""
 
 	-- Check if player is online
 	local targetPlayer = Player(name)

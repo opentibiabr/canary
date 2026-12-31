@@ -8,12 +8,12 @@ function testLog.onSay(player, words, param)
 	end
 
 	local split = param:split(",")
-	local logLevel = split[1]:trim():lower()
-	local message = string.trimSpace(split[2])
+	local logLevel = (split[1] or ""):trim():lower()
+	local message = string.trimSpace(split[2] or "")
 
 	if message == "" then
 		player:sendCancelMessage("Log message required.")
-		return false
+		return true
 	end
 
 	if logLevel == "info" then
@@ -26,7 +26,7 @@ function testLog.onSay(player, words, param)
 		logger.debug("[testLog] - {}", message)
 	else
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Invalid log level. Use 'info', 'warn', 'error' or 'debug'.")
-		return false
+		return true
 	end
 
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Logged message [" .. message .. "] at '" .. logLevel .. "' level.")

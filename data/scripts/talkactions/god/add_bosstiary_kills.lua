@@ -3,13 +3,13 @@ local talkaction = TalkAction("/addbosskill")
 function talkaction.onSay(player, words, param)
 	local usage = "Usage: /addbosskill <kills>,<monster name>,<optional target name>"
 	if not HasValidTalkActionParams(player, param, usage) then
-		return false
+		return true
 	end
 
 	local split = param:split(",")
 	local kills = tonumber(split[1])
 	local monsterName = string.capitalize(string.trimSpace(tostring(split[2])))
-	local targetName = string.capitalize(string.trimSpace(tostring(split[3])))
+	local targetName = string.capitalize(string.trimSpace(split[3] or ""))
 
 	if not kills or kills < 1 then
 		player:sendCancelMessage("Invalid kill count.")

@@ -9,7 +9,7 @@ function moonlightCrystals.onUse(player, item, fromPosition, target, toPosition,
 	elseif target.itemid == 22062 then
 		if (player:getStorageValue(Storage.Quest.U10_80.GrimvaleQuest.WereHelmetEnchant) == 0) or (player:getStorageValue(Storage.Quest.U10_80.GrimvaleQuest.WereHelmetEnchant) == 1) then
 			target:remove() -- Magic level helmet
-			player:addItem(24783, 1)
+			player:addItem(22127, 1)
 			item:remove(1)
 		elseif player:getStorageValue(Storage.Quest.U10_80.GrimvaleQuest.WereHelmetEnchant) == 2 then
 			target:remove() -- Paladin helmet

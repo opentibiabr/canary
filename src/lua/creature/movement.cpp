@@ -42,7 +42,7 @@ void MoveEvents::removeEvents(bool fromXml) {
 			for (auto &events : eventsByType) {
 				std::erase_if(events, [fromXml](const auto &event) { return event->isFromXml() == fromXml; });
 			}
-			const bool isEmpty = std::ranges::all_of(eventsByType, [](const auto &events) { return events.empty(); });
+			const bool isEmpty = std::ranges::all_of(eventsByType, std::ranges::empty);
 			entry = isEmpty ? eventsByKey.erase(entry) : std::next(entry);
 		}
 	};

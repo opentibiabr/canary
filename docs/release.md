@@ -254,6 +254,10 @@ release**.
 The next release leaves out the pull requests that the notes of the
 previous one already list.
 
+GitHub shows `github-actions` as the author of the release, because the workflow
+publishes it. The notes have a **Released by** line with the user who pushed the
+tag or started the workflow.
+
 ## Validation
 
 The release workflow validates the materialized metadata before it builds

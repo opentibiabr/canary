@@ -13,7 +13,7 @@ local function assertEqual(actual, expected, message)
 end
 
 -- Database fake with only the statements of the death script.
-local wars, kills, deaths, pending, broadcasts, nextResult, results
+local wars, kills, deaths, pending, broadcasts, nextResult, results, refreshes
 
 local function unquote(literal)
 	return (literal:gsub("\\(.)", "%1"))
@@ -159,6 +159,13 @@ Game = {
 
 local playersById, inWar
 
+-- The players read the state of the war again, so the refresh must come after the update of the war.
+function Game.refreshGuildWars()
+	refreshes = refreshes + 1
+	inWar = wars[7].status == 1
+	return true
+end
+
 function isInWar(playerId, targetId)
 	assert(playersById[playerId] and playersById[targetId], "isInWar needs two players")
 	return inWar
@@ -265,7 +272,7 @@ assert(loadfile(scriptPath))()
 local function newWorld(fragsLimit)
 	wars = { [7] = { id = 7, guild1 = 1, guild2 = 2, status = 1, fragsLimit = fragsLimit or 10 } }
 	kills, deaths, pending, broadcasts, nextResult, results = {}, 0, {}, {}, 0, {}
-	playersById, inWar = {}, true
+	playersById, inWar, refreshes = {}, true, 0
 
 	local red, blue = newGuild(1, "Red"), newGuild(2, "Blue")
 	return {
@@ -351,12 +358,19 @@ for _, side in ipairs({ "first", "second" }) do
 		die(victim, killer)
 		assertEqual(wars[7].status, 1, "status after one kill")
 		assertEqual(#broadcasts, 0, "broadcasts after one kill")
+		assertEqual(refreshes, 0, "refreshes after one kill")
 
 		die(victim, killer)
 		assertEqual(wars[7].status, 4, "status at the limit")
 		assert(wars[7].ended > 0, "end time")
 		assertEqual(#broadcasts, 1, "broadcasts at the limit")
 		assertEqual(broadcasts[1], string.format("%s has just won the war against %s.", killer:getGuild():getName(), victim:getGuild():getName()), "winner")
+		assertEqual(refreshes, 1, "refreshes at the limit")
+		assertEqual(inWar, false, "players at war after the refresh")
+
+		die(victim, killer)
+		assertEqual(#kills, 2, "kills after the end")
+		assertEqual(refreshes, 1, "refreshes after the end")
 	end)
 end
 
@@ -369,6 +383,7 @@ test("a war without a limit does not end by kills", function()
 	assertEqual(#world.redPlayer.messages, 2, "messages")
 	assertEqual(wars[7].status, 1, "status")
 	assertEqual(#broadcasts, 0, "broadcasts")
+	assertEqual(refreshes, 0, "refreshes")
 end)
 
 test("a summon kill counts for its master", function()

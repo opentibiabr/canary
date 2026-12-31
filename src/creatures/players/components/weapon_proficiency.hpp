@@ -19,6 +19,7 @@
 
 #include "enums/weapon_proficiency.hpp"
 #include "creatures/creatures_definitions.hpp"
+#include "creatures/players/flat_damage_healing.hpp"
 #include "utils/hash.hpp"
 
 enum class BosstiaryRarity_t : uint8_t;
@@ -58,7 +59,7 @@ namespace WeaponProficiencyCombat {
 			return;
 		}
 
-		component.value += static_cast<int32_t>(static_cast<double>(component.value) * bonus);
+		component.value += FlatDamageHealing::wholePart(static_cast<double>(component.value) * bonus);
 	}
 
 	template <typename Component>
@@ -67,7 +68,7 @@ namespace WeaponProficiencyCombat {
 			return;
 		}
 
-		component.value += static_cast<int32_t>(static_cast<double>(component.value) * bonus);
+		component.value += FlatDamageHealing::wholePart(static_cast<double>(component.value) * bonus);
 	}
 
 	inline void applyOffensiveBonus(CombatDamage &damage, double bonus) {

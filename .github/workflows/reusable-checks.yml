@@ -74,7 +74,7 @@ jobs:
 
       - name: Run cmake-format
         run: |
-          python -m pip install --require-hashes -r .github/requirements-cmake-format.txt
+          python -m pip install --only-binary :all: --require-hashes -r .github/requirements-cmake-format.txt
           find . -name "CMakeLists.txt" -o -name "*.cmake" | grep -v build/ | grep -v vcpkg_installed/ | xargs python -m cmakelang.format -i
 
       - name: Commit formatting changes
@@ -144,7 +144,7 @@ jobs:
           REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REVIEWDOG_REPORTER: github-pr-check
         run: |
-          python3 -m pip install yamllint
+          python -m pip install --only-binary :all: --require-hashes -r .github/requirements-yamllint.txt
 
           REVIEWDOG_DIFF_FLAGS=()
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
@@ -152,7 +152,7 @@ jobs:
             REVIEWDOG_DIFF_FLAGS=(-diff="git diff --no-ext-diff --relative origin/${{ github.base_ref }}...HEAD")
           fi
 
-          yamllint --format parsable . |
+          python -m yamllint --format parsable . |
             reviewdog \
               -efm="%f:%l:%c: %m" \
               -name="yamllint" \

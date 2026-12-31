@@ -23,6 +23,11 @@ jobs:
   build:
     name: Image Build
     runs-on: ubuntu-latest
+    # Pushes to main publish the same tags, so they build one at a time. Other builds stay parallel.
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'docker-image-main' || format('docker-image-{0}', github.run_id) }}
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout
         if: inputs.checkout_ref == ''
@@ -75,13 +80,53 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ github.token }}
 
+      # The queue does not follow the order of the commits: the checks of a newer one can finish first.
+      - name: Look for a newer published image
+        id: published
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          IMAGE: ghcr.io/${{ steps.repo_lower.outputs.value }}:latest
+        run: |
+          set -euo pipefail
+
+          image=""
+          for attempt in 1 2 3; do
+            if image="$(docker buildx imagetools inspect "${IMAGE}" --format '{{json .Image}}' 2>inspect-error.txt)"; then
+              break
+            fi
+            cat inspect-error.txt >&2
+            # The registry refuses access to a package that does not exist yet, as in a new fork.
+            if grep -qE ': not found|denied|403 Forbidden' inspect-error.txt; then
+              echo "::notice::${IMAGE} does not exist yet."
+              image="{}"
+              break
+            fi
+            if [[ "${attempt}" == 3 ]]; then
+              echo "::error::${IMAGE} could not be read, so this build could replace a newer image."
+              exit 1
+            fi
+            sleep 10
+          done
+          rm -f inspect-error.txt
+          revision="$(jq -r '[.. | objects | .["org.opencontainers.image.revision"] // empty] | first // empty' <<<"${image}")"
+
+          newer=false
+          if [[ -n "${revision}" && "${revision}" != "${GITHUB_SHA}" ]] \
+            && git merge-base --is-ancestor "${GITHUB_SHA}" "${revision}"; then
+            newer=true
+            echo "::notice::${IMAGE} already has the newer commit ${revision}. This build is not published."
+          fi
+          echo "newer=${newer}" >> "$GITHUB_OUTPUT"
+
       - name: Build and push (main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/Dockerfile.x86
-          push: true
+          push: ${{ steps.published.outputs.newer != 'true' }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           build-args: |
             VCPKG_FEED_URL=https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
             VCPKG_FEED_USERNAME=${{ github.repository_owner }}

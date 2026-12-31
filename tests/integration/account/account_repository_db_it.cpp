@@ -1,5 +1,5 @@
 #include "account/account_repository_db.hpp"
-#include "account/account.hpp"
+#include "enums/account_coins.hpp"
 #include "enums/account_errors.hpp"
 #include "enums/account_type.hpp"
 #include "lib/logging/in_memory_logger.hpp"

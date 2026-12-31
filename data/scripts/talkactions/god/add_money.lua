@@ -30,7 +30,8 @@ function addMoney.onSay(player, words, param)
 	end
 
 	-- Check if the coins is valid
-	if not amount or not isValidMoney(amount) or amount ~= math.floor(amount) then
+	-- The bank keeps more than the coins that a player can carry, so the limit is only what a number can count exactly.
+	if not amount or not (amount >= 1 and amount <= 2 ^ 53) or amount ~= math.floor(amount) then
 		player:sendCancelMessage("Invalid amount.")
 		return true
 	end

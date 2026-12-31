@@ -1,7 +1,7 @@
 -- Run from the repository root: lua tests/lua/test_command_scripts.lua
 -- Optional first argument: a directory with baseline copies of the scripts, under the same paths.
 -- A chat command whose onSay does not return true, or raises an error, leaves its text to be said
--- in the chat. The scripts are production Lua; the server bindings are stubbed.
+-- in the chat. Only a text with "/" of a character with access is then not said. The scripts are production Lua; the server bindings are stubbed.
 
 dofile("data/libs/functions/string.lua")
 dofile("data/libs/functions/tables.lua")
@@ -144,17 +144,15 @@ local function loadScript(path, globals)
 	return actions, env
 end
 
--- The real checks shared by several commands.
+-- The real parameter check shared by several commands.
 do
 	local env = setmetatable({ Player = {}, configKeys = {}, configManager = inert() }, { __index = _G })
 	local source = assert(io.open("data/libs/functions/functions.lua", "r")):read("*a")
-	for _, name in ipairs({ "HasValidTalkActionParams", "isNumber", "isValidMoney" }) do
-		local body = assert(source:match("\n(function " .. name .. ".-\nend)"))
-		local chunk = assert(loadstring(body))
-		setfenv(chunk, env)
-		chunk()
-		_G[name] = env[name]
-	end
+	local body = assert(source:match("\n(function HasValidTalkActionParams.-\nend)"))
+	local chunk = assert(loadstring(body))
+	setfenv(chunk, env)
+	chunk()
+	HasValidTalkActionParams = env.HasValidTalkActionParams
 end
 MESSAGE_EVENT_ADVANCE, MESSAGE_ADMINISTRATOR, MESSAGE_STATUS, MESSAGE_LOOK, MESSAGE_HEALED = 1, 2, 3, 4, 5
 
@@ -335,6 +333,25 @@ test("addmoney accepts only a real amount", function()
 	assert(not credited)
 	say(actions, "/addmoney", "Friend,100")
 	assert(credited == 100)
+	say(actions, "/addmoney", "Friend,5000000000")
+	assert(credited == 5000000000)
+end)
+
+test("achievement commands with an unknown achievement", function()
+	local function returnArgument(value)
+		return value
+	end
+	local actions = loadScript(talkactions .. "god/achievement_functions.lua", {
+		Game = { getAchievementInfoById = returnArgument, getAchievementInfoByName = returnArgument },
+	})
+	players.Friend = fakePlayer("Friend")
+	for word, message in pairs({ ["/addachievement"] = "Invalid achievement.", ["/removeachievement"] = "Invalid achievement identifier." }) do
+		for _, param in ipairs({ "Friend,99999", "Friend,foo" }) do
+			messages = {}
+			say(actions, word, param)
+			assert(sent(message))
+		end
+	end
 end)
 
 test("monster commands with bad input", function()

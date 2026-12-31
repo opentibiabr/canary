@@ -118,28 +118,51 @@ bool AccountRepositoryDB::getCoins(const uint32_t &id, CoinType coinType, uint32
 	return true;
 };
 
-bool AccountRepositoryDB::setCoins(const uint32_t &id, CoinType coinType, const uint32_t &amount) {
-	auto it = coinTypeToColumn.find(coinType);
+bool AccountRepositoryDB::addCoins(const uint32_t &id, CoinType coinType, const uint32_t &amount) {
+	const auto it = coinTypeToColumn.find(coinType);
 	if (it == coinTypeToColumn.end()) {
 		g_logger().error("[{}]: invalid coin type:[{}]", __FUNCTION__, coinType);
 		return false;
 	}
 
-	auto column = it->second;
-
-	const bool successful = g_database().executeQuery(fmt::format(
-		"UPDATE `accounts` SET `{}` = {} WHERE `id` = {}",
-		column,
-		amount,
-		id
-	));
-
+	const bool successful = g_database().executeQuery(fmt::format("UPDATE `accounts` SET `{0}` = `{0}` + {1} WHERE `id` = {2}", it->second, amount, id));
 	if (!successful) {
-		g_logger().error("Error setting account[{}] coins to [{}]", id, amount);
+		g_logger().error("Error adding [{}] coins to account[{}]", amount, id);
 	}
 
 	return successful;
-};
+}
+
+AccountErrors_t AccountRepositoryDB::removeCoins(const uint32_t &id, CoinType coinType, const uint32_t &amount) {
+	using enum AccountErrors_t;
+
+	const auto it = coinTypeToColumn.find(coinType);
+	if (it == coinTypeToColumn.end()) {
+		g_logger().error("[{}]: invalid coin type:[{}]", __FUNCTION__, coinType);
+		return Storage;
+	}
+
+	const auto &column = it->second;
+	AccountErrors_t result = Storage;
+	// The row stays locked from the read to the change, so nobody else spends the same coins.
+	const bool success = DBTransaction::executeWithinTransactionRollbackOnFailure([&] {
+		const auto row = g_database().storeQuery(fmt::format("SELECT `{}` FROM `accounts` WHERE `id` = {} FOR UPDATE", column, id));
+		if (!row) {
+			return false;
+		}
+
+		const auto coins = row->getNumber<uint32_t>(column);
+		if (coins < amount) {
+			g_logger().info("Account doesn't have enough coins! current[{}], remove:[{}]", coins, amount);
+			result = RemoveCoins;
+			return false;
+		}
+
+		return g_database().executeQuery(fmt::format("UPDATE `accounts` SET `{}` = {} WHERE `id` = {}", column, coins - amount, id));
+	});
+
+	return success ? Ok : result;
+}
 
 AccountErrors_t AccountRepositoryDB::removeCoins(
 	const uint32_t &id,

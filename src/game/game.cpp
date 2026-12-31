@@ -11216,7 +11216,11 @@ void Game::playerCreateMarketOffer(uint32_t playerId, uint8_t type, uint16_t ite
 			}
 
 			// Do not register a transaction for coins creating an offer
-			player->getAccount()->removeCoins(CoinType::Transferable, static_cast<uint32_t>(amount), "");
+			if (player->getAccount()->removeCoins(CoinType::Transferable, static_cast<uint32_t>(amount), "") != AccountErrors_t::Ok) {
+				player->sendTextMessage(MESSAGE_MARKET, "There was an error processing your offer, please contact the administrator.");
+				g_logger().error("{} - Failed to remove {} coins from player {}", __FUNCTION__, amount, player->getName());
+				return;
+			}
 		} else {
 			const std::shared_ptr<DepotLocker> &depotLocker = player->getActiveDepotLocker();
 			if (!depotLocker) {
@@ -11307,7 +11311,11 @@ void Game::playerCancelMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 
 		if (it.id == ITEM_STORE_COIN) {
 			// Do not register a transaction for coins upon cancellation
-			player->getAccount()->addCoins(CoinType::Transferable, offer.amount, "");
+			if (player->getAccount()->addCoins(CoinType::Transferable, offer.amount, "") != AccountErrors_t::Ok) {
+				player->sendTextMessage(MESSAGE_MARKET, "There was an error returning your items, please contact the administrator.");
+				g_logger().error("{} - Failed to return {} coins to player {}", __FUNCTION__, offer.amount, player->getName());
+				return;
+			}
 		} else {
 			ReturnValue inboxCheckResult = queryItemInsertion(player, it.id, offer.amount, offerTier);
 			if (handleInboxPrecheckFailure(player, inboxCheckResult, __FUNCTION__)) {
@@ -11438,11 +11446,9 @@ void Game::playerAcceptMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 				return;
 			}
 
-			playerAccount->removeCoins(
-				CoinType::Transferable,
-				amount,
-				"Sold on Market"
-			);
+			if (playerAccount->removeCoins(CoinType::Transferable, amount, "Sold on Market") != AccountErrors_t::Ok) {
+				offerStatus << "Failed to remove " << amount << " coins from player " << player->getName();
+			}
 		} else {
 			if (!removeOfferItems(player, depotLocker, it, amount, offerTier, offerStatus)) {
 				ReturnValue rollbackResult = rollbackInboxInsertion(buyerPlayer, it.id, amount, offerTier) ? RETURNVALUE_NOERROR : RETURNVALUE_NOTPOSSIBLE;
@@ -11469,7 +11475,12 @@ void Game::playerAcceptMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 		}
 
 		if (it.id == ITEM_STORE_COIN) {
-			buyerPlayer->getAccount()->addCoins(CoinType::Transferable, amount, "Purchased on Market");
+			if (buyerPlayer->getAccount()->addCoins(CoinType::Transferable, amount, "Purchased on Market") != AccountErrors_t::Ok) {
+				offerStatus << "Failed to add " << amount << " coins to player " << buyerPlayer->getName();
+				if (playerAccount->addCoins(CoinType::Transferable, amount, "Returned from Market") != AccountErrors_t::Ok) {
+					offerStatus << " and to return them";
+				}
+			}
 		}
 
 		if (offerStatus.str().empty()) {
@@ -11511,7 +11522,10 @@ void Game::playerAcceptMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 		}
 
 		if (it.id == ITEM_STORE_COIN) {
-			player->getAccount()->addCoins(CoinType::Transferable, amount, "Purchased on Market");
+			if (player->getAccount()->addCoins(CoinType::Transferable, amount, "Purchased on Market") != AccountErrors_t::Ok) {
+				refundMarketFunds(player, buyerWithdrawnFunds);
+				offerStatus << "Failed to add " << amount << " coins to player " << player->getName();
+			}
 		} else {
 			ReturnValue inboxInsertResult = processItemInsertion(player, it.id, amount, offer.tier);
 			if (inboxInsertResult != RETURNVALUE_NOERROR) {

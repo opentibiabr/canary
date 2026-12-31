@@ -28,7 +28,8 @@ public:
 	bool getPassword(const uint32_t &id, std::string &password) override;
 
 	bool getCoins(const uint32_t &id, CoinType coinType, uint32_t &coins) override;
-	bool setCoins(const uint32_t &id, CoinType coinType, const uint32_t &amount) override;
+	bool addCoins(const uint32_t &id, CoinType coinType, const uint32_t &amount) override;
+	AccountErrors_t removeCoins(const uint32_t &id, CoinType coinType, const uint32_t &amount) override;
 	AccountErrors_t removeCoins(
 		const uint32_t &id,
 		CoinType primaryType,

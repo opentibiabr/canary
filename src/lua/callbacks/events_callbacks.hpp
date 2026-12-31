@@ -47,7 +47,7 @@ public:
 	/// For events that ask permission. The first refusal is the end.
 	template <typename... Args>
 	[[nodiscard]] bool checkCallback(EventCallback_t eventType, const Args &... args) const {
-		return visit(eventType, [&](const EventCallback &callback) {
+		return visit(eventType, [&args...](const EventCallback &callback) {
 			return callback.execute(args...);
 		});
 	}
@@ -55,7 +55,7 @@ public:
 	/// For events that only tell what happened. The numbers given with std::ref() can come back with other values.
 	template <typename... Args>
 	void executeCallback(EventCallback_t eventType, const Args &... args) const {
-		(void)visit(eventType, [&](const EventCallback &callback) {
+		(void)visit(eventType, [&args...](const EventCallback &callback) {
 			if constexpr (EventCallback::kNumberReferences<Args...> > 0) {
 				callback.executeForNumbers(args...);
 			} else {
@@ -69,7 +69,7 @@ public:
 	template <typename... Args>
 	[[nodiscard]] ReturnValue dispatchReturnValue(EventCallback_t eventType, const Args &... args) const {
 		auto reason = RETURNVALUE_NOERROR;
-		(void)visit(eventType, [&](const EventCallback &callback) {
+		(void)visit(eventType, [&reason, &args...](const EventCallback &callback) {
 			reason = callback.executeForReason(args...);
 			return reason == RETURNVALUE_NOERROR;
 		});

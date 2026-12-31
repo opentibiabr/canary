@@ -35,6 +35,10 @@ struct Outfit_t;
 struct Position;
 struct lua_State;
 
+/// An argument that knows how to put itself in the Lua stack.
+template <typename T>
+concept PushesItself = requires(const T &argument, lua_State* L) { argument.push(L); };
+
 /**
  * A function that a script gave to the server. It is a small value: the function stays in the interface of the scripts, and this
  * class keeps its number and knows how to call it.
@@ -120,8 +124,7 @@ private:
 	static void pushArgument(lua_State* L, const Outfit_t &outfit);
 	static void pushArgument(lua_State* L, const std::string &text);
 	/// For what only one group of scripts receives: an argument with its own function push().
-	template <typename T>
-		requires requires(const T &argument, lua_State* L) { argument.push(L); }
+	template <PushesItself T>
 	static void pushArgument(lua_State* L, const T &argument) {
 		argument.push(L);
 	}

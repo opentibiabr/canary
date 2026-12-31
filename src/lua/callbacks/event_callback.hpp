@@ -113,6 +113,9 @@ private:
 		void push(lua_State* L) const;
 
 	private:
+		/// Returns the number of the new table in the registry of Lua.
+		static int create(const CombatDamage &damage);
+
 		CombatDamage &m_damage;
 		int m_reference;
 	};

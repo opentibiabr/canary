@@ -19,14 +19,14 @@
 
 using enum EventCallback_t;
 
+namespace {
+	const std::shared_ptr<Player> noPlayer;
+	const std::shared_ptr<Creature> noCreature;
+}
+
 // Raises the events with real functions of scripts. No event has a real object, so the scripts receive nil in its place.
 class EventCallbacksTest : public ScriptEventsTest {
 protected:
-	void SetUp() override {
-		ScriptEventsTest::SetUp();
-		m_events = &g_callbacks();
-	}
-
 	[[nodiscard]] std::shared_ptr<EventCallback> create(EventCallback_t type, const std::string &body, const std::string &name = "callback", bool skipDuplicationCheck = true) const {
 		auto callback = std::make_shared<EventCallback>(name, skipDuplicationCheck);
 		callback->setType(type);
@@ -38,23 +38,23 @@ protected:
 	void add(EventCallback_t type, const std::string &body, int32_t priority = 0) const {
 		const auto callback = create(type, body);
 		callback->setPriority(priority);
-		EXPECT_TRUE(m_events->addCallback(callback));
+		EXPECT_TRUE(g_callbacks().addCallback(callback));
 	}
 
 	[[nodiscard]] bool turn() const {
-		return m_events->checkCallback(playerOnTurn, m_player, DIRECTION_NORTH);
+		return g_callbacks().checkCallback(playerOnTurn, noPlayer, DIRECTION_NORTH);
 	}
 
 	[[nodiscard]] ReturnValue targetCombat(const std::string &body) const {
-		m_events->clear();
+		g_callbacks().clear();
 		add(creatureOnTargetCombat, body);
-		return m_events->dispatchReturnValue(creatureOnTargetCombat, m_creature, m_creature);
+		return g_callbacks().dispatchReturnValue(creatureOnTargetCombat, noCreature, noCreature);
 	}
 
 	[[nodiscard]] uint64_t loseExperience(const std::string &body, uint64_t experience) const {
-		m_events->clear();
+		g_callbacks().clear();
 		add(playerOnLoseExperience, body);
-		m_events->executeCallback(playerOnLoseExperience, m_player, std::ref(experience));
+		g_callbacks().executeCallback(playerOnLoseExperience, noPlayer, std::ref(experience));
 		return experience;
 	}
 
@@ -66,20 +66,16 @@ protected:
 		damage.lifeLeech = 3;
 		return damage;
 	}
-
-	EventsCallbacks* m_events = nullptr;
-	const std::shared_ptr<Player> m_player;
-	const std::shared_ptr<Creature> m_creature;
 };
 
 // The lists
 
 TEST_F(EventCallbacksTest, AnEventWithoutCallbacksAllowsAndChangesNothing) {
 	uint64_t experience = 7;
-	m_events->executeCallback(playerOnLoseExperience, m_player, std::ref(experience));
+	g_callbacks().executeCallback(playerOnLoseExperience, noPlayer, std::ref(experience));
 	EXPECT_EQ(7U, experience);
 	EXPECT_TRUE(turn());
-	EXPECT_EQ(RETURNVALUE_NOERROR, m_events->dispatchReturnValue(creatureOnTargetCombat, m_creature, m_creature));
+	EXPECT_EQ(RETURNVALUE_NOERROR, g_callbacks().dispatchReturnValue(creatureOnTargetCombat, noCreature, noCreature));
 	EXPECT_EQ(0U, getLogger().logCount());
 }
 
@@ -111,14 +107,14 @@ TEST_F(EventCallbacksTest, ThePriorityStaysInItsLimits) {
 }
 
 TEST_F(EventCallbacksTest, ANameIsUsedOnceForEachEvent) {
-	EXPECT_TRUE(m_events->addCallback(create(playerOnTurn, "write('first') return true", "name", false)));
-	EXPECT_FALSE(m_events->addCallback(create(playerOnTurn, "write('second') return true", "name", false)));
-	EXPECT_TRUE(m_events->addCallback(create(playerOnTurn, "write('third') return true", "name", true)));
-	EXPECT_TRUE(m_events->addCallback(create(playerOnWalk, "write('walk')", "name", false)));
+	EXPECT_TRUE(g_callbacks().addCallback(create(playerOnTurn, "write('first') return true", "name", false)));
+	EXPECT_FALSE(g_callbacks().addCallback(create(playerOnTurn, "write('second') return true", "name", false)));
+	EXPECT_TRUE(g_callbacks().addCallback(create(playerOnTurn, "write('third') return true", "name", true)));
+	EXPECT_TRUE(g_callbacks().addCallback(create(playerOnWalk, "write('walk')", "name", false)));
 
 	EXPECT_TRUE(turn());
 	EXPECT_EQ((std::vector<std::string> { "first", "third" }), takeTexts());
-	m_events->executeCallback(playerOnWalk, m_player, DIRECTION_NORTH);
+	g_callbacks().executeCallback(playerOnWalk, noPlayer, DIRECTION_NORTH);
 	EXPECT_EQ((std::vector<std::string> { "walk" }), takeTexts());
 }
 
@@ -143,7 +139,7 @@ TEST_F(EventCallbacksTest, AScriptRegistersWithTheFunctionsOfLua) {
 
 TEST_F(EventCallbacksTest, ACallbackThatLosesItsFunctionIsSkipped) {
 	const auto callback = create(playerOnTurn, "return false");
-	EXPECT_TRUE(m_events->addCallback(callback));
+	EXPECT_TRUE(g_callbacks().addCallback(callback));
 	add(playerOnTurn, "write('next') return true");
 	EXPECT_FALSE(turn());
 
@@ -177,7 +173,7 @@ TEST_F(EventCallbacksTest, ACallbackThatIsRegisteredByAnEventBeginsWithTheNextOn
 
 TEST_F(EventCallbacksTest, AnEventThatReloadsTheScriptsGoesOnWithItsCallbacks) {
 	setAction([this] {
-		m_events->clear();
+		g_callbacks().clear();
 		add(playerOnTurn, "write('new') return true");
 	});
 	add(playerOnTurn, "act() write('first') return true");
@@ -193,7 +189,7 @@ TEST_F(EventCallbacksTest, AnEventThatReloadsTheScriptsGoesOnWithItsCallbacks) {
 
 TEST_F(EventCallbacksTest, TheFirstRefusalStopsTheNextCallbacks) {
 	for (const std::string refusal : { "return false", "return nil", "", "error('broken')" }) {
-		m_events->clear();
+		g_callbacks().clear();
 		add(playerOnTurn, "write('first') return true");
 		add(playerOnTurn, "write('second') " + refusal);
 		add(playerOnTurn, "write('third') return true");
@@ -207,7 +203,7 @@ TEST_F(EventCallbacksTest, AnEventThatOnlyTellsRunsAllTheCallbacks) {
 	add(playerOnWalk, "write('first') return false");
 	add(playerOnWalk, "write('second') error('broken')");
 	add(playerOnWalk, "write('third')");
-	m_events->executeCallback(playerOnWalk, m_player, DIRECTION_NORTH);
+	g_callbacks().executeCallback(playerOnWalk, noPlayer, DIRECTION_NORTH);
 	EXPECT_EQ((std::vector<std::string> { "first", "second", "third" }), takeTexts());
 }
 
@@ -224,7 +220,7 @@ TEST_F(EventCallbacksTest, TheFirstReasonStopsTheNextCallbacks) {
 	add(creatureOnTargetCombat, "return 0", 2);
 	add(creatureOnTargetCombat, fmt::format("return {}", static_cast<int>(RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE)), 1);
 	add(creatureOnTargetCombat, "write('last') return 0");
-	EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE, m_events->dispatchReturnValue(creatureOnTargetCombat, m_creature, m_creature));
+	EXPECT_EQ(RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE, g_callbacks().dispatchReturnValue(creatureOnTargetCombat, noCreature, noCreature));
 	EXPECT_TRUE(takeTexts().empty());
 }
 
@@ -254,21 +250,21 @@ TEST_F(EventCallbacksTest, TheNextCallbackReceivesTheNewNumber) {
 	add(playerOnLoseExperience, "local player, exp = ... return exp * 2");
 	add(playerOnLoseExperience, "local player, exp = ... return exp + 1");
 	uint64_t experience = 10;
-	m_events->executeCallback(playerOnLoseExperience, m_player, std::ref(experience));
+	g_callbacks().executeCallback(playerOnLoseExperience, noPlayer, std::ref(experience));
 	EXPECT_EQ(21U, experience);
 }
 
 TEST_F(EventCallbacksTest, OnlyTheReferencesAreReplacedInOrder) {
 	add(playerOnGainSkillTries, "local player, skill, tries = ... return tries * 3");
 	uint64_t tries = 5;
-	m_events->executeCallback(playerOnGainSkillTries, m_player, SKILL_SWORD, std::ref(tries));
+	g_callbacks().executeCallback(playerOnGainSkillTries, noPlayer, SKILL_SWORD, std::ref(tries));
 	EXPECT_EQ(15U, tries);
 
 	add(creatureOnDrainHealth, "local creature, attacker, type1, value1, type2, value2, color1, color2 = ... return type1, value1 - 5, nil, value2 - 7, color2");
 	auto damage = createDamage();
 	auto primaryColor = TEXTCOLOR_RED;
 	auto secondaryColor = TEXTCOLOR_BLUE;
-	m_events->executeCallback(creatureOnDrainHealth, m_creature, m_creature, std::ref(damage.primary.type), std::ref(damage.primary.value), std::ref(damage.secondary.type), std::ref(damage.secondary.value), std::ref(primaryColor), std::ref(secondaryColor));
+	g_callbacks().executeCallback(creatureOnDrainHealth, noCreature, noCreature, std::ref(damage.primary.type), std::ref(damage.primary.value), std::ref(damage.secondary.type), std::ref(damage.secondary.value), std::ref(primaryColor), std::ref(secondaryColor));
 	EXPECT_EQ(COMBAT_FIREDAMAGE, damage.primary.type);
 	EXPECT_EQ(-105, damage.primary.value);
 	EXPECT_EQ(COMBAT_ICEDAMAGE, damage.secondary.type);
@@ -285,7 +281,7 @@ TEST_F(EventCallbacksTest, TheScriptChangesTheFieldsOfTheDamage) {
 	                      "damage.primary.value = -250 damage.primary.type = damage.secondary.type "
 	                      "damage.secondary = { value = -1 } damage.origin = 0 damage.critical = true damage.lifeLeech = 9");
 	auto damage = createDamage();
-	m_events->executeCallback(creatureOnCombat, m_creature, m_creature, std::ref(damage));
+	g_callbacks().executeCallback(creatureOnCombat, noCreature, noCreature, std::ref(damage));
 
 	EXPECT_EQ((std::vector<std::string> { fmt::format("{} -100 {} -10 {} false 3", static_cast<int>(COMBAT_FIREDAMAGE), static_cast<int>(COMBAT_ICEDAMAGE), static_cast<int>(ORIGIN_SPELL)) }), takeTexts());
 	EXPECT_EQ(COMBAT_ICEDAMAGE, damage.primary.type);
@@ -300,7 +296,7 @@ TEST_F(EventCallbacksTest, TheScriptChangesTheFieldsOfTheDamage) {
 TEST_F(EventCallbacksTest, WrongFieldsOfTheDamageChangeNothing) {
 	add(creatureOnCombat, "local _, _, damage = ... damage.primary = 5 damage.secondary.value = 'text' damage.origin = nil damage.critical = 1 damage.lifeLeech = {}");
 	auto damage = createDamage();
-	m_events->executeCallback(creatureOnCombat, m_creature, m_creature, std::ref(damage));
+	g_callbacks().executeCallback(creatureOnCombat, noCreature, noCreature, std::ref(damage));
 	EXPECT_EQ(COMBAT_FIREDAMAGE, damage.primary.type);
 	EXPECT_EQ(-100, damage.primary.value);
 	EXPECT_EQ(-10, damage.secondary.value);
@@ -314,7 +310,7 @@ TEST_F(EventCallbacksTest, ADamageThatChangedBeforeARefusalStaysChanged) {
 	add(creatureOnCombat, "local _, _, damage = ... damage.primary.value = damage.primary.value - 10 error('broken')");
 	add(creatureOnCombat, "local _, _, damage = ... damage.primary.value = 0 return true");
 	auto damage = createDamage();
-	EXPECT_FALSE(m_events->checkCallback(creatureOnCombat, m_creature, m_creature, std::ref(damage)));
+	EXPECT_FALSE(g_callbacks().checkCallback(creatureOnCombat, noCreature, noCreature, std::ref(damage)));
 	EXPECT_EQ(-111, damage.primary.value);
 }
 
@@ -322,10 +318,7 @@ TEST_F(EventCallbacksTest, ADamageThatChangedBeforeARefusalStaysChanged) {
 
 TEST_F(EventCallbacksTest, AnObjectThatIsMissingIsNil) {
 	add(playerOnMoveItem, "write(...) return true");
-	EXPECT_TRUE(m_events->checkCallback(
-		playerOnMoveItem, m_player, std::shared_ptr<Item>(), std::shared_ptr<Container>(), std::shared_ptr<Tile>(), std::shared_ptr<Thing>(),
-		std::shared_ptr<Cylinder>(), std::shared_ptr<Zone>(), std::shared_ptr<Party>(), std::shared_ptr<Monster>(), static_cast<const ItemType*>(nullptr), 5U
-	));
+	EXPECT_TRUE(g_callbacks().checkCallback(playerOnMoveItem, noPlayer, std::shared_ptr<Item>(), std::shared_ptr<Container>(), std::shared_ptr<Tile>(), std::shared_ptr<Thing>(), std::shared_ptr<Cylinder>(), std::shared_ptr<Zone>(), std::shared_ptr<Party>(), std::shared_ptr<Monster>(), static_cast<const ItemType*>(nullptr), 5U));
 	EXPECT_EQ((std::vector<std::string> { "nil nil nil nil nil nil nil nil nil nil 5" }), takeTexts());
 }
 
@@ -333,7 +326,7 @@ TEST_F(EventCallbacksTest, ACreatureHasItsOwnClass) {
 	add(playerOnMoveCreature, "write(...) return true");
 	const auto rat = createMonster("Rat");
 	const auto hero = createPlayer("Hero");
-	EXPECT_TRUE(m_events->checkCallback(playerOnMoveCreature, hero, rat, std::shared_ptr<Creature>(rat), std::shared_ptr<Creature>(hero)));
+	EXPECT_TRUE(g_callbacks().checkCallback(playerOnMoveCreature, hero, rat, std::shared_ptr<Creature>(rat), std::shared_ptr<Creature>(hero)));
 	const auto monster = "Monster:" + rat->getName();
 	EXPECT_EQ((std::vector<std::string> { fmt::format("Player:Hero {} {} Player:Hero", monster, monster) }), takeTexts());
 }
@@ -360,19 +353,14 @@ TEST_F(EventCallbacksTest, AnObjectHasTheClassOfItsType) {
 	const auto container = std::make_shared<Container>(0);
 	const auto tile = std::make_shared<DynamicTile>(Position(100, 200, 7));
 	add(playerOnMoveItem, "local names = {} for i, object in ipairs({ ... }) do names[i] = object.className end write(unpack(names)) return true");
-	EXPECT_TRUE(m_events->checkCallback(
-		playerOnMoveItem, item, std::shared_ptr<Item>(container), container, std::shared_ptr<Tile>(tile), std::shared_ptr<Cylinder>(tile),
-		std::shared_ptr<Cylinder>(container), std::shared_ptr<Thing>(item), std::make_shared<Party>()
-	));
+	EXPECT_TRUE(g_callbacks().checkCallback(playerOnMoveItem, item, std::shared_ptr<Item>(container), container, std::shared_ptr<Tile>(tile), std::shared_ptr<Cylinder>(tile), std::shared_ptr<Cylinder>(container), std::shared_ptr<Thing>(item), std::make_shared<Party>()));
 	EXPECT_EQ((std::vector<std::string> { "Item Container Container Tile Tile Container Item Party" }), takeTexts());
 	types.resize(typeCount);
 }
 
 TEST_F(EventCallbacksTest, AValueArrivesAsItIs) {
 	add(playerOnReportBug, "local player, message, position, category, id, isOpen = ... write(player, message, position.x, position.y, position.z, category, id, isOpen) return true");
-	EXPECT_TRUE(m_events->checkCallback(
-		playerOnReportBug, m_player, std::string("text"), Position(100, 200, 7), static_cast<uint8_t>(255), static_cast<uint16_t>(65535), false
-	));
+	EXPECT_TRUE(g_callbacks().checkCallback(playerOnReportBug, noPlayer, std::string("text"), Position(100, 200, 7), static_cast<uint8_t>(255), static_cast<uint16_t>(65535), false));
 	EXPECT_EQ((std::vector<std::string> { "nil text 100 200 7 255 65535 false" }), takeTexts());
 }
 

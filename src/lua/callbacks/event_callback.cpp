@@ -45,7 +45,10 @@ namespace {
 }
 
 EventCallback::DamageTable::DamageTable(CombatDamage &damage) :
-	m_damage(damage) {
+	m_damage(damage),
+	m_reference(create(damage)) { }
+
+int EventCallback::DamageTable::create(const CombatDamage &damage) {
 	auto* L = g_scripts().getScriptInterface().getLuaState();
 	lua_createtable(L, 0, 5);
 	setPart(L, "primary", damage.primary.type, damage.primary.value);
@@ -54,7 +57,7 @@ EventCallback::DamageTable::DamageTable(CombatDamage &damage) :
 	lua_pushboolean(L, damage.critical);
 	lua_setfield(L, -2, "critical");
 	Lua::setField(L, "lifeLeech", damage.lifeLeech);
-	m_reference = luaL_ref(L, LUA_REGISTRYINDEX);
+	return luaL_ref(L, LUA_REGISTRYINDEX);
 }
 
 EventCallback::DamageTable::~DamageTable() {

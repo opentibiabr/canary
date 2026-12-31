@@ -16,11 +16,6 @@
 	#include <gtest/gtest.h>
 #endif
 
-template <>
-struct LuaUserdataTraits<Monster> {
-	static constexpr std::string_view name = "Monster";
-};
-
 TEST(MonsterSetTypeTest, AnUnknownNameIsRefusedAndKeepsTheMonster) {
 	const std::unique_ptr<lua_State, decltype(&lua_close)> state { luaL_newstate(), &lua_close };
 	lua_State* L = state.get();

@@ -70,7 +70,7 @@ jobs:
       full_matrix: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || steps.filter.outputs.engine == 'true' }}
       run_canary_smoke: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || steps.filter.outputs.engine == 'true' || steps.filter.outputs.shared_datapack == 'true' || steps.filter.outputs.canary_datapack == 'true' }}
       run_global_smoke: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || steps.filter.outputs.engine == 'true' || steps.filter.outputs.shared_datapack == 'true' || steps.filter.outputs.global_datapack == 'true' }}
-      docker: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.docker }}
+      docker: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docker == 'true' || (github.event_name == 'push' && steps.filter.outputs.docker_content == 'true') }}
       docker_quickstart: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.docker_quickstart }}
     steps:
       - name: Checkout repository
@@ -124,6 +124,11 @@ jobs:
               - ".github/workflows/reusable-build-docker.yml"
               - ".github/workflows/reusable-docker-quickstart-smoke.yml"
               - ".github/scripts/**"
+            # Datapacks copied into the published image. They need a new image on main, but not a build in each pull request.
+            docker_content:
+              - "data/**"
+              - "data-canary/**"
+              - "data-otservbr-global/**"
             docker_quickstart:
               - "docker/docker-compose.yml"
               - "docker/.env.dist"

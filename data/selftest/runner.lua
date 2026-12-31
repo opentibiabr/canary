@@ -12,10 +12,12 @@ local directory = CORE_DIRECTORY .. "/selftest"
 local suiteFiles = {
 	"conditions",
 	"vocations",
+	"accounts",
 	"event-callbacks",
 	"creature-events",
 	"global-events",
 	"actions",
+	"equipment",
 	"talkactions",
 	"scripts",
 	"npcs",

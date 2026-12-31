@@ -1,11 +1,11 @@
 local brainPositions = {
-	{ x = 33913, y = 31653, z = 9 }, -- left
-	{ x = 33921, y = 31650, z = 9 }, -- right
+	{ x = 33901, y = 31652, z = 9 }, -- left
+	{ x = 33913, y = 31646, z = 9 }, -- right
 }
 
 local mirrorTeleportPositions = {
-	{ x = 33899, y = 31644, z = 9 }, -- left
-	{ x = 33936, y = 31648, z = 9 }, -- right
+	{ x = 33878, y = 31631, z = 9 }, -- left
+	{ x = 33937, y = 31638, z = 9 }, -- right
 }
 
 local templeCenter = { x = 33865, y = 31533, z = 7 }

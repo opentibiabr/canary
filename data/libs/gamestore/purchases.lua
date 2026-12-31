@@ -71,7 +71,9 @@ local function processCharmsPurchase(player)
 end
 
 local function processPremiumPurchase(player, offerId)
-	player:addPremiumDays(offerId - 3000)
+	if not player:addPremiumDays(offerId - 3000) then
+		return error({ code = 0, message = "The premium time could not be added. Your purchase has been cancelled." })
+	end
 	if configManager.getBoolean(configKeys.VIP_SYSTEM_ENABLED) then
 		player:onAddVip(offerId - 3000)
 	end

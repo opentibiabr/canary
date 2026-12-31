@@ -1684,10 +1684,10 @@ ItemAction = {
 	[40004] = {
 		itemId = 2126,
 		itemPos = {
-			{ x = 33915, y = 31635, z = 9 },
-			{ x = 33920, y = 31638, z = 9 },
-			{ x = 33909, y = 31642, z = 9 },
-			{ x = 33916, y = 31642, z = 9 },
+			{ x = 33905, y = 31620, z = 9 },
+			{ x = 33906, y = 31628, z = 9 },
+			{ x = 33898, y = 31623, z = 9 },
+			{ x = 33900, y = 31627, z = 9 },
 		},
 	},
 	-- The Rookie Guard Quest - Mission 02: Defence!
@@ -2737,19 +2737,19 @@ ItemUnique = {
 	},
 	[3193] = {
 		itemId = 11427,
-		itemPos = { x = 33048, y = 31085, z = 15 },
+		itemPos = { x = 33049, y = 31089, z = 15 },
 	},
 	[3194] = {
 		itemId = 11427,
-		itemPos = { x = 33094, y = 31087, z = 15 },
+		itemPos = { x = 33095, y = 31091, z = 15 },
 	},
 	[3195] = {
 		itemId = 11427,
-		itemPos = { x = 33095, y = 31110, z = 15 },
+		itemPos = { x = 33096, y = 31114, z = 15 },
 	},
 	[3196] = {
 		itemId = 11427,
-		itemPos = { x = 33048, y = 31111, z = 15 },
+		itemPos = { x = 33049, y = 31115, z = 15 },
 	},
 	[3200] = {
 		itemId = 11431,
@@ -3440,14 +3440,14 @@ ItemUnique = {
 	-- Kilmaresh Quest
 	[57505] = {
 		itemId = 31349,
-		itemPos = { x = 33899, y = 31643, z = 9 },
+		itemPos = { x = 33878, y = 31632, z = 9 },
 	},
 	[57506] = {
 		itemId = 31349,
-		itemPos = { x = 33936, y = 31647, z = 9 },
+		itemPos = { x = 33937, y = 31639, z = 9 },
 	},
 	[57507] = {
 		itemId = 31357,
-		itemPos = { x = 33914, y = 31639, z = 9 },
+		itemPos = { x = 33904, y = 31624, z = 9 },
 	},
 }

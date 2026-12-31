@@ -1,3 +1,4 @@
+#include "account/account_repository_db.hpp"
 #include "config/configmanager.hpp"
 #include "game/game.hpp"
 #include "items/item.hpp"
@@ -99,6 +100,7 @@ int main(int argc, char** argv) {
 	InMemoryLogger::install(*injector);
 	KVMemory::install(*injector);
 	TestLuaEnvironment::install(*injector);
+	injector->install(di::bind<AccountRepository>.to<AccountRepositoryDB>().in(di::singleton));
 	DI::setTestContainer(injector);
 
 	(void)g_logger();

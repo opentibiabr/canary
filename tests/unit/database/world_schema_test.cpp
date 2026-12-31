@@ -76,3 +76,10 @@ TEST(WorldSchemaTest, ATableOfTheWorldUsesTheAccountsOfTheMainOne) {
 		create
 	);
 }
+
+TEST(WorldSchemaTest, TheMainDatabaseMayHaveTheNameOfATable) {
+	EXPECT_EQ(
+		"CREATE TABLE `second`.`list` (FOREIGN KEY (`group`) REFERENCES `accounts`.`account_vipgroups` (`id`), FOREIGN KEY (`account`) REFERENCES `accounts`.`accounts` (`id`))",
+		tableOfWorld("CREATE TABLE `list` (FOREIGN KEY (`group`) REFERENCES `account_vipgroups` (`id`), FOREIGN KEY (`account`) REFERENCES `accounts` (`id`))", "list", { "second", "accounts", 1 })
+	);
+}

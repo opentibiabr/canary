@@ -304,8 +304,9 @@ namespace world_schema {
 		}
 		create = std::regex_replace(create, std::regex(R"(\) ENGINE=(\w+) AUTO_INCREMENT=\d+)"), ") ENGINE=$1");
 		for (const auto &shared : SHARED_TABLES) {
-			const auto reference = fmt::format("REFERENCES `{}`", shared);
-			const auto ofMain = fmt::format("REFERENCES `{}`.`{}`", world.accountsDatabase, shared);
+			// With the columns, or a main database named after a table would match again.
+			const auto reference = fmt::format("REFERENCES `{}` (", shared);
+			const auto ofMain = fmt::format("REFERENCES `{}`.`{}` (", world.accountsDatabase, shared);
 			auto position = create.find(reference);
 			while (position != std::string::npos) {
 				create.replace(position, reference.size(), ofMain);

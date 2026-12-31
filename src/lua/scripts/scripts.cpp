@@ -58,7 +58,7 @@ void Scripts::clearAllScripts() const {
 	g_talkActions().clear();
 	g_globalEvents().clear();
 	g_spells().clear();
-	g_moveEvents().clear();
+	g_moveEvents().clearScripts();
 	g_weapons().clear();
 	g_callbacks().clear();
 	g_monsters().clear();

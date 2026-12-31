@@ -28,7 +28,7 @@ void Items::clear() {
 	ladders.clear();
 	dummys.clear();
 	nameToItems.clear();
-	g_moveEvents().clear();
+	g_moveEvents().clearItemsXml();
 	g_weapons().clear(true);
 }
 
@@ -162,6 +162,7 @@ bool Items::reload() {
 	}
 
 	// The Lua registrations survive clear(), but their ItemTypes are rebuilt from scratch.
+	g_moveEvents().restoreScriptRequirements(*this);
 	g_weapons().restoreLuaWeapons(*this);
 	return true;
 }

@@ -27,11 +27,42 @@ MoveEvents &MoveEvents::getInstance() {
 	return inject<MoveEvents>();
 }
 
-void MoveEvents::clear() {
-	uniqueIdMap.clear();
-	actionIdMap.clear();
-	itemIdMap.clear();
-	positionsMap.clear();
+void MoveEvents::clearScripts() {
+	removeEvents(false);
+}
+
+void MoveEvents::clearItemsXml() {
+	removeEvents(true);
+}
+
+void MoveEvents::removeEvents(bool fromXml) {
+	const auto removeFrom = [fromXml](auto &eventsByKey) {
+		std::erase_if(eventsByKey, [fromXml](auto &entry) {
+			bool isEmpty = true;
+			for (auto &events : entry.second.moveEvent) {
+				std::erase_if(events, [fromXml](const auto &event) { return event->isFromXml() == fromXml; });
+				isEmpty = isEmpty && events.empty();
+			}
+			return isEmpty;
+		});
+	};
+	removeFrom(uniqueIdMap);
+	removeFrom(actionIdMap);
+	removeFrom(itemIdMap);
+	removeFrom(positionsMap);
+}
+
+void MoveEvents::restoreScriptRequirements(Items &items) const {
+	for (const auto &[itemId, eventList] : itemIdMap) {
+		if (!items.hasItemType(itemId)) {
+			continue;
+		}
+		for (const auto &event : eventList.moveEvent[MOVE_EVENT_EQUIP]) {
+			if (!event->isFromXml()) {
+				event->applyRequirements(items.getItemType(itemId));
+			}
+		}
+	}
 }
 
 bool MoveEvents::registerLuaItemEvent(const std::shared_ptr<MoveEvent> &moveEvent) {
@@ -45,11 +76,7 @@ bool MoveEvents::registerLuaItemEvent(const std::shared_ptr<MoveEvent> &moveEven
 
 	for (const auto &itemId : itemIdVector) {
 		if (moveEvent->getEventType() == MOVE_EVENT_EQUIP) {
-			ItemType &it = Item::items.getItemType(itemId);
-			it.wieldInfo = moveEvent->getWieldInfo();
-			it.minReqLevel = moveEvent->getReqLevel();
-			it.minReqMagicLevel = moveEvent->getReqMagLv();
-			it.vocationString = moveEvent->getVocationString();
+			moveEvent->applyRequirements(Item::items.getItemType(itemId));
 		}
 		if (registerEvent(moveEvent, itemId, itemIdMap)) {
 			tmpVector.emplace_back(itemId);
@@ -154,7 +181,11 @@ bool MoveEvents::registerEvent(const std::shared_ptr<MoveEvent> &moveEvent, int3
 				return false;
 			}
 		}
-		moveEventList.push_back(moveEvent);
+		// The first event of a slot is the one that runs. The ones of items.xml come first, as when the server starts.
+		const auto place = moveEvent->isFromXml()
+			? std::ranges::find_if(moveEventList, [](const auto &event) { return !event->isFromXml(); })
+			: moveEventList.end();
+		moveEventList.insert(place, moveEvent);
 		return true;
 	}
 }
@@ -431,6 +462,13 @@ uint32_t MoveEvents::onItemMove(const std::shared_ptr<Item> &item, const std::sh
 */
 
 MoveEvent::MoveEvent() = default;
+
+void MoveEvent::applyRequirements(ItemType &itemType) const {
+	itemType.wieldInfo = getWieldInfo();
+	itemType.minReqLevel = getReqLevel();
+	itemType.minReqMagicLevel = getReqMagLv();
+	itemType.vocationString = getVocationString();
+}
 
 std::string MoveEvent::getScriptTypeName() const {
 	switch (eventType) {

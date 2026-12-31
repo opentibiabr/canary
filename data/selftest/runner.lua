@@ -161,9 +161,10 @@ local function finish(test, failure)
 	run.active[test] = nil
 	run.activeCount = run.activeCount - 1
 
+	-- A cleanup can also make the server call a function of the test, and then a check of it can fail.
 	local problem = test.context:close()
-	if problem and (not failure or failure.isSkip) then
-		failure = { message = problem }
+	if not failure or failure.isSkip then
+		failure = problem and { message = problem } or test.context.callbackFailure or failure
 	end
 
 	local time = systemTime() - test.startedAt

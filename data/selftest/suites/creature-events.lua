@@ -137,21 +137,22 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 
 	suite:test("onHealthChange receives the damage", function(t)
 		local monster, attacker = t:monster(), t:monster({ fighter = true })
-		local calls = 0
+		local calls, received = 0, nil
 		monster:registerEvent(t:creatureEvent("onHealthChange", function(creature, from, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 			calls = calls + 1
+			received = primaryDamage
 			t:equal(creature, monster)
 			t:equal(from, attacker)
-			t:equal(primaryDamage, 60)
 			t:equal(primaryType, COMBAT_FIREDAMAGE)
 			t:equal(secondaryDamage, 0)
 			t:equal(secondaryType, COMBAT_NONE)
 			t:equal(origin, ORIGIN_SPELL)
 			return primaryDamage, primaryType, secondaryDamage, secondaryType
 		end))
-		t:hurt(monster, 60, attacker)
+		local damage = t:hurt(monster, 60, attacker)
 		t:equal(calls, 1)
-		t:equal(monster:getHealth(), 940)
+		t:near(received, damage, 1, "the server cuts the decimals")
+		t:equal(monster:getHealth(), 1000 - received)
 	end)
 
 	suite:test("onHealthChange receives nil when nobody attacks", function(t)

@@ -126,17 +126,30 @@ run(function()
 			callback()
 			t:sleep(100)
 		end)
+		for _, ending in ipairs({ "pass", "skip", "fail" }) do
+			suite:test("late callback, " .. ending, { exclusive = true }, function(t)
+				t:cleanup(t:callback(function()
+					t:fail("in the cleanup")
+				end))
+				if ending ~= "pass" then
+					t[ending](t, "the first problem")
+				end
+			end)
+		end
 	end)
 end)
 expect({
-	"START tests=6 suites=a",
+	"START tests=9 suites=a",
 	"FAIL a > fails (0 ms): the letter: expected 'y', got 'x'",
 	"FAIL a > raises (0 ms): script error: some problem | in two lines",
 	"FAIL a > bad cleanup (0 ms): the cleanup failed: not clean",
 	"FAIL a > callback (100 ms): expected a true value, got false",
 	"FAIL a > waits too long (300 ms): waited 300 ms until it happens",
 	"FAIL a > never ends (500 ms): timed out after 500 ms",
-	"DONE passed=0 failed=6 skipped=0",
+	"FAIL a > late callback, pass (0 ms): in the cleanup",
+	"FAIL a > late callback, skip (0 ms): in the cleanup",
+	"FAIL a > late callback, fail (0 ms): the first problem",
+	"DONE passed=0 failed=9 skipped=0",
 })
 assert(table.concat(order, ",") == "3,2,1,timeout", table.concat(order, ","))
 
@@ -178,6 +191,13 @@ expect({
 	"DONE passed=0 failed=1 skipped=0",
 })
 assert(table.concat(heard, " ") == "START RUN EXPECT FAIL DONE", table.concat(heard, " "))
+
+-- The elements of an XML text: the order of the attributes, the lines and the end of the element do not matter.
+local elements = {}
+for element, attributes in SelfTest.eachElement('<a><B id="1" /><c\n\tname="x y" id="2">text</c><b id="3"></b></a>') do
+	elements[#elements + 1] = string.format("%s %s %s", element, attributes.id, tostring(attributes.name))
+end
+assert(table.concat(elements, ", ") == "b 1 nil, c 2 x y, b 3 nil", table.concat(elements, ", "))
 
 -- A long pause of the server is not the time of a test.
 run(function()

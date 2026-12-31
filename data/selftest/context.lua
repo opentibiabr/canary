@@ -234,13 +234,21 @@ function SelfTest.readXml(path)
 	return (text:gsub("<!%-%-.-%-%->", ""))
 end
 
--- The attributes of the text of one element, by name.
-function SelfTest.readAttributes(text)
-	local attributes = {}
-	for name, value in text:gmatch('([%w_]+)%s*=%s*"([^"]*)"') do
-		attributes[name] = value
+-- Goes over the elements of an XML text that have attributes, in their order. Gives the name of each one, in small letters, and its
+-- attributes, by name.
+function SelfTest.eachElement(text)
+	local nextElement = text:gmatch("<(%a+)%s+([^>]*)>")
+	return function()
+		local element, attributesText = nextElement()
+		if not element then
+			return nil
+		end
+		local attributes = {}
+		for name, value in attributesText:gmatch('([%w_]+)%s*=%s*"([^"]*)"') do
+			attributes[name] = value
+		end
+		return element:lower(), attributes
 	end
-	return attributes
 end
 
 -- Subjects
@@ -384,13 +392,14 @@ end
 
 -- Fire damage at once. "attacker" is a fighter, or nil for damage without an owner.
 -- The server multiplies the damage of a fighter by its rate and cuts the decimals, so this divides it before. The result is never less
--- than what the test wants, and with an unusual rate it can be a little more.
+-- than what the test wants, and with an unusual rate it can be a little more. Returns the damage that arrives, with its decimals.
 function Context:hurt(target, damage, attacker)
-	local rate = attacker and configManager.getFloat(configKeys.RATE_MONSTER_ATTACK) or 1
+	local rate = attacker and configManager.getFloat(configKeys.RATE_MONSTER_ATTACK, false) or 1
 	if rate > 0 then
 		damage = math.ceil(damage / rate)
 	end
 	doTargetCombatHealth(attacker or 0, target, COMBAT_FIREDAMAGE, -damage, -damage, CONST_ME_NONE)
+	return damage * rate
 end
 
 -- A death is not immediate: the server ends what it is doing and then removes the monster.

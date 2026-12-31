@@ -40,14 +40,17 @@ reload. A new version of the command itself needs `/reload scripts`.
 
 ## In the CI and on your machine
 
-The build of Linux runs all the suites with `data-canary`, in the release and in the debug build. The same command works on any
-machine with Python, a compiled server, a `mysql` client and a MySQL or MariaDB server. From the root of the repository:
+The build of Linux runs all the suites with `data-canary` in the release build. The debug build also runs them, except in a pull request
+that changes only the data packs. The same command works on any machine with Python, a compiled server, a `mysql` client and a MySQL or
+MariaDB server. From the root of the repository:
 
 ```bash
-python .github/scripts/smoke_test_canary.py --binary-path build/linux-release/bin/canary --self-tests \
+python .github/scripts/smoke_test_canary.py --binary-path ./canary --self-tests \
   --db-port 3306 --db-user root --db-password root --db-name canary_selftest \
   --login-port 7271 --game-port 7272 --status-port 7271
 ```
+
+A build with `TOGGLE_BIN_FOLDER=ON`, as in the CI, puts the server in `build/linux-release/bin/canary`.
 
 The script **deletes and creates** the database of `--db-name`, so give it a name that nothing else uses. It writes a temporary
 `config.lua`, starts the server, waits for the report, stops the server and restores the `config.lua` that was there.
@@ -133,7 +136,7 @@ limit can end it.
 | `t:player()` | A new copy of a sample character of `schema.sql`, which is not in the game. What a test changes in it is not saved. |
 | `t:place()` | A free position that no other test uses |
 | `t:caller()` | The player who used `/selftest`. Without one, as in the CI, the test is skipped. It is the only skip that the CI accepts. |
-| `t:hurt(monster, damage, attacker)` | Fire damage at once. Without the attacker, the damage has no owner. |
+| `t:hurt(monster, damage, attacker)` | Fire damage at once. Without the attacker, the damage has no owner. It returns the damage that arrives, before the server cuts the decimals. |
 | `t:waitForDeath(monster)` | Waits until the monster is removed, which happens a little after its last damage |
 
 Two normal monsters cannot hurt each other. A monster with `fighter = true` can hurt the others, so use it as the attacker of `t:hurt`.

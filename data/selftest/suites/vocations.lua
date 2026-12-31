@@ -18,14 +18,15 @@ local function readVocations(t)
 	local text = SelfTest.readXml(CORE_DIRECTORY .. "/XML/vocations.xml")
 	t:truthy(text, "vocations.xml")
 	local vocations = {}
-	for element, children in text:gmatch("<vocation%s([^>]*)>(.-)</vocation>") do
-		local vocation = SelfTest.readAttributes(element)
-		vocation.skills = {}
-		for skill in children:gmatch("<skill%s([^>]*)>") do
-			local attributes = SelfTest.readAttributes(skill)
+	local vocation
+	for element, attributes in SelfTest.eachElement(text) do
+		if element == "vocation" then
+			vocation = attributes
+			vocation.skills = {}
+			vocations[tonumber(vocation.id)] = vocation
+		elseif element == "skill" then
 			vocation.skills[tonumber(attributes.id)] = tonumber(attributes.multiplier)
 		end
-		vocations[tonumber(vocation.id)] = vocation
 	end
 	for name, id in pairs(VOCATION.ID) do
 		t:truthy(vocations[id], name .. " is in vocations.xml")
@@ -39,6 +40,22 @@ local function allVocations()
 		vocations[#vocations + 1] = Vocation(id)
 	end
 	return vocations
+end
+
+-- How many tries the server gives for one, which the configuration says and not the player.
+local function getSkillRate(player, level)
+	local rate = configManager.getNumber(configKeys.RATE_SKILL)
+	for _, stage in ipairs(configManager.getBoolean(configKeys.RATE_USE_STAGES) and skillsStages or {}) do
+		if level >= stage.minlevel and level <= (stage.maxlevel or level) then
+			rate = stage.multiplier
+			break
+		end
+	end
+	rate = rate * SCHEDULE_SKILL_RATE / 100
+	if configManager.getBoolean(configKeys.VIP_SYSTEM_ENABLED) and player:isVip() then
+		rate = rate + rate * (math.min(configManager.getNumber(configKeys.VIP_BONUS_SKILL), 100) / 100)
+	end
+	return math.floor(rate)
 end
 
 SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of the levels and gains" }, function(suite)
@@ -108,9 +125,13 @@ SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of
 	end)
 
 	suite:test("a cost that does not fit is a level that cannot be reached", function(t)
-		-- 1600 * multiplier ^ 65534 is over the limit of any multiplier that a game uses.
+		-- The limit is 2 ^ 64. The server keeps fewer digits of the multiplier, so a cost next to the limit can be on any side of it.
+		local file = readVocations(t)
 		for _, vocation in ipairs(allVocations()) do
-			t:equal(vocation:getRequiredManaSpent(65535), 0, vocation:getName())
+			local multiplier = tonumber(file[vocation:getId()].manamultiplier)
+			if multiplier and firstMana * multiplier ^ 65534 > 2 ^ 65 then
+				t:equal(vocation:getRequiredManaSpent(65535), 0, vocation:getName())
+			end
 		end
 	end)
 
@@ -135,11 +156,11 @@ SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of
 				end
 			end
 			for attribute, row in pairs(times) do
-				local rate = configManager.getFloat(row[2])
+				local rate = configManager.getFloat(row[2], false)
 				check(attribute, row[1], rate > 0 and 1 / rate or 0)
 			end
 			for attribute, row in pairs(amounts) do
-				check(attribute, row[1], math.max(configManager.getFloat(row[2]), 0))
+				check(attribute, row[1], math.max(configManager.getFloat(row[2], false), 0))
 			end
 		end
 	end)
@@ -160,13 +181,13 @@ SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of
 		player:setVocation(VOCATION.ID.KNIGHT)
 		player:setSkillLevel(SKILL_SWORD, 10)
 
-		-- The rates of the server multiply the tries, so one try at a time finds how many each one is worth.
-		player:addSkillTries(SKILL_SWORD, 1)
 		local required = player:getVocation():getRequiredSkillTries(SKILL_SWORD, 11)
-		local rate = player:getSkillTries(SKILL_SWORD)
-		if player:getSkillLevel(SKILL_SWORD) ~= 10 or rate < 1 then
-			t:skip("the skill rate of this server is too high to count the tries")
+		local rate = getSkillRate(player, 10)
+		if rate < 1 or rate >= required then
+			t:skip("the skill rate of this server is too low or too high to count the tries")
 		end
+		player:addSkillTries(SKILL_SWORD, 1)
+		t:equal(player:getSkillTries(SKILL_SWORD), rate, "one try with the rate of the server")
 		local calls = math.ceil(required / rate)
 		for _ = 2, calls - 1 do
 			player:addSkillTries(SKILL_SWORD, 1)

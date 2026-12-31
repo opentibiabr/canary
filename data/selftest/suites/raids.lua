@@ -5,21 +5,20 @@
 -- forgets when each raid ran, so the suite is on demand.
 
 local longestDelay = 5000
-local readAttributes = SelfTest.readAttributes
 
 -- The monsters of a raid and how long it takes, or nil when these tests cannot use it.
 local function readRaid(path)
-	local raid = { spawns = {}, time = 0, announces = false }
-	for element, text in (SelfTest.readXml(path) or ""):gmatch("<(%a+)%s+(delay=[^>]*)>") do
-		local step = readAttributes(text)
-		if element == "announce" then
+	local raid = { spawns = {}, created = {}, time = 0, announces = false }
+	for element, step in SelfTest.eachElement(SelfTest.readXml(path) or "") do
+		local delay = tonumber(step.delay)
+		if element == "announce" and delay then
 			raid.announces = true
-		elseif element == "singlespawn" then
+		elseif element == "singlespawn" and delay then
 			raid.spawns[#raid.spawns + 1] = { name = step.name, position = Position(tonumber(step.x), tonumber(step.y), tonumber(step.z)) }
-		else
+		elseif element ~= "raid" then
 			return nil
 		end
-		raid.time = math.max(raid.time, tonumber(step.delay))
+		raid.time = math.max(raid.time, delay or 0)
 	end
 	return #raid.spawns > 0 and raid.time <= longestDelay and raid or nil
 end
@@ -31,9 +30,8 @@ local function findRaid(t)
 	local sendsWebhook = configManager.getString(configKeys.DISCORD_WEBHOOK_URL) ~= ""
 	local folder = DATA_DIRECTORY .. "/raids/"
 	local best
-	for text in (SelfTest.readXml(folder .. "raids.xml") or ""):gmatch("<raid%s+([^>]*)>") do
-		local attributes = readAttributes(text)
-		local raid = attributes.file and readRaid(folder .. attributes.file)
+	for element, attributes in SelfTest.eachElement(SelfTest.readXml(folder .. "raids.xml") or "") do
+		local raid = element == "raid" and attributes.file and readRaid(folder .. attributes.file)
 		-- An announcement also goes to the Discord of the server.
 		if raid and not (raid.announces and sendsWebhook) and (not best or raid.time < best.time) then
 			raid.name = attributes.name
@@ -58,15 +56,17 @@ local function findMonsters(raid)
 	return found
 end
 
--- How many monsters of the raid were not there before.
+-- How many monsters the raid created. Each one goes to "raid.created" and to "before" when it is found, and it stops walking, because
+-- a player could take it away.
 local function countNew(raid, before)
-	local count = 0
-	for id in pairs(findMonsters(raid)) do
+	for id, monster in pairs(findMonsters(raid)) do
 		if not before[id] then
-			count = count + 1
+			before[id] = monster
+			raid.created[#raid.created + 1] = monster
+			monster:setMoveLocked(true)
 		end
 	end
-	return count
+	return #raid.created
 end
 
 -- Starts the raid. When the test ends, nothing of it stays. "before" has the monsters that were there.
@@ -79,8 +79,9 @@ local function start(t, raid, before)
 	t:equal(result, RETURNVALUE_NOERROR, raid.name)
 	t:cleanup(function()
 		Game.reload(RELOAD_TYPE_RAIDS)
-		for id, monster in pairs(findMonsters(raid)) do
-			if not before[id] then
+		countNew(raid, before)
+		for _, monster in ipairs(raid.created) do
+			if not monster:isRemoved() then
 				monster:remove()
 			end
 		end

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of the report reader in server_self_tests.py. Run this file directly."""
+"""Tests of server_self_tests.py. Run this file directly."""
 
 import unittest
 
@@ -108,6 +108,16 @@ class ReadReportTest(unittest.TestCase):
         self.assertIn('SelfTest.select("conditions, vocations")', server_self_tests.build_start_script("name", "conditions, vocations"))
         with self.assertRaises(ValueError):
             server_self_tests.build_start_script("name", '") os.exit() --')
+
+    def test_only_suites_of_the_runner_are_accepted(self):
+        names = server_self_tests.read_suite_names()
+        files = (server_self_tests.RUNNER_PATH.parent / "suites").glob("*.lua")
+        self.assertEqual(sorted(names), sorted(path.stem for path in files))
+        for suites in ("all", "full", "Conditions,  vocations", "all, raids", ",".join(names)):
+            self.assertIn(f'SelfTest.select("{suites}")', server_self_tests.build_start_script("name", suites))
+        for suites in ("conditons", "conditions, vocation", "all raid"):
+            with self.assertRaises(ValueError):
+                server_self_tests.build_start_script("name", suites)
 
 
 if __name__ == "__main__":

@@ -213,6 +213,10 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		reload(t, function()
 			t:equal(register(3), true)
 		end)
+		-- An event that did not run waits there until tomorrow, and only a reload removes it.
+		t:cleanup(function()
+			reload(t)
+		end)
 		t:waitUntil("it runs", 15000, function()
 			return #calls > 0
 		end)
@@ -224,7 +228,5 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 			return register(0)
 		end)
 		t:equal(isRegistered, true, "its name is free again")
-		-- The new event can wait there until tomorrow, and only a reload removes it.
-		reload(t)
 	end)
 end)

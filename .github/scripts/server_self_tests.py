@@ -5,7 +5,9 @@ The guide is docs/development/self-tests.md. The option --self-tests of smoke_te
 
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
+RUNNER_PATH = Path(__file__).resolve().parents[2] / "data/selftest/runner.lua"
 
 START_SCRIPT = """-- Temporary file of .github/scripts/smoke_test_canary.py. Do not keep it.
 local event = GlobalEvent("%(name)s")
@@ -50,9 +52,23 @@ COUNTERS = re.compile(r"passed=(\d+) failed=(\d+) skipped=(\d+)")
 NEEDS_CLIENT = " (needs a client): "
 
 
+def read_suite_names() -> list[str]:
+    """The suites of the server. The name of each one is also the name of its file."""
+    files = re.search(r"^local suiteFiles = \{(.*?)^\}", RUNNER_PATH.read_text(encoding="utf-8"), re.MULTILINE | re.DOTALL)
+    names = re.findall(r'"([^"]+)"', files[1]) if files else []
+    if not names:
+        raise RuntimeError(f"The list suiteFiles was not found in {RUNNER_PATH}")
+    return names
+
+
 def build_start_script(name: str, suites: str) -> str:
     if not re.fullmatch(r"[\w ,-]+", suites):
         raise ValueError(f"Invalid list of self test suites: '{suites}'")
+    # The same words as SelfTest.select of the runner.
+    known = ["all", "full", *read_suite_names()]
+    for word in re.findall(r"[^\s,]+", suites.lower()):
+        if word not in known:
+            raise ValueError(f"There is no self test suite with the name '{word}'. The names are: {', '.join(known)}")
     return START_SCRIPT % {"name": name, "suites": suites}
 
 

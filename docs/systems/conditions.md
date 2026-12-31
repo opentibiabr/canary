@@ -46,7 +46,8 @@ it decides when the condition expires.
    changes nothing.
 3. Otherwise the condition starts. If it refuses to start, it is not added.
 4. After haste is added, if the creature has an active paralysis with sub id `0` that is not suppressed, every paralysis is
-   removed at once, with any source and sub id. Paralysis does the same to haste. A refresh does not do this.
+   removed at once, with any source and sub id. Paralysis does the same to haste. A refresh does not do this. This applies
+   to players and NPCs. On a monster both stay active and their amounts are added.
 
 A mounted player dismounts when a new outfit condition is added. When one ends, a player who was dismounted this way tries
 to mount again. This fails while another outfit condition is active.
@@ -300,6 +301,11 @@ A paralysis from the formula never leaves the base speed below 40. A creature wh
 
 **Refresh:** any new duration is accepted, even a shorter one, except that only another permanent one changes a permanent condition. The
 difference between the new and the old amount is applied.
+
+**Healing.** A healing spell removes every paralysis of the creatures that it heals, at once. This applies to the spells of
+players and to the `combat` spell of monsters with the type `COMBAT_HEALING` and without an area. With an area it would
+also free the players near the monster. A script spell does it with `COMBAT_PARAM_DISPEL`, for every creature that the
+spell reaches. A heal that is refused, regeneration, life leech and `Creature:addHealth` do not remove it.
 
 **Paralysis deflection.** This happens when a player who wears boots with this imbuement receives a new paralysis with the
 same source and sub id as the current one. With several imbuements, the highest chance counts, and one that deflects is

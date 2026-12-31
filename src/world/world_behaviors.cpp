@@ -196,7 +196,8 @@ struct WorldBehaviors::State {
 	template <typename PushArguments>
 	bool call(const std::string &id, const std::string &event, PushArguments pushArguments) {
 		const auto configured = binding(id, event);
-		const auto token = world.token(id, event == "onRemoveItem");
+		// These two run when the item has already left its place.
+		const auto token = world.token(id, event == "onRemoveItem" || event == "onDeEquip");
 		const auto project = world.declarations();
 		const auto descriptor = configured && project ? project->behavior(configured->id) : nullptr;
 		if (!configured || !token || !descriptor) {

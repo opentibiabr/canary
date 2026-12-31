@@ -1790,6 +1790,11 @@ bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogo
 
 	std::shared_ptr<Tile> tile = creature->getTile();
 	if (!tile) {
+		// No id means that it was never placed, like a player from Game.getOfflinePlayer. It is in no list,
+		// and the removal by name would reach the same character when it is online.
+		if (creature->getID() == 0) {
+			return false;
+		}
 		g_logger().error("[{}] tile on position '{}' for creature '{}' not exist", __FUNCTION__, creature->getPosition().toString(), creature->getName());
 	}
 	auto fromZones = creature->getZones();
@@ -1830,7 +1835,9 @@ bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogo
 		creature->setMaster(nullptr);
 	}
 
-	creature->getParent()->postRemoveNotification(creature, nullptr, 0);
+	if (const auto &parent = creature->getParent()) {
+		parent->postRemoveNotification(creature, nullptr, 0);
+	}
 	afterCreatureZoneChange(creature, fromZones, {});
 
 	raids.removeMapMarker(creature->getID());

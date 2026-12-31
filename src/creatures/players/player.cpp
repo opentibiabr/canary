@@ -4467,7 +4467,8 @@ void Player::addList() {
 void Player::removePlayer(bool displayEffect, bool forced /*= true*/) {
 	setAttackedCreature(nullptr);
 	// The client runs the logout events itself when it can still refuse the removal.
-	if (!client || forced || isRemoved()) {
+	// No id means that the player was never placed, so it never logged in.
+	if (getID() != 0 && (!client || forced || isRemoved())) {
 		g_creatureEvents().playerLogout(static_self_cast<Player>());
 	}
 	if (client) {

@@ -7,7 +7,7 @@
 -- the engine pieces involved:
 --   * Game.loadMap only queues the load; the map changes later and then every mapOnLoad callback runs (Map::loadMap);
 --   * an EventCallback has no unregister (event_callback_functions.cpp only binds type and register), and the
---     duplicate check (EventsCallbacks::isCallbackRegistered) is skipped when the callback asks for it;
+--     duplicate check (EventsCallbacks::addCallback) is skipped when the callback asks for it;
 --   * Player:sendCreatureAppear resends the whole login state, not only the map (ProtocolGame::sendAddCreature).
 local root = arg and arg[1] or "."
 local scriptPath = arg and arg[2] or (root .. "/data-otservbr-global/scripts/quests/soul_war/globalevent-ebb_and_flow_change_maps.lua")

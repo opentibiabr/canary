@@ -9,131 +9,74 @@
 
 #include "lua/callbacks/event_callback.hpp"
 
-#include "creatures/players/grouping/party.hpp"
-#include "creatures/players/player.hpp"
 #include "creatures/creatures_definitions.hpp"
-#include "game/movement/position.hpp"
-#include "game/zones/zone.hpp"
-#include "items/containers/container.hpp"
 #include "items/item.hpp"
-#include "items/items.hpp"
 #include "lua/scripts/scripts.hpp"
 
-/**
- * @class EventCallback
- * @brief Class representing an event callback.
- *
- * @note This class is used to encapsulate the logic of a Lua event callback.
- * @details It is derived from the Script class and includes additional information specific to event callbacks.
- *
- * @see Script
- */
-EventCallback::EventCallback(const std::string &callbackName, bool skipDuplicationCheck, LuaScriptInterface* interface) :
-	m_callbackName(callbackName), m_skipDuplicationCheck(skipDuplicationCheck),
-	m_scriptInterface(interface ? interface : &g_scripts().getScriptInterface()) {
-	assert(m_scriptInterface != nullptr);
-}
-
-LuaScriptInterface* EventCallback::getScriptInterface() const noexcept {
-	return m_scriptInterface;
-}
-
-bool EventCallback::loadScriptId() {
-	LuaScriptInterface &luaInterface = *getScriptInterface();
-	m_scriptId = luaInterface.getEvent();
-	if (m_scriptId == kInvalidScriptId) {
-		g_logger().error("[EventCallback::loadScriptId] Failed to load event. Script name: '{}', Module: '{}'", luaInterface.getLoadingScriptName(), luaInterface.getInterfaceName());
-		return false;
+namespace {
+	void setPart(lua_State* L, const char* name, CombatType_t type, int32_t value) {
+		lua_createtable(L, 0, 2);
+		Lua::setField(L, "value", value);
+		Lua::setField(L, "type", type);
+		lua_setfield(L, -2, name);
 	}
 
-	return true;
-}
-
-std::string EventCallback::getScriptTypeName() const {
-	return m_scriptTypeName;
-}
-
-void EventCallback::setScriptTypeName(std::string_view newName) {
-	m_scriptTypeName = newName;
-}
-
-int32_t EventCallback::getScriptId() const noexcept {
-	return m_scriptId;
-}
-
-void EventCallback::setScriptId(int32_t newScriptId) noexcept {
-	m_scriptId = newScriptId;
-}
-
-bool EventCallback::isLoadedScriptId() const noexcept {
-	return m_scriptId != kInvalidScriptId;
-}
-
-bool EventCallback::canExecute() const {
-	if (!m_enabled) {
-		g_logger().debug("[EventCallback::canExecute] Callback '{}' disabled", m_callbackName);
-		return false;
-	}
-	if (m_scriptId == kInvalidScriptId) {
-		g_logger().warn("[EventCallback::canExecute] Invalid script id for '{}'", m_callbackName);
-		return false;
-	}
-	if (getScriptInterface() == nullptr) {
-		g_logger().error("[EventCallback::canExecute] Script interface is null for '{}'", m_callbackName);
-		return false;
-	}
-	return true;
-}
-
-bool EventCallback::beginCall() const {
-	if (!canExecute()) {
-		return false;
-	}
-	if (!Lua::reserveScriptEnv()) {
-		g_logger().error("[EventCallback::execute] Call stack overflow. Too many lua script calls being nested.");
-		return false;
+	template <typename T>
+	void readField(lua_State* L, const char* name, T &value) {
+		lua_getfield(L, -1, name);
+		if constexpr (std::is_same_v<T, bool>) {
+			if (lua_isboolean(L, -1)) {
+				value = Lua::getBoolean(L, -1);
+			}
+		} else if (lua_isnumber(L, -1)) {
+			value = Lua::getNumber<T>(L, -1);
+		}
+		lua_pop(L, 1);
 	}
 
-	Lua::getScriptEnv()->setScriptId(getScriptId(), getScriptInterface());
-	if (!getScriptInterface()->pushFunction(getScriptId())) {
-		g_logger().error("[EventCallback::execute] Failed to push callback '{}' to the stack", m_callbackName);
-		lua_pop(getScriptInterface()->getLuaState(), 1);
-		Lua::resetScriptEnv();
-		return false;
-	}
-	return true;
-}
-
-std::string EventCallback::getName() const {
-	return m_callbackName;
-}
-
-bool EventCallback::skipDuplicationCheck() const {
-	return m_skipDuplicationCheck;
-}
-
-void EventCallback::setSkipDuplicationCheck(bool skip) {
-	m_skipDuplicationCheck = skip;
-}
-
-EventCallback_t EventCallback::getType() const {
-	return m_callbackType;
-}
-
-void EventCallback::setType(EventCallback_t type) {
-	m_callbackType = type;
-}
-
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Player> &player) {
-	if (player) {
-		Lua::pushUserdata<Player>(L, player);
-		Lua::setCreatureMetatable(L, -1, player);
-	} else {
-		lua_pushnil(L);
+	void readPart(lua_State* L, const char* name, CombatType_t &type, int32_t &value) {
+		lua_getfield(L, -1, name);
+		if (lua_istable(L, -1)) {
+			readField(L, "value", value);
+			readField(L, "type", type);
+		}
+		lua_pop(L, 1);
 	}
 }
 
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Item> &item) {
+EventCallback::DamageTable::DamageTable(CombatDamage &damage) :
+	m_damage(damage),
+	m_reference(create(damage)) { }
+
+int EventCallback::DamageTable::create(const CombatDamage &damage) {
+	auto* L = g_scripts().getScriptInterface().getLuaState();
+	lua_createtable(L, 0, 5);
+	setPart(L, "primary", damage.primary.type, damage.primary.value);
+	setPart(L, "secondary", damage.secondary.type, damage.secondary.value);
+	Lua::setField(L, "origin", damage.origin);
+	lua_pushboolean(L, damage.critical);
+	lua_setfield(L, -2, "critical");
+	Lua::setField(L, "lifeLeech", damage.lifeLeech);
+	return luaL_ref(L, LUA_REGISTRYINDEX);
+}
+
+EventCallback::DamageTable::~DamageTable() {
+	auto* L = g_scripts().getScriptInterface().getLuaState();
+	push(L);
+	readPart(L, "primary", m_damage.primary.type, m_damage.primary.value);
+	readPart(L, "secondary", m_damage.secondary.type, m_damage.secondary.value);
+	readField(L, "origin", m_damage.origin);
+	readField(L, "critical", m_damage.critical);
+	readField(L, "lifeLeech", m_damage.lifeLeech);
+	lua_pop(L, 1);
+	luaL_unref(L, LUA_REGISTRYINDEX, m_reference);
+}
+
+void EventCallback::DamageTable::push(lua_State* L) const {
+	lua_rawgeti(L, LUA_REGISTRYINDEX, m_reference);
+}
+
+void EventCallback::ItemOrNil::push(lua_State* L) const {
 	if (item) {
 		Lua::pushUserdata<Item>(L, item);
 		Lua::setItemMetatable(L, -1, item);
@@ -142,168 +85,27 @@ void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Item> &item
 	}
 }
 
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Creature> &creature) {
-	if (creature) {
-		Lua::pushUserdata<Creature>(L, creature);
-		Lua::setCreatureMetatable(L, -1, creature);
-	} else {
-		lua_pushnil(L);
+bool EventCallback::canExecute() const {
+	if (!hasFunction()) {
+		g_logger().warn("[EventCallback::canExecute] Invalid script id for '{}'", m_name);
+		return false;
 	}
+	return true;
 }
 
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Party> &party) {
-	if (party) {
-		Lua::pushUserdata<Party>(L, party);
-		Lua::setMetatable(L, -1, "Party");
-	} else {
-		lua_pushnil(L);
+std::string EventCallback::describe() {
+	return "[EventCallback::execute] ";
+}
+
+ReturnValue EventCallback::readReason(lua_State* L) {
+	auto reason = RETURNVALUE_NOTPOSSIBLE;
+	if (lua_isnumber(L, -1)) {
+		// A negative number is not a reason, and it must not become RETURNVALUE_NOERROR.
+		if (const auto number = lua_tonumber(L, -1); number >= 0) {
+			setNumber(reason, number);
+		}
+	} else if (Lua::getBoolean(L, -1)) {
+		reason = RETURNVALUE_NOERROR;
 	}
-}
-
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Monster> &monster) {
-	if (monster) {
-		Lua::pushUserdata<Monster>(L, monster);
-		Lua::setMetatable(L, -1, "Monster");
-	} else {
-		lua_pushnil(L);
-	}
-}
-
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Container> &container) {
-	if (container) {
-		Lua::pushUserdata<Container>(L, container);
-		Lua::setMetatable(L, -1, "Container");
-	} else {
-		lua_pushnil(L);
-	}
-}
-
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Zone> &zone) {
-	if (zone) {
-		Lua::pushSharedUserdata<Zone>(L, zone);
-	} else {
-		lua_pushnil(L);
-	}
-}
-
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Tile> &tile) {
-	if (tile) {
-		Lua::pushUserdata<Tile>(L, tile);
-		Lua::setMetatable(L, -1, "Tile");
-	} else {
-		lua_pushnil(L);
-	}
-}
-
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Thing> &thing) {
-	if (thing) {
-		Lua::pushThing(L, thing);
-	} else {
-		lua_pushnil(L);
-	}
-}
-
-void EventCallback::pushArgument(lua_State* L, const std::shared_ptr<Cylinder> &cylinder) {
-	if (cylinder) {
-		Lua::pushCylinder(L, cylinder);
-	} else {
-		lua_pushnil(L);
-	}
-}
-
-void EventCallback::pushArgument(lua_State* L, const ItemType* itemType) {
-	if (itemType) {
-		Lua::pushUserdata<const ItemType>(L, itemType);
-		Lua::setMetatable(L, -1, "ItemType");
-	} else {
-		lua_pushnil(L);
-	}
-}
-
-void EventCallback::pushArgument(lua_State* L, CombatDamage &damage) {
-	lua_createtable(L, 0, 5);
-
-	lua_createtable(L, 0, 2);
-	Lua::setField(L, "value", damage.primary.value);
-	Lua::setField(L, "type", damage.primary.type);
-	lua_setfield(L, -2, "primary");
-
-	lua_createtable(L, 0, 2);
-	Lua::setField(L, "value", damage.secondary.value);
-	Lua::setField(L, "type", damage.secondary.type);
-	lua_setfield(L, -2, "secondary");
-
-	Lua::setField(L, "origin", damage.origin);
-	lua_pushboolean(L, damage.critical);
-	lua_setfield(L, -2, "critical");
-
-	Lua::setField(L, "lifeLeech", damage.lifeLeech);
-}
-
-void EventCallback::pushArgument(lua_State* L, const Position &position) {
-	Lua::pushPosition(L, position);
-}
-
-void EventCallback::pushArgument(lua_State* L, const Outfit_t &outfit) {
-	Lua::pushOutfit(L, outfit);
-}
-
-void EventCallback::pushArgument(lua_State* L, const std::string &value) {
-	Lua::pushString(L, value);
-}
-
-void EventCallback::pushArgument(lua_State* L, int32_t value) {
-	Lua::pushNumber(L, value);
-}
-
-void EventCallback::pushArgument(lua_State* L, uint32_t value) {
-	Lua::pushNumber(L, value);
-}
-
-void EventCallback::pushArgument(lua_State* L, uint64_t value) {
-	Lua::pushNumber(L, static_cast<lua_Number>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, uint8_t value) {
-	Lua::pushNumber(L, value);
-}
-
-void EventCallback::pushArgument(lua_State* L, bool value) {
-	Lua::pushBoolean(L, value);
-}
-
-void EventCallback::pushArgument(lua_State* L, Direction value) {
-	Lua::pushNumber(L, static_cast<int32_t>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, ReturnValue value) {
-	Lua::pushNumber(L, static_cast<int32_t>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, SpeakClasses value) {
-	Lua::pushNumber(L, static_cast<int32_t>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, Slots_t value) {
-	Lua::pushNumber(L, static_cast<int32_t>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, ZoneType_t value) {
-	Lua::pushNumber(L, static_cast<int32_t>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, skills_t value) {
-	Lua::pushNumber(L, static_cast<int32_t>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, CombatType_t value) {
-	Lua::pushNumber(L, static_cast<int32_t>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, TextColor_t value) {
-	Lua::pushNumber(L, static_cast<int32_t>(value));
-}
-
-void EventCallback::pushArgument(lua_State* L, std::reference_wrapper<CombatDamage> value) {
-	pushArgument(L, value.get());
+	return reason;
 }

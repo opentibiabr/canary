@@ -65,6 +65,41 @@ SelfTest.suite("event-callbacks", { description = "order, refusals and new value
 		t:equal(calls, 1)
 	end)
 
+	suite:test("a callback that is registered by a running event begins with the next one", function(t)
+		local monster = t:monster()
+		local calls = {}
+		local function note(text)
+			return function(creature)
+				if creature == monster then
+					calls[#calls + 1] = text
+				end
+				return true
+			end
+		end
+
+		-- Only this test uses the priority 5. The first run registers these callbacks, and the next runs find them in their slots.
+		-- There are many of them so the list has to grow.
+		local slots = SelfTest.slots["creatureOnChangeOutfit 5"] or {}
+		local fromOtherRuns = #slots
+		local isRegistered = false
+		t:eventCallback("creatureOnChangeOutfit", function(creature)
+			if creature == monster and not isRegistered then
+				isRegistered = true
+				for _ = 1, 20 do
+					t:eventCallback("creatureOnChangeOutfit", note("new"), 5)
+				end
+			end
+			return note("old")(creature)
+		end, 10)
+		t:eventCallback("creatureOnChangeOutfit", note("last"), -10)
+
+		monster:setOutfit({ lookType = 130 })
+		t:equal(table.concat(calls, " "), "old " .. string.rep("new ", fromOtherRuns) .. "last")
+		calls = {}
+		monster:setOutfit({ lookType = 131 })
+		t:equal(table.concat(calls, " "), "old " .. string.rep("new ", 20) .. "last")
+	end)
+
 	-- Events that ask for permission
 
 	suite:test("false refuses, and the next callbacks do not run", function(t)
@@ -217,6 +252,43 @@ SelfTest.suite("event-callbacks", { description = "order, refusals and new value
 		end)
 		t:hurt(monster, 100)
 		t:equal(monster:getHealth(), 750)
+	end)
+
+	suite:test("all the callbacks of creatureOnCombat change the same damage", function(t)
+		local monster = t:monster()
+		local received = {}
+		for _, bonus in ipairs({ 10, 20, 30 }) do
+			t:eventCallback("creatureOnCombat", function(_, target, damage)
+				if target == monster then
+					received[#received + 1] = damage.primary.value
+					damage.primary.value = damage.primary.value - bonus
+					-- An event without an answer goes on after a refusal.
+					return false
+				end
+			end)
+		end
+		t:hurt(monster, 100)
+		t:equal(table.concat(received, " "), "-100 -110 -130")
+		t:equal(monster:getHealth(), 840)
+	end)
+
+	suite:test("creatureOnCombat can add a second damage and change the type", function(t)
+		local monster = t:monster()
+		local types = {}
+		t:eventCallback("creatureOnCombat", function(_, target, damage)
+			if target == monster then
+				damage.primary.type = COMBAT_ICEDAMAGE
+				damage.secondary = { type = COMBAT_ENERGYDAMAGE, value = -7 }
+			end
+		end)
+		t:eventCallback("creatureOnDrainHealth", function(creature, _, typePrimary, damagePrimary, typeSecondary, damageSecondary)
+			if creature == monster then
+				types[#types + 1] = string.format("%d %d %d %d", typePrimary, damagePrimary, typeSecondary, damageSecondary)
+			end
+		end)
+		t:hurt(monster, 100)
+		t:equal(table.concat(types, ", "), string.format("%d 100 %d 7", COMBAT_ICEDAMAGE, COMBAT_ENERGYDAMAGE))
+		t:equal(monster:getHealth(), 893)
 	end)
 
 	-- Events that only tell what happened

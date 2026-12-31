@@ -62,7 +62,6 @@ int EventCallbackFunctions::luaEventCallbackType(lua_State* luaState) {
 
 		if (lowerEnumTypeName == lowerTypeName) {
 			callback->setType(enumValue);
-			callback->setScriptTypeName(typeName);
 			found = true;
 			break;
 		}
@@ -108,16 +107,15 @@ int EventCallbackFunctions::luaEventCallbackRegister(lua_State* luaState) {
 		return 0;
 	}
 
-	if (!callback->isLoadedScriptId()) {
+	if (!callback->hasFunction()) {
 		return 0;
 	}
 
-	if (g_callbacks().isCallbackRegistered(callback)) {
+	if (!g_callbacks().addCallback(callback)) {
 		Lua::reportErrorFunc(fmt::format("EventCallback is duplicated for event with name: {}", callback->getName()));
 		return 0;
 	}
 
-	g_callbacks().addCallback(callback);
 	Lua::pushBoolean(luaState, true);
 	return 1;
 }
@@ -129,7 +127,7 @@ int EventCallbackFunctions::luaEventCallbackLoad(lua_State* luaState) {
 		return 0;
 	}
 
-	if (!callback->loadScriptId()) {
+	if (!callback->loadFunction()) {
 		Lua::reportErrorFunc("Cannot load callback");
 		return 0;
 	}

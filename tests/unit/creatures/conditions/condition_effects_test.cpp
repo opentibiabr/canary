@@ -24,36 +24,37 @@
 #include "lua/callbacks/event_callback.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
-#include "lua/scripts/luascript.hpp"
+#include "lua/scripts/scripts.hpp"
 
 using namespace condition_test;
 
 namespace {
 	// Stands in for a script of the outfit event: runs an action once, before the outfit changes.
-	struct OnceScriptInterface final : LuaScriptInterface {
-		std::unique_ptr<lua_State, decltype(&lua_close)> state { luaL_newstate(), &lua_close };
-		mutable std::function<void()> action;
+	class OnceScript {
+	public:
+		std::function<void()> action;
 
-		OnceScriptInterface() :
-			LuaScriptInterface("condition-effects-test") { }
+		// Gives its function to the callback. It must live longer than the callback.
+		void bind(EventCallback &callback) {
+			auto &scripts = g_scripts().getScriptInterface();
+			ASSERT_TRUE(scripts.initState());
+			lua_pushlightuserdata(scripts.getLuaState(), this);
+			lua_pushcclosure(scripts.getLuaState(), run, 1);
+			ASSERT_TRUE(callback.loadFunction());
+		}
 
-		lua_State* getLuaState() override {
-			return state.get();
-		}
-		bool pushFunction(int32_t) const override {
-			return true;
-		}
-		bool callFunction(int) const override {
-			// This state has no metatables, so the reference to the creature is released here.
-			if (auto* creature = static_cast<std::shared_ptr<Creature>*>(lua_touserdata(state.get(), 1))) {
+	private:
+		static int run(lua_State* L) {
+			auto* script = static_cast<OnceScript*>(lua_touserdata(L, lua_upvalueindex(1)));
+			// The reference to the creature is released here, because no garbage is collected before the end of the test.
+			if (auto* creature = static_cast<std::shared_ptr<Creature>*>(lua_touserdata(L, 1))) {
 				creature->reset();
 			}
-			lua_settop(state.get(), 0);
-			if (const auto once = std::exchange(action, nullptr)) {
+			if (const auto once = std::exchange(script->action, nullptr)) {
 				once();
 			}
-			Lua::resetScriptEnv();
-			return true;
+			lua_pushboolean(L, 1);
+			return 1;
 		}
 	};
 } // namespace
@@ -136,11 +137,11 @@ protected:
 	}
 
 	// Adds the condition while the script listens to the outfit event.
-	static bool addWithOutfitEvent(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Condition> &condition, OnceScriptInterface &script) {
-		const auto callback = std::make_shared<EventCallback>("condition-effects-test", false, &script);
+	static bool addWithOutfitEvent(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Condition> &condition, OnceScript &script) {
+		const auto callback = std::make_shared<EventCallback>("condition-effects-test", false);
 		callback->setType(EventCallback_t::creatureOnChangeOutfit);
-		callback->setScriptId(1);
-		g_callbacks().addCallback(callback);
+		script.bind(*callback);
+		EXPECT_TRUE(g_callbacks().addCallback(callback));
 		const bool added = creature->addCondition(condition);
 		g_callbacks().clear();
 		return added;
@@ -738,7 +739,7 @@ TEST_F(ConditionEffectsTest, NewerOutfitStaysWhenTheStartAddsAnEqualOne) {
 	const auto original = monster->getCurrentOutfit().lookType;
 	const auto newer = createOutfit(3035);
 
-	OnceScriptInterface script;
+	OnceScript script;
 	bool ran = false;
 	script.action = [&] { ran = monster->addCondition(newer); };
 	const bool added = addWithOutfitEvent(monster, createOutfit(3031), script);
@@ -758,7 +759,7 @@ TEST_F(ConditionEffectsTest, NewerOutfitStaysWhenTheStartIsCancelled) {
 	const auto monster = createMonster();
 	const auto newer = createOutfit(3035);
 
-	OnceScriptInterface script;
+	OnceScript script;
 	bool ran = false;
 	script.action = [&] {
 		monster->removeCondition(CONDITION_OUTFIT);
@@ -776,7 +777,7 @@ TEST_F(ConditionEffectsTest, OutfitRemovedWhileItIsRestoredDoesNotStay) {
 	const auto monster = createMonster();
 	const auto original = monster->getCurrentOutfit().lookType;
 
-	OnceScriptInterface script;
+	OnceScript script;
 	bool removed = false;
 	const auto removeNewer = [&] {
 		monster->removeCondition(CONDITION_OUTFIT);
@@ -800,7 +801,7 @@ TEST_F(ConditionEffectsTest, OutfitRemovedWhileItIsRefreshedDoesNotStay) {
 	const auto original = monster->getCurrentOutfit().lookType;
 	ASSERT_TRUE(monster->addCondition(createOutfit(3031)));
 
-	OnceScriptInterface script;
+	OnceScript script;
 	script.action = [&] { monster->removeCondition(CONDITION_OUTFIT); };
 	addWithOutfitEvent(monster, createOutfit(3035), script);
 
@@ -812,7 +813,7 @@ TEST_F(ConditionEffectsTest, OutfitRemovedWhileItIsRefreshedDoesNotStay) {
 TEST_F(ConditionEffectsTest, NewestOutfitReturnsWhenTheStartIsCancelled) {
 	const auto monster = createMonster();
 
-	OnceScriptInterface script;
+	OnceScript script;
 	script.action = [&] {
 		monster->removeCondition(CONDITION_OUTFIT);
 		EXPECT_TRUE(monster->addCondition(createOutfit(3035, 1)));
@@ -828,7 +829,7 @@ TEST_F(ConditionEffectsTest, OutfitAddedWhileTheDefaultReturnsStays) {
 	const auto monster = createMonster();
 	ASSERT_TRUE(monster->addCondition(createOutfit(3031)));
 
-	OnceScriptInterface script;
+	OnceScript script;
 	const auto addAnother = [&] { EXPECT_TRUE(monster->addCondition(createOutfit(3043, 1))); };
 	script.action = [&] {
 		// The next event is the end of the removed condition. The one after it brings the default look.

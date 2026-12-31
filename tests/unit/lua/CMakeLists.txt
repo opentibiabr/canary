@@ -3,7 +3,7 @@ target_sources(
     PRIVATE creature_event_subscriptions_test.cpp
             creature_events_scripts_test.cpp
             creature_events_test.cpp
-            event_callback_manager_test.cpp
+            event_callbacks_test.cpp
             event_type_functions_test.cpp
             event_registration_test.cpp
             global_event_scheduler_test.cpp

@@ -9,116 +9,71 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <array>
+	#include <cstddef>
+	#include <memory>
+	#include <vector>
+#endif
+
+#include "items/items_definitions.hpp"
 #include "lua/callbacks/callbacks_definitions.hpp"
 #include "lua/callbacks/event_callback.hpp"
 #include "lua/callbacks/event_signatures.hpp"
-#include "items/items_definitions.hpp"
-
-class EventCallback;
 
 /**
- * @class EventsCallbacks
- * @brief Manages event callbacks within the application.
+ * The functions that the scripts registered for the events of the server, and the three ways to raise an event.
  *
- * @details This class serves as a central manager for event callbacks, allowing registration,
- * retrieval, execution, and clearing of callbacks. It provides a way to bind specific
- * events with corresponding actions.
+ * A script can register functions or load all the scripts again while an event runs. The event goes on with the functions that it had
+ * when it began, and the next event has the new ones.
  */
-
 class EventsCallbacks {
 public:
-	/**
-	 * @brief Default constructor.
-	 */
-	EventsCallbacks();
-	/**
-	 * @brief Destructor.
-	 */
-	~EventsCallbacks();
+	EventsCallbacks() = default;
 
 	// Delete copy constructor and assignment operator
 	EventsCallbacks(const EventsCallbacks &) = delete;
 	EventsCallbacks &operator=(const EventsCallbacks &) = delete;
 
-	/**
-	 * @brief Retrieves the singleton instance of the EventsCallbacks class.
-	 * @return Reference to the singleton instance.
-	 */
 	static EventsCallbacks &getInstance();
 
-	/**
-	 * @brief Checks if an event callback is already registered.
-	 *
-	 * @details Determines if the game state is at startup and if a callback with the same name already exists.
-	 * @details If both conditions are met, logs an error and indicates the callback is already registered.
-	 *
-	 * @param callback Shared pointer to the event callback being checked.
-	 * @return True if the callback already exists during the game startup state, otherwise false.
-	 */
-	bool isCallbackRegistered(const std::shared_ptr<EventCallback> &callback);
+	/// Adds it after the ones with the same or a higher priority. Returns false, and adds nothing, when the event already has a callback
+	/// with this name and the new one does not allow it.
+	[[nodiscard]] bool addCallback(const std::shared_ptr<EventCallback> &callback);
 
-	/**
-	 * @brief Adds a new event callback to the list, after the ones with the same or a higher priority.
-	 * @param callback Pointer to the EventCallback object to add.
-	 */
-	void addCallback(const std::shared_ptr<EventCallback> &callback);
-
-	/**
-	 * @brief Clears all registered event callbacks.
-	 */
 	void clear();
 
+	/// For events that ask permission. The first refusal is the end.
 	template <typename... Args>
-	[[nodiscard]] bool checkCallback(EventCallback_t eventType, Args &&... args) {
-		auto it = m_callbacks.find(eventType);
-		if (it == m_callbacks.end()) {
-			return true;
-		}
-
-		for (const auto &entry : it->second) {
-			if (entry.callback && entry.callback->canExecute()) {
-				if (!entry.callback->execute(std::forward<Args>(args)...)) {
-					return false;
-				}
-			}
-		}
-		return true;
+	[[nodiscard]] bool checkCallback(EventCallback_t eventType, const Args &... args) const {
+		return visit(eventType, [&args...](const EventCallback &callback) {
+			return callback.execute(args...);
+		});
 	}
 
+	/// For events that only tell what happened. The numbers given with std::ref() can come back with other values.
 	template <typename... Args>
-	void executeCallback(EventCallback_t eventType, Args &&... args) {
-		auto it = m_callbacks.find(eventType);
-		if (it == m_callbacks.end()) {
-			return;
-		}
-
-		for (const auto &entry : it->second) {
-			if (!entry.callback || !entry.callback->canExecute()) {
-				continue;
-			}
+	void executeCallback(EventCallback_t eventType, const Args &... args) const {
+		(void)visit(eventType, [&args...](const EventCallback &callback) {
 			if constexpr (EventCallback::kNumberReferences<Args...> > 0) {
-				entry.callback->executeForNumbers(args...);
+				callback.executeForNumbers(args...);
 			} else {
-				(void)entry.callback->execute(std::forward<Args>(args)...);
+				(void)callback.execute(args...);
 			}
-		}
+			return true;
+		});
 	}
 
+	/// For events that ask for a reason. The first one that is not RETURNVALUE_NOERROR is the end.
 	template <typename... Args>
-	ReturnValue dispatchReturnValue(EventCallback_t eventType, Args &&... args) {
-		auto it = m_callbacks.find(eventType);
-		if (it == m_callbacks.end()) {
-			return RETURNVALUE_NOERROR;
-		}
-
-		for (const auto &entry : it->second) {
-			if (entry.callback && entry.callback->canExecute()) {
-				if (const auto reason = entry.callback->executeForReason(std::forward<Args>(args)...); reason != RETURNVALUE_NOERROR) {
-					return reason;
-				}
-			}
-		}
-		return RETURNVALUE_NOERROR;
+	[[nodiscard]] ReturnValue dispatchReturnValue(EventCallback_t eventType, const Args &... args) const {
+		auto reason = RETURNVALUE_NOERROR;
+		(void)visit(eventType, [&reason, &args...](const EventCallback &callback) {
+			reason = callback.executeForReason(args...);
+			return reason == RETURNVALUE_NOERROR;
+		});
+		return reason;
 	}
 
 	// Typed forms of the three templates above, for events declared in event_signatures.hpp: Lua callbacks
@@ -144,13 +99,25 @@ public:
 	}
 
 private:
-	struct EventCallbackEntry {
-		std::string name;
-		std::shared_ptr<EventCallback> callback;
-	};
+	using CallbackList = std::vector<std::shared_ptr<EventCallback>>;
 
-	// Container for storing registered event callbacks.
-	phmap::flat_hash_map<EventCallback_t, std::vector<EventCallbackEntry>> m_callbacks;
+	/// Visits the callbacks of an event in their order, until the visitor returns false. Then this returns false too.
+	template <typename Visitor>
+	bool visit(EventCallback_t eventType, const Visitor &visitor) const {
+		const auto &registered = m_callbacks[static_cast<size_t>(eventType)];
+		if (!registered) {
+			return true;
+		}
+
+		// This copy keeps the list while the scripts run, also when one of them loads the scripts again.
+		const auto callbacks = registered;
+		return std::ranges::all_of(*callbacks, [&visitor](const auto &callback) {
+			return !callback->canExecute() || visitor(*callback);
+		});
+	}
+
+	/// The list of each event, or nothing when it has no callback. A list never changes: a new callback makes a new list.
+	std::array<std::shared_ptr<const CallbackList>, static_cast<size_t>(EventCallback_t::last) + 1> m_callbacks;
 };
 
 constexpr auto g_callbacks = EventsCallbacks::getInstance;

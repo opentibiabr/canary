@@ -329,6 +329,7 @@ CombatDamage Combat::getCombatDamage(const std::shared_ptr<Creature> &creature, 
 				wheelSpell->getCombatDataAugment(casterPlayer, damage);
 			}
 			casterPlayer->weaponProficiency().applySpellAugment(damage, wheelSpell->getSpellId());
+			damage.augmentableShare = casterPlayer->getAugmentableShare(damage);
 		}
 	}
 

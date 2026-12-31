@@ -205,6 +205,25 @@ TEST(WeaponProficiencyTest, SpellBaseAugmentsPreserveFractionalValues) {
 	EXPECT_EQ(unrelated.primary.value, -100);
 }
 
+TEST(WeaponProficiencyTest, SpellBaseAugmentsLeaveOutTheLevelPart) {
+	Player player;
+	player.setLevel(500);
+	ASSERT_EQ(player.calculateFlatDamageHealing(), 100);
+
+	WeaponProficiencySpells::Bonus bonus;
+	bonus.increase.damage = 0.0355;
+	bonus.increase.heal = 0.0655;
+	player.weaponProficiency().addSpellBonus(100, bonus);
+
+	auto damage = makeProficiencyDamage(-1100, COMBAT_PHYSICALDAMAGE);
+	player.weaponProficiency().applySpellAugment(damage, 100);
+	EXPECT_EQ(damage.primary.value, -1135);
+
+	auto healing = makeProficiencyDamage(1100, COMBAT_HEALING);
+	player.weaponProficiency().applySpellAugment(healing, 100);
+	EXPECT_EQ(healing.primary.value, 1165);
+}
+
 TEST(WeaponProficiencyTest, AugmentValuesPreserveOfficialSignsAndUnits) {
 	using enum WeaponProficiencyAugments::Type;
 

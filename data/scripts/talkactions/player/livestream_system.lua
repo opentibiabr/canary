@@ -124,7 +124,7 @@ function talkaction.onSay(player, words, param)
 	local minLevelToLivestream = configManager.getNumber(configKeys.LIVESTREAM_CASTER_MIN_LEVEL)
 	if player:getLevel() < minLevelToLivestream then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You need to be at least level " .. minLevelToLivestream .. " to use this command.")
-		return false
+		return true
 	end
 
 	local split = param:splitTrimmed(",")
@@ -261,10 +261,10 @@ function talkaction.onSay(player, words, param)
 			player:sendTextMessage(MESSAGE_STATUS, "You have removed description for your stream.")
 		elseif value:len() > 50 then
 			player:sendTextMessage(MESSAGE_STATUS, "Your description max length 50 characters.")
-			return false
+			return true
 		elseif value:match("[%a%d%s%u%l]+") ~= value then
 			player:sendTextMessage(MESSAGE_STATUS, "Please only A-Z 0-9.")
-			return false
+			return true
 		else
 			data.description = value
 			player:kv():scoped("livestream-system"):set("description", value)

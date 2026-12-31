@@ -11,6 +11,6 @@ CreateItemOnMap = {
 		},
 	},
 	[11402] = {
-		itemPos = { { x = 33239, y = 31224, z = 10 } },
+		itemPos = { { x = 33242, y = 31213, z = 10 } },
 	},
 }

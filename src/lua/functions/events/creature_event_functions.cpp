@@ -9,8 +9,8 @@
 
 #include "lua/functions/events/creature_event_functions.hpp"
 
+#include "lib/logging/logger.hpp"
 #include "lua/creature/creatureevent.hpp"
-#include "utils/tools.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 
 void CreatureEventFunctions::init(lua_State* L) {
@@ -97,83 +97,54 @@ void CreatureEventFunctions::init(lua_State* L) {
  */
 int CreatureEventFunctions::luaCreateCreatureEvent(lua_State* L) {
 	// CreatureEvent(eventName)
-	const auto creatureEvent = std::make_shared<CreatureEvent>();
-	creatureEvent->setName(Lua::getString(L, 2));
-	Lua::pushSharedUserdata<CreatureEvent>(L, creatureEvent);
+	const auto event = std::make_shared<CreatureEvent>();
+	event->setName(Lua::getString(L, 2));
+	Lua::pushSharedUserdata<CreatureEvent>(L, event);
 	return 1;
 }
 
 int CreatureEventFunctions::luaCreatureEventType(lua_State* L) {
 	// creatureevent:type(callback)
-	const auto &creatureEvent = Lua::getUserdataShared<CreatureEvent>(L, 1, "CreatureEvent");
-	if (creatureEvent) {
-		std::string typeName = Lua::getString(L, 2);
-		const std::string tmpStr = asLowerCaseString(typeName);
-		if (tmpStr == "login") {
-			creatureEvent->setEventType(CREATURE_EVENT_LOGIN);
-		} else if (tmpStr == "logout") {
-			creatureEvent->setEventType(CREATURE_EVENT_LOGOUT);
-		} else if (tmpStr == "think") {
-			creatureEvent->setEventType(CREATURE_EVENT_THINK);
-		} else if (tmpStr == "preparedeath") {
-			creatureEvent->setEventType(CREATURE_EVENT_PREPAREDEATH);
-		} else if (tmpStr == "death") {
-			creatureEvent->setEventType(CREATURE_EVENT_DEATH);
-		} else if (tmpStr == "kill") {
-			creatureEvent->setEventType(CREATURE_EVENT_KILL);
-		} else if (tmpStr == "advance") {
-			creatureEvent->setEventType(CREATURE_EVENT_ADVANCE);
-		} else if (tmpStr == "modalwindow") {
-			creatureEvent->setEventType(CREATURE_EVENT_MODALWINDOW);
-		} else if (tmpStr == "textedit") {
-			creatureEvent->setEventType(CREATURE_EVENT_TEXTEDIT);
-		} else if (tmpStr == "healthchange") {
-			creatureEvent->setEventType(CREATURE_EVENT_HEALTHCHANGE);
-		} else if (tmpStr == "manachange") {
-			creatureEvent->setEventType(CREATURE_EVENT_MANACHANGE);
-		} else if (tmpStr == "extendedopcode") {
-			creatureEvent->setEventType(CREATURE_EVENT_EXTENDED_OPCODE);
-		} else {
-			g_logger().error("[CreatureEventFunctions::luaCreatureEventType] - "
-			                 "Invalid type for creature event: {}",
-			                 typeName);
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-		creatureEvent->setLoaded(true);
-		Lua::pushBoolean(L, true);
-	} else {
+	const auto event = Lua::getUserdataShared<CreatureEvent>(L, 1, "CreatureEvent");
+	if (!event) {
 		lua_pushnil(L);
+		return 1;
 	}
+
+	const std::string word = Lua::getString(L, 2);
+	const auto type = getCreatureEventType(word);
+	if (type == CREATURE_EVENT_NONE) {
+		g_logger().error("[CreatureEventFunctions::luaCreatureEventType] - Invalid type for creature event: {}", word);
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+
+	g_creatureEvents().changeEventType(event, type);
+	event->setLoaded(true);
+	Lua::pushBoolean(L, true);
 	return 1;
 }
 
 int CreatureEventFunctions::luaCreatureEventRegister(lua_State* L) {
 	// creatureevent:register()
-	const auto &creatureEvent = Lua::getUserdataShared<CreatureEvent>(L, 1, "CreatureEvent");
-	if (creatureEvent) {
-		if (!creatureEvent->isLoadedScriptId()) {
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-		Lua::pushBoolean(L, g_creatureEvents().registerLuaEvent(creatureEvent));
-	} else {
+	const auto event = Lua::getUserdataShared<CreatureEvent>(L, 1, "CreatureEvent");
+	if (!event) {
 		lua_pushnil(L);
+		return 1;
 	}
+
+	Lua::pushBoolean(L, event->hasFunction() && g_creatureEvents().registerLuaEvent(event));
 	return 1;
 }
 
 int CreatureEventFunctions::luaCreatureEventOnCallback(lua_State* L) {
-	// creatureevent:onLogin / logout / etc. (callback)
-	const auto &creatureEvent = Lua::getUserdataShared<CreatureEvent>(L, 1, "CreatureEvent");
-	if (creatureEvent) {
-		if (!creatureEvent->loadScriptId()) {
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-		Lua::pushBoolean(L, true);
-	} else {
+	// creatureevent:onLogin(callback), and the same for the other kinds
+	const auto event = Lua::getUserdataShared<CreatureEvent>(L, 1, "CreatureEvent");
+	if (!event) {
 		lua_pushnil(L);
+		return 1;
 	}
+
+	Lua::pushBoolean(L, event->bindFunction());
 	return 1;
 }

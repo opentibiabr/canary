@@ -1,0 +1,204 @@
+# Script events
+
+A script can ask the server to call one of its functions when something happens. This guide is about two groups of these events:
+
+- **Creature events**: something happens to a creature, such as a login, a death or a hit.
+- **Global events**: something happens to the server, such as the start, a save, or a time of the day.
+
+It explains when each event runs, what the function receives, what its answer does, and how the code is organized. The events of
+`EventCallback` are another system.
+
+## Creature events
+
+```lua
+local event = CreatureEvent("ExampleDeath")
+
+function event.onDeath(creature, corpse, killer, mostDamageKiller, lastHitUnjustified, mostDamageUnjustified)
+	return true
+end
+
+event:register()
+```
+
+The name belongs to one event in the whole server. The first script that registers it wins, and the others are ignored without a log.
+
+| Function | Arguments | The answer |
+| --- | --- | --- |
+| `onLogin` | player | False refuses the login. |
+| `onLogout` | player | False refuses the logout, when the player asked for it. |
+| `onAdvance` | player, skill, old level, new level | False stops the other events of this advance. |
+| `onThink` | creature, interval | It does nothing. |
+| `onPrepareDeath` | creature, killer, damage | False prevents the damage that would kill. |
+| `onDeath` | creature, corpse, last hit killer, most damage killer, last hit unjustified, most damage unjustified | It does nothing. |
+| `onKill` | creature, target, last hit | None. It is deprecated and writes a warning each time. Use `onDeath` of the creature that dies. |
+| `onModalWindow` | player, window id, button id, choice id | None. |
+| `onTextEdit` | player, item, text | False refuses the text. |
+| `onHealthChange` | creature, attacker, primary value, primary type, secondary value, secondary type, origin | The first four numbers again, changed or not. |
+| `onManaChange` | the same as `onHealthChange` | The first four numbers again, changed or not. |
+| `onExtendedOpcode` | player, opcode, buffer | None. |
+
+A killer or an attacker that does not exist is `nil`. A corpse that does not exist is a table with zeros, so `corpse` is never `nil`.
+
+### Who runs them
+
+- `onLogin`, `onLogout` and `onAdvance` run for every player, by the order of the names. Upper case comes before lower case.
+- The others run only for the creatures that have the event. A creature receives it with `creature:registerEvent(name)`, or from the
+  `events` list of its monster or NPC type. They run in the order in which the creature received them.
+
+`creature:unregisterEvent(name)` takes the event away. It answers `true` also when the creature only had other events of the same kind.
+Both methods answer `false` for a name that no script registered, and for an event that did not come back after a reload.
+
+### Changes while the events run
+
+| The script | What happens |
+| --- | --- |
+| gives an event to the creature, or takes one away | The events that already began to run do not change. The next hit, death or think step sees the change. |
+| registers a new `onLogin`, `onLogout` or `onAdvance` | It runs in the same pass when its name comes after the name of the event that is running. |
+
+### Health and mana
+
+- The value of a damage arrives negative in `onHealthChange`, and the value of a healing arrives positive.
+- `onHealthChange` ignores the signs that the script returns. When the primary type is healing both values become positive, and with
+  any other type both become negative.
+- `onManaChange` uses the values with the signs that the script returns.
+- Each event receives the numbers that the event before it returned.
+- A missing result is 0, so a function that returns nothing cancels the hit. When the function has an error, the numbers do not change.
+
+## Global events
+
+```lua
+local event = GlobalEvent("ExampleInterval")
+
+function event.onThink(interval)
+	return true
+end
+
+event:interval(60000)
+event:register()
+```
+
+| Function | It also needs | Arguments | When it runs |
+| --- | --- | --- | --- |
+| `onThink` | `event:interval(milliseconds)` | interval | Again and again, with this time between two runs |
+| `onTime` | `event:time("06:30")` | a number without a meaning | Once per day, at this time of the local clock |
+| `onStartup` | | | When the server starts, after the map and the spawns. A reload does not run it. |
+| `onShutdown` | | | When the server stops, after `onSave` |
+| `onSave` | | | Before each save of the server, also when it closes or stops |
+| `onRecord` | | players online, old record | When there are more players online than ever |
+| `onPeriodChange` | | light state, light level | When the day, the night, the sunset or the sunrise begins |
+
+The time accepts `"6"`, `"06:30"` and `"06:30:15"`. The hour, the minute and the second must each begin with a number, the hour up to
+23 and the others up to 59. When one does not, an error is written, `time()` answers `false`, and the event does not change. The server
+does not check what comes after a number, or after the third part.
+
+A name can be used once with an interval, once with a time, and once in all the other functions together. A second one writes a warning
+and is ignored.
+
+### The answer
+
+- **`onTime`: an answer that is not true removes the event** until the scripts are loaded again. It also happens after an error, and
+  when the function returns nothing, so always end with `return true`. The global save uses this when it stops the server.
+- `onThink`: false writes an error, and the event continues.
+- The others: the answer does nothing.
+
+### Events that are late
+
+The next run is counted from the moment that was planned, not from the moment of the last run. So after a stall of the server:
+
+- an `onThink` that lost some runs does them later, one in each wake-up, until it is on time again. The event with the
+  shortest interval may stay late by the same time, because its own wake-ups are a whole interval apart;
+- an `onTime` that ran late may run late by the same time on the next days, when it is the only one.
+
+An `onTime` adds 24 hours for the next day. When the daylight saving begins or ends, it is one hour off until the next reload.
+
+## Rules for the author of a script
+
+- **Always return a value** when the event has an answer. Nothing and `nil` are the same as `false`, so an `onLogin` without `return`
+  refuses every player. Any other value, also 0 and an empty text, is `true`.
+- An error in the script is written to the log, and the answer is `false`.
+- Set the kind and the function before `register()`. Writing `function event.onDeath(...)` sets both. With `event:onDeath(callback)`
+  the kind comes only from `event:type("death")`.
+- `register()` answers `true` only for a new name. After a reload the answer of a creature event is `false`, and this is normal.
+- `register()` answers `false` without a function. When the function given to an `on...` method is not a function, the event has none,
+  even if it had one before.
+- `event:interval()` joins the bits of the values when it is called twice: 1000 and then 500 is 1020. Call it once.
+- Do not call `event:interval()` after `event:time()`. The event would never run.
+- An event that is registered while the server runs may wait for the next wake-up of its group. With one `onTime` per day, a new
+  `onTime` can wait until then.
+- At most 16 scripts can call each other. After this, the function is not called, an error is written to the log and the answer is
+  `false`.
+
+## Reload
+
+`/reload scripts` takes the function of all the creature events and forgets all the global events. Then the scripts are loaded and
+register their events again.
+
+- A creature keeps its creature events. They run the new function, and the creature does not have to register again.
+- A creature event that no script registers again does not run, and it never refuses anything. It works again after a script registers
+  the same name with the same kind.
+- A creature event that comes back with another kind stays without a function, until a script registers it with the old kind or the
+  server restarts.
+- The intervals begin again from zero.
+
+A script can reload the scripts while an event runs. The rest of its own function still runs. After it:
+
+- in `onThink` and `onTime`, the pass ends. The new events have their own wake-up;
+- in `onStartup`, `onShutdown` and `onSave`, the new events whose names come after the current one still run;
+- in `onRecord` and `onPeriodChange`, the old events that did not run yet still run.
+
+## How the code is organized
+
+| File | Contents |
+| --- | --- |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups. |
+| `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
+| `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
+| `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two agendas and the events of the other occasions. |
+| `src/lua/global/global_event_agenda.*` | `GlobalEventAgenda`: the events that run when their moment comes, and their only wake-up. It is used once for the intervals and once for the times of the day. |
+| `src/lua/functions/events/creature_event_functions.*`, `global_event_functions.*` | The methods for Lua |
+
+- `ScriptFunction` has three forms of call: with a yes or no answer, without an answer, and with a fixed number of results that the
+  caller reads. The message for "too many nested calls" is built only when it is written.
+- An event in `CreatureEvents` is never removed, because the creatures keep the same object. That is why a reload is simple for them.
+- The two agendas differ only in their `Rules`: the clock, the time between two runs, the limits of the wait, and what an answer of
+  false does.
+- An agenda has one pending wake-up at most. When a script registers an event while the agenda runs, the new event asks for a wake-up in
+  50 milliseconds, and the end of the pass does not ask for another one.
+- The wake-up keeps a weak reference to the agenda, so it does nothing after the agenda is gone.
+
+### Why it is organized this way
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| One table of kinds for the words, the methods and the numbers | A new kind is one row, and the compiler checks that none is missing. | A search by word compares up to twelve texts. It happens only while the scripts load. | With hundreds of kinds, a map. |
+| The registry also keeps the events separated by kind | A login visits a few events, and not all the creature events of the server. | A second pointer and name for each event, and the kind of a registered event changes only through the registry. | If all the kinds ran for every player, one list would be enough. |
+| After each function the next event is searched by name | A script can register, change and clear events while they run. | One search in a small ordered map after each function, which is much less than the call to Lua. | A copy of the list, when new events must not run in the same pass. |
+| The events of a creature are a pointer to a list, with a set of the kinds beside it | Most questions are about a kind that the creature does not have, and most creatures have few events. | One more allocation for the first event of a creature. | If most creatures had many events of each kind, one list for each kind. |
+| The selection of the events of a creature is a copy | A script can change the events of the creature while they run. | One allocation, only when there is an event to run. | |
+| One agenda class with a table of rules | The wake-up, the order and the changes while it runs are written and tested once. | A few calls through pointers in each wake-up. | If the two agendas become very different, two classes. |
+
+### Cost of the questions
+
+| Question | Cost |
+| --- | --- |
+| The events of a kind that a creature does not have | One comparison of bits, without memory |
+| The events of a kind that a creature has | A visit to the events of that creature and one allocation |
+| Login, logout and advance | Only the events of that kind, with one search by name for each |
+| An event by name | A search in an ordered map |
+| A wake-up of an agenda | A visit to all the events of that agenda |
+
+## Adding a kind of creature event
+
+1. Add the value to the end of `CreatureEventType_t` in `src/lua/lua_definitions.hpp`. The set of kinds of a creature has room for
+   numbers up to 31. Register the value for the scripts in
+   `src/lua/functions/core/game/lua_enums.cpp`.
+2. Add its row to `creatureEventKinds`, and use the new value in `hasOneRowPerCreatureEventKind` in `creatureevent.cpp`.
+3. Add its `execute` function to `CreatureEvent`, with the form of call that it needs, and call it from the server with the events of
+   `getCreatureEvents`. An event for every player needs a function in `CreatureEvents` instead, like `playerLogin`.
+4. Register the method in `creature_event_functions.cpp`, with a documentation block, and generate the
+   [Lua API documentation](lua-api-docgen.md).
+5. Add the name to the CreatureEvent part of `data/libs/functions/revscriptsys.lua`.
+6. Add it to the tests in `tests/unit/lua/` and to the table of this guide.
+
+A kind of global event is the same, with `GlobalEvent_t`, `globalEventKinds` and `global_event_functions.cpp`. An occasion without
+arguments needs only a function like `GlobalEvents::save`.

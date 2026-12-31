@@ -22,7 +22,7 @@ namespace {
 	void registerLoaded(CreatureEvents &events, const std::string &name, CreatureEventType_t type) {
 		const auto event = std::make_shared<CreatureEvent>();
 		event->setName(name);
-		event->setEventType(type);
+		events.changeEventType(event, type);
 		event->setLoaded(true);
 		ASSERT_TRUE(events.registerLuaEvent(event));
 	}
@@ -51,7 +51,7 @@ TEST(CreatureEventsTest, AnEventRegisteredAgainAfterAReloadIsLoaded) {
 
 	const auto again = std::make_shared<CreatureEvent>();
 	again->setName("Login");
-	again->setEventType(CREATURE_EVENT_LOGIN);
+	events.changeEventType(again, CREATURE_EVENT_LOGIN);
 	again->setLoaded(true);
 	events.registerLuaEvent(again);
 

@@ -9,10 +9,42 @@
 
 #include "lua/functions/events/global_event_functions.hpp"
 
-#include "game/game.hpp"
+#include "lib/logging/logger.hpp"
 #include "lua/global/globalevent.hpp"
 #include "utils/tools.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <chrono>
+	#include <ctime>
+	#include <optional>
+#endif
+
+namespace {
+	/// The next time that the local clock shows this time of the day, in seconds since the epoch. The current second also counts.
+	[[nodiscard]] std::optional<int64_t> getNextMoment(const std::chrono::hh_mm_ss<std::chrono::seconds> &timeOfDay) {
+		const std::time_t now = std::time(nullptr);
+		std::tm local {};
+#if defined(_WIN32) || defined(_WIN64)
+		const bool isConverted = localtime_s(&local, &now) == 0;
+#else
+		const bool isConverted = localtime_r(&now, &local) != nullptr;
+#endif
+		if (!isConverted) {
+			return std::nullopt;
+		}
+
+		// It keeps the daylight saving of now, also when the clock changes before that moment.
+		local.tm_hour = static_cast<int>(timeOfDay.hours().count());
+		local.tm_min = static_cast<int>(timeOfDay.minutes().count());
+		local.tm_sec = static_cast<int>(timeOfDay.seconds().count());
+		const int64_t today = std::mktime(&local);
+		if (today == -1) {
+			return std::nullopt;
+		}
+		return today < now ? today + 24 * 60 * 60 : today;
+	}
+}
 
 void GlobalEventFunctions::init(lua_State* L) {
 	Lua::registerSharedClass<GlobalEvent>(L, "", GlobalEventFunctions::luaCreateGlobalEvent);
@@ -69,127 +101,105 @@ void GlobalEventFunctions::init(lua_State* L) {
  * @overload fun(name: string): GlobalEvent
  */
 int GlobalEventFunctions::luaCreateGlobalEvent(lua_State* L) {
-	const auto global = std::make_shared<GlobalEvent>();
-	global->setName(Lua::getString(L, 2));
-	global->setEventType(GLOBALEVENT_NONE);
-	Lua::pushSharedUserdata<GlobalEvent>(L, global);
+	// GlobalEvent(name)
+	const auto event = std::make_shared<GlobalEvent>();
+	event->setName(Lua::getString(L, 2));
+	Lua::pushSharedUserdata<GlobalEvent>(L, event);
 	return 1;
 }
 
 int GlobalEventFunctions::luaGlobalEventType(lua_State* L) {
 	// globalevent:type(callback)
-	const auto &global = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
-	if (global) {
-		const std::string typeName = Lua::getString(L, 2);
-		const std::string tmpStr = asLowerCaseString(typeName);
-		if (tmpStr == "startup") {
-			global->setEventType(GLOBALEVENT_STARTUP);
-		} else if (tmpStr == "shutdown") {
-			global->setEventType(GLOBALEVENT_SHUTDOWN);
-		} else if (tmpStr == "record") {
-			global->setEventType(GLOBALEVENT_RECORD);
-		} else if (tmpStr == "periodchange") {
-			global->setEventType(GLOBALEVENT_PERIODCHANGE);
-		} else if (tmpStr == "onthink") {
-			global->setEventType(GLOBALEVENT_ON_THINK);
-		} else if (tmpStr == "save") {
-			global->setEventType(GLOBALEVENT_SAVE);
-		} else {
-			g_logger().error("[GlobalEventFunctions::luaGlobalEventType] - "
-			                 "Invalid type for global event: {}",
-			                 typeName);
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-		Lua::pushBoolean(L, true);
-	} else {
+	const auto event = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
+	if (!event) {
 		lua_pushnil(L);
+		return 1;
 	}
+
+	const std::string word = Lua::getString(L, 2);
+	const auto type = getGlobalEventType(word);
+	if (type == GLOBALEVENT_NONE) {
+		g_logger().error("[GlobalEventFunctions::luaGlobalEventType] - Invalid type for global event: {}", word);
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+
+	event->setEventType(type);
+	Lua::pushBoolean(L, true);
 	return 1;
 }
 
 int GlobalEventFunctions::luaGlobalEventRegister(lua_State* L) {
 	// globalevent:register()
-	const auto &globalevent = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
-	if (globalevent) {
-		if (!globalevent->isLoadedScriptId()) {
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-		if (globalevent->getEventType() == GLOBALEVENT_NONE && globalevent->getInterval() == 0) {
-			g_logger().error("{} - No interval for globalevent with name {}", __FUNCTION__, globalevent->getName());
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-		Lua::pushBoolean(L, g_globalEvents().registerLuaEvent(globalevent));
-	} else {
+	const auto event = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
+	if (!event) {
 		lua_pushnil(L);
+		return 1;
 	}
+
+	if (!event->hasFunction()) {
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+
+	if (event->getEventType() == GLOBALEVENT_NONE && event->getInterval() == 0) {
+		g_logger().error("{} - No interval for globalevent with name {}", __FUNCTION__, event->getName());
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+
+	Lua::pushBoolean(L, g_globalEvents().registerLuaEvent(event));
 	return 1;
 }
 
 int GlobalEventFunctions::luaGlobalEventOnCallback(lua_State* L) {
-	// globalevent:onThink / record / etc. (callback)
-	const auto &globalevent = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
-	if (globalevent) {
-		if (!globalevent->loadScriptId()) {
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-		Lua::pushBoolean(L, true);
-	} else {
+	// globalevent:onThink(callback), and the same for the other kinds
+	const auto event = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
+	if (!event) {
 		lua_pushnil(L);
+		return 1;
 	}
+
+	Lua::pushBoolean(L, event->bindFunction());
 	return 1;
 }
 
 int GlobalEventFunctions::luaGlobalEventTime(lua_State* L) {
 	// globalevent:time(time)
-	const auto &globalevent = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
-	if (globalevent) {
-		const std::string timer = Lua::getString(L, 2);
-		const auto timeOfDay = parseTimeOfDay(timer);
-		if (!timeOfDay) {
-			g_logger().error("[GlobalEventFunctions::luaGlobalEventTime] - "
-			                 "Invalid time {} for globalevent with name: {}",
-			                 timer, globalevent->getName());
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-
-		const auto hour = static_cast<int>(timeOfDay->hours().count());
-		globalevent->setInterval(hour << 16);
-
-		const time_t current_time = time(nullptr);
-		tm* timeinfo = localtime(&current_time);
-		timeinfo->tm_hour = hour;
-		timeinfo->tm_min = static_cast<int>(timeOfDay->minutes().count());
-		timeinfo->tm_sec = static_cast<int>(timeOfDay->seconds().count());
-
-		auto difference = static_cast<time_t>(difftime(mktime(timeinfo), current_time));
-		// If the difference is negative, add 86400 seconds (1 day) to it
-		if (difference < 0) {
-			difference += 86400;
-		}
-
-		globalevent->setNextExecution(current_time + difference);
-		globalevent->setEventType(GLOBALEVENT_TIMER);
-		Lua::pushBoolean(L, true);
-	} else {
+	const auto event = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
+	if (!event) {
 		lua_pushnil(L);
+		return 1;
 	}
+
+	const std::string timeText = Lua::getString(L, 2);
+	const auto timeOfDay = parseTimeOfDay(timeText);
+	const auto nextExecution = timeOfDay ? getNextMoment(*timeOfDay) : std::nullopt;
+	if (!nextExecution) {
+		g_logger().error("[GlobalEventFunctions::luaGlobalEventTime] - Invalid time {} for globalevent with name: {}", timeText, event->getName());
+		Lua::pushBoolean(L, false);
+		return 1;
+	}
+
+	// The scripts receive the interval of the event, and in an event with a time it has the hour in the high bits.
+	event->addIntervalBits(static_cast<uint32_t>(timeOfDay->hours().count()) << 16);
+	event->setNextExecution(*nextExecution);
+	event->setEventType(GLOBALEVENT_TIMER);
+	Lua::pushBoolean(L, true);
 	return 1;
 }
 
 int GlobalEventFunctions::luaGlobalEventInterval(lua_State* L) {
 	// globalevent:interval(interval)
-	const auto &globalevent = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
-	if (globalevent) {
-		globalevent->setInterval(Lua::getNumber<uint32_t>(L, 2));
-		globalevent->setNextExecution(OTSYS_TIME() + Lua::getNumber<uint32_t>(L, 2));
-		Lua::pushBoolean(L, true);
-	} else {
+	const auto event = Lua::getUserdataShared<GlobalEvent>(L, 1, "GlobalEvent");
+	if (!event) {
 		lua_pushnil(L);
+		return 1;
 	}
+
+	const auto interval = Lua::getNumber<uint32_t>(L, 2);
+	event->addIntervalBits(interval);
+	event->setNextExecution(OTSYS_TIME() + interval);
+	Lua::pushBoolean(L, true);
 	return 1;
 }

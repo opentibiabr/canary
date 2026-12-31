@@ -223,7 +223,7 @@ namespace it_account_repo_db {
 			acc->id = ids.id;
 			acc->accountType = AccountType::ACCOUNT_TYPE_SENIORTUTOR;
 			acc->premiumRemainingDays = 10;
-			acc->premiumLastDay = getTimeNow() + acc->premiumRemainingDays * 86400;
+			acc->premiumLastDay = getTimeNow() + acc->premiumRemainingDays * 86400 + 3600;
 			acc->sessionExpires = 99999999;
 			EXPECT_TRUE(accRepo.save(acc));
 			auto acc2 = std::make_unique<AccountInfo>();

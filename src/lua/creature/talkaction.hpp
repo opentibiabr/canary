@@ -41,7 +41,7 @@ public:
 	const std::string &getDescription() const {
 		return m_description;
 	}
-	void setDescription(const std::string &description) {
+	void setDescription(std::string_view description) {
 		m_description = description;
 	}
 
@@ -100,7 +100,7 @@ public:
 	bool registerLuaEvent(const TalkAction_ptr &talkAction);
 	void clear();
 
-	const std::map<std::string, TalkAction_ptr> &getTalkActionsMap() const {
+	const std::map<std::string, TalkAction_ptr, std::less<>> &getTalkActionsMap() const {
 		return m_talkActions;
 	}
 
@@ -108,7 +108,7 @@ private:
 	/// The talkactions of one word, by the order of their names. A list never changes: a registration makes a new one.
 	using Candidates = std::vector<TalkAction_ptr>;
 
-	std::map<std::string, TalkAction_ptr> m_talkActions;
+	std::map<std::string, TalkAction_ptr, std::less<>> m_talkActions;
 	std::unordered_map<std::string, std::shared_ptr<const Candidates>, TransparentStringHasher, std::equal_to<>> m_candidatesByWord;
 };
 

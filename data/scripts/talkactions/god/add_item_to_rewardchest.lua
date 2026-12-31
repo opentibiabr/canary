@@ -8,14 +8,14 @@ function addReward.onSay(player, words, param)
 
 	if itemInput == "" then
 		player:sendCancelMessage("Usage: /addreward item_name_or_id, amount[, target_player]")
-		return false
+		return true
 	end
 
 	-- resolve target
 	local target = Player(targetName)
 	if not target then
 		player:sendCancelMessage("Target player not found.")
-		return false
+		return true
 	end
 
 	-- resolve item
@@ -25,12 +25,12 @@ function addReward.onSay(player, words, param)
 	end
 	if it:getId() == 0 then
 		player:sendCancelMessage("Invalid item name or ID.")
-		return false
+		return true
 	end
 
 	if amount < 1 then
 		player:sendCancelMessage("Invalid amount.")
-		return false
+		return true
 	end
 
 	-- create/get the reward chest with a unique timestamp
@@ -48,7 +48,7 @@ function addReward.onSay(player, words, param)
 		player:sendCancelMessage("Could not add item to reward chest.")
 	end
 
-	return false
+	return true
 end
 
 addReward:separator(" ")

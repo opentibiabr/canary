@@ -62,6 +62,17 @@ the next round. Any other review can read uncommitted changes.
 - Packets: the bytes must match for each supported client version, old clients included. See
   [multiprotocol](../../docs/systems/multiprotocol.md).
 
+## Tests
+
+- A new feature or a bug fix has an automated test that covers what changed, of any kind. When only a
+  running server shows the effect and no other test covers it, the test is a
+  [self test](../../docs/development/self-tests.md).
+- When no test covers a new feature or a bug fix and one could, report it as a finding: name the case and
+  the kind of test. For a self test, name the suite where it fits, or say that it needs a new one.
+- When no automated test can cover the case, the pull request says why, such as "it needs a client". If
+  it does not, report that as a finding. Without a pull request yet, ask the author to keep the reason
+  for its description.
+
 ## Pull request text
 
 - Compare the title and description with the final diff. Remove what is no longer there; name every

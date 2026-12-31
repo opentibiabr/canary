@@ -79,7 +79,7 @@ If you need to reach out to project maintainers for any assistance or inquiries,
 ## Best Practices
 - Respect the project standards and guidelines.
 - Make small, focused pull requests, as it makes the review process easier.
-- Write tests where possible to ensure that your changes do not introduce new issues.
+- Write tests where possible to ensure that your changes do not introduce new issues. If only a running server shows the effect of a new feature or a bug fix and no other automated test covers it, add a [self test](docs/development/self-tests.md), or say in the pull request why one cannot cover it.
 - Provide clear descriptions in your commits and pull requests.
 - Ensure that new features are properly integrated with existing systems.
 

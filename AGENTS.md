@@ -25,6 +25,7 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 ## Server self tests
 
 - A change in the behavior of a system that has a suite in `data/selftest/suites` updates that suite. Read `docs/development/self-tests.md`.
+- A new feature or a bug fix also adds a self test when only a running server shows its effect and no other automated test covers it. Cover the real case that a player or a script meets, and see the test fail without the change. When a self test cannot cover it, say why in the pull request.
 
 ## Deferred Callback Lifetime Safety
 

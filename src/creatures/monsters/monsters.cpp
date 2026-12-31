@@ -110,6 +110,10 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 			combatPtr->setOrigin(ORIGIN_RANGED);
 		} else if (spell->combatType == COMBAT_HEALING) {
 			combatPtr->setParam(COMBAT_PARAM_AGGRESSIVE, 0);
+			if (spell->radius <= 0 && spell->length <= 0) {
+				// A heal with an area also reaches the players, and it must not free them.
+				combatPtr->setParam(COMBAT_PARAM_DISPEL, CONDITION_PARALYZE);
+			}
 		}
 
 		combatPtr->setParam(COMBAT_PARAM_TYPE, spell->combatType);

@@ -40,6 +40,9 @@ local function countTimers()
 	return count
 end
 
+-- What the scripts keep after a reload.
+local globals = setmetatable({}, { __index = _G })
+
 -- Loads a script and returns the events that it registers.
 local function load(path)
 	local events = {}
@@ -60,7 +63,7 @@ local function load(path)
 		end
 		return event
 	end
-	local environment = setmetatable({ Action = newEvent, MoveEvent = newEvent, Storage = storages, addEvent = addEvent, stopEvent = stopEvent, Player = function() end, CONST_SLOT_NECKLACE = 2 }, { __index = _G })
+	local environment = setmetatable({ Action = newEvent, MoveEvent = newEvent, Storage = storages, addEvent = addEvent, stopEvent = stopEvent, Player = function() end, CONST_SLOT_NECKLACE = 2 }, { __index = globals, __newindex = globals })
 	local chunk = assert(loadstring(read(path), "@" .. path))
 	setfenv(chunk, environment)()
 	return events
@@ -101,6 +104,8 @@ local function enchant(choice)
 	return wasUsed, given, removed
 end
 
+local promotions = { Sorcerer = "Master Sorcerer", Druid = "Elder Druid", Paladin = "Royal Paladin", Knight = "Elite Knight" }
+
 for _, case in ipairs({
 	{ name = "sorcerer", choice = vocations.sorcerer, attribute = "magiclevelpoints", vocation = "Sorcerer" },
 	{ name = "druid", choice = vocations.druid, attribute = "magiclevelpoints", vocation = "Druid" },
@@ -115,7 +120,11 @@ for _, case in ipairs({
 	local block = itemBlock(given[1])
 	assert(block:find('name="enchanted werewolf helmet"', 1, true), case.name .. ": the item is not the enchanted helmet")
 	assert(block:find('key="' .. case.attribute .. '" value="1"', 1, true), case.name .. ": the helmet has the bonus of another choice")
-	assert(block:match('key="vocation" value="([^"]*)"'):find(case.vocation, 1, true), case.name .. ": the helmet is for another vocation")
+	local allowed = {}
+	for entry in block:match('key="vocation" value="([^"]*)"'):gmatch("[^,]+") do
+		allowed[entry:match("^%s*([^;]-)%s*$") or entry:match("^%s*([^;]-)%s*;")] = true
+	end
+	assert(allowed[case.vocation] and allowed[promotions[case.vocation]], case.name .. ": the helmet is for another vocation")
 end
 
 local wasUsed, given, removed = enchant(-1)
@@ -132,7 +141,8 @@ for _, id in ipairs(amulets) do
 	assert(not itemBlock(id):find('value="moveevent"', 1, true), "items.xml hides the script of the amulet " .. id)
 end
 local kinds = {}
-for _, event in ipairs(load("data-otservbr-global/scripts/quests/cults_of_tibia/movements_begin_task.lua")) do
+local amuletScript = "data-otservbr-global/scripts/quests/cults_of_tibia/movements_begin_task.lua"
+for _, event in ipairs(load(amuletScript)) do
 	kinds[event.kind] = event
 	assert(event.slotName == "necklace", "the amulet only works around the neck")
 	assert(event.ids[1] == amulets[1] and event.ids[2] == amulets[2])
@@ -157,5 +167,12 @@ for _ = 1, 3 do
 	assert(kinds.equip.onEquip(wearer, amulet, 2, false) == true)
 end
 assert(countTimers() == 1, "each time that a player wears the amulet starts one more timer")
+
+for _, event in ipairs(load(amuletScript)) do
+	if event.kind == "equip" then
+		event.onEquip(wearer, amulet, 2, false)
+	end
+end
+assert(countTimers() == 1, "a reload of the scripts forgets the timer that is running")
 
 print("PASS: werewolf helmet choices and slots, rubbish amulet scripts")

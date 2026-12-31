@@ -1,5 +1,7 @@
--- One timer for each player, or the amulet would fall faster each time that the player wears it again.
-local timers = {}
+-- One timer for each player, or the amulet would fall faster each time that the player wears it again. The table is global because the
+-- timers go on after a reload of the scripts.
+RubbishAmuletTimers = RubbishAmuletTimers or {}
+local timers = RubbishAmuletTimers
 
 local function fallFloor(pid, id)
 	timers[pid] = nil

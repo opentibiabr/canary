@@ -404,7 +404,10 @@ jobs:
             python3 tools/worldmap build
             cp data-otservbr-global/world/otservbr.otbm dist/
           else  # a release from a commit older than the text
-            gh release download "${PREVIOUS_TAG}" --repo "${GITHUB_REPOSITORY}" --pattern otservbr.otbm --dir dist
+            with_map="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+              --jq '.[] | select(.draft | not) | select(any(.assets[]; .name == "otservbr.otbm")) | .tag_name')"
+            source_tag="$(printf '%s\n' "${with_map}" "${RELEASE_TAG}" | sort -uV | grep -Fx -B1 "${RELEASE_TAG}" | head -n1)"
+            gh release download "${source_tag}" --repo "${GITHUB_REPOSITORY}" --pattern otservbr.otbm --dir dist
           fi
           test -s dist/otservbr.otbm
 

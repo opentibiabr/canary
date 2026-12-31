@@ -105,6 +105,19 @@ TEST_F(WorldSchemaDBTest, TheNewWorldHasTheTablesOfTheMainOneWithoutTheRows) {
 	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`guild_ranks`", MAIN)));
 }
 
+TEST_F(WorldSchemaDBTest, TheQuotesOfTheDatabaseServerDoNotMatter) {
+	run("SET @test_sql_mode = @@SESSION.sql_mode");
+	run("SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',ANSI_QUOTES')");
+	run("SET SESSION sql_quote_show_create = 0");
+	EXPECT_NO_THROW(world_schema::prepare(second, mainVersion()));
+	EXPECT_EQ(1, number("SELECT @@SESSION.sql_mode LIKE '%ANSI_QUOTES%'"));
+	run("SET SESSION sql_mode = @test_sql_mode");
+	run("SET SESSION sql_quote_show_create = 1");
+
+	EXPECT_EQ(1, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`KEY_COLUMN_USAGE` WHERE `TABLE_SCHEMA` = '{}' AND `TABLE_NAME` = 'players' AND `REFERENCED_TABLE_SCHEMA` = '{}' AND `REFERENCED_TABLE_NAME` = 'accounts'", SECOND, MAIN)));
+	EXPECT_EQ(1, number(fmt::format("SELECT COUNT(*) FROM `{}`.`players`", SECOND)));
+}
+
 TEST_F(WorldSchemaDBTest, StartingAgainKeepsTheCharactersAndFollowsTheMainWorld) {
 	world_schema::prepare(second, mainVersion());
 	run(fmt::format("INSERT INTO `{}`.`players` (`name`, `account_id`, `conditions`) VALUES ('Second Hero', 1, '')", SECOND));

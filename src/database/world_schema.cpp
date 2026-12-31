@@ -170,6 +170,10 @@ namespace {
 
 	// The tables of the main world without their rows, also with the columns and tables that a website added.
 	void createTables(const world_schema::World &world) {
+		// tableOfWorld reads the names between backticks, whatever the settings of the database server are.
+		execute("SET @canary_sql_mode = @@SESSION.sql_mode");
+		execute("SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'");
+		execute("SET SESSION sql_quote_show_create = 1");
 		// The tables reference each other, so no order works for all of them.
 		execute("SET SESSION foreign_key_checks = 0");
 		for (const auto &table : ownTables(world.accountsDatabase)) {
@@ -180,6 +184,7 @@ namespace {
 			execute(world_schema::tableOfWorld(rows.at(0)[0], table, world));
 		}
 		execute("SET SESSION foreign_key_checks = 1");
+		execute("SET SESSION sql_mode = @canary_sql_mode");
 		execute(fmt::format("ALTER TABLE `{}`.`players` AUTO_INCREMENT = {}", world.database, static_cast<uint32_t>(world.id) * world_schema::PLAYER_IDS_PER_WORLD + 1));
 	}
 

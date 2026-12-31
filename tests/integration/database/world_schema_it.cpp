@@ -34,6 +34,9 @@ protected:
 	}
 
 	void SetUp() override {
+		if (!TestDatabase::canCreateDatabase()) {
+			GTEST_SKIP() << "Set TEST_DB_ALLOW_RESET=1 to let the test create its own databases.";
+		}
 		TestDatabase::createDatabase(MAIN);
 		run(fmt::format("DROP DATABASE IF EXISTS `{}`", SECOND));
 		run(fmt::format("CREATE DATABASE `{}` CHARACTER SET utf8", SECOND));
@@ -41,6 +44,9 @@ protected:
 	}
 
 	void TearDown() override {
+		if (!TestDatabase::canCreateDatabase()) {
+			return;
+		}
 		g_database().executeQuery(fmt::format("DROP DATABASE IF EXISTS `{}`", SECOND));
 		g_database().executeQuery(fmt::format("DROP DATABASE IF EXISTS `{}`", MAIN));
 	}

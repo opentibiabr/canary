@@ -51,7 +51,8 @@ VIP list belongs to a world, and its groups to the account.
 - The store refuses the new name of a character when another world uses it.
 - The limit of characters of an account online at the same time counts one world.
 - An additional world does not clear the sessions when it starts, and does not move old bans to the history. The main world does it.
-- The character auctions of the website work only in the main world.
+- The character auctions work only in the main world. An additional one does not open them, whatever its `config.lua` says.
+- `/ban` removes a player who is online in the same world. In another world, the ban counts from the next login.
 
 ## Updates
 
@@ -67,6 +68,8 @@ For who writes a migration:
 - Change the database only with `db.query`, one table in each statement.
 - A new table with data of the account, and not of a character, must be added to `SHARED_TABLES`.
 - A shared table must not have a foreign key to a table of a world.
+- A foreign key of a new table of a world to `accounts` fails in an additional world, where `accounts` is a view. Leave it out,
+  or create it only when `accountsDatabase` is empty.
 - `TRUNCATE` and `ALTER TABLE` do not work in a view, so scripts use `DELETE`.
 
 ## Remove a world

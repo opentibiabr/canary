@@ -10,6 +10,7 @@
 #include "server/network/protocol/protocolgame.hpp"
 
 #include "database/database.hpp"
+#include "database/world_schema.hpp"
 #include "kv/kv.hpp"
 
 #include "account/account.hpp"
@@ -3755,6 +3756,10 @@ bool ProtocolGame::supportsBazaarAndCyclopediaMap() const {
 
 void ProtocolGame::sendCharacterAuctionProbe() {
 	if (!g_configManager().getBoolean(CHARACTER_AUCTION_PROBE) || !supportsBazaarAndCyclopediaMap()) {
+		return;
+	}
+	// The website sells only the characters of the main world, so an auction here would take the fee and lock the character.
+	if (world_schema::isAdditionalWorld()) {
 		return;
 	}
 	const auto nowMs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());

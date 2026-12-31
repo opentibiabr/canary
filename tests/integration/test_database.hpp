@@ -296,6 +296,10 @@ class TestDatabase final {
 	}
 
 public:
+	[[nodiscard]] static bool canCreateDatabase() {
+		return connectedConfig().value().allowReset;
+	}
+
 	// Creates another database with schema.sql in the same server. The name must be the one of a test database.
 	static void createDatabase(const std::string &name) {
 		auto config = connectedConfig().value();

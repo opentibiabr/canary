@@ -318,6 +318,12 @@ namespace {
 		}
 	}
 
+	// Like a player from Game.getOfflinePlayer. It is in no list, and a removal by name would reach the same character when it
+	// is online.
+	bool wasNeverPlaced(const Creature &creature) {
+		return creature.getID() == 0 && !creature.getTile();
+	}
+
 	MonsterPostThinkQueue &getMonsterPostThinkQueue(bool playerVisible) {
 		return playerVisible ? visibleMonsterPostThinkQueue : backgroundMonsterPostThinkQueue;
 	}
@@ -1785,17 +1791,12 @@ bool Game::placeCreature(const std::shared_ptr<Creature> &creature, const Positi
 
 bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogout /* = true*/) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (!creature || creature->isRemoved()) {
+	if (!creature || creature->isRemoved() || wasNeverPlaced(*creature)) {
 		return false;
 	}
 
 	std::shared_ptr<Tile> tile = creature->getTile();
 	if (!tile) {
-		// No id means that it was never placed, like a player from Game.getOfflinePlayer. It is in no list,
-		// and the removal by name would reach the same character when it is online.
-		if (creature->getID() == 0) {
-			return false;
-		}
 		g_logger().error("[{}] tile on position '{}' for creature '{}' not exist", __FUNCTION__, creature->getPosition().toString(), creature->getName());
 	}
 	auto fromZones = creature->getZones();
@@ -1853,10 +1854,7 @@ bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogo
 	}
 
 	if (creature->getPlayer() && isLogout) {
-		auto it = teamFinderMap.find(creature->getPlayer()->getGUID());
-		if (it != teamFinderMap.end()) {
-			teamFinderMap.erase(it);
-		}
+		teamFinderMap.erase(creature->getPlayer()->getGUID());
 	}
 
 	return true;

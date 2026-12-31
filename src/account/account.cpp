@@ -204,7 +204,7 @@ std::string Account::getPassword() {
 }
 
 bool Account::refreshPremium() {
-	if (m_accLoaded && !g_accountRepository().refreshPremium(m_account)) {
+	if (m_accLoaded && !g_accountRepository().refreshPremium(*m_account)) {
 		g_logger().error("Failed to read the premium time of account[{}] again", m_account->id);
 		return false;
 	}

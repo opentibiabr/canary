@@ -109,13 +109,13 @@ bool AccountRepositoryDB::save(const std::unique_ptr<AccountInfo> &accInfo) {
 	return true;
 };
 
-bool AccountRepositoryDB::refreshPremium(const std::unique_ptr<AccountInfo> &acc) {
-	const auto result = g_database().storeQuery(fmt::format("SELECT `premdays`, `lastday`, `premdays_purchased` FROM `accounts` WHERE `id` = {} FOR UPDATE", acc->id));
+bool AccountRepositoryDB::refreshPremium(AccountInfo &acc) {
+	const auto result = g_database().storeQuery(fmt::format("SELECT `premdays`, `lastday`, `premdays_purchased` FROM `accounts` WHERE `id` = {} FOR UPDATE", acc.id));
 	if (!result) {
 		return false;
 	}
 
-	readPremium(*result, *acc);
+	readPremium(*result, acc);
 	return true;
 }
 

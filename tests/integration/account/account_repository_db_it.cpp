@@ -297,7 +297,7 @@ namespace it_account_repo_db {
 			const auto websiteLastDay = getTimeNow() + 41 * 86400 + 3600;
 			ASSERT_TRUE(db.executeQuery(fmt::format("UPDATE `accounts` SET `lastday` = {}, `premdays_purchased` = 41 WHERE `id` = {}", websiteLastDay, ids.id)));
 
-			ASSERT_TRUE(accRepo.refreshPremium(acc));
+			ASSERT_TRUE(accRepo.refreshPremium(*acc));
 			EXPECT_EQ(41, acc->premiumRemainingDays);
 			acc->premiumLastDay += 5 * 86400;
 			acc->premiumRemainingDays += 5;
@@ -309,12 +309,24 @@ namespace it_account_repo_db {
 			EXPECT_EQ(46, row->getNumber<uint32_t>("premdays"));
 			EXPECT_EQ(websiteLastDay + 5 * 86400, row->getNumber<time_t>("lastday"));
 			EXPECT_EQ(46, row->getNumber<uint32_t>("premdays_purchased"));
+		})();
+	}
 
-			// The end of the premium time is written too.
+	TEST_F(AccountRepositoryDBTest, TheEndOfThePremiumTimeIsWritten) {
+		auto &db = g_database();
+		databaseTest(db, [&db] {
+			AccountRepositoryDB accRepo {};
+			auto ids = getTestIds();
+			ASSERT_NO_FATAL_FAILURE(createAccount(db, ids));
+			ASSERT_TRUE(db.executeQuery(fmt::format("UPDATE `accounts` SET `premdays` = 5, `lastday` = {} WHERE `id` = {}", getTimeNow() + 5 * 86400 + 3600, ids.id)));
+			auto acc = std::make_unique<AccountInfo>();
+			ASSERT_TRUE(accRepo.loadByID(ids.id, acc));
+			ASSERT_EQ(5, acc->premiumRemainingDays);
+
 			acc->premiumLastDay = 0;
 			acc->premiumRemainingDays = 0;
 			EXPECT_TRUE(accRepo.save(acc));
-			ASSERT_TRUE(accRepo.refreshPremium(acc));
+			ASSERT_TRUE(accRepo.refreshPremium(*acc));
 			EXPECT_EQ(0, acc->premiumLastDay);
 			EXPECT_EQ(0, acc->stored.premiumRemainingDays);
 		})();

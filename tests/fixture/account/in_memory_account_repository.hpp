@@ -75,12 +75,12 @@ namespace tests {
 			return !failSave;
 		}
 
-		bool refreshPremium(const std::unique_ptr<AccountInfo> &acc) final {
+		bool refreshPremium(AccountInfo &acc) final {
 			for (const auto &[descriptor, account] : accounts) {
-				if (account.id == acc->id) {
-					acc->premiumLastDay = account.premiumLastDay;
-					acc->premiumRemainingDays = account.premiumRemainingDays;
-					acc->premiumDaysPurchased = account.premiumDaysPurchased;
+				if (account.id == acc.id) {
+					acc.premiumLastDay = account.premiumLastDay;
+					acc.premiumRemainingDays = account.premiumRemainingDays;
+					acc.premiumDaysPurchased = account.premiumDaysPurchased;
 					return true;
 				}
 			}

@@ -57,7 +57,7 @@ protected:
 
 TEST_F(WorldSchemaDBTest, ANewDatabaseUsesTheAccountsOfTheMainWorld) {
 	run(fmt::format("INSERT INTO `{}`.`accounts` (`id`, `name`, `email`, `password`, `coins`) VALUES (50, 'shared', '@shared', '', 10)", MAIN));
-	world_schema::prepare(second);
+	world_schema::prepare(second, version);
 
 	// The coins are the same in both, also inside the UPDATE of the game.
 	run(fmt::format("UPDATE `{}`.`accounts` SET `coins` = `coins` + 5 WHERE `id` = 50", SECOND));
@@ -84,7 +84,7 @@ TEST_F(WorldSchemaDBTest, TheNewWorldHasTheTablesOfTheMainOneWithoutTheRows) {
 	// What a website adds to the main world.
 	run(fmt::format("ALTER TABLE `{}`.`players` ADD `is_main` TINYINT NOT NULL DEFAULT 0", MAIN));
 	run(fmt::format("CREATE TABLE `{}`.`site_settings` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`)) ENGINE = InnoDB", MAIN));
-	world_schema::prepare(second);
+	world_schema::prepare(second, version);
 
 	const auto columns = [](const char* database) {
 		return number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = '{}'", database));
@@ -105,30 +105,32 @@ TEST_F(WorldSchemaDBTest, TheNewWorldHasTheTablesOfTheMainOneWithoutTheRows) {
 }
 
 TEST_F(WorldSchemaDBTest, StartingAgainKeepsTheCharactersAndFollowsTheMainWorld) {
-	world_schema::prepare(second);
+	world_schema::prepare(second, version);
 	run(fmt::format("INSERT INTO `{}`.`players` (`name`, `account_id`, `conditions`) VALUES ('Second Hero', 1, '')", SECOND));
 
 	// The main world received a migration that adds a column.
 	run(fmt::format("ALTER TABLE `{}`.`accounts` ADD `new_column` INT NOT NULL DEFAULT 7", MAIN));
-	world_schema::prepare(second);
+	world_schema::prepare(second, version);
 
 	EXPECT_EQ(2, number(fmt::format("SELECT COUNT(*) FROM `{}`.`players`", SECOND)));
 	EXPECT_EQ(7, number(fmt::format("SELECT `new_column` FROM `{}`.`accounts` WHERE `id` = 1", SECOND)));
 }
 
 TEST_F(WorldSchemaDBTest, RefusesWhatWouldMixWorlds) {
-	EXPECT_NO_THROW(world_schema::requireMainVersion(second, version));
-	EXPECT_THROW(world_schema::requireMainVersion(second, version + 1), std::runtime_error);
-	EXPECT_THROW(world_schema::prepare({ SECOND, "canary_test_missing", 1 }), std::runtime_error);
+	// The main world still misses a migration, so nothing is created or registered.
+	EXPECT_THROW(world_schema::prepare(second, version + 1), std::runtime_error);
+	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = '{}'", SECOND)));
+	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`server_config` WHERE `config` LIKE 'world%'", MAIN)));
+	EXPECT_THROW(world_schema::prepare({ SECOND, "canary_test_missing", 1 }, version), std::runtime_error);
 
 	// A database that is used for something else stays as it is.
 	run(fmt::format("CREATE TABLE `{}`.`players` (`id` INT)", SECOND));
-	EXPECT_THROW(world_schema::prepare(second), std::runtime_error);
+	EXPECT_THROW(world_schema::prepare(second, version), std::runtime_error);
 	EXPECT_EQ(1, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = '{}'", SECOND)));
 
 	run(fmt::format("DROP TABLE `{}`.`players`", SECOND));
-	world_schema::prepare(second);
+	world_schema::prepare(second, version);
 	// The number of a world cannot change, and an additional world is not a main one.
-	EXPECT_THROW(world_schema::prepare({ SECOND, MAIN, 2 }), std::runtime_error);
-	EXPECT_THROW(world_schema::prepare({ MAIN, SECOND, 2 }), std::runtime_error);
+	EXPECT_THROW(world_schema::prepare({ SECOND, MAIN, 2 }, version), std::runtime_error);
+	EXPECT_THROW(world_schema::prepare({ MAIN, SECOND, 2 }, version), std::runtime_error);
 }

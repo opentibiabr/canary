@@ -16,6 +16,9 @@ characters, houses, guilds, market     its own tables
 All the databases must be in the same MySQL or MariaDB server. The database user of the additional world needs all privileges on both
 databases. A host that gives only one database cannot have a second world.
 
+Use the same database user in all the worlds. With one user for each world, every user, also the one of the main world, needs `SELECT`
+on the `players` table of all the other worlds. Without it, the store refuses every new character name, because it cannot be checked.
+
 1. Update the main world and start it once.
 2. Make a backup of the database of the main world.
 3. Create an empty database. Do not import `schema.sql`.

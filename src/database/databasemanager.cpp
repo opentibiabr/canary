@@ -99,6 +99,25 @@ int32_t DatabaseManager::getDatabaseVersion() {
 	return -1;
 }
 
+namespace {
+	// Version and file of each migration, from the oldest to the newest.
+	std::vector<std::pair<int32_t, std::string>> readMigrations() {
+		std::vector<std::pair<int32_t, std::string>> migrations;
+		for (const auto &entry : std::filesystem::directory_iterator(g_configManager().getString(DATA_DIRECTORY) + "/migrations/")) {
+			if (entry.is_regular_file()) {
+				migrations.emplace_back(InternalDBManager::extractVersionFromFilename(entry.path().filename().string()), entry.path().string());
+			}
+		}
+		std::ranges::sort(migrations);
+		return migrations;
+	}
+}
+
+int32_t DatabaseManager::getLatestVersion() {
+	const auto migrations = readMigrations();
+	return migrations.empty() ? 0 : migrations.back().first;
+}
+
 void DatabaseManager::updateDatabase() {
 	Benchmark bm;
 	lua_State* L = luaL_newstate();
@@ -110,28 +129,10 @@ void DatabaseManager::updateDatabase() {
 	CoreLibsFunctions::init(L);
 
 	int32_t currentVersion = getDatabaseVersion();
-	std::string migrationDirectory = g_configManager().getString(DATA_DIRECTORY) + "/migrations/";
-
-	std::vector<std::pair<int32_t, std::string>> migrations;
-
-	for (const auto &entry : std::filesystem::directory_iterator(migrationDirectory)) {
-		if (entry.is_regular_file()) {
-			std::string filename = entry.path().filename().string();
-			int32_t fileVersion = InternalDBManager::extractVersionFromFilename(filename);
-			migrations.emplace_back(fileVersion, entry.path().string());
-		}
-	}
-
-	std::sort(migrations.begin(), migrations.end());
+	const auto migrations = readMigrations();
 
 	const bool isAdditionalWorld = world_schema::isAdditionalWorld();
 	if (isAdditionalWorld) {
-		try {
-			world_schema::requireMainVersion(world_schema::configuredWorld(), migrations.empty() ? 0 : migrations.back().first);
-		} catch (...) {
-			lua_close(L);
-			throw;
-		}
 		Lua::registerMethod(L, "db", "query", InternalDBManager::queryOwnTables);
 	}
 

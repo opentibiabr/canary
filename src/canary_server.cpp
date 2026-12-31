@@ -559,7 +559,7 @@ void CanaryServer::initializeDatabase() {
 	logger.info("Running database manager...");
 	if (world_schema::isAdditionalWorld()) {
 		try {
-			world_schema::prepare(world_schema::configuredWorld());
+			world_schema::prepare(world_schema::configuredWorld(), DatabaseManager::getLatestVersion());
 		} catch (const std::runtime_error &error) {
 			throw FailedToInitializeCanary(error.what());
 		}

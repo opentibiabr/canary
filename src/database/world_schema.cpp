@@ -142,6 +142,15 @@ namespace {
 		}
 	}
 
+	// The main world runs a migration before the others.
+	void requireMainVersion(const world_schema::World &world, int32_t version) {
+		const auto rows = readRows(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", world.accountsDatabase), { "value" });
+		const auto mainVersion = rows.empty() ? std::string { "0" } : rows[0][0];
+		if (std::atoi(mainVersion.c_str()) < version) {
+			throw std::runtime_error(fmt::format("The main world is at database version {} and this server needs {}. Start the main world with this version of the server first.", mainVersion, version));
+		}
+	}
+
 	// The tables of the main world without their rows, also with the columns and tables that a website added.
 	void createTables(const world_schema::World &world) {
 		// The tables reference each other, so no order works for all of them.
@@ -286,11 +295,12 @@ namespace world_schema {
 		return create;
 	}
 
-	void prepare(const World &world) {
+	void prepare(const World &world, int32_t version) {
 		if (const auto error = configurationError(world); !error.empty()) {
 			throw std::runtime_error(error);
 		}
 		requireMainWorld(world);
+		requireMainVersion(world, version);
 		if (isRegistered(world)) {
 			refreshViews(world);
 			return;
@@ -307,14 +317,6 @@ namespace world_schema {
 		releaseSharedTables(world);
 		// The last step, so a world that was not created to the end is never used.
 		execute(fmt::format("INSERT INTO `{}`.`server_config` (`config`, `value`) VALUES ('{}', {})", world.accountsDatabase, registryKey(world), literal(world.database)));
-	}
-
-	void requireMainVersion(const World &world, int32_t version) {
-		const auto rows = readRows(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", world.accountsDatabase), { "value" });
-		const auto mainVersion = rows.empty() ? std::string { "0" } : rows[0][0];
-		if (std::atoi(mainVersion.c_str()) < version) {
-			throw std::runtime_error(fmt::format("The main world is at database version {} and this server needs {}. Start the main world with this version of the server first.", mainVersion, version));
-		}
 	}
 
 	void refreshViews(const World &world) {

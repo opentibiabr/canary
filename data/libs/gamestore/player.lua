@@ -216,11 +216,11 @@ local function removeCoinsBalance(self, coins)
 end
 
 local function addCoinsBalance(self, coins, update)
-	self:addTibiaCoins(coins)
+	local added = self:addTibiaCoins(coins) == true
 	if update then
 		sendStoreBalanceUpdating(self:getId(), true)
 	end
-	return true
+	return added
 end
 
 local function canRemoveTransferableCoins(self, coins)
@@ -237,11 +237,11 @@ local function removeTransferableCoinsBalance(self, coins)
 end
 
 local function addTransferableCoinsBalance(self, coins, update)
-	self:addTransferableCoins(coins)
+	local added = self:addTransferableCoins(coins) == true
 	if update then
 		sendStoreBalanceUpdating(self:getId(), true)
 	end
-	return true
+	return added
 end
 
 local function removeCombinedCoinsBalance(self, coins)

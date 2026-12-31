@@ -29,6 +29,7 @@ SelfTest.suite("scripts", { description = "bosses, encounters, familiars and mon
 		local monster, isLastStage
 		local deaths = 0
 		local encounter = Encounter("Self Test", { zone = zone, timeToSpawnMonsters = "1s" })
+		t:removeCorpseLater(position, dummy:getType():corpseId())
 		t:cleanup(function()
 			encounter:reset()
 			Encounter.registry[encounter.name] = nil
@@ -111,6 +112,11 @@ SelfTest.suite("scripts", { description = "bosses, encounters, familiars and mon
 	suite:test("the death of a white deer brings another one", function(t)
 		local deer = t:monster({ name = "White Deer" })
 		local position = deer:getPosition()
+		-- The deer that were already near can be of a player.
+		local known = {}
+		for _, creature in ipairs(Game.getSpectators(position, false, false, 10, 10, 10, 10)) do
+			known[creature:getId()] = true
+		end
 		local others = {}
 		t:cleanup(function()
 			for _, other in ipairs(others) do
@@ -120,7 +126,7 @@ SelfTest.suite("scripts", { description = "bosses, encounters, familiars and mon
 		t:hurt(deer, deer:getHealth() * 10)
 		t:waitForDeath(deer)
 		for _, creature in ipairs(Game.getSpectators(position, false, false, 3, 3, 3, 3)) do
-			if table.contains({ "Enraged White Deer", "Desperate White Deer" }, creature:getName()) then
+			if not known[creature:getId()] and table.contains({ "Enraged White Deer", "Desperate White Deer" }, creature:getName()) then
 				others[#others + 1] = creature
 			end
 		end

@@ -136,6 +136,7 @@ limit can end it.
 | Function | What it gives |
 | --- | --- |
 | `t:monster(options)` | A monster on its own free tile, out of the protection zone. The default is a dummy with 1000 of health, a speed of 100, no defense and no attack. The options are `name`, `health`, `position`, `fighter` and `boss`, for a dummy with a reward chest. A monster with a `name` keeps its own health. The monster and its corpse are removed at the end. |
+| `t:removeCorpseLater(position, corpseId)` | For a monster that the test did not create with `t:monster`: removes its corpse at the end. Call it before the monster dies |
 | `t:player()` | A new copy of a sample character of `schema.sql`, which is not in the game. What a test changes in it is not saved. |
 | `t:place()` | A free position that no other test uses |
 | `t:caller()` | The player who used `/selftest`. Without one, as in the CI, the test is skipped. It is the only skip that the CI accepts. |

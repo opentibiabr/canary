@@ -363,6 +363,23 @@ function Context:place()
 	self:skip("the map has no free place near a temple")
 end
 
+-- Removes in the end the corpse that a monster of the test leaves in this position. It is called before the monster dies.
+function Context:removeCorpseLater(position, corpseId)
+	local otherItems = Tile(position):getItems() or {}
+	self:cleanup(function()
+		-- What was there before is not of the test. What came after its corpse is not either, and the newest item is the first one.
+		local ownCorpse
+		for _, item in ipairs(Tile(position):getItems() or {}) do
+			if item:getId() == corpseId and not table.contains(otherItems, item) then
+				ownCorpse = item
+			end
+		end
+		if ownCorpse then
+			ownCorpse:remove()
+		end
+	end)
+end
+
 -- Creates a monster, which leaves the map when the test ends. The default is a dummy with 1000 of health.
 -- Options: "name", for another monster, which keeps its own health, "fighter", for a dummy that can hurt the others, "boss", for a
 -- dummy with a reward chest, "health" and "position".
@@ -378,26 +395,14 @@ function Context:monster(options)
 	end
 	local name = options.name or (options.boss and bossName) or (options.fighter and fighterName or dummyName)
 	local position = options.position or self:place()
-	local otherItems = Tile(position):getItems() or {}
 	local monster = Game.createMonster(name, position, false, true)
 	if not monster then
 		raise(string.format("the monster '%s' could not be created", name))
 	end
-	local corpse = monster:getType():corpseId()
+	self:removeCorpseLater(position, monster:getType():corpseId())
 	self:cleanup(function()
 		if not monster:isRemoved() then
 			monster:remove()
-			return
-		end
-		-- What was there before is not of the test. What came after its corpse is not either, and the newest item is the first one.
-		local ownCorpse
-		for _, item in ipairs(Tile(position):getItems() or {}) do
-			if item:getId() == corpse and not table.contains(otherItems, item) then
-				ownCorpse = item
-			end
-		end
-		if ownCorpse then
-			ownCorpse:remove()
 		end
 	end)
 	monster:setMoveLocked(true)

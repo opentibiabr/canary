@@ -168,6 +168,17 @@ namespace {
 		}
 	}
 
+	// MySQL 8 with its default settings refuses the triggers of a user that is not an administrator. Knowing it before
+	// anything is created keeps the database empty, so the next start can try again.
+	void requireTriggers(const world_schema::World &world) {
+		execute(fmt::format("CREATE TABLE `{}`.`world_setup_check` (`id` INT)", world.database));
+		const auto allowed = g_database().executeQuery(fmt::format("CREATE TRIGGER `{0}`.`world_setup_check` AFTER INSERT ON `{0}`.`world_setup_check` FOR EACH ROW SET @canary_setup_check = 1", world.database));
+		execute(fmt::format("DROP TABLE `{}`.`world_setup_check`", world.database));
+		if (!allowed) {
+			throw world_schema::SetupError("The database user cannot create triggers, which a new world needs. The error is above. If it names log_bin_trust_function_creators, run this as the administrator of the database and start again: SET PERSIST log_bin_trust_function_creators = 1; (MariaDB: SET GLOBAL).");
+		}
+	}
+
 	// The tables of the main world without their rows, also with the columns and tables that a website added.
 	void createTables(const world_schema::World &world) {
 		// tableOfWorld reads the names between backticks, whatever the settings of the database server are.
@@ -339,6 +350,7 @@ namespace world_schema {
 			throw world_schema::SetupError(fmt::format("The database '{}' is not empty and is not a world of '{}'. Create an empty database for the additional world, without schema.sql. If a first start of this world failed, delete its database and create it again.", world.database, world.accountsDatabase));
 		}
 		requireFreeIds(world);
+		requireTriggers(world);
 		g_logger().info("Creating world {} of '{}' in the database '{}'...", world.id, world.accountsDatabase, world.database);
 		createTables(world);
 		refreshViews(world);

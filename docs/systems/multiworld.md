@@ -16,6 +16,15 @@ characters, houses, guilds, market     its own tables
 All the databases must be in the same MySQL or MariaDB server. The database user of the additional world needs all privileges on both
 databases. A host that gives only one database cannot have a second world.
 
+MySQL 8 writes a binary log by default, and then only an administrator can create triggers. The new world needs them. If the server says
+so at its first start, run this as the administrator of the database and start the server again:
+
+```sql
+SET PERSIST log_bin_trust_function_creators = 1;
+```
+
+In MariaDB, use `SET GLOBAL`. The new database is still empty at this point, so there is nothing to delete.
+
 Use the same database user in all the worlds. With one user for each world, every user, also the one of the main world, needs `SELECT`
 on the `players` table of all the other worlds. Without it, the store refuses every new character name, because it cannot be checked.
 

@@ -65,6 +65,7 @@ enum class HighscoreBattlEyeType_t : uint8_t;
 
 using CreatureVector = std::vector<std::shared_ptr<Creature>>;
 using DBResult_ptr = std::shared_ptr<DBResult>;
+using GuildWarLists = std::unordered_map<uint32_t, std::vector<uint32_t>>;
 
 static constexpr uint16_t SERVER_BEAT = 0x32;
 static constexpr int32_t EVENT_MS = 10000;
@@ -624,6 +625,10 @@ public:
 	std::shared_ptr<Guild> getGuildByName(const std::string &name, bool allowOffline = false) const;
 	void addGuild(const std::shared_ptr<Guild> &guild);
 	void removeGuild(uint32_t guildId);
+
+	// Reads the active wars once and updates the online players. The players keep their lists when the query fails.
+	bool refreshGuildWars();
+	void setGuildWarLists(const GuildWarLists &warLists);
 
 	phmap::flat_hash_map<std::shared_ptr<Tile>, std::weak_ptr<Container>> browseFields;
 

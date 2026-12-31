@@ -23,6 +23,7 @@
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npc.hpp"
 #include "creatures/npcs/npcs.hpp"
+#include "creatures/players/flat_damage_healing.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/grouping/team_finder.hpp"
 #include "creatures/players/highscore_category.hpp"
@@ -8517,7 +8518,7 @@ float Game::pvpLevelDifferenceDamageMultiplier(const std::shared_ptr<Player> &at
 
 // Wheel of destiny combat helpers
 void Game::applyWheelOfDestinyHealing(CombatDamage &damage, const std::shared_ptr<Player> &attackerPlayer, std::shared_ptr<Creature> target) {
-	damage.primary.value += (damage.primary.value * damage.healingMultiplier) / 100.;
+	damage.primary.value += FlatDamageHealing::wholePart(damage.primary.value * damage.getHealingBonusPercent() / 100.);
 
 	if (attackerPlayer) {
 		damage.primary.value += attackerPlayer->wheel().getStat(WheelStat_t::HEALING);
@@ -8567,9 +8568,9 @@ void Game::applyWheelOfDestinyEffectsToDamage(CombatDamage &damage, const std::s
 		return;
 	}
 
-	if (damage.damageMultiplier > 0) {
-		damage.primary.value += (damage.primary.value * (damage.damageMultiplier)) / 100.;
-		damage.secondary.value += (damage.secondary.value * (damage.damageMultiplier)) / 100.;
+	if (const double damageBonusPercent = damage.getDamageBonusPercent(); damageBonusPercent > 0) {
+		damage.primary.value += FlatDamageHealing::wholePart(damage.primary.value * damageBonusPercent / 100.);
+		damage.secondary.value += FlatDamageHealing::wholePart(damage.secondary.value * damageBonusPercent / 100.);
 	}
 
 	if (attackerPlayer) {
@@ -12216,6 +12217,59 @@ void Game::removeGuild(uint32_t guildId) {
 		g_saveManager().saveGuild(it->second);
 	}
 	guilds.erase(guildId);
+}
+
+bool Game::refreshGuildWars() {
+	GuildWarLists warLists;
+	if (!IOGuild::loadWarLists(warLists)) {
+		return false;
+	}
+
+	setGuildWarLists(warLists);
+	return true;
+}
+
+void Game::setGuildWarLists(const GuildWarLists &warLists) {
+	static const GuildWarVector noEnemies;
+
+	// Guilds with a different emblem: the ones with a new list, and the enemies they gained or lost.
+	std::unordered_set<uint32_t> changedGuilds;
+	for (const auto &player : getPlayers() | std::views::values) {
+		const auto &guild = player->getGuild();
+		if (!guild) {
+			continue;
+		}
+
+		const auto it = warLists.find(guild->getId());
+		const auto &enemies = it != warLists.end() ? it->second : noEnemies;
+		if (player->guildWarVector == enemies) {
+			continue;
+		}
+
+		changedGuilds.insert(guild->getId());
+		std::ranges::set_symmetric_difference(player->guildWarVector, enemies, std::inserter(changedGuilds, changedGuilds.end()));
+		player->guildWarVector = enemies;
+	}
+
+	if (changedGuilds.empty()) {
+		return;
+	}
+
+	std::vector<std::shared_ptr<Player>> changedPlayers;
+	for (const auto &player : getPlayers() | std::views::values) {
+		const auto &guild = player->getGuild();
+		if (guild && changedGuilds.contains(guild->getId())) {
+			changedPlayers.emplace_back(player);
+		}
+	}
+
+	for (const auto &viewer : getPlayers() | std::views::values) {
+		for (const auto &player : changedPlayers) {
+			viewer->sendCreatureEmblem(player);
+		}
+	}
+
+	ExpertPvp::refreshAllVisibleSituationMarks();
 }
 
 void Game::internalRemoveItems(const std::vector<std::shared_ptr<Item>> &itemVector, uint32_t amount, bool stackable) {

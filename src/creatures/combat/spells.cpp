@@ -12,6 +12,7 @@
 #include "config/configmanager.hpp"
 #include "creatures/combat/combat.hpp"
 #include "creatures/conditions/condition.hpp"
+#include "creatures/players/flat_damage_healing.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/components/pvp/expert_pvp.hpp"
 #include "creatures/players/components/wheel/wheel_definitions.hpp"
@@ -821,9 +822,9 @@ void Spell::getCombatDataAugment(const std::shared_ptr<Player> &player, CombatDa
 				if (
 					augment->type == Augment_t::IncreasedDamage || augment->type == Augment_t::PowerfulImpact || augment->type == Augment_t::StrongImpact || augment->type == Augment_t::BaseDamage || augment->type == Augment_t::BaseHealing
 				) {
-					const float augmentPercent = augment->value / 100.0;
-					damage.primary.value += static_cast<int32_t>(damage.primary.value * augmentPercent);
-					damage.secondary.value += static_cast<int32_t>(damage.secondary.value * augmentPercent);
+					const double augmentPercent = augment->value / 100.0 * player->getAugmentableShare(damage);
+					damage.primary.value += FlatDamageHealing::wholePart(damage.primary.value * augmentPercent);
+					damage.secondary.value += FlatDamageHealing::wholePart(damage.secondary.value * augmentPercent);
 				} else if (augment->type != Augment_t::Cooldown) {
 					const int32_t augmentValue = augment->value * 100;
 					damage.lifeLeech += augment->type == Augment_t::LifeLeech ? augmentValue : 0;

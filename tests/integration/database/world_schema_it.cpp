@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "database/world_schema.hpp"
+#include "io/iologindata.hpp"
 #include "test_database.hpp"
 
 namespace {
@@ -74,6 +75,20 @@ TEST_F(WorldSchemaDBTest, ANewDatabaseUsesTheAccountsOfTheMainWorld) {
 	run(fmt::format("INSERT INTO `{0}`.`account_bans` (`account_id`, `reason`, `banned_at`, `expires_at`, `banned_by`) SELECT 50, 'test', 1, 0, `id` FROM `{0}`.`players` WHERE `name` = 'Second Hero'", SECOND));
 	EXPECT_EQ(1, number(fmt::format("SELECT COUNT(*) FROM `{}`.`account_bans`", MAIN)));
 	run(fmt::format("INSERT INTO `{0}`.`account_vipgrouplist` (`account_id`, `player_id`, `vipgroup_id`) SELECT 50, `id`, (SELECT MIN(`id`) FROM `{0}`.`account_vipgroups` WHERE `account_id` = 50) FROM `{0}`.`players` WHERE `name` = 'Second Hero'", SECOND));
+
+	// The characters of both worlds add groups to the same account, within one limit.
+	const auto addGroup = [](const char* database, const std::string &name) {
+		run(fmt::format("USE `{}`", database));
+		return IOLoginData::addVIPGroupEntry(50, name, true, 5);
+	};
+	const auto testDatabase = g_database().storeQuery("SELECT DATABASE() AS `name`")->getString("name");
+	const auto hunt = addGroup(SECOND, "Hunt");
+	EXPECT_NE(0, hunt);
+	EXPECT_EQ(hunt, addGroup(MAIN, "Hunt"));
+	EXPECT_NE(0, addGroup(MAIN, "Boss"));
+	EXPECT_EQ(0, addGroup(SECOND, "Sixth"));
+	run(fmt::format("USE `{}`", testDatabase));
+	EXPECT_EQ(5, number(fmt::format("SELECT COUNT(*) FROM `{}`.`account_vipgroups` WHERE `account_id` = 50", MAIN)));
 
 	// Deleting the account in the main world deletes its characters in the second one.
 	run(fmt::format("DELETE FROM `{}`.`accounts` WHERE `id` = 50", MAIN));

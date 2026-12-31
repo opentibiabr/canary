@@ -39,6 +39,10 @@
 #include "enums/imbuement.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include "account/account_info.hpp"
+#endif
+
 namespace {
 	const char* getLuaTypeName(int type) {
 		switch (type) {

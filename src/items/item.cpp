@@ -3577,17 +3577,19 @@ std::shared_ptr<Item> Item::transform(uint16_t itemId, uint16_t itemCount /*= -1
 	}
 
 	cylinder->replaceThing(itemIndex, newItem);
-	g_game().worldLayers().transformed(static_self_cast<Item>(), newItem);
 
-	// A slot of a player gives the bonus of one item at a time, so there the old item leaves before the new one enters.
+	// A slot of a player gives the bonus of one item at a time, so there the old item leaves before the new one enters. It keeps its
+	// identity in the world until then, because its events can depend on it.
 	const bool isWorn = cylinder->getCreature() != nullptr;
 	if (!isWorn) {
+		g_game().worldLayers().transformed(static_self_cast<Item>(), newItem);
 		cylinder->postAddNotification(newItem, cylinder, itemIndex);
 	}
 
 	resetParent();
 	cylinder->postRemoveNotification(static_self_cast<Item>(), cylinder, itemIndex);
 	if (isWorn) {
+		g_game().worldLayers().transformed(static_self_cast<Item>(), newItem);
 		cylinder->postAddNotification(newItem, cylinder, itemIndex);
 	}
 	stopDecaying();

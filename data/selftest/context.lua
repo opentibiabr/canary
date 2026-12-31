@@ -103,8 +103,9 @@ function Context:notEqual(actual, unwanted, explanation)
 	end
 end
 
+-- What is not a number (0 / 0) fails, because it is not in any range.
 function Context:near(actual, expected, tolerance, explanation)
-	if type(actual) ~= "number" or math.abs(actual - expected) > tolerance then
+	if type(actual) ~= "number" or not (math.abs(actual - expected) <= tolerance) then
 		raise(string.format("expected %s, %s more or less, got %s", expected, tolerance, describe(actual)), explanation)
 	end
 end
@@ -146,7 +147,8 @@ function Context:raises(action, text, explanation)
 		raise("expected an error", explanation)
 	end
 	if text then
-		self:contains(tostring(problem), text, explanation)
+		local message = type(problem) == "table" and problem.message or tostring(problem)
+		self:contains(message, text, explanation)
 	end
 end
 
@@ -367,19 +369,23 @@ function Context:monster(options)
 	registerDummy(fighterName, FACTION_LION, { FACTION_DEFAULT })
 	local name = options.name or (options.fighter and fighterName or dummyName)
 	local position = options.position or self:place()
-	local otherCorpses = Tile(position):getItemCountById(corpseId)
+	local otherItems = Tile(position):getItems() or {}
 	local monster = Game.createMonster(name, position, false, true)
 	if not monster then
 		raise(string.format("the monster '%s' could not be created", name))
 	end
+	local corpse = monster:getType():corpseId()
 	self:cleanup(function()
 		if not monster:isRemoved() then
 			monster:remove()
+			return
 		end
-		-- The newest corpse is the first one. An older one is not of the test.
-		local tile = Tile(position)
-		if tile:getItemCountById(corpseId) > otherCorpses then
-			tile:getItemById(corpseId):remove()
+		-- A corpse that was there before is not of the test.
+		for _, item in ipairs(Tile(position):getItems() or {}) do
+			if item:getId() == corpse and not table.contains(otherItems, item) then
+				item:remove()
+				return
+			end
 		end
 	end)
 	monster:setMoveLocked(true)

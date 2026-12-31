@@ -112,9 +112,15 @@ def split_records(log_text: str) -> list[str]:
     return [log_text[start:end] for start, end in zip(starts, [*starts[1:], len(log_text)])]
 
 
+def find_test(running: list[str], text: str, ends: tuple[str, ...]) -> str | None:
+    """The running test that a line of the report is about. The longest name is the right one, because a name can begin with another."""
+    names = [name for name in running if text.startswith(tuple(name + end for end in ends))]
+    return max(names, key=len, default=None)
+
+
 def read_report(log_text: str) -> SelfTestReport:
     report = SelfTestReport()
-    announced: list[str] = []
+    announced: list[tuple[str, str]] = []
     others: list[str] = []
     kinds: list[str] = []
     for record in split_records(log_text):
@@ -141,17 +147,19 @@ def read_report(log_text: str) -> SelfTestReport:
                 report.is_done = True
                 report.counters = tuple(int(number) for number in counters.groups())
         elif kind == "EXPECT":
-            announced.append(text)
+            # A name can have a colon too.
+            name = find_test(report.unfinished, text, (": ",)) or text.split(": ", 1)[0]
+            announced.append((text, text[len(name) + 2 :]))
         else:
-            report.unfinished = [name for name in report.unfinished if not text.startswith((f"{name} (", f"{name}: "))]
+            if name := find_test(report.unfinished, text, (" (", ": ")):
+                report.unfinished.remove(name)
             if kind == "FAIL":
                 report.failures.append(text)
             elif kind == "SKIP" and NEEDS_CLIENT not in text:
                 report.skips.append(text)
     report.counted = tuple(kinds.count(kind) for kind in ("PASS", "FAIL", "SKIP"))
 
-    for announcement in announced:
-        expected = announcement.split(": ", 1)[1]
+    for announcement, expected in announced:
         found = next((record for record in others if PROBLEM.match(record) and expected in record), None)
         if found is None:
             report.missing_logs.append(announcement)

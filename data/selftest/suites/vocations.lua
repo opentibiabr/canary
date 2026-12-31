@@ -34,6 +34,13 @@ local function readVocations(t)
 	return vocations
 end
 
+-- A cost next to the limit of 2 ^ 64 or above it has a test of its own.
+local function checkCost(t, cost, expected, where)
+	if expected < 2 ^ 63 then
+		t:near(cost, expected, 1 + expected * 0.001, where)
+	end
+end
+
 local function allVocations()
 	local vocations = {}
 	for _, id in pairs(VOCATION.ID) do
@@ -104,7 +111,7 @@ SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of
 				local multiplier = file[vocation:getId()].skills[skill]
 				for _, level in ipairs(multiplier and { 12, 20, 30 } or {}) do
 					local expected = tries * multiplier ^ (level - 11)
-					t:near(vocation:getRequiredSkillTries(skill, level), expected, 1 + expected * 0.001, where .. ", level " .. level)
+					checkCost(t, vocation:getRequiredSkillTries(skill, level), expected, where .. ", level " .. level)
 				end
 			end
 		end
@@ -119,7 +126,7 @@ SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of
 			local multiplier = tonumber(file[vocation:getId()].manamultiplier)
 			for _, level in ipairs(multiplier and { 2, 10 } or {}) do
 				local expected = firstMana * multiplier ^ (level - 1)
-				t:near(vocation:getRequiredManaSpent(level), expected, 1 + expected * 0.001, where .. ", level " .. level)
+				checkCost(t, vocation:getRequiredManaSpent(level), expected, where .. ", level " .. level)
 			end
 		end
 	end)

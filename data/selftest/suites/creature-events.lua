@@ -425,7 +425,8 @@ SelfTest.suite("creature-events", { description = "think, damage, death, kill an
 
 		player:addExperience(Game.getExperienceForLevel(23) - Game.getExperienceForLevel(20))
 		t:equal(table.concat(calls, " "), string.format("%d:20-23", SKILL_LEVEL), "many levels are one advance")
-		player:addSkillTries(SKILL_SWORD, player:getVocation():getRequiredSkillTries(SKILL_SWORD, 11))
+		-- The last argument leaves out the rates of the server.
+		player:addSkillTries(SKILL_SWORD, player:getVocation():getRequiredSkillTries(SKILL_SWORD, 11), true)
 		t:equal(calls[2], string.format("%d:10-11", SKILL_SWORD), "a skill")
 	end)
 

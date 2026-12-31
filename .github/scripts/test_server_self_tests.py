@@ -86,6 +86,17 @@ class ReadReportTest(unittest.TestCase):
         )
         self.assertEqual(report.problems(), ["The self tests did not finish. Tests that were running: a > one more"])
 
+    def test_a_name_that_begins_with_another_name_is_another_test(self):
+        report = server_self_tests.read_report(
+            log(
+                "[info] [selftest] START tests=2 suites=a",
+                "[info] [selftest] RUN a > one",
+                "[info] [selftest] RUN a > one (variant)",
+                "[info] [selftest] PASS a > one (variant) (3 ms)",
+            )
+        )
+        self.assertEqual(report.unfinished, ["a > one"])
+
     def test_a_run_that_did_not_start_is_a_problem(self):
         self.assertEqual(server_self_tests.read_report(log("[info] server online!")).problems(), ["The self tests did not start"])
 
@@ -103,6 +114,19 @@ class ReadReportTest(unittest.TestCase):
 
         report = server_self_tests.read_report(start + log("[info] old event") + done)
         self.assertEqual(len(report.missing_logs), 1, "a line of the level info is not a problem of the server")
+
+    def test_the_name_and_the_announced_line_can_have_a_colon(self):
+        report = server_self_tests.read_report(
+            log(
+                "[info] [selftest] START tests=1 suites=a",
+                "[info] [selftest] RUN a > warning: a bad value",
+                "[info] [selftest] EXPECT a > warning: a bad value: event: old",
+                "[warning] event: old",
+                "[info] [selftest] PASS a > warning: a bad value (3 ms)",
+                "[info] [selftest] DONE passed=1 failed=0 skipped=0",
+            )
+        )
+        self.assertEqual(report.problems(), [])
 
     def test_the_names_of_the_suites_cannot_have_code(self):
         self.assertIn('SelfTest.select("conditions, vocations")', server_self_tests.build_start_script("name", "conditions, vocations"))

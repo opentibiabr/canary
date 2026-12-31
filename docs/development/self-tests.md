@@ -40,8 +40,8 @@ reload. A new version of the command itself needs `/reload scripts`.
 
 ## In the CI and on your machine
 
-The build of Linux runs all the suites with `data-canary` in the release build. The debug build also runs them, except in a pull request
-that changes only the data packs. The same command works on any machine with Python, a compiled server, a `mysql` client and a MySQL or
+The build of Linux runs all the suites with `data-canary` in the release build, except in a pull request that changes only
+`data-otservbr-global`. The debug build also runs them, except in a pull request that changes only the data packs. The same command works on any machine with Python, a compiled server, a `mysql` client and a MySQL or
 MariaDB server. From the root of the repository:
 
 ```bash
@@ -109,7 +109,7 @@ The last argument is an optional explanation, which appears in the report.
 | --- | --- |
 | `t:equal(actual, expected)`, `t:notEqual(actual, unwanted)` | The values are, or are not, the same |
 | `t:near(actual, expected, tolerance)` | The difference is not above the tolerance |
-| `t:truthy(value)`, `t:falsy(value)` | The value is true, or is false or nil |
+| `t:truthy(value)`, `t:falsy(value)` | The value is anything but false and nil, or is one of them. As always in Lua, 0 is truthy. For exactly true, use `t:equal(value, true)`. |
 | `t:contains(container, value)` | The list has the value, or the text has the other text |
 | `t:raises(action, text)` | The function raises an error with this text |
 | `t:fail(message)` | Never |

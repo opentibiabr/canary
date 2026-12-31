@@ -14,6 +14,11 @@
 #include "items/tile.hpp"
 #include "lib/logging/in_memory_logger.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <utility>
+	#include <vector>
+#endif
+
 namespace {
 	constexpr uint16_t itemId = 0;
 	/// It is always on top of the tile, as the magic forcefield. An item does not enter a tile where the teleport is not.

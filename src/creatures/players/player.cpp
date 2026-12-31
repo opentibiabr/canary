@@ -118,6 +118,49 @@ namespace {
 		}
 	}
 
+	/// Where an item gives its bonus, in the order in which the items are asked.
+	constexpr std::array wornSlots {
+		CONST_SLOT_HEAD,
+		CONST_SLOT_NECKLACE,
+		CONST_SLOT_BACKPACK,
+		CONST_SLOT_ARMOR,
+		CONST_SLOT_RIGHT,
+		CONST_SLOT_LEFT,
+		CONST_SLOT_LEGS,
+		CONST_SLOT_FEET,
+		CONST_SLOT_RING,
+	};
+
+	/// Adds a bonus of the worn items. With useCharges, each item that has this bonus and has charges loses one.
+	template <typename GetBonus>
+	[[nodiscard]] int32_t sumWornBonus(std::span<const std::shared_ptr<Item>> inventory, bool useCharges, const GetBonus &getBonus) {
+		int32_t sum = 0;
+		// To lose a charge can change the inventory, so it happens after the walk.
+		std::vector<std::shared_ptr<Item>> chargedItems;
+		for (const auto slot : wornSlots) {
+			const auto &item = inventory[slot];
+			if (!item) {
+				continue;
+			}
+			const auto &abilities = Item::items[item->getID()].abilities;
+			const int32_t bonus = abilities ? getBonus(*abilities) : 0;
+			if (bonus == 0) {
+				continue;
+			}
+			sum += bonus;
+			if (useCharges && item->getCharges() != 0) {
+				chargedItems.push_back(item);
+			}
+		}
+
+		for (const auto &item : chargedItems) {
+			if (const uint16_t charges = item->getCharges(); charges != 0) {
+				g_game().transformItem(item, item->getID(), charges - 1);
+			}
+		}
+		return sum;
+	}
+
 	constexpr uint8_t FORGE_CONVERGENCE_CLASSIFICATION = 4;
 
 	// The same pairs that ProtocolGame::sendOpenForge offers. A client can send any other pair.
@@ -1066,24 +1109,9 @@ std::shared_ptr<Party> Player::getParty() const {
 }
 
 int32_t Player::getCleavePercent(bool useCharges) const {
-	int32_t result = cleavePercent;
-	for (const auto &item : getEquippedItems()) {
-		const ItemType &it = Item::items[item->getID()];
-		if (!it.abilities) {
-			continue;
-		}
-
-		const int32_t &cleave_percent = it.abilities->cleavePercent;
-		if (cleave_percent != 0) {
-			result += cleave_percent;
-			const uint16_t charges = item->getCharges();
-			if (useCharges && charges != 0) {
-				g_game().transformItem(item, item->getID(), charges - 1);
-			}
-		}
-	}
-
-	return result;
+	return cleavePercent + sumWornBonus(inventory, useCharges, [](const Abilities &abilities) {
+			   return abilities.cleavePercent;
+		   });
 }
 
 void Player::updateInventoryWeight() {
@@ -5907,20 +5935,8 @@ std::unordered_map<std::pair<uint16_t, uint8_t>, double, PairHash, PairEqual> Pl
 }
 
 std::vector<std::shared_ptr<Item>> Player::getEquippedItems() const {
-	static const std::vector valid_slots {
-		CONST_SLOT_HEAD,
-		CONST_SLOT_NECKLACE,
-		CONST_SLOT_BACKPACK,
-		CONST_SLOT_ARMOR,
-		CONST_SLOT_RIGHT,
-		CONST_SLOT_LEFT,
-		CONST_SLOT_LEGS,
-		CONST_SLOT_FEET,
-		CONST_SLOT_RING,
-	};
-
 	std::vector<std::shared_ptr<Item>> valid_items;
-	for (const auto &slot : valid_slots) {
+	for (const auto &slot : wornSlots) {
 		const auto &item = inventory[slot];
 		if (!item) {
 			continue;
@@ -7467,23 +7483,9 @@ int32_t Player::getPerfectShotDamage(uint8_t range, bool useCharges) const {
 
 	result += static_cast<int32_t>(std::lround(weaponProficiency().getPerfectShotBonus(range)));
 
-	for (const auto &item : getEquippedItems()) {
-		const ItemType &itemType = Item::items[item->getID()];
-		if (!itemType.abilities || itemType.abilities->perfectShotRange == 0 || itemType.abilities->perfectShotDamage == 0) {
-			continue;
-		}
-		uint8_t perfectShotRange = itemType.abilities->perfectShotRange;
-
-		if (perfectShotRange == range) {
-			result += itemType.abilities->perfectShotDamage;
-			const uint16_t charges = item->getCharges();
-			if (useCharges && charges != 0) {
-				g_game().transformItem(item, item->getID(), charges - 1);
-			}
-		}
-	}
-
-	return result;
+	return result + sumWornBonus(inventory, useCharges, [range](const Abilities &abilities) {
+			   return range != 0 && abilities.perfectShotRange == range ? abilities.perfectShotDamage : 0;
+		   });
 }
 
 void Player::setPerfectShotDamage(uint8_t range, int32_t damage) {

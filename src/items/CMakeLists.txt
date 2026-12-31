@@ -18,5 +18,7 @@ target_sources(
             thing.cpp
             tile.cpp
             trashholder.cpp
+            weapons/weapon_attack.cpp
+            weapons/weapon_formulas.cpp
             weapons/weapons.cpp
 )

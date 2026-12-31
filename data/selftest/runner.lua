@@ -18,6 +18,7 @@ local suiteFiles = {
 	"global-events",
 	"actions",
 	"equipment",
+	"weapons",
 	"talkactions",
 	"scripts",
 	"npcs",

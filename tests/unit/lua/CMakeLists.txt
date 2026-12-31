@@ -19,5 +19,6 @@ target_sources(
             lua_shell_access_test.cpp
             script_function_test.cpp
             talk_action_scripts_test.cpp
+            weapon_scripts_test.cpp
             world_functions_test.cpp
 )

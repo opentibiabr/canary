@@ -10,6 +10,7 @@ target_sources(
             global_events_test.cpp
             monster_set_type_test.cpp
             network_message_functions_test.cpp
+            npc_scripts_test.cpp
             lua_docgen_typed_test.cpp
             lua_functions_loader_test.cpp
             lua_shell_access_test.cpp

@@ -385,7 +385,7 @@ int NpcTypeFunctions::luaNpcTypeEventOnCallback(lua_State* L) {
 	// npcType:onCheckItem(callback)
 	const auto &npcType = Lua::getUserdataShared<NpcType>(L, 1, "NpcType");
 	if (npcType) {
-		if (npcType->loadCallback(&g_scripts().getScriptInterface())) {
+		if (npcType->loadCallback()) {
 			Lua::pushBoolean(L, true);
 			return 1;
 		}

@@ -9,6 +9,7 @@
 
 #include "lua/scripts/script_function.hpp"
 
+#include "creatures/npcs/npc.hpp"
 #include "creatures/players/player.hpp"
 #include "items/item.hpp"
 #include "lib/logging/logger.hpp"
@@ -90,6 +91,14 @@ void ScriptFunction::pushArgument(lua_State* L, const std::shared_ptr<Player> &p
 	}
 }
 
+void ScriptFunction::pushArgument(lua_State* L, const std::shared_ptr<Npc> &npc) {
+	if (npc) {
+		Lua::pushSharedUserdata<Npc>(L, npc);
+	} else {
+		lua_pushnil(L);
+	}
+}
+
 void ScriptFunction::pushArgument(lua_State* L, const std::shared_ptr<Creature> &creature) {
 	if (creature) {
 		Lua::pushUserdata<Creature>(L, creature);
@@ -105,6 +114,10 @@ void ScriptFunction::pushArgument(lua_State* L, const std::shared_ptr<Item> &ite
 
 void ScriptFunction::pushArgument(lua_State* L, const CombatDamage &damage) {
 	Lua::pushCombatDamage(L, damage);
+}
+
+void ScriptFunction::pushArgument(lua_State* L, const Position &position) {
+	Lua::pushPosition(L, position);
 }
 
 void ScriptFunction::pushArgument(lua_State* L, const std::string &text) {

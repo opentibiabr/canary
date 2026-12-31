@@ -19,9 +19,11 @@
 
 class Creature;
 class Item;
+class Npc;
 class Player;
 
 struct CombatDamage;
+struct Position;
 struct lua_State;
 
 /**
@@ -84,11 +86,13 @@ private:
 
 	/// A creature that is missing is nil.
 	static void pushArgument(lua_State* L, const std::shared_ptr<Player> &player);
+	static void pushArgument(lua_State* L, const std::shared_ptr<Npc> &npc);
 	static void pushArgument(lua_State* L, const std::shared_ptr<Creature> &creature);
 	/// An item that is missing is a table with zeros.
 	static void pushArgument(lua_State* L, const std::shared_ptr<Item> &item);
 	/// Five values: the primary value and type, the secondary value and type, and the origin.
 	static void pushArgument(lua_State* L, const CombatDamage &damage);
+	static void pushArgument(lua_State* L, const Position &position);
 	static void pushArgument(lua_State* L, const std::string &text);
 	template <typename T>
 		requires(std::is_arithmetic_v<T> || std::is_enum_v<T>)

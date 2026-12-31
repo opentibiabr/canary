@@ -10,7 +10,12 @@
 #pragma once
 
 #include "creatures/creatures_definitions.hpp"
+#include "lua/scripts/script_function.hpp"
 #include "utils/utils_definitions.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <array>
+#endif
 
 class LuaScriptInterface;
 
@@ -27,8 +32,6 @@ public:
 
 class NpcType final : public SharedObject {
 	struct NpcInfo {
-		LuaScriptInterface* scriptInterface {};
-
 		Outfit_t outfit = {};
 		RespawnType respawnType = {};
 
@@ -43,15 +46,8 @@ class NpcType final : public SharedObject {
 		uint32_t baseSpeed = 55;
 		uint32_t walkInterval = 2000;
 
-		int32_t creatureAppearEvent = -1;
-		int32_t creatureDisappearEvent = -1;
-		int32_t creatureMoveEvent = -1;
-		int32_t creatureSayEvent = -1;
-		int32_t thinkEvent = -1;
-		int32_t playerCloseChannel = -1;
-		int32_t playerBuyEvent = -1;
-		int32_t playerSellEvent = -1;
-		int32_t playerLookEvent = -1;
+		/// The functions of the script of the NPC, by NpcsEvent_t.
+		std::array<ScriptFunction, NPCS_EVENT_LAST + 1> functions;
 
 		int32_t health = 100;
 		int32_t healthMax = 100;
@@ -104,7 +100,8 @@ public:
 	void registerGlobalPrices() const;
 	bool placedInWorld = false;
 
-	bool loadCallback(LuaScriptInterface* scriptInterface);
+	/// Takes the function on the top of the Lua stack for the event of info.eventType.
+	bool loadCallback();
 	bool canSpawn(const Position &pos) const;
 };
 

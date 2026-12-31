@@ -233,4 +233,67 @@ namespace it_account_repo_db {
 		})();
 	}
 
+	TEST_F(AccountRepositoryDBTest, SaveKeepsWhatTheWebsiteChanged) {
+		auto &db = g_database();
+		databaseTest(db, [&db] {
+			AccountRepositoryDB accRepo {};
+			auto ids = getTestIds();
+			ASSERT_NO_FATAL_FAILURE(createAccount(db, ids));
+			auto acc = std::make_unique<AccountInfo>();
+			ASSERT_TRUE(accRepo.loadByID(ids.id, acc));
+
+			const auto websiteLastDay = getTimeNow() + 41 * 86400 + 3600;
+			ASSERT_TRUE(db.executeQuery(fmt::format("UPDATE `accounts` SET `premdays` = 41, `lastday` = {}, `premdays_purchased` = 41, `house_bid_id` = 7 WHERE `id` = {}", websiteLastDay, ids.id)));
+
+			// Nothing changed in the game: nothing is written.
+			EXPECT_TRUE(accRepo.save(acc));
+			// Another field changed in the game: only that one is written.
+			acc->accountType = AccountType::ACCOUNT_TYPE_GAMEMASTER;
+			EXPECT_TRUE(accRepo.save(acc));
+
+			const auto row = db.storeQuery(fmt::format("SELECT `type`, `premdays`, `lastday`, `premdays_purchased`, `house_bid_id` FROM `accounts` WHERE `id` = {}", ids.id));
+			ASSERT_TRUE(row);
+			EXPECT_EQ(static_cast<uint32_t>(AccountType::ACCOUNT_TYPE_GAMEMASTER), row->getNumber<uint32_t>("type"));
+			EXPECT_EQ(41, row->getNumber<uint32_t>("premdays"));
+			EXPECT_EQ(websiteLastDay, row->getNumber<time_t>("lastday"));
+			EXPECT_EQ(41, row->getNumber<uint32_t>("premdays_purchased"));
+			EXPECT_EQ(7, row->getNumber<uint32_t>("house_bid_id"));
+		})();
+	}
+
+	TEST_F(AccountRepositoryDBTest, PremiumDaysAddToTheOnesOfTheWebsite) {
+		auto &db = g_database();
+		databaseTest(db, [&db] {
+			AccountRepositoryDB accRepo {};
+			auto ids = getTestIds();
+			ASSERT_NO_FATAL_FAILURE(createAccount(db, ids));
+			auto acc = std::make_unique<AccountInfo>();
+			ASSERT_TRUE(accRepo.loadByID(ids.id, acc));
+
+			const auto websiteLastDay = getTimeNow() + 41 * 86400 + 3600;
+			ASSERT_TRUE(db.executeQuery(fmt::format("UPDATE `accounts` SET `lastday` = {}, `premdays_purchased` = 41 WHERE `id` = {}", websiteLastDay, ids.id)));
+
+			ASSERT_TRUE(accRepo.refreshPremium(acc));
+			EXPECT_EQ(41, acc->premiumRemainingDays);
+			acc->premiumLastDay += 5 * 86400;
+			acc->premiumRemainingDays += 5;
+			acc->premiumDaysPurchased += 5;
+			EXPECT_TRUE(accRepo.save(acc));
+
+			const auto row = db.storeQuery(fmt::format("SELECT `premdays`, `lastday`, `premdays_purchased` FROM `accounts` WHERE `id` = {}", ids.id));
+			ASSERT_TRUE(row);
+			EXPECT_EQ(46, row->getNumber<uint32_t>("premdays"));
+			EXPECT_EQ(websiteLastDay + 5 * 86400, row->getNumber<time_t>("lastday"));
+			EXPECT_EQ(46, row->getNumber<uint32_t>("premdays_purchased"));
+
+			// The end of the premium time is written too.
+			acc->premiumLastDay = 0;
+			acc->premiumRemainingDays = 0;
+			EXPECT_TRUE(accRepo.save(acc));
+			ASSERT_TRUE(accRepo.refreshPremium(acc));
+			EXPECT_EQ(0, acc->premiumLastDay);
+			EXPECT_EQ(0, acc->stored.premiumRemainingDays);
+		})();
+	}
+
 } // namespace it_account_repo_db

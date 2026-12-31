@@ -3172,6 +3172,7 @@ int PlayerFunctions::luaPlayerAddPremiumDays(lua_State* L) {
 		return 1;
 	}
 
+	player->getAccount()->refreshPremium();
 	const auto premiumDays = player->getAccount()->getPremiumRemainingDays();
 
 	if (premiumDays == std::numeric_limits<uint16_t>::max()) {
@@ -3201,6 +3202,7 @@ int PlayerFunctions::luaPlayerRemovePremiumDays(lua_State* L) {
 		return 1;
 	}
 
+	player->getAccount()->refreshPremium();
 	const auto premiumDays = player->getAccount()->getPremiumRemainingDays();
 
 	if (premiumDays == std::numeric_limits<uint16_t>::max()) {

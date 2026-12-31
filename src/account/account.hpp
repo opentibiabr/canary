@@ -103,6 +103,11 @@ public:
 
 	std::string getPassword();
 
+	/**
+	 * @brief Reads the premium time from the database again.
+	 * @note Call it before adding or removing days: the website can change them while the player is online.
+	 */
+	void refreshPremium();
 	void addPremiumDays(const int32_t &days);
 	void setPremiumDays(const int32_t &days);
 	[[nodiscard]] uint32_t getPremiumRemainingDays() const;

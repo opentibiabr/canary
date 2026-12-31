@@ -203,6 +203,12 @@ std::string Account::getPassword() {
 	return password;
 }
 
+void Account::refreshPremium() {
+	if (m_accLoaded && !g_accountRepository().refreshPremium(m_account)) {
+		g_logger().warn("Failed to read the premium time of account[{}] again, the loaded value is used", m_account->id);
+	}
+}
+
 void Account::addPremiumDays(const int32_t &days) {
 	auto timeLeft = std::max(0, static_cast<int>((m_account->premiumLastDay - getTimeNow()) % 86400));
 	setPremiumDays(m_account->premiumRemainingDays + days);

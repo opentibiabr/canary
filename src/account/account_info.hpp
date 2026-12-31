@@ -29,4 +29,20 @@ struct AccountInfo {
 	uint32_t premiumDaysPurchased = 0;
 	uint32_t creationTime = 0;
 	uint32_t houseBidId = 0;
+
+	// The row as this process last read or wrote it. A save writes only what differs from it, because the website can change
+	// the same row while the player is online.
+	struct Stored {
+		uint32_t premiumRemainingDays = 0;
+		time_t premiumLastDay = 0;
+		AccountType accountType = ACCOUNT_TYPE_NONE;
+		uint32_t premiumDaysPurchased = 0;
+		uint32_t creationTime = 0;
+		uint32_t houseBidId = 0;
+	};
+	Stored stored;
+
+	void markStored() {
+		stored = { premiumRemainingDays, premiumLastDay, accountType, premiumDaysPurchased, creationTime, houseBidId };
+	}
 };

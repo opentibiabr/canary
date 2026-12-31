@@ -569,6 +569,32 @@ TEST_F(AccountTest, AddPremiumDaysCanReducePremium) {
 	EXPECT_EQ(20, acc.getPremiumRemainingDays());
 }
 
+TEST_F(AccountTest, AddPremiumDaysAfterRefreshKeepsTheDaysBoughtOnTheWebsite) {
+	const auto lastDayAfter = [](int days) { return getTimeNow() + days * 86400 + 3600; };
+	repository().addAccount("canary@test.com", AccountInfo { 1, 10, lastDayAfter(10), AccountType::ACCOUNT_TYPE_NORMAL });
+	Account acc { 1 };
+	ASSERT_TRUE(eqEnum(acc.load(), AccountErrors_t::Ok));
+
+	repository().addAccount("canary@test.com", AccountInfo { 1, 40, lastDayAfter(40), AccountType::ACCOUNT_TYPE_NORMAL });
+	acc.refreshPremium();
+	acc.addPremiumDays(5);
+
+	EXPECT_EQ(45, acc.getPremiumRemainingDays());
+}
+
+TEST_F(AccountTest, RefreshPremiumKeepsTheLoadedValueWhenItCannotRead) {
+	repository().addAccount("canary@test.com", AccountInfo { 1, 10, getTimeNow() + 10 * 86400 + 3600, AccountType::ACCOUNT_TYPE_NORMAL });
+	Account acc { 1 };
+	ASSERT_TRUE(eqEnum(acc.load(), AccountErrors_t::Ok));
+
+	repository().accounts.clear();
+	acc.refreshPremium();
+
+	EXPECT_EQ(10, acc.getPremiumRemainingDays());
+	ASSERT_FALSE(testLogger().logs.empty());
+	EXPECT_EQ(string { "warning" }, testLogger().logs.back().level);
+}
+
 TEST_F(AccountTest, SetPremiumDaysSetsToZeroIfNegative) {
 	Account acc { 1 };
 	acc.setPremiumDays(10);

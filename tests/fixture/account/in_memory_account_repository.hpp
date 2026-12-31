@@ -75,6 +75,19 @@ namespace tests {
 			return !failSave;
 		}
 
+		bool refreshPremium(const std::unique_ptr<AccountInfo> &acc) final {
+			for (const auto &[descriptor, account] : accounts) {
+				if (account.id == acc->id) {
+					acc->premiumLastDay = account.premiumLastDay;
+					acc->premiumRemainingDays = account.premiumRemainingDays;
+					acc->premiumDaysPurchased = account.premiumDaysPurchased;
+					return true;
+				}
+			}
+
+			return false;
+		}
+
 		bool getPassword(const uint32_t &id, std::string &password) final {
 			password = password_;
 			return !failGetPassword;

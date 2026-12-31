@@ -17,6 +17,20 @@
 #include "utils/definitions.hpp"
 #include "utils/tools.hpp"
 
+namespace {
+	void readPremium(const DBResult &row, AccountInfo &acc) {
+		const auto now = getTimeNow();
+		acc.premiumLastDay = row.getNumber<time_t>("lastday");
+		acc.premiumDaysPurchased = row.getNumber<uint32_t>("premdays_purchased");
+		acc.premiumRemainingDays = acc.premiumLastDay > now ? (acc.premiumLastDay - now) / 86400 : 0;
+
+		acc.stored.premiumLastDay = acc.premiumLastDay;
+		acc.stored.premiumDaysPurchased = acc.premiumDaysPurchased;
+		// The column can be older than `lastday`. The next save corrects it.
+		acc.stored.premiumRemainingDays = row.getNumber<uint32_t>("premdays");
+	}
+}
+
 AccountRepositoryDB::AccountRepositoryDB() {
 	coinTypeToColumn = {
 		{ CoinType::Normal, "coins" },
@@ -53,25 +67,50 @@ bool AccountRepositoryDB::loadBySession(const std::string &sessionKey, std::uniq
 };
 
 bool AccountRepositoryDB::save(const std::unique_ptr<AccountInfo> &accInfo) {
-	bool successful = g_database().executeQuery(
-		fmt::format(
-			"UPDATE `accounts` SET `type` = {}, `premdays` = {}, `lastday` = {}, `creation` = {}, `premdays_purchased` = {}, `house_bid_id` = {} WHERE `id` = {}",
-			accInfo->accountType,
-			accInfo->premiumRemainingDays,
-			accInfo->premiumLastDay,
-			accInfo->creationTime,
-			accInfo->premiumDaysPurchased,
-			accInfo->houseBidId,
-			accInfo->id
-		)
-	);
-
-	if (!successful) {
-		g_logger().error("Failed to save account:[{}]", accInfo->id);
+	const auto &stored = accInfo->stored;
+	std::vector<std::string> changes;
+	if (accInfo->accountType != stored.accountType) {
+		changes.emplace_back(fmt::format("`type` = {}", accInfo->accountType));
+	}
+	if (accInfo->premiumLastDay != stored.premiumLastDay) {
+		changes.emplace_back(fmt::format("`lastday` = {}", accInfo->premiumLastDay));
+	}
+	if (accInfo->premiumLastDay != stored.premiumLastDay || accInfo->premiumRemainingDays != stored.premiumRemainingDays) {
+		// `premdays` is `lastday` counted in days. The database runs the assignments in order, so this reads the new `lastday`.
+		changes.emplace_back(fmt::format("`premdays` = IF(`lastday` > {0}, FLOOR((`lastday` - {0}) / 86400), 0)", getTimeNow()));
+	}
+	if (accInfo->creationTime != stored.creationTime) {
+		changes.emplace_back(fmt::format("`creation` = {}", accInfo->creationTime));
+	}
+	if (accInfo->premiumDaysPurchased != stored.premiumDaysPurchased) {
+		changes.emplace_back(fmt::format("`premdays_purchased` = {}", accInfo->premiumDaysPurchased));
+	}
+	if (accInfo->houseBidId != stored.houseBidId) {
+		changes.emplace_back(fmt::format("`house_bid_id` = {}", accInfo->houseBidId));
 	}
 
-	return successful;
+	if (changes.empty()) {
+		return true;
+	}
+
+	if (!g_database().executeQuery(fmt::format("UPDATE `accounts` SET {} WHERE `id` = {}", fmt::join(changes, ", "), accInfo->id))) {
+		g_logger().error("Failed to save account:[{}]", accInfo->id);
+		return false;
+	}
+
+	accInfo->markStored();
+	return true;
 };
+
+bool AccountRepositoryDB::refreshPremium(const std::unique_ptr<AccountInfo> &acc) {
+	const auto result = g_database().storeQuery(fmt::format("SELECT `premdays`, `lastday`, `premdays_purchased` FROM `accounts` WHERE `id` = {}", acc->id));
+	if (!result) {
+		return false;
+	}
+
+	readPremium(*result, *acc);
+	return true;
+}
 
 bool AccountRepositoryDB::getCharacterByAccountIdAndName(const uint32_t &id, const std::string &name) {
 	auto result = g_database().storeQuery(fmt::format("SELECT `id` FROM `players` WHERE `account_id` = {} AND `name` = {}", id, g_database().escapeString(name)));
@@ -291,11 +330,10 @@ bool AccountRepositoryDB::load(const std::string &query, std::unique_ptr<Account
 
 	acc->id = result->getNumber<uint32_t>("id");
 	acc->accountType = result->getNumber<AccountType>("type");
-	acc->premiumLastDay = result->getNumber<time_t>("lastday");
 	acc->sessionExpires = result->getNumber<time_t>("expires");
-	acc->premiumDaysPurchased = result->getNumber<uint32_t>("premdays_purchased");
 	acc->creationTime = result->getNumber<uint32_t>("creation");
-	acc->premiumRemainingDays = acc->premiumLastDay > getTimeNow() ? (acc->premiumLastDay - getTimeNow()) / 86400 : 0;
+	acc->markStored();
+	readPremium(*result, *acc);
 
 	setupLoyaltyInfo(acc);
 

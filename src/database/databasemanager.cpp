@@ -127,7 +127,7 @@ void DatabaseManager::updateDatabase() {
 	const bool isAdditionalWorld = world_schema::isAdditionalWorld();
 	if (isAdditionalWorld) {
 		try {
-			world_schema::prepare(world_schema::configuredWorld(), migrations.empty() ? 0 : migrations.back().first);
+			world_schema::requireMainVersion(world_schema::configuredWorld(), migrations.empty() ? 0 : migrations.back().first);
 		} catch (...) {
 			lua_close(L);
 			throw;

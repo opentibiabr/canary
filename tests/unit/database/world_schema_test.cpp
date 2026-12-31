@@ -61,3 +61,18 @@ TEST(WorldSchemaTest, RefusesAnInvalidConfiguration) {
 	EXPECT_NE("", configurationError({ "second", "main`.`x", 1 }));
 	EXPECT_NE("", configurationError({ "", "main", 1 }));
 }
+
+TEST(WorldSchemaTest, ATableOfTheWorldUsesTheAccountsOfTheMainOne) {
+	const auto create = tableOfWorld(
+		"CREATE TABLE `players` (\n  `id` int(11) NOT NULL AUTO_INCREMENT,\n  `note` varchar(9) DEFAULT 'accounts',\n"
+		"  CONSTRAINT `a` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`),\n"
+		"  CONSTRAINT `b` FOREIGN KEY (`guild_id`) REFERENCES `guilds` (`id`)\n) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8",
+		"players", { "second", "main", 1 }
+	);
+	EXPECT_EQ(
+		"CREATE TABLE `second`.`players` (\n  `id` int(11) NOT NULL AUTO_INCREMENT,\n  `note` varchar(9) DEFAULT 'accounts',\n"
+		"  CONSTRAINT `a` FOREIGN KEY (`account_id`) REFERENCES `main`.`accounts` (`id`),\n"
+		"  CONSTRAINT `b` FOREIGN KEY (`guild_id`) REFERENCES `guilds` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8",
+		create
+	);
+}

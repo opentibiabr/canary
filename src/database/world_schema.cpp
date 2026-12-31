@@ -16,13 +16,14 @@
 	#include <algorithm>
 	#include <array>
 	#include <cctype>
+	#include <cstdlib>
+	#include <regex>
 	#include <stdexcept>
 	#include <vector>
 	#include <fmt/format.h>
 #endif
 
 namespace {
-	// The order is the one in which they can be dropped: `accounts` is referenced by the others.
 	constexpr std::array<std::string_view, 8> SHARED_TABLES {
 		"account_ban_history",
 		"account_bans",
@@ -32,16 +33,6 @@ namespace {
 		"ip_bans",
 		"store_history",
 		"accounts",
-	};
-
-	struct ForeignKey {
-		std::string table;
-		std::string name;
-		std::string columns;
-		std::string referencedTable;
-		std::string referencedColumns;
-		std::string onDelete;
-		std::string onUpdate;
 	};
 
 	std::string lowered(std::string_view text) {
@@ -97,114 +88,107 @@ namespace {
 		return Database::getInstance().escapeString(std::string { text });
 	}
 
-	int64_t count(const std::string &from) {
-		const auto result = Database::getInstance().storeQuery(fmt::format("SELECT COUNT(*) AS `total` FROM {}", from));
-		if (!result) {
+	// The rows of the query, each one as the values of the columns in this order.
+	std::vector<std::vector<std::string>> readRows(const std::string &query, const std::vector<std::string> &columns) {
+		bool succeeded = false;
+		const auto result = Database::getInstance().storeQuery(query, succeeded);
+		if (!succeeded) {
 			throw std::runtime_error("The database could not be read during the multiworld setup. The error is above.");
 		}
-		return result->getNumber<int64_t>("total");
+
+		std::vector<std::vector<std::string>> rows;
+		if (result) {
+			do {
+				auto &row = rows.emplace_back();
+				std::ranges::transform(columns, std::back_inserter(row), [&](const auto &column) { return result->getString(column); });
+			} while (result->next());
+		}
+		return rows;
 	}
 
-	std::vector<std::string_view> ownedSharedTables(const std::string &database) {
-		std::vector<std::string_view> tables;
-		std::ranges::copy_if(SHARED_TABLES, std::back_inserter(tables), [&](const auto &table) {
-			return count(fmt::format("`information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = {} AND `TABLE_NAME` = {} AND `TABLE_TYPE` = 'BASE TABLE'", literal(database), literal(table))) > 0;
-		});
+	std::vector<std::string> ownTables(const std::string &database) {
+		std::vector<std::string> tables;
+		for (auto &row : readRows(fmt::format("SELECT `TABLE_NAME` AS `name` FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = {} AND `TABLE_TYPE` = 'BASE TABLE' ORDER BY `TABLE_NAME`", literal(database)), { "name" })) {
+			tables.push_back(std::move(row.front()));
+		}
 		return tables;
 	}
 
-	std::vector<ForeignKey> foreignKeys(const std::string &database) {
-		bool succeeded = false;
-		const auto result = Database::getInstance().storeQuery(fmt::format("SELECT k.`TABLE_NAME` AS `table`, k.`CONSTRAINT_NAME` AS `name`, k.`REFERENCED_TABLE_NAME` AS `referenced`, "
-		                                                                   "GROUP_CONCAT(CONCAT('`', k.`COLUMN_NAME`, '`') ORDER BY k.`ORDINAL_POSITION`) AS `columns`, "
-		                                                                   "GROUP_CONCAT(CONCAT('`', k.`REFERENCED_COLUMN_NAME`, '`') ORDER BY k.`ORDINAL_POSITION`) AS `referenced_columns`, "
-		                                                                   "MAX(r.`DELETE_RULE`) AS `on_delete`, MAX(r.`UPDATE_RULE`) AS `on_update` "
-		                                                                   "FROM `information_schema`.`KEY_COLUMN_USAGE` k JOIN `information_schema`.`REFERENTIAL_CONSTRAINTS` r "
-		                                                                   "ON r.`CONSTRAINT_SCHEMA` = k.`CONSTRAINT_SCHEMA` AND r.`TABLE_NAME` = k.`TABLE_NAME` AND r.`CONSTRAINT_NAME` = k.`CONSTRAINT_NAME` "
-		                                                                   "WHERE k.`TABLE_SCHEMA` = {0} AND k.`REFERENCED_TABLE_SCHEMA` = {0} "
-		                                                                   "GROUP BY k.`TABLE_NAME`, k.`CONSTRAINT_NAME`, k.`REFERENCED_TABLE_NAME`",
-		                                                                   literal(database)),
-		                                                       succeeded);
-		if (!succeeded) {
-			throw std::runtime_error("The foreign keys could not be read during the multiworld setup. The error is above.");
-		}
-
-		std::vector<ForeignKey> keys;
-		if (!result) {
-			return keys;
-		}
-		do {
-			keys.push_back({ result->getString("table"), result->getString("name"), result->getString("columns"), result->getString("referenced"), result->getString("referenced_columns"), result->getString("on_delete"), result->getString("on_update") });
-		} while (result->next());
-		return keys;
+	// The worlds that the main one knows, as the pairs of its server_config.
+	std::vector<std::vector<std::string>> registeredWorlds(const world_schema::World &world) {
+		return readRows(fmt::format("SELECT `config`, `value` FROM `{}`.`server_config` WHERE `config` LIKE 'world\\_schema:%'", world.accountsDatabase), { "config", "value" });
 	}
 
-	void requireMainWorld(const world_schema::World &world, int32_t latestMigration) {
-		const auto result = Database::getInstance().storeQuery(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", world.accountsDatabase));
-		if (!result) {
-			throw std::runtime_error(fmt::format("Cannot read the main world in the database '{}' (accountsDatabase in config.lua).", world.accountsDatabase));
-		}
-
-		const auto version = result->getNumber<int32_t>("value");
-		if (version < latestMigration) {
-			throw std::runtime_error(fmt::format("The main world is at database version {} and this server needs {}. Start the main world with this version of the server first.", version, latestMigration));
-		}
-
-		if (ownedSharedTables(world.accountsDatabase).size() != SHARED_TABLES.size()) {
-			throw std::runtime_error(fmt::format("The database '{}' does not have its own accounts. accountsDatabase in config.lua must name the database of the main world.", world.accountsDatabase));
-		}
+	std::string registryKey(const world_schema::World &world) {
+		return fmt::format("world_schema:{}", world.id);
 	}
 
-	void requireFreeWorldId(const world_schema::World &world) {
-		const auto result = Database::getInstance().storeQuery(fmt::format("SELECT `config`, `value` FROM `{}`.`server_config` WHERE `config` LIKE 'world\\_schema:%'", world.accountsDatabase));
-		if (!result) {
-			return;
-		}
-		const auto key = fmt::format("world_schema:{}", world.id);
-		do {
-			const auto registeredKey = result->getString("config");
-			const auto registeredDatabase = result->getString("value");
-			if ((registeredKey == key) != (registeredDatabase == world.database)) {
-				throw std::runtime_error(fmt::format("The main world already knows the database '{}' as '{}'. Use another worldId in config.lua, or the one of this database.", registeredDatabase, registeredKey));
+	bool isRegistered(const world_schema::World &world) {
+		bool registered = false;
+		for (const auto &row : registeredWorlds(world)) {
+			if ((row[0] == registryKey(world)) != (row[1] == world.database)) {
+				throw std::runtime_error(fmt::format("The main world already knows the database '{}' as '{}'. Use another worldId in config.lua, or the one of this database.", row[1], row[0]));
 			}
-		} while (result->next());
+			registered = registered || row[0] == registryKey(world);
+		}
+		return registered;
 	}
 
-	// The account tables are dropped, so only a database that was just created with schema.sql is accepted.
-	void requireNewDatabase(const world_schema::World &world, const std::vector<std::string_view> &owned) {
-		const auto hasAccounts = std::ranges::find(owned, "accounts") != owned.end() && count(fmt::format("`{}`.`accounts`", world.database)) > 1;
-		if (hasAccounts || count(fmt::format("`{}`.`players` WHERE `lastlogin` <> 0", world.database)) > 0) {
-			throw std::runtime_error(fmt::format("The database '{}' already has its own accounts or characters that were played, and would lose them. Create a new database with schema.sql for the additional world.", world.database));
+	void requireMainWorld(const world_schema::World &world) {
+		const auto tables = ownTables(world.accountsDatabase);
+		const auto isMain = std::ranges::all_of(SHARED_TABLES, [&](const auto &table) { return std::ranges::find(tables, table) != tables.end(); });
+		if (!isMain) {
+			throw std::runtime_error(fmt::format("The database '{}' does not have its own accounts. accountsDatabase in config.lua must name the database of the main world, which was already started.", world.accountsDatabase));
 		}
 	}
 
-	void convertNewDatabase(const world_schema::World &world, const std::vector<std::string_view> &owned) {
-		const auto &main = world.accountsDatabase;
-		const auto firstPlayerId = static_cast<uint32_t>(world.id) * world_schema::PLAYER_IDS_PER_WORLD;
-
-		// A character of schema.sql stays only when the same account has it in the main world. Otherwise the account with that
-		// id can be of a player, who would receive the GOD.
-		execute(fmt::format("DELETE FROM `{0}`.`players` WHERE NOT EXISTS (SELECT 1 FROM `{1}`.`players` m WHERE m.`account_id` = `{0}`.`players`.`account_id` AND m.`name` = `{0}`.`players`.`name` AND m.`group_id` = `{0}`.`players`.`group_id`)", world.database, main));
-		execute(fmt::format("UPDATE `{}`.`players` SET `id` = `id` + {} WHERE `id` <= {}", world.database, firstPlayerId, firstPlayerId));
-		execute(fmt::format("ALTER TABLE `{}`.`players` AUTO_INCREMENT = {}", world.database, firstPlayerId + 1));
-
-		for (const auto &key : foreignKeys(world.database)) {
-			if (world_schema::isSharedTable(key.table) || !world_schema::isSharedTable(key.referencedTable)) {
+	// The tables of the main world without their rows, also with the columns and tables that a website added.
+	void createTables(const world_schema::World &world) {
+		// The tables reference each other, so no order works for all of them.
+		execute("SET SESSION foreign_key_checks = 0");
+		for (const auto &table : ownTables(world.accountsDatabase)) {
+			if (world_schema::isSharedTable(table)) {
 				continue;
 			}
-			execute(fmt::format("ALTER TABLE `{}`.`{}` DROP FOREIGN KEY `{}`, ADD FOREIGN KEY ({}) REFERENCES `{}`.`{}` ({}) ON DELETE {} ON UPDATE {}", world.database, key.table, key.name, key.columns, main, key.referencedTable, key.referencedColumns, key.onDelete, key.onUpdate));
+			const auto rows = readRows(fmt::format("SHOW CREATE TABLE `{}`.`{}`", world.accountsDatabase, table), { "Create Table" });
+			execute(world_schema::tableOfWorld(rows.at(0)[0], table, world));
 		}
+		execute("SET SESSION foreign_key_checks = 1");
+		execute(fmt::format("ALTER TABLE `{}`.`players` AUTO_INCREMENT = {}", world.database, static_cast<uint32_t>(world.id) * world_schema::PLAYER_IDS_PER_WORLD + 1));
+	}
 
-		for (const auto &table : owned) {
-			execute(fmt::format("DROP TABLE `{}`.`{}`", world.database, table));
+	void createFirstRows(const world_schema::World &world) {
+		const auto copy = [&](std::string_view table, std::string_view condition) {
+			execute(fmt::format("INSERT INTO `{0}`.`{2}` SELECT * FROM `{1}`.`{2}` WHERE {3}", world.database, world.accountsDatabase, table, condition));
+		};
+		copy("server_config", "`config` = 'db_version'");
+		execute(fmt::format("INSERT INTO `{}`.`server_config` (`config`, `value`) VALUES ('motd_hash', ''), ('motd_num', '0'), ('players_record', '0')", world.database));
+		copy("boosted_boss", "1");
+		copy("boosted_creature", "1");
+		// It says that the old tables were already read, which is true for a new world.
+		copy("kv_store", "`key_name` = 'cyclopedia.atomic.migration-v1'");
+
+		// The gods can enter the new world before a website creates characters in it. Everything else in them is new.
+		constexpr auto columns = "`name`, `group_id`, `account_id`, `level`, `vocation`, `health`, `healthmax`, `experience`, `looktype`, `lookhead`, `lookbody`, `looklegs`, `lookfeet`, `mana`, `manamax`, `town_id`, `cap`, `sex`";
+		execute(fmt::format("INSERT INTO `{0}`.`players` ({2}, `conditions`) SELECT {2}, '' FROM `{1}`.`players` WHERE `group_id` = 6 AND `deletion` = 0", world.database, world.accountsDatabase, columns));
+	}
+
+	// After the first rows: they are copies, and the triggers are for what the game and the website create.
+	void createTriggers(const world_schema::World &world) {
+		const auto triggers = readRows(fmt::format("SELECT `TRIGGER_NAME` AS `name`, `EVENT_OBJECT_TABLE` AS `table`, `ACTION_TIMING` AS `time`, `EVENT_MANIPULATION` AS `event`, `ACTION_STATEMENT` AS `body` FROM `information_schema`.`TRIGGERS` WHERE `TRIGGER_SCHEMA` = {}", literal(world.accountsDatabase)), { "name", "table", "time", "event", "body" });
+		for (const auto &trigger : triggers) {
+			if (!world_schema::isSharedTable(trigger[1])) {
+				execute(fmt::format("CREATE TRIGGER `{0}`.`{1}` {2} {3} ON `{0}`.`{4}` FOR EACH ROW {5}", world.database, trigger[0], trigger[2], trigger[3], trigger[1], trigger[4]));
+			}
 		}
 	}
 
 	// A character of any world can ban an account, so a shared table cannot require that the character is in the main world.
 	void releaseSharedTables(const world_schema::World &world) {
-		for (const auto &key : foreignKeys(world.accountsDatabase)) {
-			if (world_schema::isSharedTable(key.table) && !world_schema::isSharedTable(key.referencedTable)) {
-				execute(fmt::format("ALTER TABLE `{}`.`{}` DROP FOREIGN KEY `{}`", world.accountsDatabase, key.table, key.name));
+		const auto keys = readRows(fmt::format("SELECT `TABLE_NAME` AS `table`, `CONSTRAINT_NAME` AS `name`, `REFERENCED_TABLE_NAME` AS `referenced` FROM `information_schema`.`REFERENTIAL_CONSTRAINTS` WHERE `CONSTRAINT_SCHEMA` = {}", literal(world.accountsDatabase)), { "table", "name", "referenced" });
+		for (const auto &key : keys) {
+			if (world_schema::isSharedTable(key[0]) && !world_schema::isSharedTable(key[2])) {
+				execute(fmt::format("ALTER TABLE `{}`.`{}` DROP FOREIGN KEY `{}`", world.accountsDatabase, key[0], key[1]));
 			}
 		}
 	}
@@ -284,21 +268,51 @@ namespace world_schema {
 		return { g_configManager().getString(MYSQL_DB), g_configManager().getString(ACCOUNTS_DATABASE), g_configManager().getNumber(WORLD_ID) };
 	}
 
-	void prepare(const World &world, int32_t latestMigration) {
+	std::string tableOfWorld(std::string create, std::string_view table, const World &world) {
+		// Only these two parts of the answer of SHOW CREATE TABLE name the table or the next id.
+		const auto name = fmt::format("CREATE TABLE `{}`", table);
+		if (create.starts_with(name)) {
+			create.replace(0, name.size(), fmt::format("CREATE TABLE `{}`.`{}`", world.database, table));
+		}
+		create = std::regex_replace(create, std::regex(R"(\) ENGINE=(\w+) AUTO_INCREMENT=\d+)"), ") ENGINE=$1");
+		for (const auto &shared : SHARED_TABLES) {
+			const auto reference = fmt::format("REFERENCES `{}`", shared);
+			for (auto position = create.find(reference); position != std::string::npos; position = create.find(reference, position + 1)) {
+				create.replace(position, reference.size(), fmt::format("REFERENCES `{}`.`{}`", world.accountsDatabase, shared));
+			}
+		}
+		return create;
+	}
+
+	void prepare(const World &world) {
 		if (const auto error = configurationError(world); !error.empty()) {
 			throw std::runtime_error(error);
 		}
-		requireMainWorld(world, latestMigration);
-		requireFreeWorldId(world);
-
-		if (const auto owned = ownedSharedTables(world.database); !owned.empty()) {
-			requireNewDatabase(world, owned);
-			g_logger().info("Preparing the database '{}' as world {} of '{}'...", world.database, world.id, world.accountsDatabase);
-			convertNewDatabase(world, owned);
+		requireMainWorld(world);
+		if (isRegistered(world)) {
+			refreshViews(world);
+			return;
 		}
+
+		if (!ownTables(world.database).empty()) {
+			throw std::runtime_error(fmt::format("The database '{}' is not empty and is not a world of '{}'. Create an empty database for the additional world, without schema.sql. If a first start of this world failed, delete its database and create it again.", world.database, world.accountsDatabase));
+		}
+		g_logger().info("Creating world {} of '{}' in the database '{}'...", world.id, world.accountsDatabase, world.database);
+		createTables(world);
 		refreshViews(world);
+		createFirstRows(world);
+		createTriggers(world);
 		releaseSharedTables(world);
-		execute(fmt::format("INSERT IGNORE INTO `{}`.`server_config` (`config`, `value`) VALUES ('world_schema:{}', {})", world.accountsDatabase, world.id, literal(world.database)));
+		// The last step, so a world that was not created to the end is never used.
+		execute(fmt::format("INSERT INTO `{}`.`server_config` (`config`, `value`) VALUES ('{}', {})", world.accountsDatabase, registryKey(world), literal(world.database)));
+	}
+
+	void requireMainVersion(const World &world, int32_t version) {
+		const auto rows = readRows(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", world.accountsDatabase), { "value" });
+		const auto mainVersion = rows.empty() ? std::string { "0" } : rows[0][0];
+		if (std::atoi(mainVersion.c_str()) < version) {
+			throw std::runtime_error(fmt::format("The main world is at database version {} and this server needs {}. Start the main world with this version of the server first.", mainVersion, version));
+		}
 	}
 
 	void refreshViews(const World &world) {

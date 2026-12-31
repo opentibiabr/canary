@@ -40,10 +40,14 @@ namespace world_schema {
 	[[nodiscard]] bool isAdditionalWorld();
 	[[nodiscard]] World configuredWorld();
 
-	// Makes the database an additional world: the first time it replaces the account tables of a new database with views.
-	// `latestMigration` is the version that the main world must already have. Throws std::runtime_error when it is not
-	// possible, with the reason for the owner of the server.
-	void prepare(const World &world, int32_t latestMigration);
+	// The answer of SHOW CREATE TABLE in the main world, changed to create the empty table in the additional one.
+	[[nodiscard]] std::string tableOfWorld(std::string create, std::string_view table, const World &world);
+
+	// The first time, creates the tables of the additional world in its empty database. These throw std::runtime_error with
+	// the reason for the owner of the server.
+	void prepare(const World &world);
+	// The main world must run a migration before the others.
+	void requireMainVersion(const World &world, int32_t version);
 
 	// A view keeps the columns that its table had when the view was created, so they are created again after the migrations.
 	void refreshViews(const World &world);

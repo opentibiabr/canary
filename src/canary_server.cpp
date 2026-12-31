@@ -18,6 +18,7 @@
 #include "creatures/players/imbuements/imbuements.hpp"
 #include "creatures/players/storages/storages.hpp"
 #include "database/databasemanager.hpp"
+#include "database/world_schema.hpp"
 #include "declarations.hpp"
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
@@ -556,6 +557,13 @@ void CanaryServer::initializeDatabase() {
 	logger.info("MySQL Version: {}", Database::getClientVersion());
 
 	logger.info("Running database manager...");
+	if (world_schema::isAdditionalWorld()) {
+		try {
+			world_schema::prepare(world_schema::configuredWorld());
+		} catch (const std::runtime_error &error) {
+			throw FailedToInitializeCanary(error.what());
+		}
+	}
 	if (!DatabaseManager::isDatabaseSetup()) {
 		throw FailedToInitializeCanary(fmt::format("The database you have specified in {} is empty, please import the schema.sql to your database.", g_configManager().getConfigFileLua()));
 	}

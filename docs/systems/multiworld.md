@@ -18,7 +18,7 @@ databases. A host that gives only one database cannot have a second world.
 
 1. Update the main world and start it once.
 2. Make a backup of the database of the main world.
-3. Create a new database and import `schema.sql`.
+3. Create an empty database. Do not import `schema.sql`.
 4. Copy the server to another folder. In its `config.lua`, set:
 
    | Key | Value |
@@ -29,10 +29,11 @@ databases. A host that gives only one database cannot have a second world.
    | `serverName` | Another name |
    | `gameProtocolPort`, `loginProtocolPort`, `statusProtocolPort` | Ports that the main world does not use |
 
-5. Start it. The server prepares the new database.
+5. Start it. The server creates the tables in the new database.
 
-The new database must be new: the server refuses one that has other accounts or characters that were played, because it removes the
-account tables from it. The characters of `schema.sql` stay only when the same account has them in the main world.
+The tables are copies of the ones of the main world without the rows, so they also have what a website added to them. The new world
+starts without players, guilds and houses. Only the gods of the main world get a new character there, with the same name. The server
+refuses a database that has other tables. If the first start fails in the middle, delete the new database and create it again.
 
 In the database of the main world, the server adds a row `world_schema:<id>` to `server_config` and removes the foreign keys from the
 bans to the characters, because a character of any world can ban an account. The main world needs no change in its `config.lua`.
@@ -58,6 +59,8 @@ Start the main world with the new version first, then the others. A world refuse
 
 Each world runs the migrations in its own database. A statement of `db.query` that changes a shared table is ignored in an additional
 world, because the main one already ran it. When the migrations end, the server creates the views again, so they have the new columns.
+
+A website that adds columns or tables of characters after the world exists must add them to the database of each world.
 
 For who writes a migration:
 

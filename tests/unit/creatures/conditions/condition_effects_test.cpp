@@ -10,6 +10,7 @@
 #include "condition_test_helpers.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/combat/spells.hpp"
 #include "creatures/conditions/player_conditions.hpp"
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
@@ -90,6 +91,32 @@ protected:
 		auto monster = std::make_shared<Monster>(std::make_shared<MonsterType>("condition target"));
 		monster->setParent(tile);
 		return monster;
+	}
+
+	// A monster with speed 220 and 50 of its 100 health.
+	std::shared_ptr<Monster> createHurtMonster() const {
+		const auto monster = createMonster();
+		monster->setBaseSpeed(220);
+		monster->setSpeed(0);
+		monster->changeHealth(-50);
+		return monster;
+	}
+
+	static std::shared_ptr<Condition> createRuneParalysis() {
+		const auto condition = create(CONDITION_PARALYZE, 6000);
+		condition->setSpeedFormula(-1.0f, 0.0f, -1.0f, 0.0f);
+		return condition;
+	}
+
+	// The heal of 20 that a monster file declares with the name "combat".
+	static std::shared_ptr<BaseSpell> createMonsterHeal() {
+		const auto spell = std::make_shared<MonsterSpell>();
+		spell->name = "combat";
+		spell->combatType = COMBAT_HEALING;
+		spell->minCombatValue = 20;
+		spell->maxCombatValue = 20;
+		spellBlock_t spellBlock;
+		return g_monsters().deserializeSpell(spell, spellBlock, "condition target") ? spellBlock.spell : nullptr;
 	}
 
 	std::vector<std::shared_ptr<Condition>> cleansable() const {
@@ -295,6 +322,72 @@ TEST_F(ConditionEffectsTest, HasteAndParalysisRemoveEachOther) {
 	ASSERT_TRUE(player->addCondition(create(CONDITION_HASTE, 5000, 40)));
 	EXPECT_FALSE(player->getCondition(CONDITION_PARALYZE));
 	EXPECT_EQ(base + 40, player->getSpeed());
+}
+
+TEST_F(ConditionEffectsTest, HealOfAMonsterRemovesItsParalysis) {
+	const auto monster = createHurtMonster();
+	const auto heal = createMonsterHeal();
+	ASSERT_TRUE(heal);
+	ASSERT_EQ(50, monster->getHealth());
+	ASSERT_TRUE(monster->addCondition(createRuneParalysis()));
+	ASSERT_EQ(40, monster->getSpeed());
+
+	ASSERT_TRUE(heal->castSpell(monster, monster));
+	EXPECT_EQ(70, monster->getHealth());
+	EXPECT_FALSE(monster->getCondition(CONDITION_PARALYZE));
+	EXPECT_EQ(220, monster->getSpeed());
+}
+
+TEST_F(ConditionEffectsTest, HealOfAMonsterKeepsItsOtherConditions) {
+	const auto monster = createHurtMonster();
+	const auto heal = createMonsterHeal();
+	ASSERT_TRUE(heal);
+	ASSERT_TRUE(monster->addCondition(create(CONDITION_HASTE, 5000, 40)));
+	ASSERT_TRUE(monster->addCondition(create(CONDITION_DRUNK, 5000)));
+	ASSERT_TRUE(monster->addCondition(createRuneParalysis()));
+	ASSERT_EQ(80, monster->getSpeed());
+
+	ASSERT_TRUE(heal->castSpell(monster, monster));
+	EXPECT_FALSE(monster->getCondition(CONDITION_PARALYZE));
+	EXPECT_TRUE(monster->getCondition(CONDITION_HASTE));
+	EXPECT_TRUE(monster->getCondition(CONDITION_DRUNK));
+	EXPECT_EQ(260, monster->getSpeed());
+}
+
+TEST_F(ConditionEffectsTest, HealThatIsRefusedKeepsTheParalysis) {
+	const auto heal = createMonsterHeal();
+	ASSERT_TRUE(heal);
+	const auto health = player->getHealth();
+	ASSERT_TRUE(player->addCondition(create(CONDITION_PARALYZE, 5000, -20)));
+	const auto speed = player->getSpeed();
+
+	// A monster does not heal a player that it targets.
+	ASSERT_TRUE(heal->castSpell(createMonster(), player));
+	EXPECT_EQ(health, player->getHealth());
+	EXPECT_TRUE(player->getCondition(CONDITION_PARALYZE));
+	EXPECT_EQ(speed, player->getSpeed());
+}
+
+TEST_F(ConditionEffectsTest, HealthWithoutAHealingSpellKeepsTheParalysis) {
+	const auto monster = createHurtMonster();
+	ASSERT_TRUE(monster->addCondition(createRuneParalysis()));
+
+	const auto regeneration = create(CONDITION_REGENERATION, 60000);
+	regeneration->setParameter(CONDITION_PARAM_HEALTHGAIN, 10);
+	regeneration->setParameter(CONDITION_PARAM_HEALTHTICKS, 1000);
+	ASSERT_TRUE(monster->addCondition(regeneration));
+	monster->executeConditions(1000);
+	EXPECT_EQ(60, monster->getHealth());
+
+	// Life leech and Creature:addHealth change the health this way.
+	CombatDamage damage;
+	damage.primary.type = COMBAT_HEALING;
+	damage.primary.value = 10;
+	ASSERT_TRUE(g_game().combatChangeHealth(nullptr, monster, damage));
+	EXPECT_EQ(70, monster->getHealth());
+
+	EXPECT_TRUE(monster->getCondition(CONDITION_PARALYZE));
+	EXPECT_EQ(40, monster->getSpeed());
 }
 
 TEST_F(ConditionEffectsTest, EachConditionIsFoundByTypeSourceAndSubId) {

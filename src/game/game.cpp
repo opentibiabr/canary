@@ -324,6 +324,14 @@ namespace {
 		return creature.getID() == 0 && !creature.getTile();
 	}
 
+	// Game::combatBlockHit is the only place that calls this, once for each part of a hit.
+	void applyDamageBuffs(int32_t &value, const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target) {
+		if (attacker) {
+			value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
+		}
+		value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
+	}
+
 	MonsterPostThinkQueue &getMonsterPostThinkQueue(bool playerVisible) {
 		return playerVisible ? visibleMonsterPostThinkQueue : backgroundMonsterPostThinkQueue;
 	}
@@ -8155,7 +8163,13 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 		return true;
 	}
 
-	if (damage.primary.value > 0 || damage.primary.type == COMBAT_AGONYDAMAGE) {
+	if (damage.primary.value > 0) {
+		return false;
+	}
+	if (damage.primary.type == COMBAT_AGONYDAMAGE) {
+		// Agony ignores every defense, but not the damage buffs.
+		applyDamageBuffs(damage.primary.value, attacker, target);
+		applyDamageBuffs(damage.secondary.value, attacker, target);
 		return false;
 	}
 	// Skill dodge (ruse)
@@ -8200,9 +8214,8 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 			if (attacker->getPlayer() && attacker->getIncreasePercent(damage.primary.type) != 0) {
 				damageIncreaseMessage = true;
 			}
-			damage.primary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
 		}
-		damage.primary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
+		applyDamageBuffs(damage.primary.value, attacker, target);
 
 		const bool derivedExtension = damage.extension && damage.origin == ORIGIN_NONE;
 		const bool applyElementalPierce = !derivedExtension && damage.origin != ORIGIN_CONDITION;
@@ -8260,9 +8273,8 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 			if (attacker->getPlayer() && attacker->getIncreasePercent(damage.secondary.type) != 0) {
 				damageIncreaseMessage = true;
 			}
-			damage.secondary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
 		}
-		damage.secondary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
+		applyDamageBuffs(damage.secondary.value, attacker, target);
 
 		const bool derivedExtension = damage.extension && damage.origin == ORIGIN_NONE;
 		const bool applyElementalPierce = !derivedExtension && damage.origin != ORIGIN_CONDITION;
@@ -8871,14 +8883,6 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 					"Game::consumeShieldAttackDebuff"
 				);
 			}
-		}
-		if (damage.origin != ORIGIN_NONE && attacker && damage.primary.type != COMBAT_HEALING) {
-			damage.primary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
-			damage.secondary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
-		}
-		if (damage.origin != ORIGIN_NONE && target && damage.primary.type != COMBAT_HEALING) {
-			damage.primary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
-			damage.secondary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 		}
 		auto healthChange = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
 		if (healthChange == 0) {

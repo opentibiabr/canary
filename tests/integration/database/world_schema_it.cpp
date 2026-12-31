@@ -17,6 +17,7 @@ namespace {
 	constexpr auto SECOND = "canary_test_second_world";
 	constexpr uint32_t FIRST_ID = world_schema::PLAYER_IDS_PER_WORLD;
 	const world_schema::World second { SECOND, MAIN, 1 };
+	int32_t version = 0; // of the main world
 
 	int64_t number(const std::string &query) {
 		const auto result = g_database().storeQuery(fmt::format("SELECT ({}) AS `value`", query));
@@ -51,8 +52,6 @@ protected:
 		g_database().executeQuery(fmt::format("DROP DATABASE IF EXISTS `{}`", SECOND));
 		g_database().executeQuery(fmt::format("DROP DATABASE IF EXISTS `{}`", MAIN));
 	}
-
-	int32_t version = 0;
 };
 
 TEST_F(WorldSchemaDBTest, ANewDatabaseUsesTheAccountsOfTheMainWorld) {

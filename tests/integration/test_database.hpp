@@ -290,19 +290,16 @@ class TestDatabase final {
 		std::filesystem::remove(defaultsFile);
 	}
 
-	static std::optional<DbConfig> &connectedConfig() {
-		static std::optional<DbConfig> config;
-		return config;
-	}
+	inline static std::optional<DbConfig> connectedConfig;
 
 public:
 	[[nodiscard]] static bool canCreateDatabase() {
-		return connectedConfig().value().allowReset;
+		return connectedConfig.value().allowReset;
 	}
 
 	// Creates another database with schema.sql in the same server. The name must be the one of a test database.
-	static void createDatabase(const std::string &name) {
-		auto config = connectedConfig().value();
+	static void createDatabase(std::string_view name) {
+		auto config = connectedConfig.value();
 		config.database = name;
 		resetDatabase(config);
 	}
@@ -360,7 +357,7 @@ public:
 			while (retries > 0) {
 				if (g_database().connect(&host, &user, &pass, &database, port, &sock)) {
 					if (g_database().executeQuery("SELECT 1")) {
-						connectedConfig() = config;
+						connectedConfig = config;
 						return;
 					}
 					g_logger().warn("Database connected but failed verification (SELECT 1). Retrying...");

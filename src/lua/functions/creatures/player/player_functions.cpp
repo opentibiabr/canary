@@ -3164,64 +3164,49 @@ int PlayerFunctions::luaPlayerGetPremiumDays(lua_State* L) {
 	return 1;
 }
 
+namespace {
+	int changePremiumDays(lua_State* L, int32_t sign) {
+		const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
+		if (!player || !player->getAccount()) {
+			lua_pushnil(L);
+			return 1;
+		}
+
+		const auto requestedDays = Lua::getNumber<uint16_t>(L, 2);
+		bool nothingToChange = false;
+		// The row stays locked from the read to the save, so a purchase on the website comes before or after both.
+		const bool saved = DBTransaction::executeWithinTransactionRollbackOnFailure([&] {
+			const auto &account = player->getAccount();
+			if (!account->refreshPremium()) {
+				return false;
+			}
+
+			const auto premiumDays = account->getPremiumRemainingDays();
+			const int32_t days = premiumDays == std::numeric_limits<uint16_t>::max() ? 0 : std::min<int32_t>(0xFFFE - premiumDays, requestedDays);
+			if (days <= 0) {
+				nothingToChange = true;
+				return true;
+			}
+
+			account->addPremiumDays(sign * days);
+			return account->save() == AccountErrors_t::Ok;
+		});
+
+		if (!nothingToChange) {
+			Lua::pushBoolean(L, saved);
+		}
+		return 1;
+	}
+}
+
 int PlayerFunctions::luaPlayerAddPremiumDays(lua_State* L) {
 	// player:addPremiumDays(days)
-	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player || !player->getAccount()) {
-		lua_pushnil(L);
-		return 1;
-	}
-
-	player->getAccount()->refreshPremium();
-	const auto premiumDays = player->getAccount()->getPremiumRemainingDays();
-
-	if (premiumDays == std::numeric_limits<uint16_t>::max()) {
-		return 1;
-	}
-
-	const int32_t addDays = std::min<int32_t>(0xFFFE - premiumDays, Lua::getNumber<uint16_t>(L, 2));
-	if (addDays <= 0) {
-		return 1;
-	}
-
-	player->getAccount()->addPremiumDays(addDays);
-
-	if (player->getAccount()->save() != AccountErrors_t::Ok) {
-		return 1;
-	}
-
-	Lua::pushBoolean(L, true);
-	return 1;
+	return changePremiumDays(L, 1);
 }
 
 int PlayerFunctions::luaPlayerRemovePremiumDays(lua_State* L) {
 	// player:removePremiumDays(days)
-	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	if (!player || !player->getAccount()) {
-		lua_pushnil(L);
-		return 1;
-	}
-
-	player->getAccount()->refreshPremium();
-	const auto premiumDays = player->getAccount()->getPremiumRemainingDays();
-
-	if (premiumDays == std::numeric_limits<uint16_t>::max()) {
-		return 1;
-	}
-
-	const int32_t removeDays = std::min<int32_t>(0xFFFE - premiumDays, Lua::getNumber<uint16_t>(L, 2));
-	if (removeDays <= 0) {
-		return 1;
-	}
-
-	player->getAccount()->addPremiumDays(-removeDays);
-
-	if (player->getAccount()->save() != AccountErrors_t::Ok) {
-		return 1;
-	}
-
-	Lua::pushBoolean(L, true);
-	return 1;
+	return changePremiumDays(L, -1);
 }
 
 int PlayerFunctions::luaPlayerGetTibiaCoins(lua_State* L) {

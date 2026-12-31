@@ -203,10 +203,12 @@ std::string Account::getPassword() {
 	return password;
 }
 
-void Account::refreshPremium() {
+bool Account::refreshPremium() {
 	if (m_accLoaded && !g_accountRepository().refreshPremium(m_account)) {
-		g_logger().warn("Failed to read the premium time of account[{}] again, the loaded value is used", m_account->id);
+		g_logger().error("Failed to read the premium time of account[{}] again", m_account->id);
+		return false;
 	}
+	return true;
 }
 
 void Account::addPremiumDays(const int32_t &days) {

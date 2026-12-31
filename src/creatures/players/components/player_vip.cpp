@@ -111,15 +111,19 @@ bool PlayerVIP::edit(uint32_t vipGuid, const std::string &description, uint32_t 
 
 	if (m_player.account) {
 		IOLoginData::editVIPEntry(m_player.account->getID(), vipGuid, description, icon, notify);
+		IOLoginData::removeGuidVIPGroupEntry(m_player.account->getID(), vipGuid);
 	}
-
-	IOLoginData::removeGuidVIPGroupEntry(m_player.account->getID(), vipGuid);
+	for (const auto &group : vipGroups) {
+		group->vipGroupGuids.erase(vipGuid);
+	}
 
 	for (const auto &groupId : groupsId) {
 		const auto &group = getGroupByID(groupId);
 		if (group) {
 			group->vipGroupGuids.insert(vipGuid);
-			IOLoginData::addGuidVIPGroupEntry(group->id, m_player.account->getID(), vipGuid);
+			if (m_player.account) {
+				IOLoginData::addGuidVIPGroupEntry(group->savedId, m_player.account->getID(), vipGuid);
+			}
 		}
 	}
 
@@ -147,7 +151,7 @@ std::shared_ptr<VIPGroup> PlayerVIP::getGroupByName(const std::string &name) con
 	return it != vipGroups.end() ? *it : nullptr;
 }
 
-void PlayerVIP::addGroupInternal(uint8_t groupId, const std::string &name, bool customizable) {
+void PlayerVIP::addGroupInternal(uint32_t savedId, const std::string &name, bool customizable) {
 	if (getGroupByName(name) != nullptr) {
 		g_logger().debug("{} - Group name already exists.", __FUNCTION__);
 		return;
@@ -159,7 +163,7 @@ void PlayerVIP::addGroupInternal(uint8_t groupId, const std::string &name, bool 
 		return;
 	}
 
-	vipGroups.emplace_back(std::make_shared<VIPGroup>(freeId, name, customizable));
+	vipGroups.emplace_back(std::make_shared<VIPGroup>(freeId, savedId, name, customizable));
 }
 
 void PlayerVIP::removeGroup(uint8_t groupId) {
@@ -171,10 +175,11 @@ void PlayerVIP::removeGroup(uint8_t groupId) {
 		return;
 	}
 
+	const auto savedId = (*it)->savedId;
 	vipGroups.erase(it);
 
 	if (m_player.account) {
-		IOLoginData::removeVIPGroupEntry(groupId, m_player.account->getID());
+		IOLoginData::removeVIPGroupEntry(savedId, m_player.account->getID());
 	}
 
 	if (m_player.client) {
@@ -194,12 +199,15 @@ void PlayerVIP::addGroup(const std::string &name, bool customizable /*= true */)
 		return;
 	}
 
-	auto vipGroup = std::make_shared<VIPGroup>(freeId, name, customizable);
-	vipGroups.emplace_back(vipGroup);
-
+	uint32_t savedId = 0;
 	if (m_player.account) {
-		IOLoginData::addVIPGroupEntry(vipGroup->id, m_player.account->getID(), vipGroup->name, vipGroup->customizable);
+		savedId = IOLoginData::addVIPGroupEntry(m_player.account->getID(), name, customizable, lastID);
+		if (savedId == 0) {
+			m_player.sendCancelMessage(fmt::format("The group could not be created. Your account may already have {} groups.", lastID));
+			return;
+		}
 	}
+	vipGroups.emplace_back(std::make_shared<VIPGroup>(freeId, savedId, name, customizable));
 
 	if (m_player.client) {
 		m_player.client->sendVIPGroups();
@@ -221,7 +229,7 @@ void PlayerVIP::editGroup(uint8_t groupId, const std::string &newName, bool cust
 	vipGroup->customizable = customizable;
 
 	if (m_player.account) {
-		IOLoginData::editVIPGroupEntry(vipGroup->id, m_player.account->getID(), vipGroup->name, vipGroup->customizable);
+		IOLoginData::editVIPGroupEntry(vipGroup->savedId, m_player.account->getID(), vipGroup->name, vipGroup->customizable);
 	}
 
 	if (m_player.client) {
@@ -249,9 +257,9 @@ std::vector<uint8_t> PlayerVIP::getGroupsIdGuidBelongs(uint32_t guid) const {
 	return guidBelongs;
 }
 
-void PlayerVIP::addGuidToGroupInternal(uint8_t groupId, uint32_t guid) const {
-	const auto &group = getGroupByID(groupId);
-	if (group) {
-		group->vipGroupGuids.insert(guid);
+void PlayerVIP::addGuidToGroupInternal(uint32_t savedId, uint32_t guid) const {
+	const auto it = std::ranges::find(vipGroups, savedId, &VIPGroup::savedId);
+	if (it != vipGroups.end()) {
+		(*it)->vipGroupGuids.insert(guid);
 	}
 }

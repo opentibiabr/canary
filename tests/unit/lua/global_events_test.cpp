@@ -36,12 +36,12 @@ namespace {
 		UtcTimezone &operator=(const UtcTimezone &) = delete;
 
 	private:
-		static void set(const char* timezone) {
+		static void set(const char* zoneName) {
 #if defined(_WIN32) || defined(_WIN64)
-			EXPECT_EQ(0, _putenv_s("TZ", timezone ? timezone : ""));
+			EXPECT_EQ(0, _putenv_s("TZ", zoneName ? zoneName : ""));
 			_tzset();
 #else
-			EXPECT_EQ(0, timezone ? setenv("TZ", timezone, 1) : unsetenv("TZ"));
+			EXPECT_EQ(0, zoneName ? setenv("TZ", zoneName, 1) : unsetenv("TZ"));
 			tzset();
 #endif
 		}
@@ -157,7 +157,7 @@ TEST_F(GlobalEventsTest, TheIntervalJoinsTheBitsAndCountsFromTheLastCall) {
 
 TEST_F(GlobalEventsTest, ATimeIsTheNextMomentOfTheLocalClock) {
 	// Without daylight saving, so the clock always shows the time that was asked.
-	const UtcTimezone timezone;
+	const UtcTimezone utc;
 	const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 	for (const std::string time : { "00:00", "06:30:15", "23:59:59" }) {
 		EXPECT_EQ("true", registerEvent(time, "time('" + time + "')"));

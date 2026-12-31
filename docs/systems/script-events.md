@@ -286,13 +286,13 @@ wears an item or takes it off.
 | --- | --- | --- |
 | `onStepIn`, `onStepOut` | creature, item, position, last position of the creature | The items of the tile after this one do not run. The step is not undone. |
 | `onEquip` | player, item, slot, isCheck | The player cannot wear the item |
-| `onDeEquip` | player, item, slot, isCheck | The item is taken off, but the weight, the light and the stats that the player sees are not updated |
+| `onDeEquip` | player, item, slot, isCheck | The item is taken off, but the weight, the light and the stats that the player sees are not updated. Only an item that goes to the stash stays in its place, without its bonus. |
 | `onAddItem` | moved item, item of the tile, position | The items of the tile after this one do not run |
 | `onRemoveItem` | moved item, position | Nothing |
 
 - **The last position is not always the tile before.** The script of a teleport runs when the creature is already at the destination, and
   a login is also a step. A monster can already be on another tile when its script runs.
-- **In an event of a position the item is a table, not nil**: its `uid`, `itemid`, `actionid` and `type` are 0. Its answer does not stop
+- **In a step event of a position the item is a table, not nil**: its `uid`, `itemid`, `actionid` and `type` are 0. Its answer does not stop
   the items of the tile.
 - **`onEquip` runs twice.** First the server asks if the player can wear the item, with `isCheck` true, and then it runs again with false.
   Give something to the player only when `isCheck` is false.
@@ -317,12 +317,12 @@ wears an item or takes it off.
 
 | Choice | Reason | Cost | When another one is better |
 | --- | --- | --- | --- |
-| One index for each kind of event and each kind of key | Every step of every creature asks for an event, and most events are of the equipment. A step does not search among them, and an index without events is not even asked. | 32 small tables. To know if a key has an event of any kind, 8 of them are asked. | If most questions were about all the kinds of one key. |
+| One index for each kind of event and each kind of key | Every step of every creature asks for an event, and most events are of the equipment. A step does not search among them, and an index without events is not even asked. | 32 small tables. | If most questions were about all the kinds of one key. |
 | The search returns its own reference to the event | A script can remove all the events while its event runs. The lists can then change in their place. | One count of references for each event that is found. | If the server went over a list while its events run, a list that never changes. |
 | One function registers the four kinds of keys | The order, the first group that works and the warnings are written once. | | If the rules of the kinds become different. |
 | The kind of the event chooses its native function, by a plain pointer | `items.xml` and the scripts get the same function without a second table, and the call counts no references. | A native function cannot keep data of its own. | If a kind needed more than one native function. |
 | An event whose function is not a function stays a scripted one, and it is refused | Without this it would look like an event without a script and give the bonus of the item. | One more field. | |
-| `WornItemBonus` (`src/creatures/players/components/worn_item_bonus.*`) gives and takes the bonus of a worn item with the same code | What an item gives is exactly what it takes away. With two copies, a new bonus could be added to only one of them. | A direction, 1 or -1, goes through the code. | If to take a bonus away needed other steps than to give it. |
+| `WornItemBonus` (`src/creatures/players/components/worn_item_bonus.*`) gives and takes the bonus of a worn item with the same code | What an item gives is also what it takes away, except a percentage, which counts each time from what the player has at that moment. With two copies, a new bonus could be added to only one of them. | A direction, 1 or -1, goes through the code. | If to take a bonus away needed other steps than to give it. |
 
 ## Talkactions
 

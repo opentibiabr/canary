@@ -1,4 +1,3 @@
-local xml_monster_dir = DATA_DIRECTORY .. "/world/otservbr-monster.xml"
 local new_file_name = "monster_count.txt"
 
 local count_monsters = TalkAction("/countmonsters")
@@ -7,7 +6,14 @@ function count_monsters.onSay(player, words, param)
 	-- create log
 	logCommand(player, words, param)
 
-	local open_file = io.open(xml_monster_dir, "r")
+	-- A map can have another name and still use the monster file of the default map.
+	local world_dir = DATA_DIRECTORY .. "/world/"
+	local open_file = io.open(world_dir .. configManager.getString(configKeys.MAP_NAME) .. "-monster.xml", "r") or io.open(world_dir .. "otservbr-monster.xml", "r")
+	if not open_file then
+		player:sendCancelMessage("Monster file not found.")
+		return true
+	end
+
 	local writing_file = io.open(new_file_name, "w+")
 	local file_read = open_file:read("*all")
 

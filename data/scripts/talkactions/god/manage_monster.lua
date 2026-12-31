@@ -66,6 +66,11 @@ function createMonster.onSay(player, words, param)
 	local spawnRadius = tonumber(splitParams[4] or 5)
 	local forceCreate = splitParams[5] and true or false
 
+	if not monsterCount or (monsterCount > 1 and not spawnRadius) then
+		player:sendCancelMessage("Invalid monster count or radius.")
+		return true
+	end
+
 	if monsterCount > 1 then
 		createCreaturesAround(player, spawnRadius, monsterName, monsterCount, monsterForge, forceCreate)
 		return true
@@ -108,7 +113,7 @@ function setMonsterName.onSay(player, words, param)
 	logCommand(player, words, param)
 
 	local splitParams = param:split(",")
-	local newMonsterName = splitParams[1]:trimSpace()
+	local newMonsterName = (splitParams[1] or ""):trimSpace()
 	if newMonsterName == "" then
 		player:sendCancelMessage("Command param required.")
 		logger.warn("[setMonsterName.onSay] Player {} tried to rename monsters without providing a name", player:getName())

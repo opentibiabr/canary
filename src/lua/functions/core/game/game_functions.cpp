@@ -1132,7 +1132,7 @@ int GameFunctions::luaGameGetBoostedBoss(lua_State* L) {
 
 int GameFunctions::luaGameGetTalkActions(lua_State* L) {
 	// Game.getTalkActions()
-	const auto talkactionsMap = g_talkActions().getTalkActionsMap();
+	const auto &talkactionsMap = g_talkActions().getTalkActionsMap();
 	lua_createtable(L, static_cast<int>(talkactionsMap.size()), 0);
 
 	for (const auto &[talkName, talkactionSharedPtr] : talkactionsMap) {

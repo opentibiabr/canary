@@ -42,7 +42,7 @@ Usage (special icons):
 local testIcons = TalkAction("/testicon")
 
 function testIcons.onSay(player, words, param)
-	if param == "" then
+	if param == "" or not param:split(",")[1] then
 		player:sendCancelMessage("Icon required.")
 		logger.error("[testIcons.onSay] - Icon number's required")
 		return true

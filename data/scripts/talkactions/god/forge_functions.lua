@@ -12,7 +12,7 @@ function addDusts.onSay(player, words, param)
 	end
 
 	local split = param:split(",")
-	local name = split[1]
+	local name = split[1] or ""
 
 	-- Check if player is online
 	local targetPlayer = Player(name)
@@ -29,7 +29,7 @@ function addDusts.onSay(player, words, param)
 	end
 
 	-- Check if the dustAmount is valid
-	if dustAmount <= 0 or dustAmount == nil then
+	if dustAmount == nil or dustAmount <= 0 then
 		player:sendCancelMessage("Invalid dust count.")
 		return true
 	end
@@ -68,7 +68,7 @@ function removeDusts.onSay(player, words, param)
 	end
 
 	local split = param:split(",")
-	local name = split[1]
+	local name = split[1] or ""
 
 	-- Check if player is online
 	local targetPlayer = Player(name)
@@ -85,7 +85,7 @@ function removeDusts.onSay(player, words, param)
 	end
 
 	-- Check if the dustAmount is valid
-	if dustAmount <= 0 or dustAmount == nil then
+	if dustAmount == nil or dustAmount <= 0 then
 		player:sendCancelMessage("Invalid dust count.")
 		return true
 	end
@@ -125,7 +125,7 @@ function getDusts.onSay(player, words, param)
 
 	-- Check if player is online
 	local split = param:split(",")
-	local name = split[1]
+	local name = split[1] or ""
 	local targetPlayer = Player(name)
 	if not targetPlayer then
 		player:sendCancelMessage("Player " .. string.titleCase(name) .. " is not online.")
@@ -161,7 +161,7 @@ function setDusts.onSay(player, words, param)
 	end
 
 	local split = param:split(",")
-	local name = split[1]
+	local name = split[1] or ""
 
 	-- Check if player is online
 	local targetPlayer = Player(name)
@@ -178,7 +178,7 @@ function setDusts.onSay(player, words, param)
 	end
 
 	-- Check if the dustAmount is valid
-	if dustAmount <= 0 or dustAmount == nil then
+	if dustAmount == nil or dustAmount <= 0 then
 		player:sendCancelMessage("Invalid dust count.")
 		return true
 	end
@@ -248,7 +248,8 @@ function setFiendish.onSay(player, words, param)
 	-- create log
 	logCommand(player, words, param)
 
-	return player:setFiendish()
+	player:setFiendish()
+	return true
 end
 
 setFiendish:groupType("god")
@@ -285,7 +286,7 @@ function addDustLevel.onSay(player, words, param)
 	end
 
 	local split = param:split(",")
-	local name = split[1]
+	local name = split[1] or ""
 
 	-- Check if player is online
 	local targetPlayer = Player(name)
@@ -302,7 +303,7 @@ function addDustLevel.onSay(player, words, param)
 	end
 
 	-- Check if the dustAmount is valid
-	if dustLevel <= 0 or dustLevel == nil then
+	if dustLevel == nil or dustLevel <= 0 then
 		player:sendCancelMessage("Invalid dust level.")
 		return true
 	end

@@ -234,7 +234,12 @@ function setTaint.onSay(player, words, param)
 	local target = Player(split[1])
 	if not target then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Player is offline")
-		return false
+		return true
+	end
+
+	if not split[2] then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Taint level required.")
+		return true
 	end
 
 	local taintLevel = split[2]:trim():lower()
@@ -246,6 +251,7 @@ function setTaint.onSay(player, words, param)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Added taint level: " .. taintLevel .. ", name: " .. taintName .. " to player: " .. target:getName())
 		target:setTaintIcon()
 	end
+	return true
 end
 
 setTaint:separator(" ")
@@ -285,7 +291,12 @@ function setTaint.onSay(player, words, param)
 	local target = Player(split[1])
 	if not target then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Player is offline")
-		return false
+		return true
+	end
+
+	if not split[2] then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Taint level required.")
+		return true
 	end
 
 	local taintLevel = split[2]:trim():lower()
@@ -295,6 +306,7 @@ function setTaint.onSay(player, words, param)
 		target:sendTextMessage(MESSAGE_EVENT_ADVANCE, "You lose taint level: " .. taintLevel .. ", name: " .. taintName)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Removed taint level: " .. taintLevel .. ", name: " .. taintName .. " from player: " .. target:getName())
 	end
+	return true
 end
 
 setTaint:separator(" ")
@@ -309,8 +321,9 @@ function changeMap.onSay(player, words, param)
 	elseif param == "inundate" then
 		Game.loadMap(SoulWarQuest.ebbAndFlow.mapsPath.inundate)
 	elseif param == "ebb" then
-		Game.loadMap(SoulWarQuest.ebbAndFlowmapsPath.ebbFlow)
+		Game.loadMap(SoulWarQuest.ebbAndFlow.mapsPath.ebbFlow)
 	end
+	return true
 end
 
 changeMap:separator(" ")

@@ -18,7 +18,8 @@ function addAchievement.onSay(player, words, param)
 	local achievementId = tonumber(achievementIdentifier)
 	local achievementName = tostring(achievementIdentifier):lower():trimSpace():titleCase()
 	local achievementInfo = achievementId and Game.getAchievementInfoById(achievementId) or Game.getAchievementInfoByName(achievementName)
-	if achievementInfo.id == 0 or achievementInfo.name == nil then
+	-- For an unknown achievement the server returns what it received.
+	if type(achievementInfo) ~= "table" then
 		player:sendCancelMessage("Invalid achievement. Use valid ID or name.")
 		return true
 	end
@@ -52,7 +53,7 @@ function removeAchievement.onSay(player, words, param)
 	local achievementId = tonumber(achievementIdentifier)
 	local achievementName = tostring(achievementIdentifier):lower():trimSpace():titleCase()
 	local achievementInfo = achievementId and Game.getAchievementInfoById(achievementId) or Game.getAchievementInfoByName(achievementName)
-	if not achievementInfo then
+	if type(achievementInfo) ~= "table" then
 		player:sendCancelMessage("Invalid achievement identifier. Use either ID or name.")
 		return true
 	end

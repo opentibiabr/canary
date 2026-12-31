@@ -26,6 +26,7 @@ function addCharm.onSay(player, words, param)
 	target:sendCancelMessage("Received " .. split[2] .. " charm points!")
 	target:addCharmPoints(tonumber(split[2]))
 	target:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
+	return true
 end
 
 addCharm:separator(" ")
@@ -62,6 +63,7 @@ function addMinorCharm.onSay(player, words, param)
 	target:sendCancelMessage("Received " .. split[2] .. " minor charm points!")
 	target:addMinorCharmEchoes(tonumber(split[2]))
 	target:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
+	return true
 end
 
 addMinorCharm:separator(" ")
@@ -89,6 +91,7 @@ function resetCharm.onSay(player, words, param)
 	target:sendCancelMessage("Reseted your charm points!")
 	target:resetCharmsBestiary()
 	target:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
+	return true
 end
 
 resetCharm:separator(" ")
@@ -115,6 +118,7 @@ function charmExpansion.onSay(player, words, param)
 	target:sendCancelMessage("Received charm expansion!")
 	target:charmExpansion(true)
 	target:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
+	return true
 end
 
 charmExpansion:separator(" ")
@@ -141,6 +145,7 @@ function charmRune.onSay(player, words, param)
 	target:sendCancelMessage("Received all charm runes!")
 	target:unlockAllCharmRunes()
 	target:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
+	return true
 end
 
 charmRune:separator(" ")
@@ -203,6 +208,7 @@ function setBestiary.onSay(player, words, param)
 	end
 
 	target:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
+	return true
 end
 
 setBestiary:separator(" ")

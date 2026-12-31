@@ -6,7 +6,7 @@ function sellHouse.onSay(player, words, param)
 		local targetHouse = targetPlayer:getHouse()
 		if not targetHouse then
 			targetPlayer:sendCancelMessage(string.format("The player %s not have house.", player:getName()))
-			return
+			return true
 		end
 
 		targetPlayer:teleportTo(targetHouse:getExitPosition())
@@ -14,7 +14,7 @@ function sellHouse.onSay(player, words, param)
 		local house = player:getHouse()
 		if not house then
 			player:sendCancelMessage("You not have house. For goto house of one player use the player name param, usage: /gotohouse playername")
-			return
+			return true
 		end
 
 		player:teleportTo(house:getExitPosition())

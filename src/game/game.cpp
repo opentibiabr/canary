@@ -10,6 +10,7 @@
 #include "game/game.hpp"
 #include "world/world_runtime.hpp"
 
+#include "account/account.hpp"
 #include "config/configmanager.hpp"
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/appearance/attached_effects/attached_effects.hpp"

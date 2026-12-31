@@ -9,162 +9,121 @@
 
 #include "lua/creature/talkaction.hpp"
 
-#include "utils/tools.hpp"
-#include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
-#include "lua/scripts/scripts.hpp"
-#include "lib/di/container.hpp"
-#include "enums/account_type.hpp"
 #include "enums/account_group_type.hpp"
+#include "enums/account_type.hpp"
+#include "lib/di/container.hpp"
+#include "lib/logging/logger.hpp"
+#include "utils/tools.hpp"
 
-TalkActions::TalkActions() = default;
-TalkActions::~TalkActions() = default;
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+#endif
+
+namespace {
+	// The numbers of an account type and of its group type are the same.
+	static_assert(static_cast<int>(ACCOUNT_TYPE_NORMAL) == GROUP_TYPE_NORMAL);
+	static_assert(static_cast<int>(ACCOUNT_TYPE_TUTOR) == GROUP_TYPE_TUTOR);
+	static_assert(static_cast<int>(ACCOUNT_TYPE_SENIORTUTOR) == GROUP_TYPE_SENIORTUTOR);
+	static_assert(static_cast<int>(ACCOUNT_TYPE_GAMEMASTER) == GROUP_TYPE_GAMEMASTER);
+	static_assert(static_cast<int>(ACCOUNT_TYPE_COMMUNITYMANAGER) == GROUP_TYPE_COMMUNITYMANAGER);
+
+	bool canUseGroup(uint8_t accountType, uint8_t groupType) {
+		if (accountType == ACCOUNT_TYPE_GOD) {
+			return true;
+		}
+		if (accountType < ACCOUNT_TYPE_NORMAL || accountType > ACCOUNT_TYPE_GOD) {
+			g_logger().warn("[TalkActions::checkWord] Error invalid account type: {}", accountType);
+			return groupType == GROUP_TYPE_NONE;
+		}
+		return groupType <= accountType;
+	}
+
+	std::string_view getFirstWord(std::string_view message) {
+		return message.substr(0, message.find_first_of(" \t\n\v\f\r"));
+	}
+
+	std::string_view withoutLeadingSpaces(std::string_view text) {
+		text.remove_prefix(std::min(text.find_first_not_of(' '), text.size()));
+		return text;
+	}
+}
+
+void TalkAction::setWords(const std::vector<std::string> &words) {
+	for (const auto &word : words) {
+		if (!m_words.empty()) {
+			m_words += ", ";
+		}
+		m_words += word;
+	}
+}
+
+bool TalkAction::accepts(const Player &player, std::string_view textAfterWord) const {
+	if (!canUseGroup(player.getAccountType(), m_groupType)) {
+		return false;
+	}
+	if (hasParameter()) {
+		return true;
+	}
+	const auto text = withoutLeadingSpaces(textAfterWord);
+	return text.empty() || text == m_separator;
+}
+
+bool TalkAction::executeSay(const std::shared_ptr<Player> &player, const std::string &message, std::string_view textAfterWord, SpeakClasses type) const {
+	auto parameter = withoutLeadingSpaces(textAfterWord);
+	if (!hasParameter() && !parameter.empty()) {
+		// Only the separator is there. Its first character is not for the script.
+		parameter.remove_prefix(1);
+	}
+
+	// onSay(player, words, param, type)
+	const auto describeCaller = [this, &player] {
+		return fmt::format("[TalkAction::executeSay - Player {} words {}] ", player->getName(), m_words);
+	};
+	return m_function.callForAnswer(describeCaller, player, message, std::string(parameter), type);
+}
 
 TalkActions &TalkActions::getInstance() {
 	return inject<TalkActions>();
 }
 
 void TalkActions::clear() {
-	talkActions.clear();
+	m_talkActions.clear();
+	m_candidatesByWord.clear();
 }
 
 bool TalkActions::registerLuaEvent(const TalkAction_ptr &talkAction) {
-	auto [iterator, inserted] = talkActions.try_emplace(talkAction->getWords(), talkAction);
-	return inserted;
-}
-
-bool TalkActions::checkWord(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &words, std::string_view word, const TalkAction_ptr &talkActionPtr) const {
-	const auto spacePos = std::ranges::find_if(words.begin(), words.end(), ::isspace);
-	const std::string firstWord = words.substr(0, spacePos - words.begin());
-
-	// Check for exact equality from saying word and talkaction stored word
-	if (firstWord != word) {
+	const auto &name = talkAction->getWords();
+	if (!m_talkActions.try_emplace(name, talkAction).second) {
 		return false;
 	}
 
-	// Switch to get the allowed group level for an account
-	auto allowedGroupLevelForAccount = [](AccountType account) -> GroupType {
-		switch (account) {
-			case ACCOUNT_TYPE_NORMAL:
-				return GROUP_TYPE_NORMAL;
-			case ACCOUNT_TYPE_TUTOR:
-				return GROUP_TYPE_TUTOR;
-			case ACCOUNT_TYPE_SENIORTUTOR:
-				return GROUP_TYPE_SENIORTUTOR;
-			case ACCOUNT_TYPE_GAMEMASTER:
-				return GROUP_TYPE_GAMEMASTER;
-			case ACCOUNT_TYPE_COMMUNITYMANAGER:
-				return GROUP_TYPE_COMMUNITYMANAGER;
-			case ACCOUNT_TYPE_GOD:
-				return GROUP_TYPE_GOD;
-			default:
-				g_logger().warn("[TalkActions::checkWord] Error invalid account type: {}", account);
-				return GROUP_TYPE_NONE;
-		}
-	};
-
-	// Check if player has permission for the talk action
-	if (player->getAccountType() != ACCOUNT_TYPE_GOD && talkActionPtr->getGroupType() > allowedGroupLevelForAccount(static_cast<AccountType>(player->getAccountType()))) {
-		return false;
+	// The name is cut at its commas, so a comma inside a word also separates two words. Without a comma it is one word as it is.
+	const auto words = name.find(',') != std::string::npos ? split(name) : std::vector { name };
+	for (const auto &word : words) {
+		auto &candidates = m_candidatesByWord[word];
+		auto changed = candidates ? *candidates : Candidates {};
+		const auto place = std::ranges::upper_bound(changed, name, {}, &TalkAction::getWords);
+		changed.insert(place, talkAction);
+		candidates = std::make_shared<const Candidates>(std::move(changed));
 	}
-
-	std::string param;
-	const size_t wordPos = words.find(word);
-	const size_t talkactionLength = word.length();
-	if (wordPos != std::string::npos && wordPos + talkactionLength < words.length()) {
-		param = words.substr(wordPos + talkactionLength);
-		trim_left(param, ' ');
-	}
-
-	const std::string separator = talkActionPtr->getSeparator();
-	if (separator != " ") {
-		if (!param.empty()) {
-			if (param != separator) {
-				return false;
-			} else {
-				param.erase(param.begin());
-			}
-		}
-	}
-
-	return talkActionPtr->executeSay(player, words, param, type);
-}
-
-TalkActionResult_t TalkActions::checkPlayerCanSayTalkAction(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &words) const {
-	for (const auto &[talkactionWords, talkActionPtr] : talkActions) {
-		if (talkactionWords.find(',') != std::string::npos) {
-			auto wordsList = split(talkactionWords);
-			for (const auto &word : wordsList) {
-				if (checkWord(player, type, words, word, talkActionPtr)) {
-					return TALKACTION_BREAK;
-				}
-			}
-		} else {
-			if (checkWord(player, type, words, talkactionWords, talkActionPtr)) {
-				return TALKACTION_BREAK;
-			}
-		}
-	}
-	return TALKACTION_CONTINUE;
-}
-
-LuaScriptInterface* TalkAction::getScriptInterface() const {
-	return &g_scripts().getScriptInterface();
-}
-
-bool TalkAction::loadScriptId() {
-	LuaScriptInterface &luaInterface = g_scripts().getScriptInterface();
-	m_scriptId = luaInterface.getEvent();
-	if (m_scriptId == -1) {
-		g_logger().error("[MoveEvent::loadScriptId] Failed to load event. Script name: '{}', Module: '{}'", luaInterface.getLoadingScriptName(), luaInterface.getInterfaceName());
-		return false;
-	}
-
 	return true;
 }
 
-int32_t TalkAction::getScriptId() const {
-	return m_scriptId;
-}
-
-void TalkAction::setScriptId(int32_t newScriptId) {
-	m_scriptId = newScriptId;
-}
-
-bool TalkAction::isLoadedScriptId() const {
-	return m_scriptId > 0;
-}
-
-bool TalkAction::executeSay(const std::shared_ptr<Player> &player, const std::string &words, const std::string &param, SpeakClasses type) const {
-	// onSay(player, words, param, type)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[TalkAction::executeSay - Player {} words {}] "
-		                 "Call stack overflow. Too many lua script calls being nested. Script name {}",
-		                 player->getName(), getWords(), getScriptInterface()->getLoadingScriptName());
-		return false;
+TalkActionResult_t TalkActions::checkPlayerCanSayTalkAction(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &message) const {
+	const auto word = getFirstWord(message);
+	const auto found = m_candidatesByWord.find(word);
+	if (found == m_candidatesByWord.end()) {
+		return TALKACTION_CONTINUE;
 	}
 
-	ScriptEnvironment* scriptEnvironment = LuaScriptInterface::getScriptEnv();
-	scriptEnvironment->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-
-	LuaScriptInterface::pushUserdata<Player>(L, player);
-	LuaScriptInterface::setMetatable(L, -1, "Player");
-
-	LuaScriptInterface::pushString(L, words);
-	LuaScriptInterface::pushString(L, param);
-	LuaScriptInterface::pushNumber(L, static_cast<lua_Number>(type));
-
-	return getScriptInterface()->callFunction(4);
-}
-
-void TalkAction::setGroupType(uint8_t newGroupType) {
-	m_groupType = newGroupType;
-}
-
-const uint8_t &TalkAction::getGroupType() const {
-	return m_groupType;
+	// A script can register a talkaction or load all of them again. This copy keeps the list and the talkactions alive.
+	const auto candidates = found->second;
+	const auto textAfterWord = std::string_view(message).substr(word.size());
+	for (const auto &talkAction : *candidates) {
+		if (talkAction->accepts(*player, textAfterWord) && talkAction->executeSay(player, message, textAfterWord, type)) {
+			return TALKACTION_BREAK;
+		}
+	}
+	return TALKACTION_CONTINUE;
 }

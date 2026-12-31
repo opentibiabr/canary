@@ -560,7 +560,7 @@ void CanaryServer::initializeDatabase() {
 	if (world_schema::isAdditionalWorld()) {
 		try {
 			world_schema::prepare(world_schema::configuredWorld(), DatabaseManager::getLatestVersion());
-		} catch (const std::runtime_error &error) {
+		} catch (const world_schema::SetupError &error) {
 			throw FailedToInitializeCanary(error.what());
 		}
 	}
@@ -570,7 +570,7 @@ void CanaryServer::initializeDatabase() {
 
 	try {
 		DatabaseManager::updateDatabase();
-	} catch (const std::runtime_error &error) {
+	} catch (const world_schema::SetupError &error) {
 		throw FailedToInitializeCanary(error.what());
 	}
 	if (!Database::getInstance().storeQuery("SHOW COLUMNS FROM `player_kills` LIKE 'weight'")) {

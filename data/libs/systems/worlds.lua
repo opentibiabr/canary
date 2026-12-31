@@ -18,12 +18,15 @@ local function readColumn(query, column)
 	return values
 end
 
--- Databases of the other worlds. Empty with only one world.
+-- Databases of the other worlds. Empty with only one world, and nil when they cannot be read.
 local function otherDatabases()
 	local own = configManager.getString(configKeys.MYSQL_DB)
 	local main = Worlds.isAdditional() and configManager.getString(configKeys.ACCOUNTS_DATABASE) or own
-	local databases = readColumn("SELECT `value` FROM `" .. main .. "`.`server_config` WHERE `config` LIKE 'world\\_schema:%'", "value")
-	table.insert(databases, main)
+	local databases = readColumn("SELECT '" .. main .. "' AS `value` UNION ALL SELECT `value` FROM `" .. main .. "`.`server_config` WHERE `config` LIKE 'world\\_schema:%'", "value")
+	-- The main world is always in the answer.
+	if #databases == 0 then
+		return nil
+	end
 
 	local others = {}
 	for _, database in ipairs(databases) do
@@ -36,7 +39,12 @@ end
 
 -- The own world is not checked here: Game.getNormalizedPlayerName does it.
 function Worlds.isPlayerNameUsedInOthers(name)
-	for _, database in ipairs(otherDatabases()) do
+	local databases = otherDatabases()
+	if not databases then
+		logger.error("[Worlds] Cannot read the list of worlds, so the name '{}' was refused", name)
+		return true
+	end
+	for _, database in ipairs(databases) do
 		local total = readColumn("SELECT COUNT(*) AS `total` FROM `" .. database .. "`.`players` WHERE `name` = " .. db.escapeString(name), "total")[1]
 		if total ~= "0" then
 			if not total then

@@ -21,7 +21,7 @@ public:
 	static bool isDatabaseSetup();
 
 	static bool optimizeTables();
-	// Throws std::runtime_error when the views of an additional world cannot be created.
+	// Throws world_schema::SetupError when the views of an additional world cannot be created.
 	static void updateDatabase();
 
 	static bool getDatabaseConfig(const std::string &config, int32_t &value);

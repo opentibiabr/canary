@@ -36,10 +36,12 @@ on the `players` table of all the other worlds. Without it, the store refuses ev
 
 The tables are copies of the ones of the main world without the rows, so they also have what a website added to them. The new world
 starts without players, guilds and houses. Only the gods of the main world get a new character there, with the same name. The server
-refuses a database that has other tables. If the first start fails in the middle, delete the new database and create it again.
+refuses a database that has other tables. If the first start fails while it creates the world, delete the new database and create it
+again. If it fails later, for example because the map does not load, the world is ready: keep the database and fix the problem.
 
 In the database of the main world, the server adds a row `world_schema:<id>` to `server_config` and removes the foreign keys from the
-bans to the characters, because a character of any world can ban an account. The main world needs no change in its `config.lua`.
+bans to the characters, because a character of any world can ban an account. To remove a world and use its number again, delete that
+row and the database. The main world needs no change in its `config.lua`.
 
 The login server and the website must also know the new world. Until then, players see only the main one.
 
@@ -51,7 +53,9 @@ VIP list belongs to a world, and its groups to the account.
 
 - The generated ids of the characters of world `N` start after `N` times 10,000,000. So an id in a shared table, such as the character
   that made a ban, is of one world only.
-- The store refuses the new name of a character when another world uses it.
+  When the main world has imported characters with such ids, the server asks for another `worldId`.
+- The store refuses the new name of a character when another world uses it. Two players who buy the same name in two worlds in the
+  same instant can both get it.
 - The limit of characters of an account online at the same time counts one world.
 - An additional world does not clear the sessions when it starts, and does not move old bans to the history. The main world does it.
 - The character auctions work only in the main world. An additional one does not open them, whatever its `config.lua` says.

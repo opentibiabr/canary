@@ -23,7 +23,11 @@ db = {
 	storeQuery = function(query)
 		table.insert(queries, query)
 		if query:find("server_config", 1, true) then
-			return #registered > 0 and { values = registered, position = 1 } or false
+			local values = { query:match("^SELECT '([^']+)'") }
+			for _, database in ipairs(registered or {}) do
+				table.insert(values, database)
+			end
+			return registered and { values = values, position = 1 } or false
 		end
 		local database, name = query:match("FROM `([^`]+)`%.`players` WHERE `name` = '([^']+)'")
 		local names = characters[database]
@@ -69,6 +73,11 @@ assert(not Worlds.isPlayerNameUsedInOthers("Bob"))
 
 -- A world that cannot be read refuses the name.
 world("main", "", { "missing" })
+assert(Worlds.isPlayerNameUsedInOthers("Carol"))
+assert(errors == 1)
+
+-- The list of worlds cannot be read.
+world("main", "", nil)
 assert(Worlds.isPlayerNameUsedInOthers("Carol"))
 assert(errors == 1)
 

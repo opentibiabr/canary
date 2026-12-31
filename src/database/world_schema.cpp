@@ -18,7 +18,6 @@
 	#include <cctype>
 	#include <cstdlib>
 	#include <regex>
-	#include <stdexcept>
 	#include <vector>
 	#include <fmt/format.h>
 #endif
@@ -80,7 +79,7 @@ namespace {
 
 	void execute(const std::string &statement) {
 		if (!Database::getInstance().executeQuery(statement)) {
-			throw std::runtime_error("The database refused a statement of the multiworld setup. The error is above. Check that the database user has all privileges on both databases.");
+			throw world_schema::SetupError("The database refused a statement of the multiworld setup. The error is above. Check that the database user has all privileges on both databases.");
 		}
 	}
 
@@ -93,7 +92,7 @@ namespace {
 		bool succeeded = false;
 		const auto result = Database::getInstance().storeQuery(query, succeeded);
 		if (!succeeded) {
-			throw std::runtime_error("The database could not be read during the multiworld setup. The error is above.");
+			throw world_schema::SetupError("The database could not be read during the multiworld setup. The error is above.");
 		}
 
 		std::vector<std::vector<std::string>> rows;
@@ -127,7 +126,7 @@ namespace {
 		bool registered = false;
 		for (const auto &row : registeredWorlds(world)) {
 			if ((row[0] == registryKey(world)) != (row[1] == world.database)) {
-				throw std::runtime_error(fmt::format("The main world already knows the database '{}' as '{}'. Use another worldId in config.lua, or the one of this database.", row[1], row[0]));
+				throw world_schema::SetupError(fmt::format("The main world already knows the database '{}' as '{}'. Use another worldId in config.lua, or the one of this database.", row[1], row[0]));
 			}
 			registered = registered || row[0] == registryKey(world);
 		}
@@ -138,7 +137,7 @@ namespace {
 		const auto tables = ownTables(world.accountsDatabase);
 		const auto isMain = std::ranges::all_of(SHARED_TABLES, [&](const auto &table) { return std::ranges::find(tables, table) != tables.end(); });
 		if (!isMain) {
-			throw std::runtime_error(fmt::format("The database '{}' does not have its own accounts. accountsDatabase in config.lua must name the database of the main world, which was already started.", world.accountsDatabase));
+			throw world_schema::SetupError(fmt::format("The database '{}' does not have its own accounts. accountsDatabase in config.lua must name the database of the main world, which was already started.", world.accountsDatabase));
 		}
 	}
 
@@ -147,7 +146,16 @@ namespace {
 		const auto rows = readRows(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", world.accountsDatabase), { "value" });
 		const auto mainVersion = rows.empty() ? std::string { "0" } : rows[0][0];
 		if (std::atoi(mainVersion.c_str()) < version) {
-			throw std::runtime_error(fmt::format("The main world is at database version {} and this server needs {}. Start the main world with this version of the server first.", mainVersion, version));
+			throw world_schema::SetupError(fmt::format("The main world is at database version {} and this server needs {}. Start the main world with this version of the server first.", mainVersion, version));
+		}
+	}
+
+	// An imported database can have ids of any size. A repeated one would mix two characters in the shared tables.
+	void requireFreeIds(const world_schema::World &world) {
+		const auto first = static_cast<uint32_t>(world.id) * world_schema::PLAYER_IDS_PER_WORLD + 1;
+		const auto last = first + world_schema::PLAYER_IDS_PER_WORLD - 1;
+		if (!readRows(fmt::format("SELECT `id` FROM `{}`.`players` WHERE `id` BETWEEN {} AND {} LIMIT 1", world.accountsDatabase, first, last), { "id" }).empty()) {
+			throw world_schema::SetupError(fmt::format("The main world already has characters with ids from {} to {}, which are the ones of worldId {}. Use another worldId in config.lua.", first, last, world.id));
 		}
 	}
 
@@ -288,8 +296,11 @@ namespace world_schema {
 		create = std::regex_replace(create, std::regex(R"(\) ENGINE=(\w+) AUTO_INCREMENT=\d+)"), ") ENGINE=$1");
 		for (const auto &shared : SHARED_TABLES) {
 			const auto reference = fmt::format("REFERENCES `{}`", shared);
-			for (auto position = create.find(reference); position != std::string::npos; position = create.find(reference, position + 1)) {
-				create.replace(position, reference.size(), fmt::format("REFERENCES `{}`.`{}`", world.accountsDatabase, shared));
+			const auto ofMain = fmt::format("REFERENCES `{}`.`{}`", world.accountsDatabase, shared);
+			auto position = create.find(reference);
+			while (position != std::string::npos) {
+				create.replace(position, reference.size(), ofMain);
+				position = create.find(reference, position + ofMain.size());
 			}
 		}
 		return create;
@@ -297,18 +308,22 @@ namespace world_schema {
 
 	void prepare(const World &world, int32_t version) {
 		if (const auto error = configurationError(world); !error.empty()) {
-			throw std::runtime_error(error);
+			throw world_schema::SetupError(error);
 		}
 		requireMainWorld(world);
 		requireMainVersion(world, version);
 		if (isRegistered(world)) {
+			if (ownTables(world.database).empty()) {
+				throw SetupError(fmt::format("The main world knows the database '{0}', but it has no tables. Restore its backup. To create the world again, first delete the row '{1}' of `{2}`.`server_config`.", world.database, registryKey(world), world.accountsDatabase));
+			}
 			refreshViews(world);
 			return;
 		}
 
 		if (!ownTables(world.database).empty()) {
-			throw std::runtime_error(fmt::format("The database '{}' is not empty and is not a world of '{}'. Create an empty database for the additional world, without schema.sql. If a first start of this world failed, delete its database and create it again.", world.database, world.accountsDatabase));
+			throw world_schema::SetupError(fmt::format("The database '{}' is not empty and is not a world of '{}'. Create an empty database for the additional world, without schema.sql. If a first start of this world failed, delete its database and create it again.", world.database, world.accountsDatabase));
 		}
+		requireFreeIds(world);
 		g_logger().info("Creating world {} of '{}' in the database '{}'...", world.id, world.accountsDatabase, world.database);
 		createTables(world);
 		refreshViews(world);

@@ -11,6 +11,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <cstdint>
+	#include <stdexcept>
 	#include <string>
 	#include <string_view>
 #endif
@@ -22,6 +23,12 @@ namespace world_schema {
 	inline constexpr int32_t MAX_WORLD_ID = 32;
 	// Generated player ids of world N start after N times this number, so an id in a shared table means one character only.
 	inline constexpr uint32_t PLAYER_IDS_PER_WORLD = 10'000'000;
+
+	// The reason why this server cannot be an additional world, for its owner.
+	class SetupError final : public std::runtime_error {
+	public:
+		using std::runtime_error::runtime_error;
+	};
 
 	struct World {
 		std::string database;
@@ -43,8 +50,7 @@ namespace world_schema {
 	// The answer of SHOW CREATE TABLE in the main world, changed to create the empty table in the additional one.
 	[[nodiscard]] std::string tableOfWorld(std::string create, std::string_view table, const World &world);
 
-	// The first time, creates the tables of the additional world in its empty database. These throw std::runtime_error with
-	// the reason for the owner of the server.
+	// The first time, creates the tables of the additional world in its empty database. These throw SetupError.
 	// `version` is the newest migration of the server. The main world must have it already, or nothing is changed.
 	void prepare(const World &world, int32_t version);
 

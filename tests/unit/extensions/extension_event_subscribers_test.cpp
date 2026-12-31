@@ -9,8 +9,7 @@
 
 #include "lua/callbacks/event_callback.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
-#include "lua/functions/lua_functions_loader.hpp"
-#include "lua/scripts/luascript.hpp"
+#include "lua/scripts/scripts.hpp"
 #include "extensions/extensions.hpp"
 
 #include <stdexcept>
@@ -21,26 +20,20 @@ namespace {
 	std::vector<std::string> trace;
 	Extensions* activeExtensions = nullptr;
 
-	// Stands in for a Lua callback: records the call instead of running a function.
-	struct RecordingScriptInterface final : LuaScriptInterface {
-		std::unique_ptr<lua_State, decltype(&lua_close)> state { luaL_newstate(), &lua_close };
-
-		RecordingScriptInterface() :
-			LuaScriptInterface("native-event-subscribers-test") { }
-
-		lua_State* getLuaState() override {
-			return state.get();
-		}
-		bool pushFunction(int32_t) const override {
-			return true;
-		}
-		bool callFunction(int params) const override {
+	// Stands in for the function of a script: a C function that records the call.
+	std::shared_ptr<EventCallback> createLuaCallback() {
+		auto &scripts = g_scripts().getScriptInterface();
+		EXPECT_TRUE(scripts.initState());
+		lua_pushcfunction(scripts.getLuaState(), [](lua_State* L) {
 			trace.emplace_back("lua");
-			lua_pop(state.get(), params);
-			Lua::resetScriptEnv();
-			return true;
-		}
-	};
+			lua_pushboolean(L, 1);
+			return 1;
+		});
+		const auto callback = std::make_shared<EventCallback>("native-event-subscribers-test", false);
+		callback->setType(playerOnLoginComplete);
+		EXPECT_TRUE(callback->loadFunction());
+		return callback;
+	}
 
 	class NativeEventSubscribersTest : public ::testing::Test {
 	protected:
@@ -133,11 +126,7 @@ TEST_F(NativeEventSubscribersTest, RefusalStopsCheckAndDispatch) {
 }
 
 TEST_F(NativeEventSubscribersTest, LuaCallbacksRunFirst) {
-	RecordingScriptInterface iface;
-	auto callback = std::make_shared<EventCallback>("native-event-subscribers-test", false, &iface);
-	callback->setType(playerOnLoginComplete);
-	callback->setScriptId(1);
-	g_callbacks().addCallback(callback);
+	ASSERT_TRUE(g_callbacks().addCallback(createLuaCallback()));
 
 	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {
@@ -153,11 +142,7 @@ TEST_F(NativeEventSubscribersTest, LuaCallbacksRunFirst) {
 }
 
 TEST_F(NativeEventSubscribersTest, OldStyleCallSiteRunsOnlyLua) {
-	RecordingScriptInterface iface;
-	auto callback = std::make_shared<EventCallback>("native-event-subscribers-test", false, &iface);
-	callback->setType(playerOnLoginComplete);
-	callback->setScriptId(1);
-	g_callbacks().addCallback(callback);
+	ASSERT_TRUE(g_callbacks().addCallback(createLuaCallback()));
 
 	extensions.add("test", [](ExtensionContext &context) {
 		context.subscribe<playerOnLoginComplete>([](const std::shared_ptr<Player> &) {

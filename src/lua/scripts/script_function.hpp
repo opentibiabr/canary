@@ -17,12 +17,21 @@
 	#include <type_traits>
 #endif
 
+class Container;
 class Creature;
+class Cylinder;
 class Item;
+class ItemType;
+class Monster;
 class Npc;
+class Party;
 class Player;
+class Thing;
+class Tile;
+class Zone;
 
 struct CombatDamage;
+struct Outfit_t;
 struct Position;
 struct lua_State;
 
@@ -38,6 +47,12 @@ struct lua_State;
  */
 class ScriptFunction {
 public:
+	/// If the time of a call goes to the metric lua_latency. The other forms of call are always measured.
+	enum class Latency : uint8_t {
+		Ignored,
+		Measured,
+	};
+
 	/// Takes the function on the top of the Lua stack. With any other value there it logs an error with the name of the owner,
 	/// forgets the function of before and returns false.
 	bool bindFromStack(std::string_view owner);
@@ -63,7 +78,7 @@ public:
 
 	/// For a script that returns values. The reader receives the Lua state with exactly that number of values on the top, nil for
 	/// the missing ones, and must leave them there. It does not run after an error or when the call could not be made.
-	template <int results, typename DescribeCaller, typename ReadResults, typename... Args>
+	template <int results, Latency latency = Latency::Ignored, typename DescribeCaller, typename ReadResults, typename... Args>
 	void callForResults(const DescribeCaller &describeCaller, const ReadResults &readResults, const Args &... args) const;
 
 private:
@@ -76,7 +91,7 @@ private:
 	/// Each one calls the function, and releases the environment. The second one releases it only when the call failed.
 	[[nodiscard]] static bool finishWithAnswer(int parameters);
 	static void finish(int parameters);
-	[[nodiscard]] static bool runForResults(lua_State* L, int parameters, int results);
+	[[nodiscard]] static bool runForResults(lua_State* L, int parameters, int results, Latency latency);
 	static void releaseResults(lua_State* L, int results);
 
 	[[nodiscard]] static int countValues(lua_State* L);
@@ -84,16 +99,32 @@ private:
 	template <typename... Args>
 	[[nodiscard]] static int pushArguments(lua_State* L, const Args &... args);
 
-	/// A creature that is missing is nil.
+	/// An object that is missing is nil.
 	static void pushArgument(lua_State* L, const std::shared_ptr<Player> &player);
+	static void pushArgument(lua_State* L, const std::shared_ptr<Monster> &monster);
 	static void pushArgument(lua_State* L, const std::shared_ptr<Npc> &npc);
 	static void pushArgument(lua_State* L, const std::shared_ptr<Creature> &creature);
-	/// An item that is missing is a table with zeros.
+	static void pushArgument(lua_State* L, const std::shared_ptr<Party> &party);
+	static void pushArgument(lua_State* L, const std::shared_ptr<Container> &container);
+	static void pushArgument(lua_State* L, const std::shared_ptr<Tile> &tile);
+	static void pushArgument(lua_State* L, const std::shared_ptr<Zone> &zone);
+	static void pushArgument(lua_State* L, const std::shared_ptr<Thing> &thing);
+	/// The place that is in no map, where items come from and go to, is true.
+	static void pushArgument(lua_State* L, const std::shared_ptr<Cylinder> &cylinder);
+	static void pushArgument(lua_State* L, const ItemType* itemType);
+	/// Only an item that is missing is not nil: it is a table with zeros.
 	static void pushArgument(lua_State* L, const std::shared_ptr<Item> &item);
 	/// Five values: the primary value and type, the secondary value and type, and the origin.
 	static void pushArgument(lua_State* L, const CombatDamage &damage);
 	static void pushArgument(lua_State* L, const Position &position);
+	static void pushArgument(lua_State* L, const Outfit_t &outfit);
 	static void pushArgument(lua_State* L, const std::string &text);
+	/// For what only one group of scripts receives: an argument with its own function push().
+	template <typename T>
+		requires requires(const T &argument, lua_State* L) { argument.push(L); }
+	static void pushArgument(lua_State* L, const T &argument) {
+		argument.push(L);
+	}
 	template <typename T>
 		requires(std::is_arithmetic_v<T> || std::is_enum_v<T>)
 	static void pushArgument(lua_State* L, T value);
@@ -123,14 +154,14 @@ void ScriptFunction::call(const DescribeCaller &describeCaller, const Args &... 
 	finish(pushArguments(L, args...));
 }
 
-template <int results, typename DescribeCaller, typename ReadResults, typename... Args>
+template <int results, ScriptFunction::Latency latency, typename DescribeCaller, typename ReadResults, typename... Args>
 void ScriptFunction::callForResults(const DescribeCaller &describeCaller, const ReadResults &readResults, const Args &... args) const {
 	auto* L = begin();
 	if (!L) {
 		reportOverflow(describeCaller());
 		return;
 	}
-	if (runForResults(L, pushArguments(L, args...), results)) {
+	if (runForResults(L, pushArguments(L, args...), results, latency)) {
 		readResults(L);
 		releaseResults(L, results);
 	}

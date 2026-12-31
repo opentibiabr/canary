@@ -22,14 +22,18 @@
 
 class Combat;
 class Condition;
+class Container;
 class Creature;
 class Cylinder;
 class Game;
 class InstantSpell;
 class Item;
+class Monster;
 class Npc;
+class Party;
 class Player;
 class Thing;
+class Tile;
 class Guild;
 class Zone;
 class KV;
@@ -145,15 +149,36 @@ struct LuaUserdataTraits<Mount> {
 	static constexpr std::string_view name = "Mount";
 };
 
-// Only to push an NPC or a player. These classes register their own finalizer, because scripts also receive them through their base types.
+// Only to push a container, a monster, an NPC, a party, a player or a tile. These classes register their own finalizer. Scripts also receive
+// most of them through their base types.
+template <>
+struct LuaUserdataTraits<Container> {
+	static constexpr std::string_view name = "Container";
+};
+
+template <>
+struct LuaUserdataTraits<Monster> {
+	static constexpr std::string_view name = "Monster";
+};
+
 template <>
 struct LuaUserdataTraits<Npc> {
 	static constexpr std::string_view name = "Npc";
 };
 
 template <>
+struct LuaUserdataTraits<Party> {
+	static constexpr std::string_view name = "Party";
+};
+
+template <>
 struct LuaUserdataTraits<Player> {
 	static constexpr std::string_view name = "Player";
+};
+
+template <>
+struct LuaUserdataTraits<Tile> {
+	static constexpr std::string_view name = "Tile";
 };
 
 template <>
@@ -489,7 +514,7 @@ public:
 	static void pushBorrowedSharedUserdata(lua_State* L, T &value) {
 		static_assert(!std::is_const_v<T>, "pushBorrowedSharedUserdata<T> requires a non-const borrowed type");
 		// This only prevents invalid delete and releases the control block; callers must not keep it past the callback.
-		pushSharedUserdata<T>(L, std::shared_ptr<T>(&value, [](T*) {}));
+		pushSharedUserdata<T>(L, std::shared_ptr<T>(&value, [](T*) { }));
 	}
 
 	template <class T>

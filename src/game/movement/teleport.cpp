@@ -53,7 +53,7 @@ bool Teleport::checkInfinityLoop(const std::shared_ptr<Tile> &destTile) {
 		return false;
 	}
 
-	const auto getNextTile = [](const Tile &tile) -> std::shared_ptr<Tile> {
+	const auto getNextTile = [](const Tile &tile) {
 		const auto teleport = tile.getTeleportItem();
 		return teleport ? g_game().map.getTile(teleport->getDestPos()) : nullptr;
 	};

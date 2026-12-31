@@ -151,8 +151,7 @@ local function advanceClock()
 	run.tickedAt = now
 end
 
--- A test is a coroutine that asks to sleep, or to run a function out of it. One timer wakes all of them. It uses coroutine.wrap
--- because addEvent does not work inside a coroutine that was started with coroutine.resume.
+-- A test is a coroutine that asks to sleep, or to run a function out of it. One timer wakes all of them.
 local function newThread(test)
 	return coroutine.wrap(function()
 		local passed, failure = xpcall(function()

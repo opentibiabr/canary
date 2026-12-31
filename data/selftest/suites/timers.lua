@@ -25,6 +25,21 @@ SelfTest.suite("timers", { description = "addEvent and stopEvent" }, function(su
 		t:equal(received[1], Position(1, 2, 3))
 	end)
 
+	suite:test("a coroutine started with coroutine.resume sends a position", function(t)
+		local calls = {}
+		local thread = coroutine.create(function()
+			return addEvent(function(...)
+				calls[#calls + 1] = { ... }
+			end, 100, "first", Position(1, 2, 3))
+		end)
+		local resumed, event = coroutine.resume(thread)
+		t:equal(resumed, true)
+		t:truthy(event, "the server accepts the call")
+		waitForCall(t, calls)
+		t:equal(calls[1][1], "first")
+		t:equal(calls[1][2], Position(1, 2, 3))
+	end)
+
 	suite:test("the arguments keep their order and the empty ones", function(t)
 		local received = receive(t, "first", nil, { 3 }, false, Position(1, 2, 3), nil)
 		t:equal(received.count, 6)

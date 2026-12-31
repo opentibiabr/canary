@@ -979,6 +979,9 @@ function Game.makeFiendishMonster(monsterId) end
 ---@return boolean
 function Game.processCyclopediaAndBazaarServerSave() end
 
+---@return boolean false when the database query fails; the players then keep their wars
+function Game.refreshGuildWars() end
+
 ---@param id number
 ---@param name string
 ---@param description string

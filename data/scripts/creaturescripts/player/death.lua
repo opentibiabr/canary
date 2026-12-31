@@ -125,6 +125,7 @@ local function endGuildWarIfLimitReached(guild1Kills, guild2Kills, fragsLimit, w
 	-- Zero is the default of the column: the war has no limit and ends by its date.
 	if fragsLimit > 0 and (guild1Kills >= fragsLimit or guild2Kills >= fragsLimit) then
 		db.query(string.format("UPDATE `guild_wars` SET `status` = 4, `ended` = %d WHERE `status` = 1 AND `id` = %d", os.time(), warId))
+		Game.refreshGuildWars()
 		Game.broadcastMessage(string.format("%s has just won the war against %s.", killerGuild:getName(), targetGuild:getName()))
 	end
 end

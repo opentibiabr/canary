@@ -64,9 +64,12 @@ namespace {
 			return m_events.getEvent(std::make_shared<Item>(itemId), type);
 		}
 
-		MoveEvents m_events;
+		MoveEvents &events() {
+			return m_events;
+		}
 
 	private:
+		MoveEvents m_events;
 		size_t m_originalSize = 0;
 		ItemType m_originalRing;
 		ItemType m_originalOtherRing;
@@ -79,18 +82,18 @@ TEST_F(MoveEventsTest, ReadingTheItemsAgainKeepsTheEventsOfTheScripts) {
 	addForItem(otherRingId, MOVE_EVENT_STEP_IN, true);
 	const auto unique = makeEvent(MOVE_EVENT_STEP_IN, false);
 	unique->setUniqueId(ringUniqueId);
-	ASSERT_TRUE(m_events.registerLuaUniqueEvent(unique));
+	ASSERT_TRUE(events().registerLuaUniqueEvent(unique));
 	const auto onPosition = makeEvent(MOVE_EVENT_STEP_IN, false);
 	onPosition->setPosition(Position(100, 100, 7));
-	ASSERT_TRUE(m_events.registerLuaPositionEvent(onPosition));
+	ASSERT_TRUE(events().registerLuaPositionEvent(onPosition));
 
-	m_events.clearItemsXml();
+	events().clearItemsXml();
 
 	EXPECT_EQ(findEvent(ringId, MOVE_EVENT_STEP_IN), script);
 	EXPECT_EQ(findEvent(ringId, MOVE_EVENT_STEP_OUT), nullptr);
-	EXPECT_FALSE(m_events.hasItemId(otherRingId));
-	EXPECT_TRUE(m_events.hasUniqueId(ringUniqueId));
-	EXPECT_TRUE(m_events.hasPosition(Position(100, 100, 7)));
+	EXPECT_FALSE(events().hasItemId(otherRingId));
+	EXPECT_TRUE(events().hasUniqueId(ringUniqueId));
+	EXPECT_TRUE(events().hasPosition(Position(100, 100, 7)));
 }
 
 TEST_F(MoveEventsTest, ClearingTheScriptsKeepsTheEventsOfTheItems) {
@@ -98,11 +101,11 @@ TEST_F(MoveEventsTest, ClearingTheScriptsKeepsTheEventsOfTheItems) {
 	const auto fromXml = addForItem(ringId, MOVE_EVENT_STEP_OUT, true);
 	addForItem(otherRingId, MOVE_EVENT_STEP_IN, false);
 
-	m_events.clearScripts();
+	events().clearScripts();
 
 	EXPECT_EQ(findEvent(ringId, MOVE_EVENT_STEP_IN), nullptr);
 	EXPECT_EQ(findEvent(ringId, MOVE_EVENT_STEP_OUT), fromXml);
-	EXPECT_FALSE(m_events.hasItemId(otherRingId));
+	EXPECT_FALSE(events().hasItemId(otherRingId));
 }
 
 TEST_F(MoveEventsTest, TheEventOfTheItemsStaysBeforeTheOneOfTheScripts) {
@@ -110,13 +113,13 @@ TEST_F(MoveEventsTest, TheEventOfTheItemsStaysBeforeTheOneOfTheScripts) {
 		const auto event = makeEvent(MOVE_EVENT_EQUIP, fromXml);
 		event->setItemId(ringId);
 		event->setSlot(slot);
-		EXPECT_TRUE(m_events.registerLuaItemEvent(event));
+		EXPECT_TRUE(events().registerLuaItemEvent(event));
 		return event;
 	};
 	addForSlot(SLOTP_WHEREEVER, true);
 	addForSlot(SLOTP_RING, false);
 
-	m_events.clearItemsXml();
+	events().clearItemsXml();
 	const auto readAgain = addForSlot(SLOTP_WHEREEVER, true);
 
 	EXPECT_EQ(findEvent(ringId, MOVE_EVENT_EQUIP), readAgain);
@@ -128,7 +131,7 @@ TEST_F(MoveEventsTest, TheRequirementsOfTheScriptsComeBackToTheItems) {
 
 	Items readAgain;
 	readAgain.getItems().resize(otherRingId + 1);
-	m_events.restoreScriptRequirements(readAgain);
+	events().restoreScriptRequirements(readAgain);
 
 	EXPECT_EQ(readAgain.getItemType(ringId).minReqLevel, 100);
 	EXPECT_EQ(readAgain.getItemType(ringId).wieldInfo, WIELDINFO_LEVEL);
@@ -137,6 +140,6 @@ TEST_F(MoveEventsTest, TheRequirementsOfTheScriptsComeBackToTheItems) {
 	// A list without the item is not changed.
 	Items withoutTheItem;
 	withoutTheItem.getItems().resize(1);
-	m_events.restoreScriptRequirements(withoutTheItem);
+	events().restoreScriptRequirements(withoutTheItem);
 	EXPECT_EQ(withoutTheItem.getItemType(0).minReqLevel, 0);
 }

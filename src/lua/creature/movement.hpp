@@ -21,7 +21,7 @@ class Items;
 class ItemType;
 
 struct MoveEventList {
-	std::list<std::shared_ptr<MoveEvent>> moveEvent[MOVE_EVENT_LAST];
+	std::array<std::list<std::shared_ptr<MoveEvent>>, MOVE_EVENT_LAST> moveEvent;
 };
 
 using VocEquipMap = std::map<uint16_t, bool>;

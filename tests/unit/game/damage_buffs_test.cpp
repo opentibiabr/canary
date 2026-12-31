@@ -24,6 +24,7 @@
 #include "lua/scripts/scripts.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <array>
 	#include <filesystem>
 	#include <memory>
 	#include <string>
@@ -45,11 +46,11 @@ namespace {
 		int32_t secondary;
 	};
 
-	constexpr BuffCase BUFF_CASES[] = {
-		{ 100, 100, 40, 20 },
-		{ 50, 100, 20, 10 },
-		{ 100, 150, 60, 30 },
-		{ 50, 150, 30, 15 },
+	constexpr std::array BUFF_CASES = {
+		BuffCase { 100, 100, 40, 20 },
+		BuffCase { 50, 100, 20, 10 },
+		BuffCase { 100, 150, 60, 30 },
+		BuffCase { 50, 150, 30, 15 },
 	};
 
 	void setDamageBuffs(const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target, int32_t dealt, int32_t received) {

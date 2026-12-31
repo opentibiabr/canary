@@ -3185,9 +3185,14 @@ namespace {
 				return false;
 			}
 
-			const auto premiumDays = account->getPremiumRemainingDays();
-			// Nobody loses more than there is. The last day can have only some hours left.
-			const int32_t limit = sign > 0 ? 0xFFFE - static_cast<int32_t>(premiumDays) : std::max<int32_t>(premiumDays, account->getPremiumLastDay() > getTimeNow() ? 1 : 0);
+			// The count that addPremiumDays changes. A new one can be a day less when the clock passes the hour of the purchase.
+			const auto premiumDays = static_cast<int32_t>(account->getInfo().premiumRemainingDays);
+			int32_t limit = 0xFFFE - premiumDays;
+			if (sign < 0) {
+				// Nobody loses more than there is. The last day can have only some hours left.
+				const int32_t lastDay = account->getPremiumLastDay() > getTimeNow() ? 1 : 0;
+				limit = std::max(premiumDays, lastDay);
+			}
 			const int32_t days = premiumDays == std::numeric_limits<uint16_t>::max() ? 0 : std::min<int32_t>(limit, requestedDays);
 			if (days <= 0) {
 				return true;

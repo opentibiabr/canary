@@ -157,6 +157,14 @@ namespace {
 		if (!readRows(fmt::format("SELECT `id` FROM `{}`.`players` WHERE `id` BETWEEN {} AND {} LIMIT 1", world.accountsDatabase, first, last), { "id" }).empty()) {
 			throw world_schema::SetupError(fmt::format("The main world already has characters with ids from {} to {}, which are the ones of worldId {}. Use another worldId in config.lua.", first, last, world.id));
 		}
+
+		// A deleted character still leaves the next id after its own, so the main world would go on with the ids of this one.
+		const auto create = readRows(fmt::format("SHOW CREATE TABLE `{}`.`players`", world.accountsDatabase), { "Create Table" }).at(0)[0];
+		std::smatch next;
+		if (std::regex_search(create, next, std::regex(R"(\) ENGINE=\w+ AUTO_INCREMENT=(\d+))")) && std::stoull(next[1]) >= first && std::stoull(next[1]) <= last) {
+			// The database uses the id after the highest one that exists.
+			execute(fmt::format("ALTER TABLE `{}`.`players` AUTO_INCREMENT = 1", world.accountsDatabase));
+		}
 	}
 
 	// The tables of the main world without their rows, also with the columns and tables that a website added.

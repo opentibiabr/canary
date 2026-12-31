@@ -17,7 +17,6 @@ namespace {
 	constexpr auto SECOND = "canary_test_second_world";
 	constexpr uint32_t FIRST_ID = world_schema::PLAYER_IDS_PER_WORLD;
 	const world_schema::World second { SECOND, MAIN, 1 };
-	int32_t version = 0; // of the main world
 
 	int64_t number(const std::string &query) {
 		const auto result = g_database().storeQuery(fmt::format("SELECT ({}) AS `value`", query));
@@ -31,6 +30,8 @@ namespace {
 
 class WorldSchemaDBTest : public ::testing::Test {
 protected:
+	int32_t version = 0; // of the main world
+
 	static void SetUpTestSuite() {
 		TestDatabase::init();
 	}
@@ -135,6 +136,9 @@ TEST_F(WorldSchemaDBTest, RefusesWhatWouldMixWorlds) {
 	run(fmt::format("DELETE FROM `{}`.`players` WHERE `id` = {}", MAIN, FIRST_ID + 1));
 
 	world_schema::prepare(second, version);
+	// The deleted character does not leave the main world with the ids of this one.
+	run(fmt::format("INSERT INTO `{}`.`players` (`name`, `account_id`, `conditions`) VALUES ('Next Hero', 1, '')", MAIN));
+	EXPECT_LT(number(fmt::format("SELECT `id` FROM `{}`.`players` WHERE `name` = 'Next Hero'", MAIN)), FIRST_ID);
 	// The number of a world cannot change, and an additional world is not a main one.
 	EXPECT_THROW(world_schema::prepare({ SECOND, MAIN, 2 }, version), world_schema::SetupError);
 	EXPECT_THROW(world_schema::prepare({ MAIN, SECOND, 2 }, version), world_schema::SetupError);

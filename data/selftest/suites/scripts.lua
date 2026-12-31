@@ -11,6 +11,10 @@ SelfTest.suite("scripts", { description = "bosses, encounters, familiars and mon
 	suite:test("the fight of a boss with a reward starts when it appears and ends with its death", function(t)
 		local boss = t:monster({ boss = true })
 		local bossId = boss:getId()
+		-- Only the death closes the fight, so a test that stops before it must do it.
+		t:cleanup(function()
+			GlobalBosses[bossId] = nil
+		end)
 		t:truthy(GlobalBosses[bossId], "the fight is open")
 		t:truthy(hasEvent(boss, CREATURE_EVENT_DEATH, "BossDeath"), "BossDeath")
 		t:truthy(hasEvent(boss, CREATURE_EVENT_THINK, "BossThink"), "BossThink")

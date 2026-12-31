@@ -114,4 +114,12 @@ for param, vipEvent in pairs({ ["adddays, Target, 5"] = "onAddVip", ["removedays
 	assert(events.onAddVip == (vipEvent == "onAddVip" and 1 or nil) and events.onRemoveVip == (vipEvent == "onRemoveVip" and 1 or nil), param)
 	assert(vipEvent ~= "onRemoveVip" or memoryDays == 0, param)
 end
+-- What is not at least one whole day changes nothing.
+for _, param in ipairs({ "adddays, Target, 0.5", "removedays, Target, 0.5", "removedays, Target, -1", "removedays, Target, x", "removedays, Target" }) do
+	assert(run(true, function()
+		vip.onSay(player, "/vip", param)
+	end))
+	assert(memoryDays == 10 and not events.onAddVip and not events.onRemoveVip, param)
+	assert((events.sendTextMessage or 0) + (events.sendCancelMessage or 0) == 1, param)
+end
 print("premium days failure regressions passed")

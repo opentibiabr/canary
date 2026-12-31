@@ -46,8 +46,8 @@ function vipGod.onSay(player, words, param)
 	if action == "check" then
 		player:sendTextMessage(MESSAGE_STATUS, string.format('"%s" has %s VIP day(s) left.', targetName, (targetVipDays == 0xFFFF and "infinite" or targetVipDays)))
 	elseif action == "adddays" then
-		local amount = tonumber(params[3])
-		if not amount or amount <= 0 then
+		local amount = math.floor(tonumber(params[3]) or 0)
+		if amount <= 0 then
 			player:sendCancelMessage("<value> has to be a numeric value.")
 			return true
 		end
@@ -65,8 +65,8 @@ function vipGod.onSay(player, words, param)
 		target:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
 		player:sendTextMessage(MESSAGE_STATUS, string.format('"%s" received %d VIP day(s) and now has %d VIP day(s)', targetName, amount, target:getVipDays()))
 	elseif action == "removedays" then
-		local amount = tonumber(params[3])
-		if not amount or amount <= 0 then
+		local amount = math.floor(tonumber(params[3]) or 0)
+		if amount <= 0 then
 			player:sendTextMessage(MESSAGE_LOOK, "<value> has to be a numeric value.")
 			return true
 		end

@@ -11,6 +11,7 @@
 
 #include "creatures/npcs/npc.hpp"
 #include "creatures/npcs/npcs.hpp"
+#include "game/game.hpp"
 
 class NpcScriptsTest : public ScriptEventsTest {
 protected:
@@ -63,8 +64,13 @@ TEST_F(NpcScriptsTest, OnlyPlayersAreHeard) {
 }
 
 TEST_F(NpcScriptsTest, TheServerGoesOnUnlessTheScriptAnswersTrue) {
+	// An NPC only talks with a player that is in the game.
+	m_player->setGUID(4281);
+	m_player->setID();
+	g_game().addPlayer(m_player);
 	const auto endsTheConversation = [this] {
 		m_npc->setPlayerInteraction(m_player->getID(), 1);
+		EXPECT_TRUE(m_npc->isInteractingWithPlayer(m_player->getID()));
 		m_npc->onPlayerCloseChannel(m_player);
 		return !m_npc->isInteractingWithPlayer(m_player->getID());
 	};
@@ -78,6 +84,7 @@ TEST_F(NpcScriptsTest, TheServerGoesOnUnlessTheScriptAnswersTrue) {
 	}
 	EXPECT_EQ(5, takeTexts().size());
 	EXPECT_EQ(1, countLogs("error", "broken"));
+	g_game().removePlayer(m_player);
 }
 
 TEST_F(NpcScriptsTest, TooManyNestedCallsAreReportedWithTheNameOfTheNpc) {

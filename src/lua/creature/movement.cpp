@@ -37,14 +37,14 @@ void MoveEvents::clearItemsXml() {
 
 void MoveEvents::removeEvents(bool fromXml) {
 	const auto removeFrom = [fromXml](auto &eventsByKey) {
-		std::erase_if(eventsByKey, [fromXml](auto &entry) {
-			bool isEmpty = true;
-			for (auto &events : entry.second.moveEvent) {
+		for (auto entry = eventsByKey.begin(); entry != eventsByKey.end();) {
+			auto &eventsByType = entry->second.moveEvent;
+			for (auto &events : eventsByType) {
 				std::erase_if(events, [fromXml](const auto &event) { return event->isFromXml() == fromXml; });
-				isEmpty = isEmpty && events.empty();
 			}
-			return isEmpty;
-		});
+			const bool isEmpty = std::ranges::all_of(eventsByType, [](const auto &events) { return events.empty(); });
+			entry = isEmpty ? eventsByKey.erase(entry) : std::next(entry);
+		}
 	};
 	removeFrom(uniqueIdMap);
 	removeFrom(actionIdMap);

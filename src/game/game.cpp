@@ -318,6 +318,12 @@ namespace {
 		}
 	}
 
+	// Like a player from Game.getOfflinePlayer. It is in no list, and a removal by name would reach the same character when it
+	// is online.
+	bool wasNeverPlaced(const Creature &creature) {
+		return creature.getID() == 0 && !creature.getTile();
+	}
+
 	// Game::combatBlockHit is the only place that calls this, once for each part of a hit.
 	void applyDamageBuffs(int32_t &value, const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target) {
 		if (attacker) {
@@ -1793,7 +1799,7 @@ bool Game::placeCreature(const std::shared_ptr<Creature> &creature, const Positi
 
 bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogout /* = true*/) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (!creature || creature->isRemoved()) {
+	if (!creature || creature->isRemoved() || wasNeverPlaced(*creature)) {
 		return false;
 	}
 
@@ -1839,7 +1845,9 @@ bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogo
 		creature->setMaster(nullptr);
 	}
 
-	creature->getParent()->postRemoveNotification(creature, nullptr, 0);
+	if (const auto &parent = creature->getParent()) {
+		parent->postRemoveNotification(creature, nullptr, 0);
+	}
 	afterCreatureZoneChange(creature, fromZones, {});
 
 	raids.removeMapMarker(creature->getID());
@@ -1854,10 +1862,7 @@ bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogo
 	}
 
 	if (creature->getPlayer() && isLogout) {
-		auto it = teamFinderMap.find(creature->getPlayer()->getGUID());
-		if (it != teamFinderMap.end()) {
-			teamFinderMap.erase(it);
-		}
+		teamFinderMap.erase(creature->getPlayer()->getGUID());
 	}
 
 	return true;

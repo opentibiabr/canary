@@ -98,10 +98,16 @@ protected:
 		return g_actions().useItemEx(m_player, inInventory, target, 0, item, isHotkey, creature);
 	}
 
-	std::shared_ptr<Player> m_player;
-	std::shared_ptr<DynamicTile> m_tile;
+	[[nodiscard]] const std::shared_ptr<Player> &player() const {
+		return m_player;
+	}
+	[[nodiscard]] const std::shared_ptr<DynamicTile> &tile() const {
+		return m_tile;
+	}
 
 private:
+	std::shared_ptr<Player> m_player;
+	std::shared_ptr<DynamicTile> m_tile;
 	std::vector<ItemType> m_otherTypes;
 };
 
@@ -135,7 +141,7 @@ TEST_F(ActionScriptsTest, AUseWithAnItemReceivesTheItem) {
 	const auto backpack = createItem<Container>(backpackId);
 	backpack->addItem(std::make_shared<Item>(leverId));
 	backpack->addItem(std::make_shared<Container>(backpackId));
-	m_player->addContainer(0, backpack);
+	player()->addContainer(0, backpack);
 
 	registerLever(writeArguments("target.className"));
 	EXPECT_TRUE(useWith(createItem(leverId), inBackpack));
@@ -147,7 +153,7 @@ TEST_F(ActionScriptsTest, AUseWithACreatureReceivesTheCreature) {
 	registerLever(writeArguments("target"));
 	const auto rat = createMonster("Rat");
 	EXPECT_TRUE(useWith(createItem(leverId), nowhere, rat));
-	EXPECT_TRUE(useWith(createItem(leverId), nowhere, m_player, true));
+	EXPECT_TRUE(useWith(createItem(leverId), nowhere, player(), true));
 	EXPECT_EQ((std::vector<std::string> { fmt::format("6 Player:Hero Item 65535,5,0 Monster:{} 65535,0,0 false", rat->getName()), "6 Player:Hero Item 65535,5,0 Player:Hero 65535,0,0 true" }), takeTexts());
 }
 
@@ -177,21 +183,21 @@ TEST_F(ActionScriptsTest, AContainerOpensWhenTheScriptSaysNo) {
 	const auto backpack = createItem<Container>(backpackId);
 	registerAction(fmt::format("action:id({})", backpackId), "write('call') return false");
 	EXPECT_TRUE(use(backpack));
-	EXPECT_EQ(0, m_player->getContainerID(backpack));
+	EXPECT_EQ(0, player()->getContainerID(backpack));
 	EXPECT_TRUE(use(backpack));
-	EXPECT_EQ(-1, m_player->getContainerID(backpack)) << "the second use closes it";
+	EXPECT_EQ(-1, player()->getContainerID(backpack)) << "the second use closes it";
 	EXPECT_EQ(2U, takeTexts().size());
 
 	// "Use with" has nothing after the script.
 	EXPECT_FALSE(useWith(backpack, nowhere));
-	EXPECT_EQ(-1, m_player->getContainerID(backpack));
+	EXPECT_EQ(-1, player()->getContainerID(backpack));
 }
 
 TEST_F(ActionScriptsTest, AContainerStaysClosedWhenTheScriptSaysYes) {
 	const auto backpack = createItem<Container>(backpackId);
 	registerAction(fmt::format("action:id({})", backpackId), "return true");
 	EXPECT_TRUE(use(backpack));
-	EXPECT_EQ(-1, m_player->getContainerID(backpack));
+	EXPECT_EQ(-1, player()->getContainerID(backpack));
 }
 
 TEST_F(ActionScriptsTest, AnItemThatTheScriptRemovedIsNotUsed) {
@@ -201,7 +207,7 @@ TEST_F(ActionScriptsTest, AnItemThatTheScriptRemovedIsNotUsed) {
 	});
 	registerAction(fmt::format("action:id({})", backpackId), "act() return false");
 	EXPECT_FALSE(use(backpack));
-	EXPECT_EQ(-1, m_player->getContainerID(backpack));
+	EXPECT_EQ(-1, player()->getContainerID(backpack));
 }
 
 // The function
@@ -212,7 +218,7 @@ TEST_F(ActionScriptsTest, AnActionThatLosesItsFunctionFailsOnlyInUseWith) {
 	EXPECT_EQ("false", run("return tostring(action:onUse(nil))"));
 
 	EXPECT_TRUE(use(backpack)) << "it opens like any container";
-	EXPECT_EQ(0, m_player->getContainerID(backpack));
+	EXPECT_EQ(0, player()->getContainerID(backpack));
 	EXPECT_EQ(0U, countLogs("error", "Lua Script Error"));
 
 	EXPECT_FALSE(useWith(backpack, nowhere));
@@ -249,15 +255,15 @@ TEST_F(ActionScriptsTest, AUseDoesNotCastARune) {
 	EXPECT_TRUE(rune->loadRuneSpellScriptId());
 	lua_settop(g_luaEnvironment().getLuaState(), 0);
 	EXPECT_TRUE(g_spells().registerRuneLuaEvent(rune));
-	m_player->setFlag(PlayerFlags_t::IgnoreSpellCheck);
-	m_player->setFlag(PlayerFlags_t::HasNoExhaustion);
+	player()->setFlag(PlayerFlags_t::IgnoreSpellCheck);
+	player()->setFlag(PlayerFlags_t::HasNoExhaustion);
 
 	const auto item = createItem(runeId);
 	EXPECT_FALSE(use(item));
 	EXPECT_TRUE(takeTexts().empty());
 	EXPECT_EQ(0U, countLogs("error", ""));
 
-	EXPECT_TRUE(useWith(item, nowhere, m_player));
+	EXPECT_TRUE(useWith(item, nowhere, player()));
 	EXPECT_EQ((std::vector<std::string> { "cast" }), takeTexts());
 }
 

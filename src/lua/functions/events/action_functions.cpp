@@ -16,7 +16,8 @@
 
 namespace {
 	/// Gives the action each number after the first argument. Without any, the id is 0. The logs show the function that calls this one.
-	bool addIds(lua_State* L, const char* caller, void (Action::*add)(uint16_t), std::source_location location = std::source_location::current()) {
+	template <typename AddId>
+	bool addIds(lua_State* L, const char* caller, const AddId &addId, std::source_location location = std::source_location::current()) {
 		const auto &action = Lua::getUserdataShared<Action>(L, 1, "Action");
 		if (!action) {
 			Lua::reportError(caller, Lua::getErrorDesc(LUA_ERROR_ACTION_NOT_FOUND), true);
@@ -25,7 +26,7 @@ namespace {
 
 		const int lastArgument = std::max(2, lua_gettop(L));
 		for (int argument = 2; argument <= lastArgument; ++argument) {
-			(*action.*add)(Lua::getNumber<uint16_t>(L, argument, location));
+			std::invoke(addId, *action, Lua::getNumber<uint16_t>(L, argument, location));
 		}
 		return true;
 	}

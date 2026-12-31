@@ -9,8 +9,9 @@ It explains when each event runs, what the function receives, what its answer do
 `EventCallback` are another system.
 
 The functions of an NPC, such as `npcType.onSay`, belong to the type of the NPC (`NpcType` in `src/creatures/npcs/npcs.hpp`). The
-server calls them in the same way, with `ScriptFunction`. An answer of `true` means that the script did the work, so the server skips
-its own part of that event.
+server calls them in the same way, with `ScriptFunction`. In `onThink`, `onMove`, `onDisappear` and `onCloseChannel`, an answer of
+`true` skips what the server still has to do after the function, such as to walk and to talk in `onThink`, or to end the conversation
+in `onCloseChannel`. The other functions run last, so their answer does nothing: in `onSellItem` the item is already sold.
 
 ## Creature events
 

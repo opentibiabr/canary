@@ -15,6 +15,7 @@
 	#include <map>
 	#include <memory>
 	#include <string>
+	#include <string_view>
 	#include <vector>
 
 	#include <parallel_hashmap/phmap.h>
@@ -89,7 +90,7 @@ public:
 	const std::string &getVocationString() const {
 		return m_vocationText;
 	}
-	void setVocationString(const std::string &text) {
+	void setVocationString(std::string_view text) {
 		m_vocationText = text;
 	}
 	const std::map<uint16_t, bool> &getVocEquipMap() const {

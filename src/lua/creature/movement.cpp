@@ -296,6 +296,7 @@ uint32_t MoveEvents::onCreatureMove(const std::shared_ptr<Creature> &creature, c
 uint32_t MoveEvents::onItemMove(const std::shared_ptr<Item> &item, const std::shared_ptr<Tile> &tile, bool isAdd) const {
 	const auto itemKind = isAdd ? MOVE_EVENT_ADD_ITEM : MOVE_EVENT_REMOVE_ITEM;
 	const auto tileItemKind = isAdd ? MOVE_EVENT_ADD_ITEM_ITEMTILE : MOVE_EVENT_REMOVE_ITEM_ITEMTILE;
+	const auto* const worldFunction = isAdd ? "onAddItem" : "onRemoveItem";
 	const Position &pos = tile->getPosition();
 	uint32_t result = 1;
 	if (const auto moveEvent = getPositionEvent(pos, itemKind)) {
@@ -325,7 +326,7 @@ uint32_t MoveEvents::onItemMove(const std::shared_ptr<Item> &item, const std::sh
 				}
 				continue;
 			}
-		} else if (worldBehaviors.owns(tileItem, isAdd ? "onAddItem" : "onRemoveItem")) {
+		} else if (worldBehaviors.owns(tileItem, worldFunction)) {
 			// The world already received the move of this item.
 			continue;
 		}
@@ -573,8 +574,6 @@ bool MoveEvent::executeStep(const std::shared_ptr<Creature> &creature, const std
 		}
 	}
 
-	// onStepIn(creature, item, pos, fromPosition)
-	// onStepOut(creature, item, pos, fromPosition)
 	const auto describeCaller = [&creature, &item, &pos] {
 		if (item) {
 			return fmt::format("[MoveEvent::executeStep - Creature {} item {}, position {}] ", creature->getName(), item->getName(), pos.toString());
@@ -585,8 +584,6 @@ bool MoveEvent::executeStep(const std::shared_ptr<Creature> &creature, const std
 }
 
 bool MoveEvent::executeEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck) const {
-	// onEquip(player, item, slot, isCheck)
-	// onDeEquip(player, item, slot, isCheck)
 	const auto describeCaller = [&player, &item] {
 		return fmt::format("[MoveEvent::executeEquip - Player {} item {}] ", player->getName(), item->getName());
 	};
@@ -595,16 +592,12 @@ bool MoveEvent::executeEquip(const std::shared_ptr<Player> &player, const std::s
 
 bool MoveEvent::executeItemMove(const std::shared_ptr<Item> &item, const std::shared_ptr<Item> &tileItem, const Position &pos) const {
 	if (!tileItem) {
-		// onAddItem(moveItem, pos)
-		// onRemoveItem(moveItem, pos)
 		const auto describeCaller = [&item, &pos] {
 			return fmt::format("[MoveEvent::executeAddRemItem - Item {} item on position: {}] ", item->getName(), pos.toString());
 		};
 		return m_function.callForAnswer(describeCaller, item, pos);
 	}
 
-	// onAddItem(moveItem, tileItem, pos)
-	// onRemoveItem(moveItem, tileItem, pos)
 	const auto describeCaller = [&item, &pos] {
 		return fmt::format("[MoveEvent::executeAddRemItem - Item {} item on tile x: {} y: {} z: {}] ", item->getName(), pos.getX(), pos.getY(), pos.getZ());
 	};

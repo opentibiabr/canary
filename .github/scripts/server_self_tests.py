@@ -49,7 +49,7 @@ RECORD_START = re.compile(r"^\[\d{4}-\d{2}-\d{2} [\d:.]+\] ", re.MULTILINE)
 PROBLEM = re.compile(r"^\[[^\]]+\](?: \[thread \d+\])? \[(?:warning|error|critical)\] ")
 REPORT_LINE = re.compile(r"^\[[^\]]+\](?: \[thread \d+\])? \[info\] \[selftest\] ([A-Z]+) (.*?)\s*$")
 COUNTERS = re.compile(r"passed=(\d+) failed=(\d+) skipped=(\d+)")
-NEEDS_CLIENT = " (needs a client): "
+NEEDS_CLIENT = " (needs a client)"
 
 
 def read_suite_names() -> list[str]:
@@ -152,7 +152,8 @@ def read_report(log_text: str) -> SelfTestReport:
                 report.unfinished.remove(max(names, key=len))
             if kind == "FAIL":
                 report.failures.append(text)
-            elif kind == "SKIP" and NEEDS_CLIENT not in text:
+            # The mark comes before the first ": ", and the reason of the test comes after it.
+            elif kind == "SKIP" and not text.split(": ", 1)[0].endswith(NEEDS_CLIENT):
                 report.skips.append(text)
     report.counted = tuple(kinds.count(kind) for kind in ("PASS", "FAIL", "SKIP"))
 

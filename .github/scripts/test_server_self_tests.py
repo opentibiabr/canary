@@ -115,6 +115,17 @@ class ReadReportTest(unittest.TestCase):
         report = server_self_tests.read_report(start + log("[info] old event") + done)
         self.assertEqual(len(report.missing_logs), 1, "a line of the level info is not a problem of the server")
 
+    def test_the_reason_of_a_skip_does_not_say_that_it_needs_a_client(self):
+        report = server_self_tests.read_report(
+            log(
+                "[info] [selftest] START tests=2 suites=a",
+                "[info] [selftest] SKIP a > one (needs a client): use the talkaction",
+                "[info] [selftest] SKIP a > two: no map (needs a client): retry",
+                "[info] [selftest] DONE passed=0 failed=0 skipped=2",
+            )
+        )
+        self.assertEqual(report.skips, ["a > two: no map (needs a client): retry"])
+
     def test_a_line_before_the_announcement_is_another_problem(self):
         warning = log("[warning] old event")
         report = server_self_tests.read_report(

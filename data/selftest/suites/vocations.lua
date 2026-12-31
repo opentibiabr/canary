@@ -159,9 +159,10 @@ SelfTest.suite("vocations", { description = "vocations.xml, promotions, costs of
 			local function check(attribute, getter, factor)
 				local value = tonumber(file[vocation:getId()][attribute])
 				if value then
-					-- The server calculates with fewer digits, and what does not fit in 32 bits becomes 0.
+					-- The server calculates with fewer digits, and what does not fit in 32 bits becomes 0. The last
+					-- 128 values are also rounded to 2^32.
 					local expected = value * factor
-					expected = expected < 2 ^ 32 and expected or 0
+					expected = expected < 2 ^ 32 - 128 and expected or 0
 					t:near(vocation[getter](vocation), expected, 1 + expected * 0.000001, vocation:getName() .. ", " .. attribute)
 				end
 			end

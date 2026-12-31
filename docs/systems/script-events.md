@@ -283,15 +283,16 @@ A talkaction (`src/lua/creature/talkaction.*`) runs when a player writes one of 
 also when the player is muted. `words` is the whole text, `param` is what comes after the word, and `type` is how it was said.
 
 - **Always return true when the command did its work.** With `false`, nothing, or an error, the text goes to the next talkaction of the
-  same word, then to the spells, and then everybody reads it in the chat.
+  same word, then to the spells, and then everybody reads it in the chat. Only a text with `/` of a character of a group with access
+  is never said.
 - The word is what comes before the first space, tab or line break, with the same upper and lower case. A word with a space inside
   never runs.
 - `separator(" ")` lets the command have a parameter, without the spaces before it. **With any other separator, and without calling it,
   the command runs only without a parameter.** A text with one is not for this talkaction.
 - `groupType` is compared with the type of the account, not with the group of the character. A text of a player who cannot use the
   command goes on as if the command did not exist.
-- `register()` answers `false` without a function, without a group, and when another talkaction already has exactly the same words. In
-  this last case there is no message in the log.
+- `register()` answers `false` without a function, without a group, and when another talkaction already has exactly the same words. Only
+  the missing group has a message in the log.
 - A word can be in more than one talkaction. They run by the order of their names, which are all their words in one text (`/pos, !pos`),
   until one answers `true`.
 - A change of the function, the group or the separator counts at once, also after `register()`.

@@ -16,6 +16,10 @@
 #include "lib/logging/logger.hpp"
 #include "utils/tools.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+#endif
+
 namespace {
 	// The numbers of an account type and of its group type are the same.
 	static_assert(static_cast<int>(ACCOUNT_TYPE_NORMAL) == GROUP_TYPE_NORMAL);

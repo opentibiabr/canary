@@ -290,6 +290,7 @@ test("simraid stops at its limit of rolls", function()
 	local actions = loadSimraid(false)
 	say(actions, "/simraid", "0,10,0.01")
 	assert(rolls == 503700 and sent("limit of 503700 rolls"))
+	assert(sent("Raid never triggered in 503700 rolls") and not sent("inf"))
 end)
 
 test("simraid keeps the successful simulation", function()
@@ -325,7 +326,7 @@ test("addmoney accepts only a real amount", function()
 			end,
 		},
 	})
-	for _, param in ipairs({ "Friend", "Friend,0", "Friend,-5", "Friend,1.5", "Friend,nan", "Friend,inf" }) do
+	for _, param in ipairs({ "Friend", "Friend,0", "Friend,-5", "Friend,1.5", "Friend,nan", "Friend,inf", "Friend,1e300" }) do
 		messages = {}
 		say(actions, "/addmoney", param)
 		assert(sent("Invalid amount."), param)
@@ -335,6 +336,8 @@ test("addmoney accepts only a real amount", function()
 	assert(credited == 100)
 	say(actions, "/addmoney", "Friend,5000000000")
 	assert(credited == 5000000000)
+	say(actions, "/addmoney", "Friend,10000000000000000")
+	assert(credited == 1e16)
 end)
 
 test("achievement commands with an unknown achievement", function()

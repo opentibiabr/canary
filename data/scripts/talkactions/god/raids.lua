@@ -88,7 +88,11 @@ function simulator.onSay(player, words, param)
 		end
 	end
 
-	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Raid triggered " .. triggerCount .. " times in " .. rolls .. " rolls (" .. rolls / checksPerDay .. " days or once every " .. (rolls / checksPerDay) / triggerCount .. " days)")
+	if triggerCount > 0 then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Raid triggered " .. triggerCount .. " times in " .. rolls .. " rolls (" .. rolls / checksPerDay .. " days or once every " .. (rolls / checksPerDay) / triggerCount .. " days)")
+	else
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Raid never triggered in " .. rolls .. " rolls (" .. rolls / checksPerDay .. " days)")
+	end
 	if triggerCount < 10 then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Simulation stopped at the limit of " .. maxRolls .. " rolls.")
 	end

@@ -6,8 +6,9 @@ function count_monsters.onSay(player, words, param)
 	-- create log
 	logCommand(player, words, param)
 
-	local xml_monster_dir = DATA_DIRECTORY .. "/world/" .. configManager.getString(configKeys.MAP_NAME) .. "-monster.xml"
-	local open_file = io.open(xml_monster_dir, "r")
+	-- A map can have another name and still use the monster file of the default map.
+	local world_dir = DATA_DIRECTORY .. "/world/"
+	local open_file = io.open(world_dir .. configManager.getString(configKeys.MAP_NAME) .. "-monster.xml", "r") or io.open(world_dir .. "otservbr-monster.xml", "r")
 	if not open_file then
 		player:sendCancelMessage("Monster file not found.")
 		return true

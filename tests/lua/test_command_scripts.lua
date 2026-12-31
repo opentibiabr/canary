@@ -361,8 +361,56 @@ test("monster commands with bad input", function()
 	local actions = loadScript(talkactions .. "god/manage_monster.lua", { CheckDustLevel = function() end })
 	say(actions, "/setmonstername", "")
 	assert(sent("Command param required."))
-	say(actions, "/m", "rat,abc")
-	say(actions, "/m", "rat,3,,abc")
+	for _, param in ipairs({ "rat,abc", "rat,3, ,abc" }) do
+		messages = {}
+		say(actions, "/m", param)
+		assert(sent("Invalid monster count or radius."), param)
+	end
+end)
+
+test("setFiendish needs a monster in front of the player", function()
+	local env = setmetatable({ Player = {} }, { __index = _G })
+	local source = assert(io.open(scriptPath("data/libs/functions/player.lua"), "r")):read("*a"):gsub("\r", "")
+	local chunk = assert(loadstring(assert(source:match("\n(function Player:setFiendish.-\nend)"))))
+	setfenv(chunk, env)
+	chunk()
+	local function use(tile)
+		messages = {}
+		env.Tile = function()
+			return tile
+		end
+		local player = fakePlayer("Tester")
+		env.Player.setFiendish(player)
+		return player
+	end
+	local function tileWith(thing)
+		return {
+			getTopVisibleThing = function()
+				return thing
+			end,
+		}
+	end
+	local function thing(monster)
+		return {
+			isMonster = function()
+				return monster ~= nil
+			end,
+			getMonster = function()
+				return monster
+			end,
+		}
+	end
+	for _, tile in ipairs({ false, tileWith(nil), tileWith(thing(nil)) }) do
+		use(tile or nil)
+		assert(sent("Monster not found."))
+	end
+	local by
+	local player = use(tileWith(thing({
+		setFiendish = function(_, _, who)
+			by = who
+		end,
+	})))
+	assert(by == player and #messages == 0)
 end)
 
 test("zones with a missing or unknown zone", function()
@@ -417,17 +465,18 @@ test("vip without its parameters", function()
 end)
 
 test("countmonsters reads the file of the map and reports a missing one", function()
-	local asked
+	local asked = {}
 	local actions = loadScript(talkactions .. "gm/count_monsters.lua", {
 		io = {
 			open = function(path)
-				asked = asked or path
+				table.insert(asked, path)
 			end,
 		},
 	})
 	say(actions, "/countmonsters", "")
-	assert(asked == "tests/lua/missing/world/missing-monster.xml", "opened " .. tostring(asked))
-	assert(sent("Monster file not found."))
+	assert(asked[1] == "tests/lua/missing/world/missing-monster.xml", "opened " .. tostring(asked[1]))
+	assert(asked[2] == "tests/lua/missing/world/otservbr-monster.xml", "opened " .. tostring(asked[2]))
+	assert(#asked == 2 and sent("Monster file not found."))
 end)
 
 test("soul war commands", function()

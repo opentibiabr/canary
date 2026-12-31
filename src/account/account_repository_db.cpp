@@ -9,13 +9,19 @@
 
 #include "account/account_repository_db.hpp"
 
-#include <algorithm>
-
 #include "database/database.hpp"
 #include "enums/account_coins.hpp"
 #include "enums/account_errors.hpp"
 #include "utils/definitions.hpp"
 #include "utils/tools.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <string>
+	#include <vector>
+	#include <fmt/format.h>
+	#include <fmt/ranges.h>
+#endif
 
 namespace {
 	void readPremium(const DBResult &row, AccountInfo &acc) {
@@ -76,8 +82,9 @@ bool AccountRepositoryDB::save(const std::unique_ptr<AccountInfo> &accInfo) {
 		changes.emplace_back(fmt::format("`lastday` = {}", accInfo->premiumLastDay));
 	}
 	if (accInfo->premiumLastDay != stored.premiumLastDay || accInfo->premiumRemainingDays != stored.premiumRemainingDays) {
-		// `premdays` is `lastday` counted in days. The database runs the assignments in order, so this reads the new `lastday`.
-		changes.emplace_back(fmt::format("`premdays` = IF(`lastday` > {0}, FLOOR((`lastday` - {0}) / 86400), 0)", getTimeNow()));
+		// `premdays` is `lastday` counted in days. When this process did not change `lastday`, the one of the row counts.
+		const auto lastDay = accInfo->premiumLastDay != stored.premiumLastDay ? std::to_string(accInfo->premiumLastDay) : "`lastday`";
+		changes.emplace_back(fmt::format("`premdays` = IF({0} > {1}, FLOOR(({0} - {1}) / 86400), 0)", lastDay, getTimeNow()));
 	}
 	if (accInfo->creationTime != stored.creationTime) {
 		changes.emplace_back(fmt::format("`creation` = {}", accInfo->creationTime));

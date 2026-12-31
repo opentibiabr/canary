@@ -212,9 +212,9 @@ void Account::refreshPremium() {
 void Account::addPremiumDays(const int32_t &days) {
 	auto timeLeft = std::max(0, static_cast<int>((m_account->premiumLastDay - getTimeNow()) % 86400));
 	setPremiumDays(m_account->premiumRemainingDays + days);
-	m_account->premiumDaysPurchased += days;
+	m_account->premiumDaysPurchased = static_cast<uint32_t>(std::max<int64_t>(0, static_cast<int64_t>(m_account->premiumDaysPurchased) + days));
 
-	if (timeLeft > 0) {
+	if (timeLeft > 0 && m_account->premiumLastDay != 0) {
 		m_account->premiumLastDay += timeLeft;
 	}
 }
@@ -239,6 +239,8 @@ void Account::setPremiumDays(const int32_t &days) {
 
 AccountErrors_t Account::setAccountType(AccountType accountType) {
 	m_account->accountType = accountType;
+	// The website can have changed the type after the load, so the next save writes it even when it is the loaded one.
+	m_account->stored.accountType = ACCOUNT_TYPE_NONE;
 	return AccountErrors_t::Ok;
 }
 

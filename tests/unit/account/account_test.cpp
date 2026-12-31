@@ -569,6 +569,18 @@ TEST_F(AccountTest, AddPremiumDaysCanReducePremium) {
 	EXPECT_EQ(20, acc.getPremiumRemainingDays());
 }
 
+TEST_F(AccountTest, RemovingMoreDaysThanTheAccountHasEndsThePremium) {
+	repository().addAccount("canary@test.com", AccountInfo { 1, 5, getTimeNow() + 5 * 86400 + 3600, AccountType::ACCOUNT_TYPE_NORMAL });
+	Account acc { 1 };
+	ASSERT_TRUE(eqEnum(acc.load(), AccountErrors_t::Ok));
+
+	acc.addPremiumDays(-30);
+
+	EXPECT_EQ(0, acc.getPremiumRemainingDays());
+	EXPECT_EQ(0, acc.getPremiumLastDay());
+	EXPECT_EQ(0, acc.getPremiumDaysPurchased());
+}
+
 TEST_F(AccountTest, AddPremiumDaysAfterRefreshKeepsTheDaysBoughtOnTheWebsite) {
 	const auto lastDayAfter = [](int days) { return getTimeNow() + days * 86400 + 3600; };
 	repository().addAccount("canary@test.com", AccountInfo { 1, 10, lastDayAfter(10), AccountType::ACCOUNT_TYPE_NORMAL });

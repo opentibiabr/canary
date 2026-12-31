@@ -247,7 +247,7 @@ function SelfTest.eachElement(text)
 			return nil
 		end
 		local attributes = {}
-		for name, value in attributesText:gmatch('([%w_]+)%s*=%s*"([^"]*)"') do
+		for name, _, value in attributesText:gmatch("([%w_]+)%s*=%s*([\"'])(.-)%2") do
 			attributes[name] = value
 		end
 		return element:lower(), attributes
@@ -407,9 +407,10 @@ end
 -- than what the test wants, and with an unusual rate it can be a little more. Returns the damage that arrives, with its decimals.
 function Context:hurt(target, damage, attacker)
 	local rate = attacker and configManager.getFloat(configKeys.RATE_MONSTER_ATTACK, false) or 1
-	if rate > 0 then
-		damage = math.ceil(damage / rate)
+	if rate <= 0 then
+		self:skip("the monsters of this server hurt nobody, because rateMonsterAttack is 0")
 	end
+	damage = math.ceil(damage / rate)
 	doTargetCombatHealth(attacker or 0, target, COMBAT_FIREDAMAGE, -damage, -damage, CONST_ME_NONE)
 	return damage * rate
 end

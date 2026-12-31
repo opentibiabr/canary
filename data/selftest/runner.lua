@@ -32,6 +32,9 @@ local run = nil
 
 -- Registry
 
+-- What the report adds to the name of a skipped test that needs a client. The script of the CI looks for it.
+local needsClientMark = "(needs a client)"
+
 local Suite = {}
 Suite.__index = Suite
 
@@ -43,6 +46,8 @@ function Suite:test(name, options, body)
 	end
 	assert(type(name) == "string" and type(body) == "function", "a test needs a name and a function")
 	assert(not name:find(": ", 1, true), "the name of a test cannot have ': ', which ends the name in the report")
+	assert(not name:find("[\r\n]"), "the name of a test has only one line")
+	assert(not name:find(needsClientMark, 1, true), "only the runner says that a test needs a client")
 	for _, test in ipairs(self.tests) do
 		assert(test.name ~= name, string.format("the suite '%s' has two tests with the name '%s'", self.name, name))
 	end
@@ -175,7 +180,7 @@ local function finish(test, failure)
 	elseif failure.isSkip then
 		run.skipped = run.skipped + 1
 		-- The script of the CI accepts only the tests that need a client.
-		report("SKIP", string.format("%s%s: %s", fullName(test), failure.needsClient and " (needs a client)" or "", failure.message))
+		report("SKIP", string.format("%s%s: %s", fullName(test), failure.needsClient and " " .. needsClientMark or "", failure.message))
 	else
 		run.failed = run.failed + 1
 		report("FAIL", string.format("%s (%d ms): %s", fullName(test), time, failure.message))

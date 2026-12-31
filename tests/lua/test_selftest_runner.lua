@@ -152,10 +152,12 @@ expect({
 	"DONE passed=0 failed=9 skipped=0",
 })
 
--- The report separates the name from the text with ": ", so a name cannot have it.
+-- The script of the CI must find the name of the test in each line of the report.
 SelfTest.suite("names", function(suite)
-	local accepted, problem = pcall(suite.test, suite, "a: b", function() end)
-	assert(not accepted and problem:find("cannot have ': '", 1, true), problem)
+	for _, name in ipairs({ "a: b", "a:\nb", "a (needs a client)" }) do
+		assert(not pcall(suite.test, suite, name, function() end), name)
+	end
+	suite:test("a (b)", function() end)
 end)
 
 assert(table.concat(order, ",") == "3,2,1,timeout", table.concat(order, ","))
@@ -201,7 +203,7 @@ assert(table.concat(heard, " ") == "START RUN EXPECT FAIL DONE", table.concat(he
 
 -- The elements of an XML text: the order of the attributes, the lines and the end of the element do not matter.
 local elements = {}
-for element, attributes in SelfTest.eachElement('<a><B id="1" /><c\n\tname="x y" id="2">text</c><b id="3"></b></a>') do
+for element, attributes in SelfTest.eachElement('<a><B id="1" /><c\n\tname="x y" id="2">text</c><b id = \'3\'></b></a>') do
 	elements[#elements + 1] = string.format("%s %s %s", element, attributes.id, tostring(attributes.name))
 end
 assert(table.concat(elements, ", ") == "b 1 nil, c 2 x y, b 3 nil", table.concat(elements, ", "))

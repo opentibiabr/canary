@@ -41,11 +41,12 @@ reload. A new version of the command itself needs `/reload scripts`.
 ## In the CI and on your machine
 
 The build of Linux runs all the suites with `data-canary` in the release build, except in a pull request that changes only
-`data-otservbr-global`. The debug build also runs them, except in a pull request that changes only the data packs. The same command works on any machine with Python, a compiled server, a `mysql` client and a MySQL or
-MariaDB server. From the root of the repository:
+`data-otservbr-global`. The debug build also runs them, except in a pull request that changes only the data packs. The same command
+works on any machine with Python 3.10 or newer, a compiled server, a `mysql` client and a MySQL or MariaDB server. From the root of
+the repository:
 
 ```bash
-python .github/scripts/smoke_test_canary.py --binary-path ./canary --self-tests \
+python .github/scripts/smoke_test_canary.py --binary-path ./canary --self-tests --self-tests-timeout-seconds 900 \
   --db-port 3306 --db-user root --db-password root --db-name canary_selftest \
   --login-port 7271 --game-port 7272 --status-port 7271
 ```
@@ -92,7 +93,7 @@ SelfTest.suite("example", { description = "what the list shows" }, function(suit
 end)
 ```
 
-The name of a test cannot have `: `, because that ends the name in the report.
+The name of a test has one line and cannot have `: `, because that ends the name in the report.
 
 | Option | Of | Meaning |
 | --- | --- | --- |

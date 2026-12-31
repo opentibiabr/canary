@@ -114,7 +114,8 @@ def split_records(log_text: str) -> list[str]:
 
 def read_report(log_text: str) -> SelfTestReport:
     report = SelfTestReport()
-    announced: list[str] = []
+    # Each announcement, and how many of the other records came before it.
+    announced: list[tuple[str, int]] = []
     others: list[str] = []
     kinds: list[str] = []
     for record in split_records(log_text):
@@ -141,7 +142,9 @@ def read_report(log_text: str) -> SelfTestReport:
                 report.is_done = True
                 report.counters = tuple(int(number) for number in counters.groups())
         elif kind == "EXPECT":
-            announced.append(text)
+            # The runner refuses a name with ": ", so the first one ends the name. The line can still be incomplete.
+            if ": " in text:
+                announced.append((text, len(others)))
         else:
             # A name can begin with the name of another test, so the longest one is the right one.
             names = [name for name in report.unfinished if text.startswith((f"{name} (", f"{name}: "))]
@@ -153,14 +156,13 @@ def read_report(log_text: str) -> SelfTestReport:
                 report.skips.append(text)
     report.counted = tuple(kinds.count(kind) for kind in ("PASS", "FAIL", "SKIP"))
 
-    for announcement in announced:
-        # The runner refuses a name with ": ", so the first one ends the name.
+    for announcement, first in announced:
         expected = announcement.split(": ", 1)[1]
-        found = next((record for record in others if PROBLEM.match(record) and expected in record), None)
+        found = next((index for index in range(first, len(others)) if PROBLEM.match(others[index]) and expected in others[index]), None)
         if found is None:
             report.missing_logs.append(announcement)
         else:
-            others.remove(found)
+            others[found] = ""
 
     report.other_log = "".join(others)
     return report

@@ -115,6 +115,24 @@ class ReadReportTest(unittest.TestCase):
         report = server_self_tests.read_report(start + log("[info] old event") + done)
         self.assertEqual(len(report.missing_logs), 1, "a line of the level info is not a problem of the server")
 
+    def test_a_line_before_the_announcement_is_another_problem(self):
+        warning = log("[warning] old event")
+        report = server_self_tests.read_report(
+            log("[info] [selftest] START tests=1 suites=a")
+            + warning
+            + log(
+                "[info] [selftest] EXPECT a > one: old event",
+                "[info] [selftest] PASS a > one (3 ms)",
+                "[info] [selftest] DONE passed=1 failed=0 skipped=0",
+            )
+        )
+        self.assertEqual(report.problems(), ["The server did not write the expected line: a > one: old event"])
+        self.assertEqual(report.other_log, warning)
+
+    def test_an_incomplete_announcement_is_not_an_error(self):
+        report = server_self_tests.read_report(log("[info] [selftest] START tests=1 suites=a", "[info] [selftest] EXPECT a > on"))
+        self.assertEqual(report.missing_logs, [])
+
     def test_the_announced_line_can_have_a_colon(self):
         report = server_self_tests.read_report(
             log(

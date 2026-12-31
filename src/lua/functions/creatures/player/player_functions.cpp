@@ -3204,11 +3204,19 @@ namespace {
 	}
 }
 
+/***
+ * @param days number
+ * @return boolean|nil
+ */
 int PlayerFunctions::luaPlayerAddPremiumDays(lua_State* L) {
 	// player:addPremiumDays(days)
 	return changePremiumDays(L, 1);
 }
 
+/***
+ * @param days number
+ * @return boolean|nil
+ */
 int PlayerFunctions::luaPlayerRemovePremiumDays(lua_State* L) {
 	// player:removePremiumDays(days)
 	return changePremiumDays(L, -1);

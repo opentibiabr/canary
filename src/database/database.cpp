@@ -179,12 +179,13 @@ void Database::createDatabaseBackup(bool compress) const {
 bool Database::beginTransaction() {
 	// Taken before BEGIN, so a query of another thread never enters this transaction.
 	metrics::lock_latency measureLock("database");
-	databaseLock.lock();
+	std::unique_lock lock { databaseLock };
 	measureLock.stop();
 	if (!executeQuery("BEGIN")) {
-		databaseLock.unlock();
 		return false;
 	}
+	// commit and rollback unlock it.
+	lock.release();
 
 	return true;
 }

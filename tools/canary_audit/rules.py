@@ -22,6 +22,9 @@ AUTHORITATIVE_DOMAINS = {
 
 MAX_FINDING_LOCATIONS = 20
 
+# The self tests run only on demand, and register an Action for a key that has one to see that the server refuses it.
+SELF_TEST_DIRECTORY = "data/selftest/"
+
 
 @dataclass(frozen=True)
 class _NumericDefinitionIndex:
@@ -296,6 +299,8 @@ def _duplicate_action_registrations(
 	for profile in profiles:
 		groups: dict[tuple[str, int | str], list[Fact]] = defaultdict(list)
 		for fact in facts:
+			if fact.location.path.startswith(SELF_TEST_DIRECTORY):
+				continue
 			if profile in fact.profiles and fact.role == "registration" and fact.domain.startswith("action."):
 				groups[(fact.domain, normalize_value(fact.domain, fact.value))].append(fact)
 		for (domain, value), matches in groups.items():

@@ -9,6 +9,7 @@
 
 #include "lua/scripts/script_function.hpp"
 
+#include "creatures/npcs/npc.hpp"
 #include "creatures/players/player.hpp"
 #include "items/item.hpp"
 #include "lib/logging/logger.hpp"
@@ -85,6 +86,14 @@ int ScriptFunction::countValues(lua_State* L) {
 void ScriptFunction::pushArgument(lua_State* L, const std::shared_ptr<Player> &player) {
 	if (player) {
 		Lua::pushSharedUserdata<Player>(L, player);
+	} else {
+		lua_pushnil(L);
+	}
+}
+
+void ScriptFunction::pushArgument(lua_State* L, const std::shared_ptr<Npc> &npc) {
+	if (npc) {
+		Lua::pushSharedUserdata<Npc>(L, npc);
 	} else {
 		lua_pushnil(L);
 	}

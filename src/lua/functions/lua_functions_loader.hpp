@@ -27,6 +27,7 @@ class Cylinder;
 class Game;
 class InstantSpell;
 class Item;
+class Npc;
 class Player;
 class Thing;
 class Guild;
@@ -144,7 +145,12 @@ struct LuaUserdataTraits<Mount> {
 	static constexpr std::string_view name = "Mount";
 };
 
-// Only to push a player. The class registers its own finalizer, because scripts also receive a player through its base types.
+// Only to push an NPC or a player. These classes register their own finalizer, because scripts also receive them through their base types.
+template <>
+struct LuaUserdataTraits<Npc> {
+	static constexpr std::string_view name = "Npc";
+};
+
 template <>
 struct LuaUserdataTraits<Player> {
 	static constexpr std::string_view name = "Player";

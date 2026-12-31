@@ -22,6 +22,24 @@ local storages = setmetatable({}, {
 	end,
 })
 
+local timers = {}
+local function addEvent(callback, delay, ...)
+	timers[#timers + 1] = { callback = callback, delay = delay, arguments = { ... } }
+	return #timers
+end
+
+local function stopEvent(id)
+	timers[id or 0] = timers[id or 0] and false
+end
+
+local function countTimers()
+	local count = 0
+	for _, timer in ipairs(timers) do
+		count = count + (timer and 1 or 0)
+	end
+	return count
+end
+
 -- Loads a script and returns the events that it registers.
 local function load(path)
 	local events = {}
@@ -42,7 +60,7 @@ local function load(path)
 		end
 		return event
 	end
-	local environment = setmetatable({ Action = newEvent, MoveEvent = newEvent, Storage = storages }, { __index = _G })
+	local environment = setmetatable({ Action = newEvent, MoveEvent = newEvent, Storage = storages, addEvent = addEvent, stopEvent = stopEvent, Player = function() end, CONST_SLOT_NECKLACE = 2 }, { __index = _G })
 	local chunk = assert(loadstring(read(path), "@" .. path))
 	setfenv(chunk, environment)()
 	return events
@@ -115,10 +133,29 @@ for _, id in ipairs(amulets) do
 end
 local kinds = {}
 for _, event in ipairs(load("data-otservbr-global/scripts/quests/cults_of_tibia/movements_begin_task.lua")) do
-	kinds[event.kind] = true
+	kinds[event.kind] = event
 	assert(event.slotName == "necklace", "the amulet only works around the neck")
 	assert(event.ids[1] == amulets[1] and event.ids[2] == amulets[2])
 end
 assert(kinds.equip and kinds.deequip)
+
+-- To wear the amulet again and again must not start one more timer each time, or it falls faster.
+local wearer = {
+	getId = function()
+		return 1
+	end,
+	getStorageValue = function()
+		return -1
+	end,
+}
+local amulet = {
+	getId = function()
+		return amulets[1]
+	end,
+}
+for _ = 1, 3 do
+	assert(kinds.equip.onEquip(wearer, amulet, 2, false) == true)
+end
+assert(countTimers() == 1, "each time that a player wears the amulet starts one more timer")
 
 print("PASS: werewolf helmet choices and slots, rubbish amulet scripts")

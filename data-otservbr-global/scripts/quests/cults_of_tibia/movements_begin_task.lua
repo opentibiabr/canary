@@ -1,4 +1,8 @@
+-- One timer for each player, or the amulet would fall faster each time that the player wears it again.
+local timers = {}
+
 local function fallFloor(pid, id)
+	timers[pid] = nil
 	local player = Player(pid)
 	if not player then
 		return true
@@ -13,7 +17,7 @@ local function fallFloor(pid, id)
 	if chance <= 2 then
 		amulet:moveTo(player:getPosition())
 	end
-	addEvent(fallFloor, 10000, player:getId(), id)
+	timers[pid] = addEvent(fallFloor, 10000, pid, id)
 
 	return true
 end
@@ -36,7 +40,9 @@ function beginTask.onEquip(player, item, slot, isCheck)
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "The amulet burns your skin. It hungers for energy right now, gather a large amount of energy as fast as possible to charge it.")
 		end
 	end
-	addEvent(fallFloor, 10000, player:getId(), item:getId())
+	local pid = player:getId()
+	stopEvent(timers[pid])
+	timers[pid] = addEvent(fallFloor, 10000, pid, item:getId())
 	return true
 end
 

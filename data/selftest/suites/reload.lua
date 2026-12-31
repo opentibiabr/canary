@@ -8,8 +8,6 @@ local timeout = 180000
 
 -- Loads the scripts again, and then runs the function before the server continues.
 local function reload(t, afterwards)
-	-- The files of data/scripts/lib are read twice, and this one registers an event.
-	t:expectLog("Duplicate registered globalevent with name: GameMigrations")
 	t:main(function()
 		t:equal(Game.reload(RELOAD_TYPE_SCRIPTS), true, "the scripts are loaded without a failure")
 		if afterwards then

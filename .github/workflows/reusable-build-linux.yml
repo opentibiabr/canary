@@ -181,6 +181,34 @@ jobs:
             --startup-timeout-seconds 420 \
             --fail-on-warnings
 
+      - name: Self test Canary datapack
+        if: inputs.run_canary_smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary_path="build/${{ matrix.buildtype }}/bin/canary"
+          if [[ "${{ matrix.buildtype }}" == "linux-debug" ]]; then
+            binary_path="build/${{ matrix.buildtype }}/bin/canary-debug"
+          fi
+
+          python3 .github/scripts/test_server_self_tests.py
+          python3 .github/scripts/smoke_test_canary.py \
+            --binary-path "${binary_path}" \
+            --data-pack data-canary \
+            --map-name canary \
+            --self-tests \
+            --self-tests-timeout-seconds 900 \
+            --db-host 127.0.0.1 \
+            --db-port 3306 \
+            --db-user root \
+            --db-password root \
+            --db-name canary_selftest_${{ matrix.buildtype }} \
+            --login-port 7271 \
+            --game-port 7272 \
+            --status-port 7271 \
+            --startup-timeout-seconds 420 \
+            --fail-on-warnings
+
       - name: Detect global map cache key
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke
         id: global-map

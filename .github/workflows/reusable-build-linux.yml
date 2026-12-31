@@ -213,7 +213,13 @@ jobs:
             echo "mapDownloadUrl not found in config.lua.dist" >&2
             exit 1
           fi
-          map_hash="$(printf '%s' "${map_url}" | sha256sum | cut -c1-16)"
+          # The map of a release can be replaced under the same URL, so its version is part of the key.
+          map_version="$(curl --fail --silent --show-error --location --head --retry 3 "${map_url}" | tr -d '\r' | awk 'tolower($1) == "etag:" { version = $2 } END { print version }')"
+          if [[ -z "${map_version}" ]]; then
+            echo "No ETag found for ${map_url}" >&2
+            exit 1
+          fi
+          map_hash="$(printf '%s %s' "${map_url}" "${map_version}" | sha256sum | cut -c1-16)"
           echo "url=${map_url}" >> "$GITHUB_OUTPUT"
           echo "key=canary-global-map-${map_hash}" >> "$GITHUB_OUTPUT"
 

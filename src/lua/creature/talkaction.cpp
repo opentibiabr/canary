@@ -99,7 +99,7 @@ bool TalkActions::registerLuaEvent(const TalkAction_ptr &talkAction) {
 	}
 
 	// The name is cut at its commas, so a comma inside a word also separates two words. Without a comma it is one word as it is.
-	const auto words = name.contains(',') ? split(name) : std::vector { name };
+	const auto words = name.find(',') != std::string::npos ? split(name) : std::vector { name };
 	for (const auto &word : words) {
 		auto &candidates = m_candidatesByWord[word];
 		auto changed = candidates ? *candidates : Candidates {};

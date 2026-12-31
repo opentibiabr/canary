@@ -14,6 +14,25 @@
 #include "items/item.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 
+namespace {
+	/// Gives the action each number after the first argument. Without any, the id is 0.
+	int addIds(lua_State* L, void (Action::*add)(uint16_t)) {
+		const auto &action = Lua::getUserdataShared<Action>(L, 1, "Action");
+		if (!action) {
+			Lua::reportErrorFunc(Lua::getErrorDesc(LUA_ERROR_ACTION_NOT_FOUND));
+			Lua::pushBoolean(L, false);
+			return 1;
+		}
+
+		const int lastArgument = std::max(2, lua_gettop(L));
+		for (int argument = 2; argument <= lastArgument; ++argument) {
+			(*action.*add)(Lua::getNumber<uint16_t>(L, argument));
+		}
+		Lua::pushBoolean(L, true);
+		return 1;
+	}
+} // namespace
+
 void ActionFunctions::init(lua_State* L) {
 	Lua::registerSharedClass<Action>(L, "", ActionFunctions::luaCreateAction);
 	Lua::registerMethod(L, "Action", "onUse", ActionFunctions::luaActionOnUse);
@@ -48,7 +67,7 @@ int ActionFunctions::luaActionOnUse(lua_State* L) {
 	// action:onUse(callback)
 	const auto &action = Lua::getUserdataShared<Action>(L, 1, "Action");
 	if (action) {
-		if (!action->loadScriptId()) {
+		if (!action->loadFunction()) {
 			Lua::pushBoolean(L, false);
 			return 1;
 		}
@@ -64,11 +83,12 @@ int ActionFunctions::luaActionRegister(lua_State* L) {
 	// action:register()
 	const auto &action = Lua::getUserdataShared<Action>(L, 1, "Action");
 	if (action) {
-		if (!action->isLoadedScriptId()) {
+		if (!action->hasFunction()) {
 			Lua::pushBoolean(L, false);
 			return 1;
 		}
-		Lua::pushBoolean(L, g_actions().registerLuaEvent(action));
+		// The answer is true also when no key was registered; the log tells it.
+		g_actions().registerLuaEvent(action);
 		Lua::pushBoolean(L, true);
 	} else {
 		Lua::reportErrorFunc(Lua::getErrorDesc(LUA_ERROR_ACTION_NOT_FOUND));
@@ -79,62 +99,17 @@ int ActionFunctions::luaActionRegister(lua_State* L) {
 
 int ActionFunctions::luaActionItemId(lua_State* L) {
 	// action:id(ids)
-	const auto &action = Lua::getUserdataShared<Action>(L, 1, "Action");
-	if (action) {
-		const int parameters = lua_gettop(L) - 1; // - 1 because self is a parameter aswell, which we want to skip ofc
-		if (parameters > 1) {
-			for (int i = 0; i < parameters; ++i) {
-				action->setItemIdsVector(Lua::getNumber<uint16_t>(L, 2 + i));
-			}
-		} else {
-			action->setItemIdsVector(Lua::getNumber<uint16_t>(L, 2));
-		}
-		Lua::pushBoolean(L, true);
-	} else {
-		Lua::reportErrorFunc(Lua::getErrorDesc(LUA_ERROR_ACTION_NOT_FOUND));
-		Lua::pushBoolean(L, false);
-	}
-	return 1;
+	return addIds(L, &Action::addItemId);
 }
 
 int ActionFunctions::luaActionActionId(lua_State* L) {
 	// action:aid(aids)
-	const auto &action = Lua::getUserdataShared<Action>(L, 1, "Action");
-	if (action) {
-		const int parameters = lua_gettop(L) - 1; // - 1 because self is a parameter aswell, which we want to skip ofc
-		if (parameters > 1) {
-			for (int i = 0; i < parameters; ++i) {
-				action->setActionIdsVector(Lua::getNumber<uint16_t>(L, 2 + i));
-			}
-		} else {
-			action->setActionIdsVector(Lua::getNumber<uint16_t>(L, 2));
-		}
-		Lua::pushBoolean(L, true);
-	} else {
-		Lua::reportErrorFunc(Lua::getErrorDesc(LUA_ERROR_ACTION_NOT_FOUND));
-		Lua::pushBoolean(L, false);
-	}
-	return 1;
+	return addIds(L, &Action::addActionId);
 }
 
 int ActionFunctions::luaActionUniqueId(lua_State* L) {
 	// action:uid(uids)
-	const auto &action = Lua::getUserdataShared<Action>(L, 1, "Action");
-	if (action) {
-		const int parameters = lua_gettop(L) - 1; // - 1 because self is a parameter aswell, which we want to skip ofc
-		if (parameters > 1) {
-			for (int i = 0; i < parameters; ++i) {
-				action->setUniqueIdsVector(Lua::getNumber<uint16_t>(L, 2 + i));
-			}
-		} else {
-			action->setUniqueIdsVector(Lua::getNumber<uint16_t>(L, 2));
-		}
-		Lua::pushBoolean(L, true);
-	} else {
-		Lua::reportErrorFunc(Lua::getErrorDesc(LUA_ERROR_ACTION_NOT_FOUND));
-		Lua::pushBoolean(L, false);
-	}
-	return 1;
+	return addIds(L, &Action::addUniqueId);
 }
 
 int ActionFunctions::luaActionPosition(lua_State* L) {
@@ -156,10 +131,10 @@ int ActionFunctions::luaActionPosition(lua_State* L) {
 	if (const int parameters = lua_gettop(L) - 1;
 	    parameters > 1 && Lua::isNumber(L, 2)) {
 		for (int i = 0; i < parameters; ++i) {
-			action->setPositionsVector(Lua::getPosition(L, 2 + i));
+			action->addPosition(Lua::getPosition(L, 2 + i));
 		}
 	} else {
-		action->setPositionsVector(position);
+		action->addPosition(position);
 	}
 
 	uint16_t itemId;

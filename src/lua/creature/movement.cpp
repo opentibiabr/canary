@@ -738,7 +738,9 @@ uint32_t MoveEvent::DeEquipItem(const std::shared_ptr<MoveEvent> &, const std::s
 		PlayerConditions(*player).endItemCare(*it.abilities);
 	}
 
-	if (it.transformDeEquipTo != 0) {
+	// An item that expires in its slot becomes the item of decayTo. Its paused form would be worn at once and give the bonus again.
+	const bool isExpired = item->getDecaying() == DECAYING_FALSE && item->canDecay() && player->getInventoryItem(slot) == item;
+	if (it.transformDeEquipTo != 0 && !isExpired) {
 		g_game().transformItem(item, it.transformDeEquipTo);
 	}
 

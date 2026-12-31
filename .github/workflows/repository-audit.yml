@@ -23,9 +23,10 @@ on:
 permissions:
   contents: read
 
+# A push to main keeps its own run: a cancelled run shows the commit as failed.
 concurrency:
-  group: repository-audit-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: repository-audit-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   audit:
@@ -45,10 +46,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: tools/canary_audit/requirements.txt
+          cache-dependency-path: tools/canary_audit/requirements-ci.txt
 
       - name: Install audit requirements
-        run: python -m pip install --disable-pip-version-check -r tools/canary_audit/requirements.txt
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary :all: --require-hashes -r tools/canary_audit/requirements-ci.txt
 
       - name: Validate audit schemas
         run: python -m tools.canary_audit validate-schemas

@@ -12,6 +12,7 @@
 #include "creatures/creature.hpp"
 
 enum Direction : uint8_t;
+enum NpcsEvent_t : uint8_t;
 struct Position;
 class NpcType;
 class Player;
@@ -140,6 +141,11 @@ public:
 	void onCreatureWalk() override;
 
 private:
+	/// Calls the function that the script of this NPC has for the event. The answer is true only when the script says that the server
+	/// must not go on. Without a function, after an error and with too many nested calls it is false.
+	template <typename... Args>
+	bool callScript(NpcsEvent_t event, const Args &... args);
+
 	void onThinkYell(uint32_t interval);
 	void onThinkWalk(uint32_t interval);
 	void onThinkSound(uint32_t interval);

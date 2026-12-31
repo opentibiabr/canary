@@ -16,7 +16,6 @@
 #include "game/game.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "lib/metrics/metrics.hpp"
-#include "lua/callbacks/creaturecallback.hpp"
 #include "map/spectators.hpp"
 #include "utils/batch_update.hpp"
 
@@ -582,6 +581,19 @@ bool Npc::isPlayerInteractingOnTopic(uint32_t playerId, uint16_t topicId) {
 	return it->second == topicId;
 }
 
+template <typename... Args>
+bool Npc::callScript(NpcsEvent_t event, const Args &... args) {
+	const auto &function = npcType->info.functions[event];
+	if (!function.isBound()) {
+		return false;
+	}
+
+	const auto describeCaller = [this, event] {
+		return fmt::format("[Npc::callScript] - Npc {}, event {}. ", getName(), static_cast<int>(event));
+	};
+	return function.callForAnswer(describeCaller, getNpc(), args...);
+}
+
 void Npc::onCreatureAppear(const std::shared_ptr<Creature> &creature, bool isLogin) {
 	Creature::onCreatureAppear(creature, isLogin);
 
@@ -590,28 +602,14 @@ void Npc::onCreatureAppear(const std::shared_ptr<Creature> &creature, bool isLog
 	}
 
 	// onCreatureAppear(self, creature)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.creatureAppearEvent)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushCreature(creature);
-	}
-
-	if (callback.persistLuaState()) {
-		return;
-	}
+	callScript(NPCS_EVENT_APPEAR, creature);
 }
 
 void Npc::onRemoveCreature(const std::shared_ptr<Creature> &creature, bool isLogout) {
 	Creature::onRemoveCreature(creature, isLogout);
 
 	// onCreatureDisappear(self, creature)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.creatureDisappearEvent)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushCreature(creature);
-	}
-
-	if (callback.persistLuaState()) {
+	if (callScript(NPCS_EVENT_DISAPPEAR, creature)) {
 		return;
 	}
 
@@ -629,15 +627,7 @@ void Npc::onCreatureMove(const std::shared_ptr<Creature> &creature, const std::s
 	Creature::onCreatureMove(creature, newTile, newPos, oldTile, oldPos, teleport);
 
 	// onCreatureMove(self, creature, oldPosition, newPosition)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.creatureMoveEvent)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushCreature(creature);
-		callback.pushPosition(oldPos);
-		callback.pushPosition(newPos);
-	}
-
-	if (callback.persistLuaState()) {
+	if (callScript(NPCS_EVENT_MOVE, creature, oldPos, newPos)) {
 		return;
 	}
 
@@ -683,17 +673,7 @@ void Npc::onCreatureSay(const std::shared_ptr<Creature> &creature, SpeakClasses 
 	}
 
 	// onCreatureSay(self, creature, type, message)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.creatureSayEvent)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushCreature(creature);
-		callback.pushNumber(type);
-		callback.pushString(text);
-	}
-
-	if (callback.persistLuaState()) {
-		return;
-	}
+	callScript(NPCS_EVENT_SAY, creature, type, text);
 }
 
 void Npc::onThinkSound(uint32_t interval) {
@@ -716,13 +696,7 @@ void Npc::onThink(uint32_t interval) {
 	Creature::onThink(interval);
 
 	// onThink(self, interval)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.thinkEvent)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushNumber(interval);
-	}
-
-	if (callback.persistLuaState()) {
+	if (callScript(NPCS_EVENT_THINK, interval)) {
 		return;
 	}
 
@@ -781,21 +755,7 @@ void Npc::onPlayerBuyItem(const std::shared_ptr<Player> &player, uint16_t itemId
 	}
 
 	// npc:onBuyItem(player, itemId, subType, amount, ignore, inBackpacks, totalCost)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.playerBuyEvent)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushCreature(player);
-		callback.pushNumber(itemId);
-		callback.pushNumber(subType);
-		callback.pushNumber(amount);
-		callback.pushBoolean(ignore);
-		callback.pushBoolean(inBackpacks);
-		callback.pushNumber(totalCost);
-	}
-
-	if (callback.persistLuaState()) {
-		return;
-	}
+	callScript(NPCS_EVENT_PLAYER_BUY, player, itemId, subType, amount, ignore, inBackpacks, totalCost);
 }
 
 void Npc::onPlayerSellItem(const std::shared_ptr<Player> &player, uint16_t itemId, uint8_t subType, uint32_t amount, bool ignore) {
@@ -1007,21 +967,7 @@ void Npc::onPlayerSellItem(const std::shared_ptr<Player> &player, uint16_t itemI
 	}
 
 	// npc:onSellItem(player, itemId, subType, amount, ignore, itemName, totalCost)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.playerSellEvent)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushCreature(player);
-		callback.pushNumber(itemType.id);
-		callback.pushNumber(subType);
-		callback.pushNumber(soldAmount);
-		callback.pushBoolean(ignore);
-		callback.pushString(itemType.name);
-		callback.pushNumber(totalCost);
-	}
-
-	if (callback.persistLuaState()) {
-		return;
-	}
+	callScript(NPCS_EVENT_PLAYER_SELL, player, itemType.id, subType, soldAmount, ignore, itemType.name, totalCost);
 }
 
 void Npc::onPlayerCheckItem(const std::shared_ptr<Player> &player, uint16_t itemId, uint8_t subType) {
@@ -1030,17 +976,7 @@ void Npc::onPlayerCheckItem(const std::shared_ptr<Player> &player, uint16_t item
 	}
 
 	// onPlayerCheckItem(self, player, itemId, subType)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.playerLookEvent)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushCreature(player);
-		callback.pushNumber(itemId);
-		callback.pushNumber(subType);
-	}
-
-	if (callback.persistLuaState()) {
-		return;
-	}
+	callScript(NPCS_EVENT_PLAYER_CHECK_ITEM, player, itemId, subType);
 }
 
 void Npc::onPlayerCloseChannel(const std::shared_ptr<Creature> &creature) {
@@ -1050,13 +986,7 @@ void Npc::onPlayerCloseChannel(const std::shared_ptr<Creature> &creature) {
 	}
 
 	// onPlayerCloseChannel(npc, player)
-	auto callback = CreatureCallback(npcType->info.scriptInterface, getNpc());
-	if (callback.startScriptInterface(npcType->info.playerCloseChannel)) {
-		callback.pushSpecificCreature(static_self_cast<Npc>());
-		callback.pushCreature(player);
-	}
-
-	if (callback.persistLuaState()) {
+	if (callScript(NPCS_EVENT_PLAYER_CLOSE_CHANNEL, player)) {
 		return;
 	}
 

@@ -31,46 +31,16 @@ bool NpcType::canSpawn(const Position &pos) const {
 	return canSpawn;
 }
 
-bool NpcType::loadCallback(LuaScriptInterface* scriptInterface) {
-	const int32_t id = scriptInterface->getEvent();
-	if (id == -1) {
-		g_logger().warn("[NpcType::loadCallback] - Event not found");
+bool NpcType::loadCallback() {
+	ScriptFunction function;
+	if (!function.bindFromStack("NpcType")) {
 		return false;
 	}
 
-	info.scriptInterface = scriptInterface;
-	switch (info.eventType) {
-		case NPCS_EVENT_THINK:
-			info.thinkEvent = id;
-			break;
-		case NPCS_EVENT_APPEAR:
-			info.creatureAppearEvent = id;
-			break;
-		case NPCS_EVENT_DISAPPEAR:
-			info.creatureDisappearEvent = id;
-			break;
-		case NPCS_EVENT_MOVE:
-			info.creatureMoveEvent = id;
-			break;
-		case NPCS_EVENT_SAY:
-			info.creatureSayEvent = id;
-			break;
-		case NPCS_EVENT_PLAYER_BUY:
-			info.playerBuyEvent = id;
-			break;
-		case NPCS_EVENT_PLAYER_SELL:
-			info.playerSellEvent = id;
-			break;
-		case NPCS_EVENT_PLAYER_CHECK_ITEM:
-			info.playerLookEvent = id;
-			break;
-		case NPCS_EVENT_PLAYER_CLOSE_CHANNEL:
-			info.playerCloseChannel = id;
-			break;
-		default:
-			break;
+	// A script can write any number in the type of the event.
+	if (info.eventType < info.functions.size()) {
+		info.functions[info.eventType] = function;
 	}
-
 	return true;
 }
 

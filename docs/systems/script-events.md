@@ -8,6 +8,10 @@ A script can ask the server to call one of its functions when something happens.
 It explains when each event runs, what the function receives, what its answer does, and how the code is organized. The events of
 `EventCallback` are another system.
 
+The functions of an NPC, such as `npcType.onSay`, belong to the type of the NPC (`NpcType` in `src/creatures/npcs/npcs.hpp`). The
+server calls them in the same way, with `ScriptFunction`. An answer of `true` means that the script did the work, so the server skips
+its own part of that event.
+
 ## Creature events
 
 ```lua
@@ -151,7 +155,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 
 | File | Contents |
 | --- | --- |
-| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups. |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups and for the functions of the NPCs. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
 | `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |

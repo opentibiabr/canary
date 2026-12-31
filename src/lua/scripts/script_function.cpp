@@ -107,6 +107,10 @@ void ScriptFunction::pushArgument(lua_State* L, const CombatDamage &damage) {
 	Lua::pushCombatDamage(L, damage);
 }
 
+void ScriptFunction::pushArgument(lua_State* L, const Position &position) {
+	Lua::pushPosition(L, position);
+}
+
 void ScriptFunction::pushArgument(lua_State* L, const std::string &text) {
 	Lua::pushString(L, text);
 }

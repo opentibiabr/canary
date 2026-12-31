@@ -14,6 +14,42 @@
 #include "lua/global/globalevent.hpp"
 #include "utils/tools.hpp"
 
+#include <cstdlib>
+#include <ctime>
+
+namespace {
+	/// The local clock is UTC while it lives.
+	class UtcTimezone {
+	public:
+		UtcTimezone() {
+			if (const char* previous = std::getenv("TZ")) {
+				m_previous = previous;
+			}
+			set("UTC0");
+		}
+
+		~UtcTimezone() {
+			set(m_previous ? m_previous->c_str() : nullptr);
+		}
+
+		UtcTimezone(const UtcTimezone &) = delete;
+		UtcTimezone &operator=(const UtcTimezone &) = delete;
+
+	private:
+		static void set(const char* timezone) {
+#if defined(_WIN32) || defined(_WIN64)
+			EXPECT_EQ(0, _putenv_s("TZ", timezone ? timezone : ""));
+			_tzset();
+#else
+			EXPECT_EQ(0, timezone ? setenv("TZ", timezone, 1) : unsetenv("TZ"));
+			tzset();
+#endif
+		}
+
+		std::optional<std::string> m_previous;
+	};
+}
+
 class GlobalEventsTest : public ScriptEventsTest {
 protected:
 	/// Registers an event that writes its name and arguments and then runs the body. It returns what register() answers.
@@ -120,7 +156,9 @@ TEST_F(GlobalEventsTest, TheIntervalJoinsTheBitsAndCountsFromTheLastCall) {
 }
 
 TEST_F(GlobalEventsTest, ATimeIsTheNextMomentOfTheLocalClock) {
-	const auto now = std::time(nullptr);
+	// Without daylight saving, so the clock always shows the time that was asked.
+	const UtcTimezone timezone;
+	const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 	for (const std::string time : { "00:00", "06:30:15", "23:59:59" }) {
 		EXPECT_EQ("true", registerEvent(time, "time('" + time + "')"));
 		const auto next = getEvent(GLOBALEVENT_TIMER, time)->getNextExecution();
@@ -134,9 +172,9 @@ TEST_F(GlobalEventsTest, ATimeIsTheNextMomentOfTheLocalClock) {
 		const std::time_t moment = next;
 		ASSERT_NE(nullptr, localtime_r(&moment, &local));
 #endif
-		// The hour is not compared, because it changes when the daylight saving ends or begins before that moment.
 		const auto expected = parseTimeOfDay(time);
 		ASSERT_TRUE(expected);
+		EXPECT_EQ(expected->hours().count(), local.tm_hour);
 		EXPECT_EQ(expected->minutes().count(), local.tm_min);
 		EXPECT_EQ(expected->seconds().count(), local.tm_sec);
 	}

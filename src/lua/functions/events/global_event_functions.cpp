@@ -23,7 +23,7 @@
 namespace {
 	/// The next time that the local clock shows this time of the day, in seconds since the epoch. The current second also counts.
 	[[nodiscard]] std::optional<int64_t> getNextMoment(const std::chrono::hh_mm_ss<std::chrono::seconds> &timeOfDay) {
-		const std::time_t now = std::time(nullptr);
+		const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 		std::tm local {};
 #if defined(_WIN32) || defined(_WIN64)
 		const bool isConverted = localtime_s(&local, &now) == 0;

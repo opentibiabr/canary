@@ -87,7 +87,7 @@ void CreatureEvent::takeFunctionOf(const CreatureEvent &other) {
 }
 
 bool CreatureEvent::executeOnLogin(const std::shared_ptr<Player> &player) const {
-	// onLogin(player)
+	// onLogin receives player
 	const auto describe = [this, &player] {
 		return fmt::format("[CreatureEvent::executeOnLogin - Player {} event {}] ", player->getName(), m_name);
 	};
@@ -95,7 +95,7 @@ bool CreatureEvent::executeOnLogin(const std::shared_ptr<Player> &player) const 
 }
 
 bool CreatureEvent::executeOnLogout(const std::shared_ptr<Player> &player) const {
-	// onLogout(player)
+	// onLogout receives player
 	const auto describe = [this, &player] {
 		return fmt::format("[CreatureEvent::executeOnLogout - Player {} event {}] ", player->getName(), m_name);
 	};
@@ -103,7 +103,7 @@ bool CreatureEvent::executeOnLogout(const std::shared_ptr<Player> &player) const
 }
 
 bool CreatureEvent::executeOnThink(const std::shared_ptr<Creature> &creature, uint32_t interval) const {
-	// onThink(creature, interval)
+	// onThink receives creature, interval
 	const auto describe = [this, &creature] {
 		return fmt::format("[CreatureEvent::executeOnThink - Creature {} event {}] ", creature->getName(), m_name);
 	};
@@ -111,7 +111,7 @@ bool CreatureEvent::executeOnThink(const std::shared_ptr<Creature> &creature, ui
 }
 
 bool CreatureEvent::executeOnPrepareDeath(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &killer, int realDamage) const {
-	// onPrepareDeath(creature, killer, realDamage)
+	// onPrepareDeath receives creature, killer, realDamage
 	const auto describe = [this, &creature, &killer] {
 		return fmt::format("[CreatureEvent::executeOnPrepareDeath - Creature {} killer {} event {}] ", creature->getName(), getNameOrNil(killer), m_name);
 	};
@@ -119,7 +119,7 @@ bool CreatureEvent::executeOnPrepareDeath(const std::shared_ptr<Creature> &creat
 }
 
 bool CreatureEvent::executeOnDeath(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Item> &corpse, const std::shared_ptr<Creature> &killer, const std::shared_ptr<Creature> &mostDamageKiller, bool lastHitUnjustified, bool mostDamageUnjustified) const {
-	// onDeath(creature, corpse, lastHitKiller, mostDamageKiller, lastHitUnjustified, mostDamageUnjustified)
+	// onDeath receives creature, corpse, lastHitKiller, mostDamageKiller, lastHitUnjustified, mostDamageUnjustified
 	const auto describe = [this, &creature, &killer] {
 		return fmt::format("[CreatureEvent::executeOnDeath - Creature {} killer {} event {}] ", creature->getName(), getNameOrNil(killer), m_name);
 	};
@@ -127,7 +127,7 @@ bool CreatureEvent::executeOnDeath(const std::shared_ptr<Creature> &creature, co
 }
 
 void CreatureEvent::executeOnKill(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target, bool lastHit) const {
-	// onKill(creature, target, lastHit)
+	// onKill receives creature, target, lastHit
 	const auto describe = [this, &creature, &target] {
 		return fmt::format("[CreatureEvent::executeOnKill - Creature {} target {} event {}] ", creature->getName(), target->getName(), m_name);
 	};
@@ -136,7 +136,7 @@ void CreatureEvent::executeOnKill(const std::shared_ptr<Creature> &creature, con
 }
 
 bool CreatureEvent::executeAdvance(const std::shared_ptr<Player> &player, skills_t skill, uint32_t oldLevel, uint32_t newLevel) const {
-	// onAdvance(player, skill, oldLevel, newLevel)
+	// onAdvance receives player, skill, oldLevel, newLevel
 	const auto describe = [this, &player] {
 		return fmt::format("[CreatureEvent::executeAdvance - Player {} event {}] ", player->getName(), m_name);
 	};
@@ -145,7 +145,7 @@ bool CreatureEvent::executeAdvance(const std::shared_ptr<Player> &player, skills
 }
 
 void CreatureEvent::executeModalWindow(const std::shared_ptr<Player> &player, uint32_t modalWindowId, uint8_t buttonId, uint8_t choiceId) const {
-	// onModalWindow(player, modalWindowId, buttonId, choiceId)
+	// onModalWindow receives player, modalWindowId, buttonId, choiceId
 	const auto describe = [this, &player, modalWindowId] {
 		return fmt::format("[CreatureEvent::executeModalWindow - Player {} modal window id {} event {}] ", player->getName(), modalWindowId, m_name);
 	};
@@ -153,7 +153,7 @@ void CreatureEvent::executeModalWindow(const std::shared_ptr<Player> &player, ui
 }
 
 bool CreatureEvent::executeTextEdit(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::string &text) const {
-	// onTextEdit(player, item, text)
+	// onTextEdit receives player, item, text
 	const auto describe = [this, &player] {
 		return fmt::format("[CreatureEvent::executeTextEdit - Player {} event {}] ", player->getName(), m_name);
 	};
@@ -161,7 +161,7 @@ bool CreatureEvent::executeTextEdit(const std::shared_ptr<Player> &player, const
 }
 
 void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) {
-	// onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	// onHealthChange receives creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin
 	const auto describe = [this, &creature, &attacker] {
 		return fmt::format("[CreatureEvent::executeHealthChange - Creature {} attacker {} event {}] ", creature->getName(), getNameOrNil(attacker), m_name);
 	};
@@ -188,7 +188,7 @@ void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creatur
 }
 
 void CreatureEvent::executeManaChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const {
-	// onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	// onManaChange receives creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin
 	const auto describe = [this, &creature, &attacker] {
 		return fmt::format("[CreatureEvent::executeManaChange - Creature {} attacker {} event {}] ", creature->getName(), getNameOrNil(attacker), m_name);
 	};
@@ -202,7 +202,7 @@ void CreatureEvent::executeManaChange(const std::shared_ptr<Creature> &creature,
 }
 
 void CreatureEvent::executeExtendedOpcode(const std::shared_ptr<Player> &player, uint8_t opcode, const std::string &buffer) const {
-	// onExtendedOpcode(player, opcode, buffer)
+	// onExtendedOpcode receives player, opcode, buffer
 	const auto describe = [this, &player] {
 		return fmt::format("[CreatureEvent::executeExtendedOpcode - Player {} event {}] ", player->getName(), m_name);
 	};

@@ -20,7 +20,7 @@
 class GlobalEvent;
 
 /// Every pass and every question use this order, which is the order of the names.
-using GlobalEventMap = std::map<std::string, std::shared_ptr<GlobalEvent>>;
+using GlobalEventMap = std::map<std::string, std::shared_ptr<GlobalEvent>, std::less<>>;
 
 /**
  * The global events that run when their moment comes, and the only pending wake-up for all of them.

@@ -101,7 +101,7 @@ private:
 
 template <typename DescribeCaller, typename... Args>
 bool ScriptFunction::callForAnswer(const DescribeCaller &describeCaller, const Args &... args) const {
-	lua_State* L = begin();
+	auto* L = begin();
 	if (!L) {
 		reportOverflow(describeCaller());
 		return false;
@@ -111,7 +111,7 @@ bool ScriptFunction::callForAnswer(const DescribeCaller &describeCaller, const A
 
 template <typename DescribeCaller, typename... Args>
 void ScriptFunction::call(const DescribeCaller &describeCaller, const Args &... args) const {
-	lua_State* L = begin();
+	auto* L = begin();
 	if (!L) {
 		reportOverflow(describeCaller());
 		return;
@@ -121,7 +121,7 @@ void ScriptFunction::call(const DescribeCaller &describeCaller, const Args &... 
 
 template <int results, typename DescribeCaller, typename ReadResults, typename... Args>
 void ScriptFunction::callForResults(const DescribeCaller &describeCaller, const ReadResults &readResults, const Args &... args) const {
-	lua_State* L = begin();
+	auto* L = begin();
 	if (!L) {
 		reportOverflow(describeCaller());
 		return;

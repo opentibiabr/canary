@@ -47,7 +47,7 @@ bool GlobalEvent::bindFunction() {
 }
 
 bool GlobalEvent::executePeriodChange(LightState_t lightState, LightInfo lightInfo) const {
-	// onPeriodChange(lightState, lightLevel)
+	// onPeriodChange receives lightState, lightLevel
 	const auto describe = [this] {
 		return fmt::format("[GlobalEvent::executePeriodChange - {}] ", m_name);
 	};
@@ -55,7 +55,7 @@ bool GlobalEvent::executePeriodChange(LightState_t lightState, LightInfo lightIn
 }
 
 bool GlobalEvent::executeRecord(uint32_t current, uint32_t old) const {
-	// onRecord(current, old)
+	// onRecord receives current, old
 	const auto describe = [this] {
 		return fmt::format("[GlobalEvent::executeRecord - {}] ", m_name);
 	};
@@ -67,10 +67,10 @@ bool GlobalEvent::executeEvent() const {
 		return fmt::format("[GlobalEvent::executeEvent - {}] ", m_name);
 	};
 	if (m_type == GLOBALEVENT_NONE || m_type == GLOBALEVENT_TIMER) {
-		// onThink(interval), onTime(interval)
+		// onThink and onTime receive the interval
 		return m_function.callForAnswer(describe, m_interval);
 	}
-	// onStartup(), onShutdown(), onSave()
+	// onStartup, onShutdown and onSave receive nothing
 	return m_function.callForAnswer(describe);
 }
 

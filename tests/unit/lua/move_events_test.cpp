@@ -82,10 +82,10 @@ TEST_F(MoveEventsTest, ReadingTheItemsAgainKeepsTheEventsOfTheScripts) {
 	addForItem(otherRingId, MOVE_EVENT_STEP_IN, true);
 	const auto unique = makeEvent(MOVE_EVENT_STEP_IN, false);
 	unique->setUniqueId(ringUniqueId);
-	ASSERT_TRUE(events().registerLuaUniqueEvent(unique));
+	ASSERT_TRUE(events().registerLuaEvent(unique));
 	const auto onPosition = makeEvent(MOVE_EVENT_STEP_IN, false);
 	onPosition->setPosition(Position(100, 100, 7));
-	ASSERT_TRUE(events().registerLuaPositionEvent(onPosition));
+	ASSERT_TRUE(events().registerLuaEvent(onPosition));
 
 	events().clearItemsXml();
 

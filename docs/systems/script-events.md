@@ -25,7 +25,7 @@ The name belongs to one event in the whole server. The first script that registe
 | Function | Arguments | The answer |
 | --- | --- | --- |
 | `onLogin` | player | False refuses the login. |
-| `onLogout` | player | False refuses the logout, when the player asked for it. |
+| `onLogout` | player | False refuses the logout when the player asks for it, and when the connection is lost: the server then tries again every 60 seconds. A forced removal ignores the answer. |
 | `onAdvance` | player, skill, old level, new level | False stops the other events of this advance. |
 | `onThink` | creature, interval | It does nothing. |
 | `onPrepareDeath` | creature, killer, damage | False prevents the damage that would kill. |
@@ -62,8 +62,9 @@ Both methods answer `false` for a name that no script registered, and for an eve
 - `onManaChange` receives a loss as a negative value, and uses the values with the signs that the script returns.
 - Each event receives the numbers that the event before it returned.
 - A missing result is 0, so a function that returns nothing cancels the hit. When the function has an error, the numbers do not change.
-- To block a hit on purpose, return `0, primaryType, 0, secondaryType`. The first return of `onHealthChange` that does not have four
-  numbers, or has a negative value, writes a warning with the name of the event and of the file.
+- To block a hit on purpose, return `0, primaryType, 0, secondaryType`. A return of `onHealthChange` that does not have four numbers,
+  or has a negative value, writes a warning with the name of the event and of the file, once for each event until the next reload. The
+  page [Health change events](health-change-events.md) shows how to correct an old script.
 
 ## Global events
 

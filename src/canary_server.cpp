@@ -560,7 +560,11 @@ void CanaryServer::initializeDatabase() {
 		throw FailedToInitializeCanary(fmt::format("The database you have specified in {} is empty, please import the schema.sql to your database.", g_configManager().getConfigFileLua()));
 	}
 
-	DatabaseManager::updateDatabase();
+	try {
+		DatabaseManager::updateDatabase();
+	} catch (const std::runtime_error &error) {
+		throw FailedToInitializeCanary(error.what());
+	}
 	if (!Database::getInstance().storeQuery("SHOW COLUMNS FROM `player_kills` LIKE 'weight'")) {
 		throw FailedToInitializeCanary("Missing player_kills.weight. Verify migration 61 before starting Canary.");
 	}

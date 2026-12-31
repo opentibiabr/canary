@@ -1,0 +1,71 @@
+# Several worlds with the same accounts
+
+A server can have more than one world for the same players. Each world is another server process with its own database. The accounts,
+with their premium time, coins, bans and sessions, exist only once, in the database of the main world.
+
+With only one world there is nothing to configure, and the database does not change.
+
+```text
+database of the main world             database of an additional world
+accounts, coins, bans, sessions        views of the tables of the main world
+characters, houses, guilds, market     its own tables
+```
+
+## Create a world
+
+All the databases must be in the same MySQL or MariaDB server. The database user of the additional world needs all privileges on both
+databases. A host that gives only one database cannot have a second world.
+
+1. Update the main world and start it once.
+2. Make a backup of the database of the main world.
+3. Create a new database and import `schema.sql`.
+4. Copy the server to another folder. In its `config.lua`, set:
+
+   | Key | Value |
+   | --- | --- |
+   | `mysqlDatabase` | The new database |
+   | `accountsDatabase` | The database of the main world |
+   | `worldId` | The number of the world, from 1 to 32. It must not change later. |
+   | `serverName` | Another name |
+   | `gameProtocolPort`, `loginProtocolPort`, `statusProtocolPort` | Ports that the main world does not use |
+
+5. Start it. The server prepares the new database.
+
+The new database must be new: the server refuses one that has other accounts or characters that were played, because it removes the
+account tables from it. The characters of `schema.sql` stay only when the same account has them in the main world.
+
+In the database of the main world, the server adds a row `world_schema:<id>` to `server_config` and removes the foreign keys from the
+bans to the characters, because a character of any world can ban an account. The main world needs no change in its `config.lua`.
+
+The login server and the website must also know the new world. Until then, players see only the main one.
+
+## What is shared
+
+The shared tables are in `SHARED_TABLES` of `src/database/world_schema.cpp`: `accounts`, `account_bans`, `account_ban_history`,
+`account_sessions`, `account_vipgroups`, `coins_transactions`, `ip_bans` and `store_history`. Any other table belongs to one world. The
+VIP list belongs to a world, and its groups to the account.
+
+- The generated ids of the characters of world `N` start after `N` times 10,000,000. So an id in a shared table, such as the character
+  that made a ban, is of one world only.
+- The store refuses the new name of a character when another world uses it.
+- The limit of characters of an account online at the same time counts one world.
+- An additional world does not clear the sessions when it starts, and does not move old bans to the history. The main world does it.
+- The character auctions of the website work only in the main world.
+
+## Updates
+
+Start the main world with the new version first, then the others. A world refuses to start when the main one still misses a migration.
+
+Each world runs the migrations in its own database. A statement of `db.query` that changes a shared table is ignored in an additional
+world, because the main one already ran it. When the migrations end, the server creates the views again, so they have the new columns.
+
+For who writes a migration:
+
+- Change the database only with `db.query`, one table in each statement.
+- A new table with data of the account, and not of a character, must be added to `SHARED_TABLES`.
+- A shared table must not have a foreign key to a table of a world.
+- `TRUNCATE` and `ALTER TABLE` do not work in a view, so scripts use `DELETE`.
+
+## Remove a world
+
+Stop its server, delete its database, and delete its row `world_schema:<id>` from `server_config` in the main world.

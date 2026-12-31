@@ -460,6 +460,10 @@ mysqlHost = "127.0.0.1"
 mysqlUser = "root"
 mysqlPass = "root"
 mysqlDatabase = "otservbr-global"
+-- NOTE: only for a second world with the same accounts (docs/systems/multiworld.md). With one world, leave both as they are.
+-- accountsDatabase = database of the main world. worldId = number of this world, from 1 to 32.
+accountsDatabase = ""
+worldId = 0
 mysqlDatabaseBackup = false
 mysqlPort = 3306
 mysqlSock = ""

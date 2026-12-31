@@ -19,6 +19,7 @@ public:
 	static bool isDatabaseSetup();
 
 	static bool optimizeTables();
+	// Throws std::runtime_error when the database cannot be used as an additional world.
 	static void updateDatabase();
 
 	static bool getDatabaseConfig(const std::string &config, int32_t &value);

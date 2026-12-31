@@ -112,7 +112,8 @@ end
 -- Function to reset account sessions based on configuration and authentication type
 local function resetAccountSessions()
 	if AUTH_TYPE == "session" then
-		if configManager.getBoolean(configKeys.RESET_SESSIONS_ON_STARTUP) then
+		-- The worlds share the sessions, so an additional world must not log out the players of the others.
+		if configManager.getBoolean(configKeys.RESET_SESSIONS_ON_STARTUP) and not Worlds.isAdditional() then
 			db.query("TRUNCATE TABLE `account_sessions`")
 		else
 			db.query("DELETE FROM `account_sessions` WHERE `expires` <= " .. os.time())
@@ -127,7 +128,9 @@ function serverInitialization.onStartup()
 	logger.debug("Loaded {} towns with {} houses in total", #Game.getTowns(), #Game.getHouses())
 
 	cleanupDatabase()
-	moveExpiredBansToHistory()
+	if not Worlds.isAdditional() then
+		moveExpiredBansToHistory()
+	end
 	storeTownsInDatabase()
 	checkAndLogDuplicateValues({ "Global", "GlobalStorage", "Storage" })
 	updateEventRates()

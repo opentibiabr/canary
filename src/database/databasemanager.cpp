@@ -10,6 +10,7 @@
 #include "database/databasemanager.hpp"
 
 #include "config/configmanager.hpp"
+#include "database/world_schema.hpp"
 #include "lua/functions/core/libs/core_libs_functions.hpp"
 #include "lua/scripts/luascript.hpp"
 
@@ -23,6 +24,19 @@ namespace InternalDBManager {
 		}
 
 		return -1;
+	}
+
+	// db.query in the migrations of an additional world. The main world already ran the same migration, so a statement that
+	// changes a table of the accounts must not run a second time.
+	int queryOwnTables(lua_State* L) {
+		const auto statement = Lua::getString(L, -1);
+		if (const auto table = world_schema::changedTable(statement); world_schema::isSharedTable(table)) {
+			g_logger().debug("[{}] The change of the table {} belongs to the main world", __FUNCTION__, table);
+			Lua::pushBoolean(L, true);
+			return 1;
+		}
+		Lua::pushBoolean(L, Database::getInstance().executeQuery(statement));
+		return 1;
 	}
 }
 
@@ -110,6 +124,17 @@ void DatabaseManager::updateDatabase() {
 
 	std::sort(migrations.begin(), migrations.end());
 
+	const bool isAdditionalWorld = world_schema::isAdditionalWorld();
+	if (isAdditionalWorld) {
+		try {
+			world_schema::prepare(world_schema::configuredWorld(), migrations.empty() ? 0 : migrations.back().first);
+		} catch (...) {
+			lua_close(L);
+			throw;
+		}
+		Lua::registerMethod(L, "db", "query", InternalDBManager::queryOwnTables);
+	}
+
 	for (const auto &[fileVersion, scriptPath] : migrations) {
 		if (fileVersion > currentVersion) {
 			if (!LuaScriptInterface::reserveScriptEnv()) {
@@ -143,6 +168,10 @@ void DatabaseManager::updateDatabase() {
 		g_logger().debug("Database update completed in {:.2f} seconds", duration / 1000.0);
 	}
 	lua_close(L);
+
+	if (isAdditionalWorld) {
+		world_schema::refreshViews(world_schema::configuredWorld());
+	}
 }
 
 bool DatabaseManager::getDatabaseConfig(const std::string &config, int32_t &value) {

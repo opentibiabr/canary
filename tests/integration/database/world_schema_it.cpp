@@ -23,6 +23,10 @@ namespace {
 		return result ? result->getNumber<int64_t>("value") : -1;
 	}
 
+	int32_t mainVersion() {
+		return static_cast<int32_t>(number(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", MAIN)));
+	}
+
 	void run(const std::string &query) {
 		ASSERT_TRUE(g_database().executeQuery(query)) << query;
 	}
@@ -30,8 +34,6 @@ namespace {
 
 class WorldSchemaDBTest : public ::testing::Test {
 protected:
-	int32_t version = 0; // of the main world
-
 	static void SetUpTestSuite() {
 		TestDatabase::init();
 	}
@@ -43,7 +45,6 @@ protected:
 		TestDatabase::createDatabase(MAIN);
 		run(fmt::format("DROP DATABASE IF EXISTS `{}`", SECOND));
 		run(fmt::format("CREATE DATABASE `{}` CHARACTER SET utf8", SECOND));
-		version = static_cast<int32_t>(number(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", MAIN)));
 	}
 
 	void TearDown() override {
@@ -57,7 +58,7 @@ protected:
 
 TEST_F(WorldSchemaDBTest, ANewDatabaseUsesTheAccountsOfTheMainWorld) {
 	run(fmt::format("INSERT INTO `{}`.`accounts` (`id`, `name`, `email`, `password`, `coins`) VALUES (50, 'shared', '@shared', '', 10)", MAIN));
-	world_schema::prepare(second, version);
+	world_schema::prepare(second, mainVersion());
 
 	// The coins are the same in both, also inside the UPDATE of the game.
 	run(fmt::format("UPDATE `{}`.`accounts` SET `coins` = `coins` + 5 WHERE `id` = 50", SECOND));
@@ -84,13 +85,13 @@ TEST_F(WorldSchemaDBTest, TheNewWorldHasTheTablesOfTheMainOneWithoutTheRows) {
 	// What a website adds to the main world.
 	run(fmt::format("ALTER TABLE `{}`.`players` ADD `is_main` TINYINT NOT NULL DEFAULT 0", MAIN));
 	run(fmt::format("CREATE TABLE `{}`.`site_settings` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`)) ENGINE = InnoDB", MAIN));
-	world_schema::prepare(second, version);
+	world_schema::prepare(second, mainVersion());
 
 	const auto columns = [](const char* database) {
 		return number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = '{}'", database));
 	};
 	EXPECT_EQ(columns(MAIN), columns(SECOND));
-	EXPECT_EQ(version, number(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", SECOND)));
+	EXPECT_EQ(mainVersion(), number(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", SECOND)));
 
 	// It starts with the same values as a database made from schema.sql, such as the one without Cyclopedia donations.
 	EXPECT_LT(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`kv_store`", MAIN)));
@@ -105,12 +106,12 @@ TEST_F(WorldSchemaDBTest, TheNewWorldHasTheTablesOfTheMainOneWithoutTheRows) {
 }
 
 TEST_F(WorldSchemaDBTest, StartingAgainKeepsTheCharactersAndFollowsTheMainWorld) {
-	world_schema::prepare(second, version);
+	world_schema::prepare(second, mainVersion());
 	run(fmt::format("INSERT INTO `{}`.`players` (`name`, `account_id`, `conditions`) VALUES ('Second Hero', 1, '')", SECOND));
 
 	// The main world received a migration that adds a column.
 	run(fmt::format("ALTER TABLE `{}`.`accounts` ADD `new_column` INT NOT NULL DEFAULT 7", MAIN));
-	world_schema::prepare(second, version);
+	world_schema::prepare(second, mainVersion());
 
 	EXPECT_EQ(2, number(fmt::format("SELECT COUNT(*) FROM `{}`.`players`", SECOND)));
 	EXPECT_EQ(7, number(fmt::format("SELECT `new_column` FROM `{}`.`accounts` WHERE `id` = 1", SECOND)));
@@ -118,39 +119,39 @@ TEST_F(WorldSchemaDBTest, StartingAgainKeepsTheCharactersAndFollowsTheMainWorld)
 
 TEST_F(WorldSchemaDBTest, RefusesWhatWouldMixWorlds) {
 	// The main world still misses a migration, so nothing is created or registered.
-	EXPECT_THROW(world_schema::prepare(second, version + 1), world_schema::SetupError);
+	EXPECT_THROW(world_schema::prepare(second, mainVersion() + 1), world_schema::SetupError);
 	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = '{}'", SECOND)));
 	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`server_config` WHERE `config` LIKE 'world%'", MAIN)));
-	EXPECT_THROW(world_schema::prepare({ SECOND, "canary_test_missing", 1 }, version), world_schema::SetupError);
+	EXPECT_THROW(world_schema::prepare({ SECOND, "canary_test_missing", 1 }, mainVersion()), world_schema::SetupError);
 
 	// A database that is used for something else stays as it is.
 	run(fmt::format("CREATE TABLE `{}`.`players` (`id` INT)", SECOND));
-	EXPECT_THROW(world_schema::prepare(second, version), world_schema::SetupError);
+	EXPECT_THROW(world_schema::prepare(second, mainVersion()), world_schema::SetupError);
 	EXPECT_EQ(1, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = '{}'", SECOND)));
 
 	run(fmt::format("DROP TABLE `{}`.`players`", SECOND));
 
 	// An imported character of the main world has an id of this world.
 	run(fmt::format("INSERT INTO `{}`.`players` (`id`, `name`, `account_id`, `conditions`) VALUES ({}, 'Imported', 1, '')", MAIN, FIRST_ID + 1));
-	EXPECT_THROW(world_schema::prepare(second, version), world_schema::SetupError);
+	EXPECT_THROW(world_schema::prepare(second, mainVersion()), world_schema::SetupError);
 	run(fmt::format("DELETE FROM `{}`.`players` WHERE `id` = {}", MAIN, FIRST_ID + 1));
 
-	world_schema::prepare(second, version);
+	world_schema::prepare(second, mainVersion());
 	// The deleted character does not leave the main world with the ids of this one.
 	run(fmt::format("INSERT INTO `{}`.`players` (`name`, `account_id`, `conditions`) VALUES ('Next Hero', 1, '')", MAIN));
 	EXPECT_LT(number(fmt::format("SELECT `id` FROM `{}`.`players` WHERE `name` = 'Next Hero'", MAIN)), FIRST_ID);
 	// The number of a world cannot change, and an additional world is not a main one.
-	EXPECT_THROW(world_schema::prepare({ SECOND, MAIN, 2 }, version), world_schema::SetupError);
-	EXPECT_THROW(world_schema::prepare({ MAIN, SECOND, 2 }, version), world_schema::SetupError);
+	EXPECT_THROW(world_schema::prepare({ SECOND, MAIN, 2 }, mainVersion()), world_schema::SetupError);
+	EXPECT_THROW(world_schema::prepare({ MAIN, SECOND, 2 }, mainVersion()), world_schema::SetupError);
 }
 
 TEST_F(WorldSchemaDBTest, RefusesAKnownWorldThatLostItsTables) {
-	world_schema::prepare(second, version);
+	world_schema::prepare(second, mainVersion());
 	run(fmt::format("DROP DATABASE `{}`", SECOND));
 	run(fmt::format("CREATE DATABASE `{}` CHARACTER SET utf8", SECOND));
-	EXPECT_THROW(world_schema::prepare(second, version), world_schema::SetupError);
+	EXPECT_THROW(world_schema::prepare(second, mainVersion()), world_schema::SetupError);
 
 	// The message says to delete this row to create the world again.
 	run(fmt::format("DELETE FROM `{}`.`server_config` WHERE `config` = 'world_schema:1'", MAIN));
-	EXPECT_NO_THROW(world_schema::prepare(second, version));
+	EXPECT_NO_THROW(world_schema::prepare(second, mainVersion()));
 }

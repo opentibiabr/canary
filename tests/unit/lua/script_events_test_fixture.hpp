@@ -37,6 +37,7 @@
 class ScriptEventsTest : public ::testing::Test {
 protected:
 	void SetUp() override {
+		m_previousContainer = DI::getTestContainer();
 		m_injection = std::make_unique<InjectionFixture>();
 		m_lua = g_luaEnvironment().getLuaState();
 		ASSERT_NE(nullptr, m_lua);
@@ -63,7 +64,7 @@ protected:
 		static auto &lastInjection = *new InjectionFixture;
 		DI::setTestContainer(&lastInjection.injector);
 		(void)g_scripts().getScriptInterface().initState();
-		DI::setTestContainer(nullptr);
+		DI::setTestContainer(m_previousContainer);
 		m_injection.reset();
 	}
 
@@ -193,6 +194,7 @@ private:
 	inline static std::vector<std::string> s_texts;
 	inline static std::function<void()> s_action;
 
+	di::extension::injector<>* m_previousContainer = nullptr;
 	std::unique_ptr<InjectionFixture> m_injection;
 	lua_State* m_lua = nullptr;
 };

@@ -111,15 +111,19 @@ bool PlayerVIP::edit(uint32_t vipGuid, const std::string &description, uint32_t 
 
 	if (m_player.account) {
 		IOLoginData::editVIPEntry(m_player.account->getID(), vipGuid, description, icon, notify);
+		IOLoginData::removeGuidVIPGroupEntry(m_player.account->getID(), vipGuid);
 	}
-
-	IOLoginData::removeGuidVIPGroupEntry(m_player.account->getID(), vipGuid);
+	for (const auto &group : vipGroups) {
+		group->vipGroupGuids.erase(vipGuid);
+	}
 
 	for (const auto &groupId : groupsId) {
 		const auto &group = getGroupByID(groupId);
 		if (group) {
 			group->vipGroupGuids.insert(vipGuid);
-			IOLoginData::addGuidVIPGroupEntry(group->savedId, m_player.account->getID(), vipGuid);
+			if (m_player.account) {
+				IOLoginData::addGuidVIPGroupEntry(group->savedId, m_player.account->getID(), vipGuid);
+			}
 		}
 	}
 

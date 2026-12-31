@@ -456,7 +456,9 @@ uint32_t IOLoginData::addVIPGroupEntry(uint32_t accountId, const std::string &gr
 	);
 	if (g_database().executeQuery(query)) {
 		if (const auto &result = g_database().storeQuery(fmt::format("SELECT MAX(`id`) AS `id` FROM `account_vipgroups` WHERE `account_id` = {} AND `name` = {}", accountId, name))) {
-			return result->getNumber<uint32_t>("id");
+			if (const auto savedId = result->getNumber<uint32_t>("id"); savedId != 0) {
+				return savedId;
+			}
 		}
 	}
 	g_logger().error("Failed to add VIP Group entry for account {}. QUERY: {}", accountId, query);

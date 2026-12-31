@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/player.hpp"
 #include "io/functions/iologindata_load_player.hpp"
 #include "test_env.hpp"
@@ -17,8 +18,14 @@ namespace {
 	constexpr uint32_t ACCOUNT = 2000000001;
 	constexpr uint32_t FRIEND = 2000000001;
 
+	void createAccount() {
+		ASSERT_TRUE(g_database().executeQuery(fmt::format("INSERT INTO `accounts` (`id`, `name`, `email`, `password`) VALUES ({}, 'vip_groups', '', '')", ACCOUNT)));
+		ASSERT_TRUE(g_database().executeQuery(fmt::format("INSERT INTO `players` (`id`, `name`, `account_id`, `conditions`) VALUES ({}, 'Vip Friend', {}, '')", FRIEND, ACCOUNT)));
+	}
+
 	std::shared_ptr<Player> login() {
 		auto player = std::make_shared<Player>();
+		player->setGroup(std::make_shared<Group>());
 		EXPECT_TRUE(player->setAccount(ACCOUNT));
 		IOLoginDataLoad::loadPlayerVip(player, g_database().storeQuery("SELECT 1 AS `any`"));
 		return player;
@@ -40,8 +47,7 @@ protected:
 // The ids of the database are not repeated between accounts, so the groups of a new account never have the ids 1, 2 and 3.
 TEST_F(VipGroupsDBTest, TheChangesOfTheGroupsAreThereAfterTheNextLogin) {
 	databaseTest(g_database(), [] {
-		ASSERT_TRUE(g_database().executeQuery(fmt::format("INSERT INTO `accounts` (`id`, `name`, `email`, `password`) VALUES ({}, 'vip_groups', '', '')", ACCOUNT)));
-		ASSERT_TRUE(g_database().executeQuery(fmt::format("INSERT INTO `players` (`id`, `name`, `account_id`, `conditions`) VALUES ({}, 'Vip Friend', {}, '')", FRIEND, ACCOUNT)));
+		createAccount();
 		ASSERT_TRUE(g_database().executeQuery(fmt::format("INSERT INTO `account_viplist` (`account_id`, `player_id`) VALUES ({}, {})", ACCOUNT, FRIEND)));
 
 		auto player = login();
@@ -53,6 +59,8 @@ TEST_F(VipGroupsDBTest, TheChangesOfTheGroupsAreThereAfterTheNextLogin) {
 		player = login();
 		EXPECT_EQ(5, player->vip().getGroups().size());
 		EXPECT_EQ((std::vector<uint8_t> { groupId(player, "Friends"), groupId(player, "Hunt") }), player->vip().getGroupsIdGuidBelongs(FRIEND));
+		player->vip().edit(FRIEND, "", 0, false, { groupId(player, "Hunt") });
+		EXPECT_EQ(std::vector<uint8_t> { groupId(player, "Hunt") }, player->vip().getGroupsIdGuidBelongs(FRIEND));
 		player->vip().editGroup(groupId(player, "Hunt"), "Boss");
 		player->vip().removeGroup(groupId(player, "Trade"));
 
@@ -60,12 +68,13 @@ TEST_F(VipGroupsDBTest, TheChangesOfTheGroupsAreThereAfterTheNextLogin) {
 		EXPECT_EQ(4, player->vip().getGroups().size());
 		EXPECT_NE(0, groupId(player, "Boss"));
 		EXPECT_EQ(0, groupId(player, "Trade"));
+		EXPECT_EQ(std::vector<uint8_t> { groupId(player, "Boss") }, player->vip().getGroupsIdGuidBelongs(FRIEND));
 	})();
 }
 
 TEST_F(VipGroupsDBTest, TwoCharactersOfTheAccountCreateGroupsAtTheSameTime) {
 	databaseTest(g_database(), [] {
-		ASSERT_TRUE(g_database().executeQuery(fmt::format("INSERT INTO `accounts` (`id`, `name`, `email`, `password`) VALUES ({}, 'vip_groups', '', '')", ACCOUNT)));
+		createAccount();
 		const auto first = login();
 		const auto second = login();
 		first->vip().addGroup("First");

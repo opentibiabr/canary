@@ -3589,8 +3589,11 @@ std::shared_ptr<Item> Item::transform(uint16_t itemId, uint16_t itemCount /*= -1
 	resetParent();
 	cylinder->postRemoveNotification(static_self_cast<Item>(), cylinder, itemIndex);
 	if (isWorn) {
-		g_game().worldLayers().transformed(static_self_cast<Item>(), newItem);
-		cylinder->postAddNotification(newItem, cylinder, itemIndex);
+		// The events of the old item can take the new one out of the slot.
+		g_game().worldLayers().transformed(static_self_cast<Item>(), newItem->isRemoved() ? nullptr : newItem);
+		if (cylinder->getThing(itemIndex) == newItem) {
+			cylinder->postAddNotification(newItem, cylinder, itemIndex);
+		}
 	}
 	stopDecaying();
 	newItem->startDecaying();

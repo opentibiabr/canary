@@ -27,10 +27,12 @@
 #include "creatures/players/player.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "creatures/players/vocations/vocation_data.hpp"
+#include "game/game.hpp"
 #include "items/containers/container.hpp"
 #include "items/functions/item/item_parse.hpp"
 #include "items/item.hpp"
 #include "items/items.hpp"
+#include "lua/creature/movement.hpp"
 #include "script_events_test_fixture.hpp"
 #include "utils/tools.hpp"
 
@@ -252,6 +254,34 @@ TEST_P(ExpiredEquipmentTest, ItemsThatExpireOneAfterTheOtherLeaveNothing) {
 		moveToBackpack(getWorn());
 		EXPECT_EQ(read(), before) << "item " << i;
 	}
+}
+
+TEST_P(ExpiredEquipmentTest, AScriptCanRemoveTheNewFormWhileTheOldOneLeaves) {
+	if (GetParam().hasSameType) {
+		GTEST_SKIP() << "the item itself changes, so there is no new one to remove";
+	}
+	// The function of a script runs after the server took the bonus away.
+	const auto events = g_moveEvents().getItemIdMap();
+	pushFunction("act() return true");
+	ASSERT_TRUE(events.at(chargedId).moveEvent.at(MOVE_EVENT_DEEQUIP).front()->loadScriptId());
+	setAction([this] {
+		const auto worn = getWorn();
+		if (worn && worn->getID() == spentId) {
+			EXPECT_EQ(g_game().internalRemoveItem(worn), RETURNVALUE_NOERROR);
+		}
+	});
+
+	const auto before = read();
+	wear(makeItem());
+	expire();
+	setAction(nullptr);
+
+	EXPECT_EQ(getWorn(), nullptr);
+	EXPECT_FALSE(getPlayer()->isItemAbilityEnabled(wornSlot));
+	EXPECT_EQ(read(), before);
+
+	wear(std::make_shared<Item>(chargedId));
+	EXPECT_EQ(read(), withCharged(before));
 }
 
 TEST_P(ExpiredEquipmentTest, AnItemInTheBackpackChangesNothing) {

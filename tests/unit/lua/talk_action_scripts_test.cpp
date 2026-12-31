@@ -206,7 +206,7 @@ TEST_F(TalkActionScriptsTest, TheAccountDecidesWhichOnesThePlayerCanUse) {
 			EXPECT_EQ(account >= group, say("/x")) << "account " << int { account } << ", group " << int { group };
 		}
 	}
-	EXPECT_EQ(0U, countLogs("warn", "invalid account type"));
+	EXPECT_EQ(0U, countLogs("warning", "invalid account type"));
 }
 
 TEST_F(TalkActionScriptsTest, AnAccountOfAnUnknownTypeUsesOnlyWhatHasNoGroup) {
@@ -217,10 +217,10 @@ TEST_F(TalkActionScriptsTest, AnAccountOfAnUnknownTypeUsesOnlyWhatHasNoGroup) {
 		EXPECT_FALSE(say("/x"));
 		run("talk:groupType(0)");
 		EXPECT_TRUE(say("/x"));
-		EXPECT_EQ(2U, countLogs("warn", fmt::format("[TalkActions::checkWord] Error invalid account type: {}", account)));
+		EXPECT_EQ(2U, countLogs("warning", fmt::format("[TalkActions::checkWord] Error invalid account type: {}", account)));
 	}
 	EXPECT_FALSE(say("hello"));
-	EXPECT_EQ(4U, countLogs("warn", "invalid account type"));
+	EXPECT_EQ(4U, countLogs("warning", "invalid account type"));
 }
 
 // The registration
@@ -229,7 +229,10 @@ TEST_F(TalkActionScriptsTest, ATalkactionNeedsAFunctionAGroupAndANewName) {
 	EXPECT_EQ("false", run("return tostring(TalkAction('/x'):register())"));
 	EXPECT_EQ("false", run("local talk = TalkAction('/x') talk:groupType('normal') return tostring(talk:onSay('text')) and tostring(talk:register())"));
 	EXPECT_EQ(1U, countLogs("error", "[TalkAction::bindFunction] Failed to load event."));
+	// A refused script reports its error in the environment that the server reserves to load it.
+	ASSERT_TRUE(Lua::reserveScriptEnv());
 	EXPECT_EQ("false", add("'/x'", "return true", "talk:groupType(0)"));
+	Lua::resetScriptEnv();
 	EXPECT_FALSE(say("/x"));
 
 	addEcho("'/x'");

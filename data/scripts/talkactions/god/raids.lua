@@ -38,11 +38,28 @@ function simulator.onSay(player, words, param)
 	-- create log
 	logCommand(player, words, param)
 	-- initialChance,targetChancePerDay,maxChancePerCheck
-	local zone = Zone("raid.simzone")
 	local params = param:split(",")
 	local initialChance = tonumber(params[1])
 	local targetChancePerDay = tonumber(params[2])
 	local maxChancePerCheck = tonumber(params[3])
+	for index = 1, 3 do
+		local value = tonumber(params[index])
+		if not value or value ~= value or math.abs(value) == math.huge then
+			player:sendCancelMessage("Usage: /simraid <initialChance>,<targetChancePerDay>,<maxChancePerCheck>")
+			return true
+		end
+	end
+
+	-- Raid:canStart rolls 1 to 100000 against chance * 1000, so a chance that stays below 0.001 never starts
+	local checksPerDay = ParseDuration("23h") / ParseDuration(Raid.checkInterval)
+	local startChance = initialChance == 0 and targetChancePerDay / checksPerDay or initialChance
+	local bestChance = targetChancePerDay > startChance and maxChancePerCheck or math.min(startChance, maxChancePerCheck)
+	if bestChance * 1000 < 1 then
+		player:sendCancelMessage("The raid never starts with these values.")
+		return true
+	end
+
+	local zone = Zone("raid.simzone")
 	local raid = Raid("simraid", {
 		zone = zone,
 		allowedDays = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" },
@@ -61,8 +78,9 @@ function simulator.onSay(player, words, param)
 
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Simulating raid with initialChance=" .. initialChance .. ", targetChancePerDay=" .. targetChancePerDay .. ", maxChancePerCheck=" .. maxChancePerCheck .. "...")
 
-	local checksPerDay = ParseDuration("23h") / ParseDuration(Raid.checkInterval)
-	while triggerCount < 10 do
+	-- One simulated year, so that rare raids cannot hold the server
+	local maxRolls = math.floor(checksPerDay * 365)
+	while triggerCount < 10 and rolls < maxRolls do
 		rolls = rolls + 1
 		if raid:tryStart() then
 			triggerCount = triggerCount + 1
@@ -70,7 +88,14 @@ function simulator.onSay(player, words, param)
 		end
 	end
 
-	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Raid triggered " .. triggerCount .. " times in " .. rolls .. " rolls (" .. rolls / checksPerDay .. " days or once every " .. (rolls / checksPerDay) / triggerCount .. " days)")
+	if triggerCount > 0 then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Raid triggered " .. triggerCount .. " times in " .. rolls .. " rolls (" .. rolls / checksPerDay .. " days or once every " .. (rolls / checksPerDay) / triggerCount .. " days)")
+	else
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Raid never triggered in " .. rolls .. " rolls (" .. rolls / checksPerDay .. " days)")
+	end
+	if triggerCount < 10 then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Simulation stopped at the limit of " .. maxRolls .. " rolls.")
+	end
 	return true
 end
 

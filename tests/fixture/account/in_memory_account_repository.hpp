@@ -110,7 +110,7 @@ namespace tests {
 			return true;
 		}
 
-		bool setCoins(const uint32_t &id, CoinType type, const uint32_t &amount) final {
+		bool setCoins(const uint32_t &id, CoinType type, const uint32_t &amount) {
 			auto accountCoins = coins_.find(id);
 
 			if (accountCoins == coins_.end()) {
@@ -119,6 +119,23 @@ namespace tests {
 
 			coins_[id][type] = amount;
 			return !failAddCoins;
+		}
+
+		bool addCoins(const uint32_t &id, CoinType type, const uint32_t &amount) final {
+			uint32_t coins = 0;
+			return getCoins(id, type, coins) && setCoins(id, type, coins + amount);
+		}
+
+		AccountErrors_t removeCoins(const uint32_t &id, CoinType type, const uint32_t &amount) final {
+			using enum AccountErrors_t;
+			uint32_t coins = 0;
+			if (!getCoins(id, type, coins)) {
+				return Storage;
+			}
+			if (coins < amount) {
+				return RemoveCoins;
+			}
+			return setCoins(id, type, coins - amount) ? Ok : Storage;
 		}
 
 		AccountErrors_t removeCoins(

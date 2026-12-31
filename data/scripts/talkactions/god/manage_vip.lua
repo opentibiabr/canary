@@ -26,10 +26,10 @@ function vipGod.onSay(player, words, param)
 	logCommand(player, words, param)
 
 	local params = param:split(",")
-	local action = params[1]:trim():lower()
+	local action = (params[1] or ""):trim():lower()
 
-	local targetName = params[2]:trim()
-	if not action or not targetName then
+	local targetName = (params[2] or ""):trim()
+	if action == "" or targetName == "" then
 		player:sendTextMessage(MESSAGE_LOOK, "Command invalid.\nUsage:\n/vip <action>, <name>, [, <value>]\n\nAvailable actions:\ncheck, adddays, removedays, remove")
 		return true
 	end

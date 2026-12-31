@@ -1,8 +1,10 @@
 #include "account/account.hpp"
 #include "account/account_repository_db.hpp"
+#include "enums/account_coins.hpp"
 #include "enums/account_errors.hpp"
 #include "enums/account_type.hpp"
 #include "lib/logging/in_memory_logger.hpp"
+#include "test_database.hpp"
 #include "test_env.hpp"
 #include "utils/tools.hpp"
 
@@ -331,6 +333,57 @@ namespace it_account_repo_db {
 			EXPECT_EQ(0, acc->premiumLastDay);
 			EXPECT_EQ(0, acc->stored.premiumRemainingDays);
 		})();
+	}
+
+	// Runs `change` while the website has sold 30 coins and did not commit yet. Returns the coins at the end, or -1.
+	int64_t coinsAfterASaleOfTheWebsite(uint32_t coins, const std::function<void(AccountRepositoryDB &, uint32_t)> &change) {
+		auto &db = g_database();
+		const auto ids = getTestIds();
+		// Both connections must see the account, so it cannot be inside a transaction of the test.
+		createAccount(db, ids);
+		EXPECT_TRUE(db.executeQuery(fmt::format("UPDATE `accounts` SET `coins` = {} WHERE `id` = {}", coins, ids.id)));
+
+		Database website;
+		EXPECT_TRUE(TestDatabase::connect(website));
+		EXPECT_TRUE(website.executeQuery("START TRANSACTION"));
+		EXPECT_TRUE(website.executeQuery(fmt::format("UPDATE `accounts` SET `coins` = `coins` + 30 WHERE `id` = {}", ids.id)));
+
+		AccountRepositoryDB accRepo {};
+		std::jthread game([&] { change(accRepo, ids.id); });
+		// Time for the game to read the balance, which a change that is not atomic would write back later.
+		std::this_thread::sleep_for(std::chrono::milliseconds(300));
+		EXPECT_TRUE(website.executeQuery("COMMIT"));
+		game.join();
+
+		const auto row = db.storeQuery(fmt::format("SELECT `coins` FROM `accounts` WHERE `id` = {}", ids.id));
+		const auto result = row ? row->getNumber<int64_t>("coins") : -1;
+		EXPECT_TRUE(db.executeQuery(fmt::format("DELETE FROM `accounts` WHERE `id` = {}", ids.id)));
+		return result;
+	}
+
+	TEST_F(AccountRepositoryDBTest, AddCoinsKeepsASaleOfTheWebsite) {
+		EXPECT_EQ(45, coinsAfterASaleOfTheWebsite(10, [](AccountRepositoryDB &accRepo, uint32_t id) {
+					  EXPECT_TRUE(accRepo.addCoins(id, CoinType::Normal, 5));
+				  }));
+	}
+
+	TEST_F(AccountRepositoryDBTest, CoinsOfAMissingAccountAreRefused) {
+		AccountRepositoryDB accRepo {};
+		EXPECT_FALSE(accRepo.addCoins(getTestIds().id, CoinType::Normal, 5));
+		EXPECT_EQ(AccountErrors_t::Storage, accRepo.removeCoins(getTestIds().id, CoinType::Normal, 5));
+	}
+
+	TEST_F(AccountRepositoryDBTest, RemoveCoinsKeepsASaleOfTheWebsite) {
+		// There are enough coins only because of the sale.
+		EXPECT_EQ(5, coinsAfterASaleOfTheWebsite(10, [](AccountRepositoryDB &accRepo, uint32_t id) {
+					  EXPECT_EQ(AccountErrors_t::Ok, accRepo.removeCoins(id, CoinType::Normal, 35));
+				  }));
+	}
+
+	TEST_F(AccountRepositoryDBTest, RemoveCoinsRefusesMoreThanThereIs) {
+		EXPECT_EQ(40, coinsAfterASaleOfTheWebsite(10, [](AccountRepositoryDB &accRepo, uint32_t id) {
+					  EXPECT_EQ(AccountErrors_t::RemoveCoins, accRepo.removeCoins(id, CoinType::Normal, 41));
+				  }));
 	}
 
 } // namespace it_account_repo_db

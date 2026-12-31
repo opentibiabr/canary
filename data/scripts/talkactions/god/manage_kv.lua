@@ -9,7 +9,7 @@ function get.onSay(player, words, param)
 	local targetPlayer = Player(playerName)
 	if not targetPlayer then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Player " .. playerName .. " not found.")
-		return
+		return true
 	end
 
 	local value = targetPlayer:kv():get(key)
@@ -18,6 +18,7 @@ function get.onSay(player, words, param)
 	else
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Key " .. key .. " not found for " .. playerName .. ".")
 	end
+	return true
 end
 
 get:separator(" ")
@@ -35,20 +36,20 @@ function getAllKV.onSay(player, words, param)
 	local targetPlayer = Player(playerName)
 	if not targetPlayer then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Player " .. playerName .. " not found.")
-		return
+		return true
 	end
 
 	local kv = targetPlayer:kv()
 	if not kv then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Error: target player does not have a KV instance.")
-		return
+		return true
 	end
 
 	local found = false
 	local keys = kv:keys()
 	if not keys then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "No keys found.")
-		return
+		return true
 	end
 
 	table.sort(keys, function(a, b)
@@ -66,6 +67,7 @@ function getAllKV.onSay(player, words, param)
 	if not found then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "No KV found with value >= 0 for " .. playerName .. ".")
 	end
+	return true
 end
 
 getAllKV:separator(" ")
@@ -78,7 +80,7 @@ function set.onSay(player, words, param)
 	local key, rest = string.splitFirst(param, ",")
 	if not key or not rest then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Usage: /setkv <key>,<value>[,<playerName>]")
-		return false
+		return true
 	end
 
 	local value, playerName = string.splitFirst(rest, ",")
@@ -89,18 +91,18 @@ function set.onSay(player, words, param)
 			targetPlayer = creature:getPlayer()
 		else
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Player '" .. playerName .. "' not found or is not a valid player.")
-			return false
+			return true
 		end
 	end
 	local success, parsedValue = pcall(load("return " .. value))
 	if not success then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Invalid value format.")
-		return false
+		return true
 	end
 	local kv = targetPlayer:kv()
 	if not kv then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Error: target player does not have a KV instance.")
-		return false
+		return true
 	end
 	kv:set(key, parsedValue)
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "KV: [" .. key .. "] = " .. PrettyString(parsedValue) .. " set for " .. targetPlayer:getName())
@@ -121,11 +123,12 @@ function bossCooldown.onSay(player, words, param)
 	local targetPlayer = Player(playerName)
 	if not targetPlayer then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Player " .. playerName .. " not found.")
-		return
+		return true
 	end
 	targetPlayer:setBossCooldown(boss, 0)
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Boss cooldown for " .. playerName .. " cleared.")
 	targetPlayer:sendTextMessage(MESSAGE_EVENT_ADVANCE, "Boss cooldown for " .. boss .. " cleared.")
+	return true
 end
 
 bossCooldown:separator(" ")

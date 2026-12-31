@@ -265,7 +265,7 @@ function attributes.onSay(player, words, param)
 	-- create log
 	logCommand(player, words, param)
 
-	if param == "" then
+	if param == "" or not param:split(",")[1] then
 		player:sendCancelMessage("Command param required.")
 		return true
 	end

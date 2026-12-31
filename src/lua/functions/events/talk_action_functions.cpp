@@ -60,11 +60,7 @@ int TalkActionFunctions::luaTalkActionOnSay(lua_State* L) {
 		return 1;
 	}
 
-	if (!talkactionSharedPtr->loadScriptId()) {
-		Lua::pushBoolean(L, false);
-		return 1;
-	}
-	Lua::pushBoolean(L, true);
+	Lua::pushBoolean(L, talkactionSharedPtr->loadFunction());
 	return 1;
 }
 
@@ -122,7 +118,7 @@ int TalkActionFunctions::luaTalkActionRegister(lua_State* L) {
 		return 1;
 	}
 
-	if (!talkactionSharedPtr->isLoadedScriptId()) {
+	if (!talkactionSharedPtr->hasFunction()) {
 		Lua::pushBoolean(L, false);
 		return 1;
 	}

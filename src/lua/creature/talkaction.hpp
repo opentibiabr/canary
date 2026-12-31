@@ -9,71 +9,83 @@
 
 #pragma once
 
-#include "account/account.hpp"
-#include "utils/utils_definitions.hpp"
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <cstdint>
+	#include <functional>
+	#include <map>
+	#include <memory>
+	#include <string>
+	#include <string_view>
+	#include <unordered_map>
+	#include <utility>
+	#include <vector>
+#endif
+
 #include "declarations.hpp"
+#include "lua/scripts/script_function.hpp"
+#include "utils/transparent_string_hash.hpp"
 
 class Player;
-class LuaScriptInterface;
 class TalkAction;
 using TalkAction_ptr = std::shared_ptr<TalkAction>;
 
+/// A command that a player gives by writing one of its words in any chat.
 class TalkAction final {
 public:
+	/// All the words in one text, such as "/pos, !pos". It is also the name of the talkaction.
 	const std::string &getWords() const {
-		return m_word;
+		return m_words;
 	}
-
-	void setWords(const std::vector<std::string> &newWords) {
-		for (const auto &word : newWords) {
-			if (!m_word.empty()) {
-				m_word.append(", ");
-			}
-			m_word.append(word);
-		}
-	}
+	void setWords(const std::vector<std::string> &words);
 
 	const std::string &getDescription() const {
 		return m_description;
 	}
-
-	void setDescription(const std::string &stringDescription) {
-		m_description = stringDescription;
+	void setDescription(std::string_view description) {
+		m_description = description;
 	}
 
-	std::string getSeparator() const {
-		return separator;
-	}
-	void setSeparator(std::string sep) {
-		separator = std::move(sep);
+	void setSeparator(std::string separator) {
+		m_separator = std::move(separator);
 	}
 
-	// scripting
-	bool executeSay(const std::shared_ptr<Player> &player, const std::string &words, const std::string &param, SpeakClasses type) const;
-	//
+	uint8_t getGroupType() const {
+		return m_groupType;
+	}
+	void setGroupType(uint8_t groupType) {
+		m_groupType = groupType;
+	}
 
-	void setGroupType(uint8_t newGroupType);
-	const uint8_t &getGroupType() const;
+	/// Takes the function on the top of the Lua stack. With any other value there the talkaction has no function.
+	bool loadFunction() {
+		return m_function.bindFromStack("TalkAction");
+	}
+	[[nodiscard]] bool hasFunction() const {
+		return m_function.isBound();
+	}
 
-	LuaScriptInterface* getScriptInterface() const;
-	bool loadScriptId();
-	int32_t getScriptId() const;
-	void setScriptId(int32_t newScriptId);
-	bool isLoadedScriptId() const;
+	/// If the account of the player may use it and it accepts what is written after the word.
+	[[nodiscard]] bool accepts(const Player &player, std::string_view textAfterWord) const;
+
+	/// Calls the function of the script. The script can load all the scripts again, so the caller keeps this object alive.
+	[[nodiscard]] bool executeSay(const std::shared_ptr<Player> &player, const std::string &message, std::string_view textAfterWord, SpeakClasses type) const;
 
 private:
-	int32_t m_scriptId {};
+	/// With a space as the separator the talkaction has a parameter. With any other text it has none.
+	[[nodiscard]] bool hasParameter() const {
+		return m_separator == " ";
+	}
 
-	std::string m_word;
+	ScriptFunction m_function;
+	std::string m_words;
 	std::string m_description;
-	std::string separator = "\"";
+	std::string m_separator = "\"";
 	uint8_t m_groupType = 0;
 };
 
 class TalkActions {
 public:
-	TalkActions();
-	~TalkActions();
+	TalkActions() = default;
 
 	// non-copyable
 	TalkActions(const TalkActions &) = delete;
@@ -81,18 +93,23 @@ public:
 
 	static TalkActions &getInstance();
 
-	bool checkWord(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &words, std::string_view word, const TalkAction_ptr &talkActionPtr) const;
-	TalkActionResult_t checkPlayerCanSayTalkAction(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &words) const;
+	/// Runs the talkactions of the first word of the message, until one of them answers true.
+	TalkActionResult_t checkPlayerCanSayTalkAction(const std::shared_ptr<Player> &player, SpeakClasses type, const std::string &message) const;
 
+	/// Returns false when there is already one with the same name.
 	bool registerLuaEvent(const TalkAction_ptr &talkAction);
 	void clear();
 
-	const std::map<std::string, std::shared_ptr<TalkAction>> &getTalkActionsMap() const {
-		return talkActions;
-	};
+	const std::map<std::string, TalkAction_ptr, std::less<>> &getTalkActionsMap() const {
+		return m_talkActions;
+	}
 
 private:
-	std::map<std::string, std::shared_ptr<TalkAction>> talkActions;
+	/// The talkactions of one word, by the order of their names. A list never changes: a registration makes a new one.
+	using Candidates = std::vector<TalkAction_ptr>;
+
+	std::map<std::string, TalkAction_ptr, std::less<>> m_talkActions;
+	std::unordered_map<std::string, std::shared_ptr<const Candidates>, TransparentStringHasher, std::equal_to<>> m_candidatesByWord;
 };
 
 constexpr auto g_talkActions = TalkActions::getInstance;

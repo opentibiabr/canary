@@ -99,13 +99,7 @@ AccountErrors_t Account::addCoins(CoinType type, const uint32_t &amount, const s
 		return Ok;
 	}
 
-	auto [coins, result] = getCoins(type);
-
-	if (Ok != result) {
-		return result;
-	}
-
-	if (!g_accountRepository().setCoins(m_account->id, type, coins + amount)) {
+	if (!g_accountRepository().addCoins(m_account->id, type, amount)) {
 		return Storage;
 	}
 
@@ -124,19 +118,8 @@ AccountErrors_t Account::removeCoins(CoinType type, const uint32_t &amount, cons
 		return Ok;
 	}
 
-	auto [coins, result] = getCoins(type);
-
-	if (Ok != result) {
+	if (const auto result = g_accountRepository().removeCoins(m_account->id, type, amount); result != Ok) {
 		return result;
-	}
-
-	if (coins < amount) {
-		g_logger().info("Account doesn't have enough coins! current[{}], remove:[{}]", coins, amount);
-		return RemoveCoins;
-	}
-
-	if (!g_accountRepository().setCoins(m_account->id, type, coins - amount)) {
-		return Storage;
 	}
 
 	registerCoinTransaction(CoinTransactionType::Remove, type, amount, detail);

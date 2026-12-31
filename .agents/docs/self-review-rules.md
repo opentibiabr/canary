@@ -62,13 +62,19 @@ the next round. Any other review can read uncommitted changes.
 - Packets: the bytes must match for each supported client version, old clients included. See
   [multiprotocol](../../docs/systems/multiprotocol.md).
 
+## Tests
+
+- A new feature or a bug fix has an automated test that covers what changed. A unit test, a test of
+  `tests/lua` or an integration test is enough when it can see the effect. When only a running server
+  shows it, the test is a [self test](../../docs/development/self-tests.md).
+- When no test covers the change and a self test could, report it as a finding: name the case, and the
+  suite where it fits or that it needs a new one. A reason in the pull request, such as "it needs a
+  client", answers the finding. Without a pull request yet, the author adds the test or keeps the
+  reason for its description.
+
 ## Pull request text
 
 - Compare the title and description with the final diff. Remove what is no longer there; name every
   change that a player or server owner will notice.
 - A test counts only if it ran. The author, not the agent, says what was tested in game. Suggest the
   cases the author did not test.
-- A new feature or a bug fix whose effect needs a running server (scripts, creatures, combat, time, the
-  database) has a new or updated [self test](../../docs/development/self-tests.md), or the pull request
-  says why one cannot cover it. With neither, report it as a finding: name the case that no test covers
-  and the suite where it fits. Unit tests are enough for code that works without the server.

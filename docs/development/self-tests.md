@@ -195,7 +195,7 @@ found")`. One announcement allows one line, and the CI also fails when that line
 - See the test fail once: put the defect of its name in the server, or replace a function in Lua.
 - The server skips work when it is late. The time of the clock passes anyway, so do not expect an exact number of hits, gains or steps
   in a short time. A global event does the opposite: it runs the calls that it missed one after the other.
-- The suite must work with both datapacks. The CI only uses `data-canary`.
+- The suite must work with both datapacks. The CI only uses `data-canary`, so prefer the real scripts of `data`, which both load.
 - A test that finds a problem of the server is good. Fix the server, do not change the test.
 
 ## What each suite covers

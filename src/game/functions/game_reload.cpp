@@ -209,7 +209,9 @@ bool GameReload::reloadScripts() {
 	const bool coreScriptsLoaded = g_scripts().loadScripts(coreFolder + "/scripts", false, true);
 
 	// It should come last, after everything else has been cleaned up.
-	const bool monstersLoaded = reloadMonsters();
+	// The core libraries were just loaded, and loading them again would register their events twice.
+	const bool monstersLoaded = loadMonsters();
+	logReloadStatus("Monsters", monstersLoaded);
 	const bool npcsLoaded = reloadNpcs();
 	const bool itemsLoaded = reloadItems();
 	bool extensionsLoaded = true;
@@ -240,20 +242,17 @@ bool GameReload::reloadItems() {
 }
 
 bool GameReload::reloadMonsters() {
+	const auto &coreFolder = g_configManager().getString(CORE_DIRECTORY);
+	const bool coreLibrariesLoaded = g_scripts().loadScripts(coreFolder + "/scripts/lib", true, false);
+	const bool loaded = loadMonsters() && coreLibrariesLoaded;
+	logReloadStatus("Monsters", loaded);
+	return loaded;
+}
+
+bool GameReload::loadMonsters() {
 	g_monsters().clear();
 	const auto &datapackFolder = g_configManager().getString(DATA_DIRECTORY);
-	const auto &coreFolder = g_configManager().getString(CORE_DIRECTORY);
-
-	const bool scriptsLoaded = g_scripts().loadScripts(coreFolder + "/scripts/lib", true, false);
-	const bool monsterScriptsLoaded = g_scripts().loadScripts(datapackFolder + "/monster", false, true);
-
-	if (scriptsLoaded && monsterScriptsLoaded) {
-		logReloadStatus("Monsters", true);
-		return true;
-	} else {
-		logReloadStatus("Monsters", false);
-		return false;
-	}
+	return g_scripts().loadScripts(datapackFolder + "/monster", false, true);
 }
 
 bool GameReload::reloadNpcs() {

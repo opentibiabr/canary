@@ -380,12 +380,15 @@ function Context:monster(options)
 			monster:remove()
 			return
 		end
-		-- A corpse that was there before is not of the test.
+		-- What was there before is not of the test. What came after its corpse is not either, and the newest item is the first one.
+		local ownCorpse
 		for _, item in ipairs(Tile(position):getItems() or {}) do
 			if item:getId() == corpse and not table.contains(otherItems, item) then
-				item:remove()
-				return
+				ownCorpse = item
 			end
+		end
+		if ownCorpse then
+			ownCorpse:remove()
 		end
 	end)
 	monster:setMoveLocked(true)

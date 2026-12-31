@@ -92,6 +92,8 @@ SelfTest.suite("example", { description = "what the list shows" }, function(suit
 end)
 ```
 
+The name of a test cannot have `: `, because that ends the name in the report.
+
 | Option | Of | Meaning |
 | --- | --- | --- |
 | `description` | suite | The text of `/selftest list` |

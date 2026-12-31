@@ -42,6 +42,7 @@ function Suite:test(name, options, body)
 		options, body = {}, options
 	end
 	assert(type(name) == "string" and type(body) == "function", "a test needs a name and a function")
+	assert(not name:find(": ", 1, true), "the name of a test cannot have ': ', which ends the name in the report")
 	for _, test in ipairs(self.tests) do
 		assert(test.name ~= name, string.format("the suite '%s' has two tests with the name '%s'", self.name, name))
 	end

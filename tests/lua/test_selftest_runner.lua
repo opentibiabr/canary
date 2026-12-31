@@ -151,6 +151,13 @@ expect({
 	"FAIL a > late callback, fail (0 ms): the first problem",
 	"DONE passed=0 failed=9 skipped=0",
 })
+
+-- The report separates the name from the text with ": ", so a name cannot have it.
+SelfTest.suite("names", function(suite)
+	local accepted, problem = pcall(suite.test, suite, "a: b", function() end)
+	assert(not accepted and problem:find("cannot have ': '", 1, true), problem)
+end)
+
 assert(table.concat(order, ",") == "3,2,1,timeout", table.concat(order, ","))
 
 -- Functions out of the coroutine, the announcement of a log line and the reader of the report.

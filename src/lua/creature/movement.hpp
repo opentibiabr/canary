@@ -17,9 +17,11 @@ class Item;
 class Tile;
 class Creature;
 class Player;
+class Items;
+class ItemType;
 
 struct MoveEventList {
-	std::list<std::shared_ptr<MoveEvent>> moveEvent[MOVE_EVENT_LAST];
+	std::array<std::list<std::shared_ptr<MoveEvent>>, MOVE_EVENT_LAST> moveEvent;
 };
 
 using VocEquipMap = std::map<uint16_t, bool>;
@@ -111,7 +113,12 @@ public:
 	bool registerLuaUniqueEvent(const std::shared_ptr<MoveEvent> &moveEvent);
 	bool registerLuaPositionEvent(const std::shared_ptr<MoveEvent> &moveEvent);
 	bool registerLuaEvent(const std::shared_ptr<MoveEvent> &event);
-	void clear();
+	/// Removes the events of the scripts. The ones of items.xml stay until the items are read again.
+	void clearScripts();
+	/// Removes the events of items.xml. The ones of the scripts stay, because reading the items does not run the scripts again.
+	void clearItemsXml();
+	/// Writes again what the equip events of the scripts say about their items, after the items were read again.
+	void restoreScriptRequirements(Items &items) const;
 
 private:
 	bool registerEvent(const std::shared_ptr<MoveEvent> &moveEvent, int32_t id, std::map<int32_t, MoveEventList> &moveListMap) const;
@@ -119,6 +126,8 @@ private:
 	std::shared_ptr<MoveEvent> getEvent(const std::shared_ptr<Tile> &tile, MoveEvent_t eventType);
 
 	std::shared_ptr<MoveEvent> getEvent(const std::shared_ptr<Item> &item, MoveEvent_t eventType, Slots_t slot);
+
+	void removeEvents(bool fromXml);
 
 	std::map<int32_t, MoveEventList> uniqueIdMap;
 	std::map<int32_t, MoveEventList> actionIdMap;
@@ -239,6 +248,14 @@ public:
 	static uint32_t EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool boolean);
 	static uint32_t DeEquipItem(const std::shared_ptr<MoveEvent> &, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool boolean);
 
+	bool isFromXml() const {
+		return m_fromXml;
+	}
+	void setFromXml(bool fromXml) {
+		m_fromXml = fromXml;
+	}
+	void applyRequirements(ItemType &itemType) const;
+
 	std::string getScriptTypeName() const;
 	bool loadScriptId();
 	int32_t getScriptId() const;
@@ -284,6 +301,7 @@ private:
 	uint32_t wieldInfo = 0;
 	std::map<uint16_t, bool> vocEquipMap;
 	bool tileItem = false;
+	bool m_fromXml = false;
 
 	std::vector<uint32_t> itemIdVector;
 	std::vector<uint32_t> actionIdVector;

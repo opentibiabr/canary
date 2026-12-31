@@ -137,6 +137,43 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		end)
 	end)
 
+	test("the movement events of the scripts are there again", function(t)
+		-- Two events that both data packs have: an oven bakes the dough, and only a player of this level can wear the claw.
+		local oven, dough, bread, claw = 2535, 3604, 3600, 9393
+		local position = t:place()
+		t:cleanup(function()
+			for _, item in ipairs(Tile(position):getItems() or {}) do
+				if table.contains({ oven, dough, bread }, item:getId()) then
+					item:remove()
+				end
+			end
+		end)
+		t:truthy(Game.createItem(oven, 1, position), "the oven is created")
+
+		-- The owner of a server can change the level, so it comes from the file of the script.
+		local file = io.open(CORE_DIRECTORY .. "/scripts/movements/claw_of_the_noxious_spawn.lua", "r")
+		t:truthy(file, "the script of the claw is there")
+		local level = tonumber(file:read("*a"):match(":level%((%d+)%)"))
+		file:close()
+		t:truthy(level, "the script of the claw has a level")
+
+		local function check(when)
+			t:truthy(Game.createItem(dough, 1, position), "the dough is created")
+			local tile = Tile(position)
+			t:equal(tile:getItemCountById(dough), 0, "the dough, " .. when)
+			t:equal(tile:getItemCountById(bread), 1, "the bread, " .. when)
+			tile:getItemById(bread):remove()
+			t:equal(ItemType(claw):getRequiredLevel(), level, "the level of the claw, " .. when)
+		end
+		check("before")
+		reload(t)
+		check("after /reload scripts")
+		t:main(function()
+			t:equal(Game.reload(RELOAD_TYPE_ITEMS), true)
+		end)
+		check("after /reload items")
+	end)
+
 	test("a monster stays and a new one can be created", function(t)
 		local monster = t:monster()
 		reload(t)

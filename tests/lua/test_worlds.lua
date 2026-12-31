@@ -23,7 +23,8 @@ db = {
 	storeQuery = function(query)
 		table.insert(queries, query)
 		if query:find("server_config", 1, true) then
-			local values = { query:match("^SELECT '([^']+)'") }
+			local main = query:match("^SELECT '(.-)' AS"):gsub("\\'", "'")
+			local values = { main }
 			for _, database in ipairs(registered or {}) do
 				table.insert(values, database)
 			end
@@ -61,7 +62,8 @@ assert(#queries == 1)
 
 -- The name of the database can have a quote.
 world("canary's", "", {})
-Worlds.isPlayerNameUsedInOthers("Alice")
+assert(not Worlds.isPlayerNameUsedInOthers("Alice"))
+assert(#queries == 1 and errors == 0)
 assert(queries[1]:find("SELECT 'canary\\'s' AS", 1, true))
 
 -- The main world looks in the others, not in itself.

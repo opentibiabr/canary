@@ -157,14 +157,10 @@ bool Items::reload() {
 		}
 	}
 
-	if (!loaded) {
-		return false;
-	}
-
-	// The Lua registrations survive clear(), but their ItemTypes are rebuilt from scratch.
+	// The Lua registrations survive clear(), but their ItemTypes are rebuilt from scratch, also when the XML could not be read.
 	g_moveEvents().restoreScriptRequirements(*this);
 	g_weapons().restoreLuaWeapons(*this);
-	return true;
+	return loaded;
 }
 
 [[nodiscard]] ItemTypes_t protoItemCategoryToCpp(uint32_t protoCategory) {

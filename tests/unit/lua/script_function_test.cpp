@@ -62,7 +62,9 @@ TEST_F(ScriptFunctionTest, AnErrorOfTheScriptIsReportedAndAnswersNo) {
 	EXPECT_FALSE(function.callForAnswer(describeCaller, 1, 2));
 	function.call(describeCaller, 1);
 	bool wasRead = false;
-	function.callForResults<2>(describeCaller, [&wasRead](lua_State*) { wasRead = true; }, 1);
+	function.callForResults<2>(
+		describeCaller, [&wasRead](lua_State*) { wasRead = true; }, 1
+	);
 
 	EXPECT_FALSE(wasRead);
 	EXPECT_EQ(3U, countLogs("error", "broken"));

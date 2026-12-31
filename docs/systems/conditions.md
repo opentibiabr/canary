@@ -462,6 +462,11 @@ limited to `0` to `255`.
 
 "Melee" sets club, sword and axe together. Negative values of the percent stats and percent buffs count as `0`.
 
+The damage dealt buff of the attacker and the damage received buff of the target count once for each hit and change both
+parts of the damage, before the defenses of the target. The flat bonuses added later are not changed. A hit has the same
+result with or without an `onHealthChange` event, and the event receives the amounts with the buffs already applied.
+`creature:addHealth` ignores both buffs.
+
 A script creates a condition with the type, the source (default `0`, combat), the sub id (default `0`) and the persistent
 mark (default false). The duration starts at `0`. A type that cannot be created gives `nil`. Agony (37) is reserved and
 cannot be created. Type `0` is a mistake of the script: the server reports an error, and the result is the last argument of

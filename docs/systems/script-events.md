@@ -14,8 +14,8 @@ server calls them in the same way, with `ScriptFunction`. In `onThink`, `onMove`
 `true` skips what the server still has to do after the function, such as to walk and to talk in `onThink`, or to end the conversation
 in `onCloseChannel`. The other functions run last, so their answer does nothing: in `onSellItem` the item is already sold.
 
-The actions of the items are explained in [Item actions](#item-actions), and what happens when a creature steps on a tile or a player wears
-an item in [Movement events](#movement-events).
+The actions of the items are explained in [Item actions](#item-actions), the commands of the chat in [Talkactions](#talkactions), and what
+happens when a creature steps on a tile or a player wears an item in [Movement events](#movement-events).
 
 ## Creature events
 
@@ -160,7 +160,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 
 | File | Contents |
 | --- | --- |
-| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks, for the item actions and for the movement events. |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks, for the item actions, for the movement events and for the talkactions. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
 | `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |
@@ -322,6 +322,45 @@ wears an item or takes it off.
 | One function registers the four kinds of keys | The order, the first group that works and the warnings are written once. | | If the rules of the kinds become different. |
 | The kind of the event chooses its native function, by a plain pointer | `items.xml` and the scripts get the same function without a second table, and the call counts no references. | A native function cannot keep data of its own. | If a kind needed more than one native function. |
 | An event whose function is not a function stays a scripted one, and it is refused | Without this it would look like an event without a script and give the bonus of the item. | One more field. | |
+
+## Talkactions
+
+```lua
+local position = TalkAction("/pos", "!pos")
+
+function position.onSay(player, words, param, type)
+	return true
+end
+
+position:separator(" ")
+position:groupType("gamemaster")
+position:register()
+```
+
+A talkaction (`src/lua/creature/talkaction.*`) runs when a player writes one of its words at the beginning of any text, in any channel,
+also when the player is muted. `words` is the whole text, `param` is what comes after the word, and `type` is how it was said.
+
+- **Always return true when the command did its work.** With `false`, nothing, or an error, the text goes to the next talkaction of the
+  same word, then to the spells, and then everybody reads it in the chat. Only a text with `/` of a character of a group with access
+  is never said.
+- The word is what comes before the first space, tab or line break, with the same upper and lower case. A word with a space inside
+  never runs.
+- `separator(" ")` lets the command have a parameter, without the spaces before it. **With any other separator, and without calling it,
+  the command runs only without a parameter.** A text with one is not for this talkaction.
+- `groupType` is compared with the type of the account, not with the group of the character. A text of a player who cannot use the
+  command goes on as if the command did not exist.
+- `register()` answers `false` without a function, without a group, and when another talkaction already has exactly the same words. Only
+  the missing group has a message in the log.
+- A word can be in more than one talkaction. They run by the order of their names, which are all their words in one text (`/pos, !pos`),
+  until one answers `true`.
+- A change of the function, the group or the separator counts at once, also after `register()`.
+- A script can register talkactions and use `/reload` while it runs. The text that is being read still goes only to the talkactions
+  that were there before.
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| The talkactions are found by the first word of the text | Every text of every player asks for them, and almost none is a command. | One more table, with an entry for each word. | For commands without a space after them, such as `/x10`, another search. |
+| The list of a word never changes, and a registration makes a new one | A script can register or remove all of them while the server reads the list. | A copy for each registration, which happens only while the scripts load. | |
 
 ## Adding a kind of creature event
 

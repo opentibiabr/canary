@@ -17,6 +17,8 @@ local suiteFiles = {
 	"global-events",
 	"actions",
 	"move-events",
+	"equipment",
+	"talkactions",
 	"scripts",
 	"npcs",
 	"timers",

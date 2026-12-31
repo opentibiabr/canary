@@ -245,6 +245,21 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		t:equal(table.concat(calls, " "), "new")
 	end)
 
+	test("the same talkactions are there again", function(t)
+		local function list()
+			local names = {}
+			for name, talkAction in pairs(Game.getTalkActions()) do
+				names[#names + 1] = name .. " " .. talkAction:getGroupType()
+			end
+			table.sort(names)
+			return table.concat(names, "\n")
+		end
+		local before = list()
+		t:contains(before, "!commands 1")
+		reload(t)
+		t:equal(list(), before)
+	end)
+
 	test("a daily event runs at its time, and false removes it", function(t)
 		local calls = {}
 		local expected

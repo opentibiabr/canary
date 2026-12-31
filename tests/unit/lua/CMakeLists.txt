@@ -7,6 +7,7 @@ target_sources(
             event_callbacks_test.cpp
             event_type_functions_test.cpp
             event_registration_test.cpp
+            expired_equipment_test.cpp
             global_event_scheduler_test.cpp
             global_events_test.cpp
             monster_set_type_test.cpp
@@ -18,5 +19,6 @@ target_sources(
             lua_functions_loader_test.cpp
             lua_shell_access_test.cpp
             script_function_test.cpp
+            talk_action_scripts_test.cpp
             world_functions_test.cpp
 )

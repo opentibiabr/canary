@@ -135,13 +135,20 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		end)
 		t:truthy(Game.createItem(oven, 1, position), "the oven is created")
 
+		-- The owner of a server can change the level, so it comes from the file of the script.
+		local file = io.open(CORE_DIRECTORY .. "/scripts/movements/claw_of_the_noxious_spawn.lua", "r")
+		t:truthy(file, "the script of the claw is there")
+		local level = tonumber(file:read("*a"):match(":level%((%d+)%)"))
+		file:close()
+		t:truthy(level, "the script of the claw has a level")
+
 		local function check(when)
 			t:truthy(Game.createItem(dough, 1, position), "the dough is created")
 			local tile = Tile(position)
 			t:equal(tile:getItemCountById(dough), 0, "the dough, " .. when)
 			t:equal(tile:getItemCountById(bread), 1, "the bread, " .. when)
 			tile:getItemById(bread):remove()
-			t:equal(ItemType(claw):getRequiredLevel(), 100, "the level of the claw, " .. when)
+			t:equal(ItemType(claw):getRequiredLevel(), level, "the level of the claw, " .. when)
 		end
 		check("before")
 		reload(t)

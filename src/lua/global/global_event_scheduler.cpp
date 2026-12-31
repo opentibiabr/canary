@@ -117,7 +117,8 @@ void GlobalEventScheduler::wakeUp() {
 	}
 
 	// When a script registered an event in this pass, its wake-up is already pending and looks at all of them.
-	if (m_wakeUpId == 0 && nextWait && !schedule(m_rules.toDelay(*nextWait))) {
+	// A server that is closing refuses it too, and then there is nothing to report.
+	if (m_wakeUpId == 0 && nextWait && !schedule(m_rules.toDelay(*nextWait)) && !g_dispatcher().isShuttingDown()) {
 		g_logger().warn("[{}] Failed to reschedule {} events", m_rules.context, m_rules.name);
 	}
 }

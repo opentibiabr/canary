@@ -59,6 +59,7 @@ protected:
 		EXPECT_EQ(0, lua_gettop(m_lua)) << "something was left in the Lua stack";
 		s_action = nullptr;
 		s_texts.clear();
+		releaseLanes();
 
 		// The interface of the scripts lives as long as the process, so it needs a Lua state that is still open.
 		static auto &lastInjection = *new InjectionFixture;
@@ -142,7 +143,21 @@ protected:
 		return found->getDelay();
 	}
 
-	/// From now on, the dispatcher refuses every call.
+	/// The dispatcher refuses the calls of these lanes, because it already has as many as it can, until they are released.
+	static void fillLanes() {
+		for (const auto lane : { DispatcherLane::Maintenance, DispatcherLane::WorldCommit }) {
+			while (g_dispatcher().tryReserveLaneSlot(lane)) {
+				s_filledLanes.push_back(lane);
+			}
+		}
+	}
+	static void releaseLanes() {
+		for (const auto lane : std::exchange(s_filledLanes, {})) {
+			g_dispatcher().releaseLaneSlot(lane);
+		}
+	}
+
+	/// From now on, the dispatcher refuses every call, as when the server closes.
 	static void stopDispatcher() {
 		g_dispatcher().shutdown();
 	}
@@ -192,6 +207,7 @@ private:
 	}
 
 	inline static std::vector<std::string> s_texts;
+	inline static std::vector<DispatcherLane> s_filledLanes;
 	inline static std::function<void()> s_action;
 
 	di::extension::injector<>* m_previousContainer = nullptr;

@@ -220,11 +220,20 @@ TEST_F(GlobalEventSchedulerTest, AWakeUpAfterTheSchedulerIsGoneDoesNothing) {
 TEST_F(GlobalEventSchedulerTest, ARefusedWakeUpIsReported) {
 	const auto scheduler = createScheduler(GlobalEventScheduler::thinkRules);
 	EXPECT_TRUE(scheduler->add(createEvent("a", 1000, s_now, "act() return true")));
-	setAction([] { stopDispatcher(); });
+	setAction([] { fillLanes(); });
 	runThink();
 	EXPECT_EQ(1U, countLogs("warning", "[GlobalEvents::think] Failed to reschedule think events"));
 
 	EXPECT_FALSE(scheduler->add(createEvent("b", 1000, s_now)));
 	EXPECT_EQ(1U, countLogs("warning", "[GlobalEvents::registerLuaEvent] Failed to schedule think event b"));
 	EXPECT_EQ(1U, scheduler->getEvents().size());
+}
+
+TEST_F(GlobalEventSchedulerTest, AnEventThatRunsWhileTheServerClosesIsNotReported) {
+	const auto scheduler = createScheduler(GlobalEventScheduler::thinkRules);
+	EXPECT_TRUE(scheduler->add(createEvent("a", 1000, s_now, "act() return true")));
+	setAction([] { stopDispatcher(); });
+	runThink();
+	EXPECT_EQ((Names { "a" }), takeTexts());
+	EXPECT_EQ(0U, countLogs("warning", ""));
 }

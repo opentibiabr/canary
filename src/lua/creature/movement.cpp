@@ -13,11 +13,10 @@
 
 #include "lib/di/container.hpp"
 #include "creatures/combat/combat.hpp"
-#include "creatures/conditions/player_conditions.hpp"
+#include "creatures/players/components/worn_item_bonus.hpp"
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
-#include "creatures/players/imbuements/imbuements.hpp"
 #include "lua/scripts/scripts.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "items/item.hpp"
@@ -34,6 +33,26 @@ namespace {
 	std::shared_ptr<Item> getTileItem(const Tile &tile, size_t index) {
 		const auto thing = tile.getThing(index);
 		return thing ? thing->getItem() : nullptr;
+	}
+
+	bool hasPlayerAndItem(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item) {
+		if (player && item) {
+			return true;
+		}
+		g_logger().error("[MoveEvent::EquipItem] - {} is nullptr", player ? "Item" : "Player");
+		return false;
+	}
+
+	bool isHand(Slots_t slot) {
+		return slot == CONST_SLOT_LEFT || slot == CONST_SLOT_RIGHT;
+	}
+
+	/// The spells, the stats and the skills on the screen of the player, and the mantra of the party.
+	void sendWornBonus(Player &player) {
+		player.sendSpellDataModifications();
+		player.sendStats();
+		player.sendSkills();
+		player.updatePartyMantra();
 	}
 
 	/// The bit of an inventory slot, or 0 for a place where nothing is worn.
@@ -452,179 +471,66 @@ uint32_t MoveEvent::RemoveItemField(const std::shared_ptr<Item> &, const std::sh
 	return 1;
 }
 
+bool MoveEvent::canBeWornBy(const Player &player) const {
+	if (m_wieldInfo == 0 || player.hasFlag(PlayerFlags_t::IgnoreWeaponCheck)) {
+		return true;
+	}
+	return player.getLevel() >= m_requiredLevel
+		&& player.getMagicLevel() >= m_requiredMagicLevel
+		&& (!m_needsPremium || player.isPremium())
+		&& (m_vocations.empty() || m_vocations.contains(player.getVocationId()));
+}
+
 uint32_t MoveEvent::EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck) {
-	if (player == nullptr) {
-		g_logger().error("[MoveEvent::EquipItem] - Player is nullptr");
+	if (!hasPlayerAndItem(player, item) || !moveEvent->canBeWornBy(*player)) {
 		return 0;
 	}
-
-	if (item == nullptr) {
-		g_logger().error("[MoveEvent::EquipItem] - Item is nullptr");
-		return 0;
-	}
-
-	if (!player->hasFlag(PlayerFlags_t::IgnoreWeaponCheck) && moveEvent->getWieldInfo() != 0) {
-		if (player->getLevel() < moveEvent->getReqLevel() || player->getMagicLevel() < moveEvent->getReqMagLv()) {
-			return 0;
-		}
-
-		if (moveEvent->isPremium() && !player->isPremium()) {
-			return 0;
-		}
-
-		const std::map<uint16_t, bool> &vocEquipMap = moveEvent->getVocEquipMap();
-		if (!vocEquipMap.empty() && !vocEquipMap.contains(player->getVocationId())) {
-			return 0;
-		}
-	}
-
 	if (isCheck) {
 		return 1;
 	}
 
-	const ItemType &it = Item::items[item->getID()];
-	if (it.transformEquipTo != 0) {
-		g_game().transformItem(item, it.transformEquipTo);
+	const auto &form = Item::items[item->getID()];
+	if (form.transformEquipTo != 0) {
+		g_game().transformItem(item, form.transformEquipTo);
 	}
 
-	if (player->isItemAbilityEnabled(slot)) {
-		g_logger().debug("[{}] item ability is already enabled", __FUNCTION__);
+	if (!WornItemBonus::give(*player, item, slot, form)) {
+		g_logger().debug("[EquipItem] item ability is already enabled");
 		return 1;
 	}
 
-	player->setItemAbility(slot, true);
-
-	g_imbuementDecay().startImbuementDecay(item);
-
-	for (uint8_t slotid = 0; slotid < item->getImbuementSlot(); slotid++) {
-		player->updateImbuementTrackerStats();
-		ImbuementInfo imbuementInfo;
-		if (!item->getImbuementInfo(slotid, &imbuementInfo)) {
-			continue;
-		}
-
-		player->addItemImbuementStats(imbuementInfo.imbuement);
-	}
-
-	if (it.abilities) {
-		PlayerConditions(*player).startItemStates(static_cast<ConditionId_t>(slot), *it.abilities);
-
-		if (item->getSpeed() != 0) {
-			g_game().changePlayerSpeed(player, item->getSpeed());
-		}
-
-		PlayerConditions(*player).startItemCare(static_cast<ConditionId_t>(slot), *it.abilities);
-
-		// Skill and stats modifiers
-		for (int32_t i = SKILL_FIRST; i <= SKILL_LAST; ++i) {
-			if (item->getSkill(static_cast<skills_t>(i)) != 0) {
-				player->setVarSkill(static_cast<skills_t>(i), item->getSkill(static_cast<skills_t>(i)));
-			}
-		}
-
-		for (int32_t s = STAT_FIRST; s <= STAT_LAST; ++s) {
-			if (item->getStat(static_cast<stats_t>(s)) != 0) {
-				player->setVarStats(static_cast<stats_t>(s), item->getStat(static_cast<stats_t>(s)));
-			}
-
-			if (it.abilities->statsPercent[s]) {
-				player->setVarStats(static_cast<stats_t>(s), static_cast<int32_t>(player->getDefaultStats(static_cast<stats_t>(s)) * ((it.abilities->statsPercent[s] - 100) / 100.f)));
-			}
-		}
-	}
-
-	// Updates the main backpack as unasigned if there is no item equipped
+	// The first backpack that a player wears receives the loot that has no container of its own.
 	if (slot == CONST_SLOT_BACKPACK) {
-		g_logger().debug("[{}] does not have backpack, trying to add new container as unasigned", __FUNCTION__);
+		g_logger().debug("[EquipItem] does not have backpack, trying to add new container as unasigned");
 		player->setMainBackpackUnassigned(item->getContainer());
 	}
-
-	if (slot == CONST_SLOT_LEFT || slot == CONST_SLOT_RIGHT) {
+	if (isHand(slot)) {
 		player->refreshEquippedWeaponProficiency();
 	}
-	player->sendSpellDataModifications();
-
-	player->sendStats();
-	player->sendSkills();
-	player->updatePartyMantra();
+	sendWornBonus(*player);
 	return 1;
 }
 
 uint32_t MoveEvent::DeEquipItem(const std::shared_ptr<MoveEvent> &, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool) {
-	if (player == nullptr) {
-		g_logger().error("[MoveEvent::EquipItem] - Player is nullptr");
+	if (!hasPlayerAndItem(player, item)) {
 		return 0;
 	}
-
-	if (item == nullptr) {
-		g_logger().error("[MoveEvent::EquipItem] - Item is nullptr");
-		return 0;
-	}
-
-	if (!player->isItemAbilityEnabled(slot)) {
-		g_logger().debug("[{}] item ability is not enabled", __FUNCTION__);
+	if (!WornItemBonus::take(*player, item, slot)) {
+		g_logger().debug("[DeEquipItem] item ability is not enabled");
 		return 1;
-	}
-
-	const ItemType &it = Item::items[item->getID()];
-	player->setItemAbility(slot, false);
-
-	g_imbuementDecay().stopImbuementDecay(item);
-
-	for (uint8_t slotid = 0; slotid < item->getImbuementSlot(); slotid++) {
-		player->updateImbuementTrackerStats();
-		ImbuementInfo imbuementInfo;
-		if (!item->getImbuementInfo(slotid, &imbuementInfo)) {
-			continue;
-		}
-
-		player->removeItemImbuementStats(imbuementInfo.imbuement);
-	}
-
-	if (it.abilities) {
-		PlayerConditions(*player).endItemStates(static_cast<ConditionId_t>(slot), *it.abilities);
-
-		for (int32_t s = STAT_FIRST; s <= STAT_LAST; ++s) {
-			if (it.abilities->statsPercent[s]) {
-				player->setVarStats(static_cast<stats_t>(s), -static_cast<int32_t>(player->getDefaultStats(static_cast<stats_t>(s)) * ((it.abilities->statsPercent[s] - 100) / 100.f)));
-			}
-		}
-	}
-
-	for (int32_t i = SKILL_FIRST; i <= SKILL_LAST; ++i) {
-		if (item->getSkill(static_cast<skills_t>(i)) != 0) {
-			player->setVarSkill(static_cast<skills_t>(i), -item->getSkill(static_cast<skills_t>(i)));
-		}
-	}
-
-	for (int32_t s = STAT_FIRST; s <= STAT_LAST; ++s) {
-		if (item->getStat(static_cast<stats_t>(s))) {
-			player->setVarStats(static_cast<stats_t>(s), -item->getStat(static_cast<stats_t>(s)));
-		}
-	}
-
-	if (item->getSpeed() != 0) {
-		g_game().changePlayerSpeed(player, -item->getSpeed());
-	}
-
-	if (it.abilities) {
-		PlayerConditions(*player).endItemCare(*it.abilities);
 	}
 
 	// An item that expires in its slot becomes the item of decayTo. Its paused form would be worn at once and give the bonus again.
 	const bool isExpired = item->getDecaying() == DECAYING_FALSE && item->canDecay() && player->getInventoryItem(slot) == item;
-	if (it.transformDeEquipTo != 0 && !isExpired) {
-		g_game().transformItem(item, it.transformDeEquipTo);
+	if (const auto pausedId = Item::items[item->getID()].transformDeEquipTo; pausedId != 0 && !isExpired) {
+		g_game().transformItem(item, pausedId);
 	}
 
-	if (slot == CONST_SLOT_LEFT || slot == CONST_SLOT_RIGHT) {
+	if (isHand(slot)) {
+		// The item can still be in the slot.
 		player->refreshEquippedWeaponProficiency(slot);
 	}
-	player->sendSpellDataModifications();
-
-	player->sendStats();
-	player->sendSkills();
-	player->updatePartyMantra();
+	sendWornBonus(*player);
 	return 1;
 }
 

@@ -105,6 +105,7 @@ public:
 	}
 	/// Writes the requirements in the type of an item, for its description.
 	void applyRequirements(ItemType &itemType) const;
+	[[nodiscard]] bool canBeWornBy(const Player &player) const;
 
 	// The keys. Each call adds one.
 

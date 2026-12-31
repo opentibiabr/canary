@@ -177,12 +177,14 @@ void Database::createDatabaseBackup(bool compress) const {
 }
 
 bool Database::beginTransaction() {
-	if (!executeQuery("BEGIN")) {
-		return false;
-	}
+	// Taken before BEGIN, so a query of another thread never enters this transaction.
 	metrics::lock_latency measureLock("database");
 	databaseLock.lock();
 	measureLock.stop();
+	if (!executeQuery("BEGIN")) {
+		databaseLock.unlock();
+		return false;
+	}
 
 	return true;
 }

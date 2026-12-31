@@ -119,21 +119,18 @@ bool AccountRepositoryDB::getCoins(const uint32_t &id, CoinType coinType, uint32
 };
 
 bool AccountRepositoryDB::addCoins(const uint32_t &id, CoinType coinType, const uint32_t &amount) {
-	const auto it = coinTypeToColumn.find(coinType);
-	if (it == coinTypeToColumn.end()) {
-		g_logger().error("[{}]: invalid coin type:[{}]", __FUNCTION__, coinType);
-		return false;
-	}
-
-	const bool successful = g_database().executeQuery(fmt::format("UPDATE `accounts` SET `{0}` = `{0}` + {1} WHERE `id` = {2}", it->second, amount, id));
-	if (!successful) {
+	const auto error = changeCoins(id, coinType, [amount](int64_t coins) { return coins + amount; });
+	if (error != AccountErrors_t::Ok) {
 		g_logger().error("Error adding [{}] coins to account[{}]", amount, id);
 	}
-
-	return successful;
+	return error == AccountErrors_t::Ok;
 }
 
 AccountErrors_t AccountRepositoryDB::removeCoins(const uint32_t &id, CoinType coinType, const uint32_t &amount) {
+	return changeCoins(id, coinType, [amount](int64_t coins) { return coins - amount; });
+}
+
+AccountErrors_t AccountRepositoryDB::changeCoins(uint32_t id, CoinType coinType, const std::function<int64_t(int64_t)> &newBalance) {
 	using enum AccountErrors_t;
 
 	const auto it = coinTypeToColumn.find(coinType);
@@ -144,7 +141,8 @@ AccountErrors_t AccountRepositoryDB::removeCoins(const uint32_t &id, CoinType co
 
 	const auto &column = it->second;
 	AccountErrors_t result = Storage;
-	// The row stays locked from the read to the change, so nobody else spends the same coins.
+	// The row stays locked from the read to the change, so nobody else changes the coins in between. The new balance is
+	// written, not the difference, because a query is sent again when the connection is lost.
 	const bool success = DBTransaction::executeWithinTransactionRollbackOnFailure([&] {
 		const auto row = g_database().storeQuery(fmt::format("SELECT `{}` FROM `accounts` WHERE `id` = {} FOR UPDATE", column, id));
 		if (!row) {
@@ -152,13 +150,17 @@ AccountErrors_t AccountRepositoryDB::removeCoins(const uint32_t &id, CoinType co
 		}
 
 		const auto coins = row->getNumber<uint32_t>(column);
-		if (coins < amount) {
-			g_logger().info("Account doesn't have enough coins! current[{}], remove:[{}]", coins, amount);
+		const auto balance = newBalance(coins);
+		if (balance < 0) {
+			g_logger().info("Account doesn't have enough coins! current[{}], remove:[{}]", coins, coins - balance);
 			result = RemoveCoins;
 			return false;
 		}
+		if (balance > std::numeric_limits<uint32_t>::max()) {
+			return false;
+		}
 
-		return g_database().executeQuery(fmt::format("UPDATE `accounts` SET `{}` = {} WHERE `id` = {}", column, coins - amount, id));
+		return g_database().executeQuery(fmt::format("UPDATE `accounts` SET `{}` = {} WHERE `id` = {}", column, balance, id));
 	});
 
 	return success ? Ok : result;

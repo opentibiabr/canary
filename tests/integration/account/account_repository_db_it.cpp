@@ -268,6 +268,12 @@ namespace it_account_repo_db {
 				  }));
 	}
 
+	TEST_F(AccountRepositoryDBTest, CoinsOfAMissingAccountAreRefused) {
+		AccountRepositoryDB accRepo {};
+		EXPECT_FALSE(accRepo.addCoins(getTestIds().id, CoinType::Normal, 5));
+		EXPECT_EQ(AccountErrors_t::Storage, accRepo.removeCoins(getTestIds().id, CoinType::Normal, 5));
+	}
+
 	TEST_F(AccountRepositoryDBTest, RemoveCoinsKeepsASaleOfTheWebsite) {
 		// There are enough coins only because of the sale.
 		EXPECT_EQ(5, coinsAfterASaleOfTheWebsite(10, [](AccountRepositoryDB &accRepo, uint32_t id) {

@@ -50,6 +50,8 @@ public:
 private:
 	std::unordered_map<CoinType, std::string> coinTypeToColumn {};
 
+	// `newBalance` receives the coins of the account and returns the new ones. Less than zero means that it cannot pay.
+	AccountErrors_t changeCoins(uint32_t id, CoinType coinType, const std::function<int64_t(int64_t)> &newBalance);
 	bool load(const std::string &query, std::unique_ptr<AccountInfo> &acc);
 	bool loadAccountPlayers(std::unique_ptr<AccountInfo> &acc) const;
 	void setupLoyaltyInfo(std::unique_ptr<AccountInfo> &acc);

@@ -23,7 +23,7 @@ function GameStore.insertHistory()
 	events.history = (events.history or 0) + 1
 end
 
-local canPay, canReceive, sender, receiver
+local canPay, canReceive, canReturn, sender, receiver
 db = {
 	escapeString = function(text)
 		return "'" .. text .. "'"
@@ -60,8 +60,10 @@ local player = {
 		return canPay
 	end,
 	addTransferableCoinsBalance = function(_, amount)
-		sender = sender + amount
-		return true
+		if canReturn then
+			sender = sender + amount
+		end
+		return canReturn
 	end,
 	updateUIExhausted = function() end,
 }
@@ -77,8 +79,9 @@ local message = {
 	end,
 }
 
-local function transfer(pays, receives)
+local function transfer(pays, receives, returns)
 	events, canPay, canReceive, sender, receiver = {}, pays, receives, 100, 0
+	canReturn = returns ~= false
 	parsers.parseTransferableCoins(1, message)
 end
 
@@ -91,4 +94,13 @@ assert(sender == 100 and receiver == 0 and events.error == 1 and not events.succ
 
 transfer(true, false)
 assert(sender == 100 and receiver == 0 and events.error == 1 and not events.success and not events.history)
+-- Nothing works after the payment: the player and the log hear about the lost coins.
+local logged = 0
+logger = {
+	error = function()
+		logged = logged + 1
+	end,
+}
+transfer(true, false, false)
+assert(sender == 75 and receiver == 0 and events.error == 1 and logged == 1 and not events.success)
 print("store coin transfer regressions passed")

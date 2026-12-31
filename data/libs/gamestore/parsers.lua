@@ -149,7 +149,10 @@ local function parseTransferableCoins(playerId, msg)
 		return addPlayerEvent(sendStoreError, 350, playerId, GameStore.StoreErrors.STORE_ERROR_TRANSFER, "You don't have this amount of coins.")
 	end
 	if not db.query("UPDATE `accounts` SET `coins_transferable` = `coins_transferable` + " .. amount .. " WHERE `id` = " .. accountId) then
-		player:addTransferableCoinsBalance(amount, true)
+		if not player:addTransferableCoinsBalance(amount, true) then
+			logger.error("[parseTransferableCoins] The account {} paid {} coins that were not transferred and could not be returned", player:getAccountId(), amount)
+			return addPlayerEvent(sendStoreError, 350, playerId, GameStore.StoreErrors.STORE_ERROR_TRANSFER, "The transfer failed and your coins could not be returned. Please contact the staff.")
+		end
 		return addPlayerEvent(sendStoreError, 350, playerId, GameStore.StoreErrors.STORE_ERROR_TRANSFER, "The coins could not be transferred. Nothing changed.")
 	end
 	addPlayerEvent(sendStorePurchaseSuccessful, 550, playerId, "You have transfered " .. amount .. " coins to " .. reciver .. " successfully")

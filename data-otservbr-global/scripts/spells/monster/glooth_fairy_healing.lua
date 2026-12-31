@@ -11,6 +11,7 @@ function spell.onCastSpell(creature, var)
 		creature:addCondition(condition)
 		addEvent(function(cid)
 			creature:addHealth(math.random(7500, 8000))
+			creature:removeCondition(CONDITION_PARALYZE, CONDITIONID_COMBAT, 0, true)
 			creature:getPosition():sendMagicEffect(CONST_ME_MAGIC_BLUE)
 			return true
 		end, 10 * 1000, creature:getId())

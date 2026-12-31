@@ -18,7 +18,7 @@ logger = {
 local registered, characters, queries
 db = {
 	escapeString = function(text)
-		return "'" .. text .. "'"
+		return "'" .. text:gsub("'", "\\'") .. "'"
 	end,
 	storeQuery = function(query)
 		table.insert(queries, query)
@@ -58,6 +58,11 @@ world("main", "", {})
 assert(not Worlds.isAdditional())
 assert(not Worlds.isPlayerNameUsedInOthers("Alice"))
 assert(#queries == 1)
+
+-- The name of the database can have a quote.
+world("canary's", "", {})
+Worlds.isPlayerNameUsedInOthers("Alice")
+assert(queries[1]:find("SELECT 'canary\\'s' AS", 1, true))
 
 -- The main world looks in the others, not in itself.
 world("main", "", { "second", "third" })

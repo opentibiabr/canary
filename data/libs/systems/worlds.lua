@@ -22,7 +22,7 @@ end
 local function otherDatabases()
 	local own = configManager.getString(configKeys.MYSQL_DB)
 	local main = Worlds.isAdditional() and configManager.getString(configKeys.ACCOUNTS_DATABASE) or own
-	local databases = readColumn("SELECT '" .. main .. "' AS `value` UNION ALL SELECT `value` FROM `" .. main .. "`.`server_config` WHERE `config` LIKE 'world\\_schema:%'", "value")
+	local databases = readColumn("SELECT " .. db.escapeString(main) .. " AS `value` UNION ALL SELECT `value` FROM `" .. main .. "`.`server_config` WHERE `config` LIKE 'world\\_schema:%'", "value")
 	-- The main world is always in the answer.
 	if #databases == 0 then
 		return nil

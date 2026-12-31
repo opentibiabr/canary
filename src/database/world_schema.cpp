@@ -154,8 +154,9 @@ namespace {
 	void requireFreeIds(const world_schema::World &world) {
 		const auto first = static_cast<uint32_t>(world.id) * world_schema::PLAYER_IDS_PER_WORLD + 1;
 		const auto last = first + world_schema::PLAYER_IDS_PER_WORLD - 1;
-		if (!readRows(fmt::format("SELECT `id` FROM `{}`.`players` WHERE `id` BETWEEN {} AND {} LIMIT 1", world.accountsDatabase, first, last), { "id" }).empty()) {
-			throw world_schema::SetupError(fmt::format("The main world already has characters with ids from {} to {}, which are the ones of worldId {}. Use another worldId in config.lua.", first, last, world.id));
+		// With the id just before them, the next character of the main world would have the first one.
+		if (!readRows(fmt::format("SELECT `id` FROM `{}`.`players` WHERE `id` BETWEEN {} AND {} LIMIT 1", world.accountsDatabase, first - 1, last), { "id" }).empty()) {
+			throw world_schema::SetupError(fmt::format("The main world already has characters with ids from {} to {}, so the ones of worldId {} are not free. Use another worldId in config.lua.", first - 1, last, world.id));
 		}
 
 		// A deleted character still leaves the next id after its own, so the main world would go on with the ids of this one.

@@ -131,10 +131,12 @@ TEST_F(WorldSchemaDBTest, RefusesWhatWouldMixWorlds) {
 
 	run(fmt::format("DROP TABLE `{}`.`players`", SECOND));
 
-	// An imported character of the main world has an id of this world.
-	run(fmt::format("INSERT INTO `{}`.`players` (`id`, `name`, `account_id`, `conditions`) VALUES ({}, 'Imported', 1, '')", MAIN, FIRST_ID + 1));
-	EXPECT_THROW(world_schema::prepare(second, mainVersion()), world_schema::SetupError);
-	run(fmt::format("DELETE FROM `{}`.`players` WHERE `id` = {}", MAIN, FIRST_ID + 1));
+	// An imported character of the main world has an id of this world, or the next one would have it.
+	for (const auto id : { FIRST_ID, FIRST_ID + 1 }) {
+		run(fmt::format("INSERT INTO `{}`.`players` (`id`, `name`, `account_id`, `conditions`) VALUES ({}, 'Imported', 1, '')", MAIN, id));
+		EXPECT_THROW(world_schema::prepare(second, mainVersion()), world_schema::SetupError) << id;
+		run(fmt::format("DELETE FROM `{}`.`players` WHERE `id` = {}", MAIN, id));
+	}
 
 	world_schema::prepare(second, mainVersion());
 	// The deleted character does not leave the main world with the ids of this one.

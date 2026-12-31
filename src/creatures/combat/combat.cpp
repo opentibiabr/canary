@@ -2193,7 +2193,10 @@ void Combat::doCombatDefault(const std::shared_ptr<Creature> &caster, const std:
 		auto spectators = Spectators().find<Player>(target->getPosition(), true);
 
 		CombatNullFunc(caster, target, params, nullptr);
-		combatTileEffects(spectators.data(), caster, target->getTile(), params);
+		// A player from Game.getOfflinePlayer has no tile.
+		if (const auto &tile = target->getTile()) {
+			combatTileEffects(spectators.data(), caster, tile, params);
+		}
 
 		if (params.targetCallback) {
 			params.targetCallback->onTargetCombat(caster, target);

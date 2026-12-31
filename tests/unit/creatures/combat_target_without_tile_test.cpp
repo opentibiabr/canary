@@ -183,6 +183,16 @@ TEST_F(CombatTargetWithoutTileTest, HealingStillWorks) {
 	EXPECT_EQ(health - 30, offlinePlayer()->getHealth());
 }
 
+TEST_F(CombatTargetWithoutTileTest, EffectsNeedATile) {
+	Combat combat;
+	ASSERT_TRUE(combat.setParam(COMBAT_PARAM_AGGRESSIVE, 0));
+	ASSERT_TRUE(combat.setParam(COMBAT_PARAM_EFFECT, CONST_ME_POFF));
+	ASSERT_TRUE(combat.setParam(COMBAT_PARAM_CREATEITEM, ITEM_MAGICWALL));
+	EXPECT_TRUE(combat.doCombat(monster(), offlinePlayer()));
+	EXPECT_TRUE(combat.doCombat(nullptr, offlinePlayer()));
+	expectUntouched();
+}
+
 TEST_F(CombatTargetWithoutTileTest, TheSameAttackHurtsAPlayerInTheWorld) {
 	const auto player = createPlayer();
 	player->setParent(tile());

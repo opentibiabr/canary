@@ -191,6 +191,7 @@
     <ClInclude Include="..\src\lua\callbacks\event_signatures.hpp" />
     <ClInclude Include="..\src\lua\callbacks\events_callbacks.hpp" />
     <ClInclude Include="..\src\lua\creature\actions.hpp" />
+    <ClInclude Include="..\src\lua\creature\creature_event_subscriptions.hpp" />
     <ClInclude Include="..\src\lua\creature\creatureevent.hpp" />
     <ClInclude Include="..\src\lua\creature\movement.hpp" />
     <ClInclude Include="..\src\lua\creature\talkaction.hpp" />
@@ -256,6 +257,7 @@
     <ClInclude Include="..\src\lua\functions\map\tile_functions.hpp" />
     <ClInclude Include="..\src\lua\functions\map\town_functions.hpp" />
     <ClInclude Include="..\src\lua\global\baseevents.hpp" />
+    <ClInclude Include="..\src\lua\global\global_event_scheduler.hpp" />
     <ClInclude Include="..\src\lua\global\globalevent.hpp" />
     <ClInclude Include="..\src\lua\lua_definitions.hpp" />
     <ClInclude Include="..\src\lua\modules\modules.hpp" />
@@ -264,6 +266,7 @@
     <ClInclude Include="..\src\lua\scripts\lua_environment.hpp" />
     <ClInclude Include="..\src\lua\scripts\scripts.hpp" />
     <ClInclude Include="..\src\lua\scripts\script_environment.hpp" />
+    <ClInclude Include="..\src\lua\scripts\script_function.hpp" />
     <ClInclude Include="..\src\map\house\house.hpp" />
     <ClInclude Include="..\src\map\house\housetile.hpp" />
     <ClInclude Include="..\src\map\map.hpp" />
@@ -468,6 +471,7 @@
     <ClCompile Include="..\src\lua\callbacks\event_callback.cpp" />
     <ClCompile Include="..\src\lua\callbacks\events_callbacks.cpp" />
     <ClCompile Include="..\src\lua\creature\actions.cpp" />
+    <ClCompile Include="..\src\lua\creature\creature_event_subscriptions.cpp" />
     <ClCompile Include="..\src\lua\creature\creatureevent.cpp" />
     <ClCompile Include="..\src\lua\creature\movement.cpp" />
     <ClCompile Include="..\src\lua\creature\talkaction.cpp" />
@@ -527,12 +531,14 @@
     <ClCompile Include="..\src\lua\functions\map\tile_functions.cpp" />
     <ClCompile Include="..\src\lua\functions\map\town_functions.cpp" />
     <ClCompile Include="..\src\lua\global\baseevents.cpp" />
+    <ClCompile Include="..\src\lua\global\global_event_scheduler.cpp" />
     <ClCompile Include="..\src\lua\global\globalevent.cpp" />
     <ClCompile Include="..\src\lua\modules\modules.cpp" />
     <ClCompile Include="..\src\lua\scripts\luascript.cpp" />
     <ClCompile Include="..\src\lua\scripts\lua_environment.cpp" />
     <ClCompile Include="..\src\lua\scripts\scripts.cpp" />
     <ClCompile Include="..\src\lua\scripts\script_environment.cpp" />
+    <ClCompile Include="..\src\lua\scripts\script_function.cpp" />
     <ClCompile Include="..\src\map\house\house.cpp" />
     <ClCompile Include="..\src\map\house\housetile.cpp" />
     <ClCompile Include="..\src\map\spectators.cpp" />

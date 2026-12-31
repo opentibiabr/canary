@@ -11,500 +11,161 @@
 
 #include "creatures/players/player.hpp"
 #include "items/item.hpp"
-#include "lua/scripts/scripts.hpp"
 #include "lib/di/container.hpp"
+#include "lib/logging/logger.hpp"
+#include "lua/functions/lua_functions_loader.hpp"
+#include "lua/scripts/scripts.hpp"
+#include "utils/tools.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
 	#include <cmath>
 	#include <limits>
+
+	#include <fmt/format.h>
 #endif
 
 namespace {
-	/// A field, a condition or a script can hurt and kill with no creature behind it.
-	std::string nameOrNil(const std::shared_ptr<Creature> &creature) {
+	// The registry uses the number of the kind as a position.
+	consteval bool hasOneRowPerCreatureEventKind() {
+		for (size_t i = 0; i < creatureEventKinds.size(); ++i) {
+			if (creatureEventKinds[i].type != i + 1) {
+				return false;
+			}
+		}
+		return creatureEventKinds.back().type == CREATURE_EVENT_EXTENDED_OPCODE;
+	}
+	static_assert(hasOneRowPerCreatureEventKind(), "each kind of creature event needs its row, in the order of the enum");
+
+	/// A field or a condition can hurt a creature with nobody behind it.
+	[[nodiscard]] std::string getNameOrNil(const std::shared_ptr<Creature> &creature) {
 		return creature ? creature->getName() : "nil";
 	}
 
-	/// The size of the amount that the script returned. What is not a number counts as zero.
-	int32_t getReturnedSize(lua_State* L, int32_t index) {
-		constexpr auto highest = std::numeric_limits<int32_t>::max();
-		const double size = std::fabs(lua_tonumber(L, index));
+	/// The amount without its sign. It is a double, because the lowest int32_t has no positive value.
+	[[nodiscard]] double getSize(int32_t amount) {
+		return std::fabs(static_cast<double>(amount));
+	}
+
+	/// The size of an amount that a script returned, up to the largest int32_t. What is not a number is 0.
+	[[nodiscard]] int32_t readSize(lua_State* L, int position) {
+		constexpr auto largest = std::numeric_limits<int32_t>::max();
+		const double size = std::fabs(lua_tonumber(L, position));
 		if (std::isnan(size)) {
 			return 0;
 		}
-		return size < highest ? static_cast<int32_t>(size) : highest;
+		return size < largest ? static_cast<int32_t>(size) : largest;
 	}
 
-	/// True for amount, type, amount and type at the top of the stack, with no negative amount.
-	bool isHealthChangeReturn(lua_State* L) {
-		for (int32_t index = -4; index <= -1; ++index) {
-			if (!LuaScriptInterface::isNumber(L, index)) {
-				return false;
-			}
-		}
-		return lua_tonumber(L, -4) >= 0 && lua_tonumber(L, -2) >= 0;
+	/// The four values that a script of health returns are numbers, and the two amounts are not negative.
+	[[nodiscard]] bool isHealthChangeReturn(lua_State* L) {
+		const auto isAmountAndType = [L](int position) {
+			return Lua::isNumber(L, position) && lua_tonumber(L, position) >= 0 && Lua::isNumber(L, position + 1);
+		};
+		return isAmountAndType(-4) && isAmountAndType(-2);
 	}
 }
 
-void CreatureEvents::clear() {
-	for (const auto &[name, event] : creatureEvents) {
-		event->clearEvent();
-	}
+CreatureEventType_t getCreatureEventType(std::string_view word) {
+	const auto kind = std::ranges::find(creatureEventKinds, asLowerCaseString(std::string(word)), &CreatureEventKind::word);
+	return kind != creatureEventKinds.end() ? kind->type : CREATURE_EVENT_NONE;
 }
 
-bool CreatureEvents::registerLuaEvent(const std::shared_ptr<CreatureEvent> &creatureEvent) {
-	if (creatureEvent->getEventType() == CREATURE_EVENT_NONE) {
-		g_logger().error(
-			"[{}] - Trying to register event without type for script: {}",
-			__FUNCTION__,
-			creatureEvent->getScriptInterface()->getLoadingScriptName()
-		);
-		return false;
-	}
-
-	const auto &oldEvent = getEventByName(creatureEvent->getName(), false);
-	if (oldEvent) {
-		// if there was an event with the same that is not loaded
-		//(happens when realoading), it is reused
-		if (!oldEvent->isLoaded() && oldEvent->getEventType() == creatureEvent->getEventType()) {
-			oldEvent->copyEvent(creatureEvent);
-		}
-
-		return false;
-	} else {
-		// if not, register it normally
-		creatureEvents.emplace(creatureEvent->getName(), creatureEvent);
-		return true;
-	}
+bool CreatureEvent::bindFunction() {
+	return m_function.bindFromStack("CreatureEvent");
 }
 
-std::shared_ptr<CreatureEvent> CreatureEvents::getEventByName(const std::string &name, bool forceLoaded /*= true*/) {
-	const auto it = creatureEvents.find(name);
-	if (it != creatureEvents.end()) {
-		if (!forceLoaded || it->second->isLoaded()) {
-			return it->second;
-		}
-	}
-	return nullptr;
-}
-
-CreatureEvents &CreatureEvents::getInstance() {
-	return inject<CreatureEvents>();
-}
-
-bool CreatureEvents::playerLogin(const std::shared_ptr<Player> &player) const {
-	// fire global event if is registered
-	for (const auto &it : creatureEvents) {
-		// A reload that does not register the event again leaves it here unloaded, and it must not refuse the player
-		if (it.second->isLoaded() && it.second->getEventType() == CREATURE_EVENT_LOGIN) {
-			if (!it.second->executeOnLogin(player)) {
-				return false;
-			}
-		}
-	}
-	return true;
-}
-
-bool CreatureEvents::playerLogout(const std::shared_ptr<Player> &player, std::string* refusedBy) const {
-	// fire global event if is registered
-	for (const auto &it : creatureEvents) {
-		if (it.second->isLoaded() && it.second->getEventType() == CREATURE_EVENT_LOGOUT) {
-			if (!it.second->executeOnLogout(player)) {
-				if (refusedBy) {
-					*refusedBy = it.second->getName();
-				}
-				return false;
-			}
-		}
-	}
-	return true;
-}
-
-bool CreatureEvents::playerAdvance(
-	const std::shared_ptr<Player> &player,
-	skills_t skill,
-	uint32_t oldLevel,
-	uint32_t newLevel
-) const {
-	for ([[maybe_unused]] const auto &[eventName, eventPtr] : creatureEvents) {
-		if (eventPtr->isLoaded() && eventPtr->getEventType() == CREATURE_EVENT_ADVANCE) {
-			if (!eventPtr->executeAdvance(player, skill, oldLevel, newLevel)) {
-				return false;
-			}
-		}
-	}
-	return true;
-}
-
-/*
- =======================
- CreatureEvent interface
- =======================
-*/
-
-CreatureEvent::CreatureEvent() = default;
-
-LuaScriptInterface* CreatureEvent::getScriptInterface() const {
-	return &g_scripts().getScriptInterface();
-}
-
-bool CreatureEvent::loadScriptId() {
-	LuaScriptInterface &luaInterface = g_scripts().getScriptInterface();
-	m_scriptId = luaInterface.getEvent();
-	if (m_scriptId == -1) {
-		g_logger().error("[MoveEvent::loadScriptId] Failed to load event. Script name: '{}', Module: '{}'", luaInterface.getLoadingScriptName(), luaInterface.getInterfaceName());
-		return false;
-	}
-
-	return true;
-}
-
-int32_t CreatureEvent::getScriptId() const {
-	return m_scriptId;
-}
-
-void CreatureEvent::setScriptId(int32_t newScriptId) {
-	m_scriptId = newScriptId;
-}
-
-bool CreatureEvent::isLoadedScriptId() const {
-	return m_scriptId > 0;
-}
-
-void CreatureEvents::removeInvalidEvents() {
-	std::erase_if(creatureEvents, [](const auto &pair) {
-		return pair.second->getScriptId() == 0;
-	});
-}
-
-std::string CreatureEvent::getScriptTypeName() const {
-	// Depending on the type script event name is different
-	switch (type) {
-		case CREATURE_EVENT_LOGIN:
-			return "onLogin";
-
-		case CREATURE_EVENT_LOGOUT:
-			return "onLogout";
-
-		case CREATURE_EVENT_THINK:
-			return "onThink";
-
-		case CREATURE_EVENT_PREPAREDEATH:
-			return "onPrepareDeath";
-
-		case CREATURE_EVENT_DEATH:
-			return "onDeath";
-
-		case CREATURE_EVENT_KILL:
-			return "onKill";
-
-		case CREATURE_EVENT_ADVANCE:
-			return "onAdvance";
-
-		case CREATURE_EVENT_MODALWINDOW:
-			return "onModalWindow";
-
-		case CREATURE_EVENT_TEXTEDIT:
-			return "onTextEdit";
-
-		case CREATURE_EVENT_HEALTHCHANGE:
-			return "onHealthChange";
-
-		case CREATURE_EVENT_MANACHANGE:
-			return "onManaChange";
-
-		case CREATURE_EVENT_EXTENDED_OPCODE:
-			return "onExtendedOpcode";
-
-		case CREATURE_EVENT_NONE:
-		default:
-			return {};
-	}
-}
-
-void CreatureEvent::copyEvent(const std::shared_ptr<CreatureEvent> &creatureEvent) {
-	setScriptId(creatureEvent->getScriptId());
-	loaded = creatureEvent->loaded;
-}
-
-void CreatureEvent::clearEvent() {
-	setScriptId(0);
-	loaded = false;
+void CreatureEvent::unload() {
+	m_function.reset();
+	m_loaded = false;
 	m_warnedHealthChangeReturn = false;
 }
 
+void CreatureEvent::takeFunctionOf(const CreatureEvent &other) {
+	m_function = other.m_function;
+	m_loaded = other.m_loaded;
+}
+
 bool CreatureEvent::executeOnLogin(const std::shared_ptr<Player> &player) const {
-	// onLogin(player)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeOnLogin - Player {} event {}]"
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 player->getName(), getName());
-		return false;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-	LuaScriptInterface::pushUserdata(L, player);
-	LuaScriptInterface::setMetatable(L, -1, "Player");
-	return getScriptInterface()->callFunction(1);
+	// onLogin receives player
+	const auto describe = [this, &player] {
+		return fmt::format("[CreatureEvent::executeOnLogin - Player {} event {}] ", player->getName(), m_name);
+	};
+	return m_function.callForAnswer(describe, player);
 }
 
 bool CreatureEvent::executeOnLogout(const std::shared_ptr<Player> &player) const {
-	// onLogout(player)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeOnLogout - Player {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 player->getName(), getName());
-		return false;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-	LuaScriptInterface::pushUserdata(L, player);
-	LuaScriptInterface::setMetatable(L, -1, "Player");
-	return getScriptInterface()->callFunction(1);
+	// onLogout receives player
+	const auto describe = [this, &player] {
+		return fmt::format("[CreatureEvent::executeOnLogout - Player {} event {}] ", player->getName(), m_name);
+	};
+	return m_function.callForAnswer(describe, player);
 }
 
 bool CreatureEvent::executeOnThink(const std::shared_ptr<Creature> &creature, uint32_t interval) const {
-	// onThink(creature, interval)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeOnThink - Creature {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 creature->getName(), getName());
-		return false;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-	LuaScriptInterface::pushUserdata<Creature>(L, creature);
-	LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-	lua_pushnumber(L, interval);
-
-	return getScriptInterface()->callFunction(2);
+	// onThink receives creature, interval
+	const auto describe = [this, &creature] {
+		return fmt::format("[CreatureEvent::executeOnThink - Creature {} event {}] ", creature->getName(), m_name);
+	};
+	return m_function.callForAnswer(describe, creature, interval);
 }
 
 bool CreatureEvent::executeOnPrepareDeath(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &killer, int realDamage) const {
-	// onPrepareDeath(creature, killer)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeOnPrepareDeath - Creature {} killer {}"
-		                 " event {}] Call stack overflow. Too many lua script calls being nested.",
-		                 creature->getName(), nameOrNil(killer), getName());
-		return false;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-
-	LuaScriptInterface::pushUserdata<Creature>(L, creature);
-	LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-
-	if (killer) {
-		LuaScriptInterface::pushUserdata<Creature>(L, killer);
-		LuaScriptInterface::setCreatureMetatable(L, -1, killer);
-	} else {
-		lua_pushnil(L);
-	}
-
-	lua_pushnumber(L, realDamage);
-
-	return getScriptInterface()->callFunction(3);
+	// onPrepareDeath receives creature, killer, realDamage
+	const auto describe = [this, &creature, &killer] {
+		return fmt::format("[CreatureEvent::executeOnPrepareDeath - Creature {} killer {} event {}] ", creature->getName(), getNameOrNil(killer), m_name);
+	};
+	return m_function.callForAnswer(describe, creature, killer, realDamage);
 }
 
 bool CreatureEvent::executeOnDeath(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Item> &corpse, const std::shared_ptr<Creature> &killer, const std::shared_ptr<Creature> &mostDamageKiller, bool lastHitUnjustified, bool mostDamageUnjustified) const {
-	// onDeath(creature, corpse, lasthitkiller, mostdamagekiller, lasthitunjustified, mostdamageunjustified)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeOnDeath - Creature {} killer {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 creature->getName(), nameOrNil(killer), getName());
-		return false;
-	}
+	// onDeath receives creature, corpse, lastHitKiller, mostDamageKiller, lastHitUnjustified, mostDamageUnjustified
+	const auto describe = [this, &creature, &killer] {
+		return fmt::format("[CreatureEvent::executeOnDeath - Creature {} killer {} event {}] ", creature->getName(), getNameOrNil(killer), m_name);
+	};
+	return m_function.callForAnswer(describe, creature, corpse, killer, mostDamageKiller, lastHitUnjustified, mostDamageUnjustified);
+}
 
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-	LuaScriptInterface::pushUserdata<Creature>(L, creature);
-	LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-
-	LuaScriptInterface::pushThing(L, corpse);
-
-	if (killer) {
-		LuaScriptInterface::pushUserdata<Creature>(L, killer);
-		LuaScriptInterface::setCreatureMetatable(L, -1, killer);
-	} else {
-		lua_pushnil(L);
-	}
-
-	if (mostDamageKiller) {
-		LuaScriptInterface::pushUserdata<Creature>(L, mostDamageKiller);
-		LuaScriptInterface::setCreatureMetatable(L, -1, mostDamageKiller);
-	} else {
-		lua_pushnil(L);
-	}
-
-	LuaScriptInterface::pushBoolean(L, lastHitUnjustified);
-	LuaScriptInterface::pushBoolean(L, mostDamageUnjustified);
-
-	return getScriptInterface()->callFunction(6);
+void CreatureEvent::executeOnKill(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target, bool lastHit) const {
+	// onKill receives creature, target, lastHit
+	const auto describe = [this, &creature, &target] {
+		return fmt::format("[CreatureEvent::executeOnKill - Creature {} target {} event {}] ", creature->getName(), target->getName(), m_name);
+	};
+	g_logger().warn("{}Deprecated use of onKill event. Use registered onDeath events instead for better performance.", describe());
+	m_function.call(describe, creature, target, lastHit);
 }
 
 bool CreatureEvent::executeAdvance(const std::shared_ptr<Player> &player, skills_t skill, uint32_t oldLevel, uint32_t newLevel) const {
-	// onAdvance(player, skill, oldLevel, newLevel)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeAdvance - Player {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 player->getName(), getName());
-		return false;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-	LuaScriptInterface::pushUserdata(L, player);
-	LuaScriptInterface::setMetatable(L, -1, "Player");
-	lua_pushnumber(L, static_cast<uint32_t>(skill));
-	lua_pushnumber(L, oldLevel);
-	lua_pushnumber(L, newLevel);
-
-	return getScriptInterface()->callFunction(4);
-}
-
-/**
- * @deprecated Prefer using registered onDeath events instead for better performance.
- */
-void CreatureEvent::executeOnKill(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &target, bool lastHit) const {
-	// onKill(creature, target, lastHit)
-	g_logger().warn("[CreatureEvent::executeOnKill - Creature {} target {} event {}] "
-	                "Deprecated use of onKill event. Use registered onDeath events instead for better performance.",
-	                creature->getName(), target->getName(), getName());
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeOnKill - Creature {} target {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 creature->getName(), target->getName(), getName());
-		return;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-	LuaScriptInterface::pushUserdata<Creature>(L, creature);
-	LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-	LuaScriptInterface::pushUserdata<Creature>(L, target);
-	LuaScriptInterface::setCreatureMetatable(L, -1, target);
-	LuaScriptInterface::pushBoolean(L, lastHit);
-	getScriptInterface()->callVoidFunction(3);
+	// onAdvance receives player, skill, oldLevel, newLevel
+	const auto describe = [this, &player] {
+		return fmt::format("[CreatureEvent::executeAdvance - Player {} event {}] ", player->getName(), m_name);
+	};
+	// The scripts receive the number of the skill without a sign.
+	return m_function.callForAnswer(describe, player, static_cast<uint32_t>(skill), oldLevel, newLevel);
 }
 
 void CreatureEvent::executeModalWindow(const std::shared_ptr<Player> &player, uint32_t modalWindowId, uint8_t buttonId, uint8_t choiceId) const {
-	// onModalWindow(player, modalWindowId, buttonId, choiceId)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeModalWindow - "
-		                 "Player {} modaw window id {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 player->getName(), modalWindowId, getName());
-		return;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-	getScriptInterface()->pushFunction(getScriptId());
-
-	LuaScriptInterface::pushUserdata(L, player);
-	LuaScriptInterface::setMetatable(L, -1, "Player");
-
-	lua_pushnumber(L, modalWindowId);
-	lua_pushnumber(L, buttonId);
-	lua_pushnumber(L, choiceId);
-
-	getScriptInterface()->callVoidFunction(4);
+	// onModalWindow receives player, modalWindowId, buttonId, choiceId
+	const auto describe = [this, &player, modalWindowId] {
+		return fmt::format("[CreatureEvent::executeModalWindow - Player {} modal window id {} event {}] ", player->getName(), modalWindowId, m_name);
+	};
+	m_function.call(describe, player, modalWindowId, buttonId, choiceId);
 }
 
 bool CreatureEvent::executeTextEdit(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::string &text) const {
-	// onTextEdit(player, item, text)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeTextEdit - Player {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 player->getName(), getName());
-		return false;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-	getScriptInterface()->pushFunction(getScriptId());
-
-	LuaScriptInterface::pushUserdata(L, player);
-	LuaScriptInterface::setMetatable(L, -1, "Player");
-
-	LuaScriptInterface::pushThing(L, item);
-	LuaScriptInterface::pushString(L, text);
-
-	return getScriptInterface()->callFunction(3);
+	// onTextEdit receives player, item, text
+	const auto describe = [this, &player] {
+		return fmt::format("[CreatureEvent::executeTextEdit - Player {} event {}] ", player->getName(), m_name);
+	};
+	return m_function.callForAnswer(describe, player, item, text);
 }
 
 void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) {
-	// onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeHealthChange - "
-		                 "Creature {} attacker {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 creature->getName(), nameOrNil(attacker), getName());
-		return;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-	getScriptInterface()->pushFunction(getScriptId());
-
-	LuaScriptInterface::pushUserdata(L, creature);
-	LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-	if (attacker) {
-		LuaScriptInterface::pushUserdata(L, attacker);
-		LuaScriptInterface::setCreatureMetatable(L, -1, attacker);
-	} else {
-		lua_pushnil(L);
-	}
-
-	// The engine keeps damage as a negative number. The scripts receive the size, and the type tells damage from healing.
-	// The size is a double, because the lowest int32_t has no positive value.
-	lua_pushnumber(L, std::fabs(static_cast<double>(damage.primary.value)));
-	lua_pushnumber(L, damage.primary.type);
-	lua_pushnumber(L, std::fabs(static_cast<double>(damage.secondary.value)));
-	lua_pushnumber(L, damage.secondary.type);
-	lua_pushnumber(L, damage.origin);
-
-	if (LuaScriptInterface::protectedCall(L, 7, 4) != 0) {
-		LuaScriptInterface::reportError(nullptr, LuaScriptInterface::popString(L));
-	} else {
+	// onHealthChange receives creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin
+	const auto describe = [this, &creature, &attacker] {
+		return fmt::format("[CreatureEvent::executeHealthChange - Creature {} attacker {} event {}] ", creature->getName(), getNameOrNil(attacker), m_name);
+	};
+	const auto readHealth = [this, &damage](lua_State* L) {
 		if (!m_warnedHealthChangeReturn && !isHealthChangeReturn(L)) {
 			m_warnedHealthChangeReturn = true;
 			g_logger().warn("[CreatureEvent::executeHealthChange - Event {}] "
@@ -512,86 +173,121 @@ void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creatur
 			                "The amounts are never negative, the type tells damage from healing. "
 			                "To block the change, return 0, primaryType, 0, secondaryType. "
 			                "This event does not warn again until the scripts are reloaded.",
-			                getName(), getScriptInterface()->getFileById(getScriptId()));
+			                m_name, m_function.getFile());
 		}
 
-		damage.primary.value = getReturnedSize(L, -4);
-		damage.primary.type = LuaScriptInterface::getNumber<CombatType_t>(L, -3);
-		damage.secondary.value = getReturnedSize(L, -2);
-		damage.secondary.type = LuaScriptInterface::getNumber<CombatType_t>(L, -1);
-
-		lua_pop(L, 4);
-		if (damage.primary.type != COMBAT_HEALING) {
-			damage.primary.value = -damage.primary.value;
-			damage.secondary.value = -damage.secondary.value;
-		}
-	}
-
-	LuaScriptInterface::resetScriptEnv();
+		damage.primary.type = Lua::getNumber<CombatType_t>(L, -3);
+		damage.secondary.type = Lua::getNumber<CombatType_t>(L, -1);
+		// The engine keeps a damage as a negative number, and the primary type decides the sign of both values.
+		const int32_t sign = damage.primary.type == COMBAT_HEALING ? 1 : -1;
+		damage.primary.value = sign * readSize(L, -4);
+		damage.secondary.value = sign * readSize(L, -2);
+	};
+	// The scripts receive the sizes, and the type tells damage from healing.
+	m_function.callForResults<4>(describe, readHealth, creature, attacker, getSize(damage.primary.value), damage.primary.type, getSize(damage.secondary.value), damage.secondary.type, damage.origin);
 }
 
 void CreatureEvent::executeManaChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const {
-	// onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeManaChange - "
-		                 "Creature {} attacker {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 creature->getName(), nameOrNil(attacker), getName());
-		return;
-	}
-
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-	getScriptInterface()->pushFunction(getScriptId());
-
-	LuaScriptInterface::pushUserdata(L, creature);
-	LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-	if (attacker) {
-		LuaScriptInterface::pushUserdata(L, attacker);
-		LuaScriptInterface::setCreatureMetatable(L, -1, attacker);
-	} else {
-		lua_pushnil(L);
-	}
-
-	LuaScriptInterface::pushCombatDamage(L, damage);
-
-	if (LuaScriptInterface::protectedCall(L, 7, 4) != 0) {
-		LuaScriptInterface::reportError(nullptr, LuaScriptInterface::popString(L));
-	} else {
-		damage.primary.value = LuaScriptInterface::getNumber<int32_t>(L, -4);
-		damage.primary.type = LuaScriptInterface::getNumber<CombatType_t>(L, -3);
-		damage.secondary.value = LuaScriptInterface::getNumber<int32_t>(L, -2);
-		damage.secondary.type = LuaScriptInterface::getNumber<CombatType_t>(L, -1);
-		lua_pop(L, 4);
-	}
-
-	LuaScriptInterface::resetScriptEnv();
+	// onManaChange receives creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin
+	const auto describe = [this, &creature, &attacker] {
+		return fmt::format("[CreatureEvent::executeManaChange - Creature {} attacker {} event {}] ", creature->getName(), getNameOrNil(attacker), m_name);
+	};
+	const auto readMana = [&damage](lua_State* L) {
+		damage.primary.value = Lua::getNumber<int32_t>(L, -4);
+		damage.primary.type = Lua::getNumber<CombatType_t>(L, -3);
+		damage.secondary.value = Lua::getNumber<int32_t>(L, -2);
+		damage.secondary.type = Lua::getNumber<CombatType_t>(L, -1);
+	};
+	m_function.callForResults<4>(describe, readMana, creature, attacker, damage);
 }
 
 void CreatureEvent::executeExtendedOpcode(const std::shared_ptr<Player> &player, uint8_t opcode, const std::string &buffer) const {
-	// onExtendedOpcode(player, opcode, buffer)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[CreatureEvent::executeExtendedOpcode - "
-		                 "Player {} event {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 player->getName(), getName());
-		return;
+	// onExtendedOpcode receives player, opcode, buffer
+	const auto describe = [this, &player] {
+		return fmt::format("[CreatureEvent::executeExtendedOpcode - Player {} event {}] ", player->getName(), m_name);
+	};
+	m_function.call(describe, player, opcode, buffer);
+}
+
+CreatureEvents &CreatureEvents::getInstance() {
+	return inject<CreatureEvents>();
+}
+
+template <typename Execute>
+bool CreatureEvents::runUntilRefused(CreatureEventType_t type, const Execute &execute) const {
+	const auto &events = m_eventsByKind[type];
+	auto it = events.begin();
+	while (it != events.end()) {
+		// The script can register events, or give another kind to this one. So the next event is searched by name after the call.
+		const auto event = it->second;
+		if (event->isLoaded() && !execute(*event)) {
+			return false;
+		}
+		it = events.upper_bound(event->getName());
+	}
+	return true;
+}
+
+bool CreatureEvents::playerLogin(const std::shared_ptr<Player> &player) const {
+	return runUntilRefused(CREATURE_EVENT_LOGIN, [&player](const CreatureEvent &event) {
+		return event.executeOnLogin(player);
+	});
+}
+
+bool CreatureEvents::playerLogout(const std::shared_ptr<Player> &player, std::string* refusedBy) const {
+	return runUntilRefused(CREATURE_EVENT_LOGOUT, [&player, refusedBy](const CreatureEvent &event) {
+		const bool isAllowed = event.executeOnLogout(player);
+		if (!isAllowed && refusedBy) {
+			*refusedBy = event.getName();
+		}
+		return isAllowed;
+	});
+}
+
+bool CreatureEvents::playerAdvance(const std::shared_ptr<Player> &player, skills_t skill, uint32_t oldLevel, uint32_t newLevel) const {
+	return runUntilRefused(CREATURE_EVENT_ADVANCE, [&player, skill, oldLevel, newLevel](const CreatureEvent &event) {
+		return event.executeAdvance(player, skill, oldLevel, newLevel);
+	});
+}
+
+std::shared_ptr<CreatureEvent> CreatureEvents::getEventByName(const std::string &name) const {
+	const auto it = m_events.find(name);
+	return it != m_events.end() && it->second->isLoaded() ? it->second : nullptr;
+}
+
+bool CreatureEvents::registerLuaEvent(const std::shared_ptr<CreatureEvent> &event) {
+	const auto type = event->getEventType();
+	if (type == CREATURE_EVENT_NONE) {
+		g_logger().error("[{}] - Trying to register event without type for script: {}", __FUNCTION__, g_scripts().getScriptInterface().getLoadingScriptName());
+		return false;
 	}
 
-	ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-	env->setScriptId(getScriptId(), getScriptInterface());
+	const auto [it, isNew] = m_events.try_emplace(event->getName(), event);
+	if (isNew) {
+		m_eventsByKind[type].try_emplace(event->getName(), event);
+		return true;
+	}
 
-	lua_State* L = getScriptInterface()->getLuaState();
+	// After a reload the creatures still have the event of before, so it is the one that receives the new function.
+	const auto &known = it->second;
+	if (!known->isLoaded() && known->getEventType() == type) {
+		known->takeFunctionOf(*event);
+	}
+	return false;
+}
 
-	getScriptInterface()->pushFunction(getScriptId());
+void CreatureEvents::changeEventType(const std::shared_ptr<CreatureEvent> &event, CreatureEventType_t type) {
+	const auto &name = event->getName();
+	const auto it = m_events.find(name);
+	if (it != m_events.end() && it->second == event) {
+		m_eventsByKind[event->getEventType()].erase(name);
+		m_eventsByKind[type].try_emplace(name, event);
+	}
+	event->m_type = type;
+}
 
-	LuaScriptInterface::pushUserdata<Player>(L, player);
-	LuaScriptInterface::setMetatable(L, -1, "Player");
-
-	lua_pushnumber(L, opcode);
-	LuaScriptInterface::pushString(L, buffer);
-
-	getScriptInterface()->callVoidFunction(3);
+void CreatureEvents::clear() {
+	for (const auto &[name, event] : m_events) {
+		event->unload();
+	}
 }

@@ -260,13 +260,14 @@ end
 -- not hurt each other, so the fighter belongs to a faction that has the others as enemies. They are "undead" to leave no blood.
 local dummyName = "Self Test Dummy"
 local fighterName = "Self Test Fighter"
+local bossName = "Self Test Boss"
 local corpseId = 5964 -- a dead rat, which goes away in seconds
 -- How many places the search wants, and how far from the temple it goes.
 local wantedPlaces = 96
 local searchRadius = 100
 local places = nil
 
-local function registerDummy(name, faction, enemyFactions)
+local function registerDummy(name, faction, enemyFactions, isRewardBoss)
 	-- It fails when the type exists, and MonsterType(name) writes an error in the log when it does not. A reload of the monsters
 	-- removes it, so each creation tries again.
 	local isNew, monsterType = pcall(Game.createMonsterType, name)
@@ -289,6 +290,7 @@ local function registerDummy(name, faction, enemyFactions)
 			summonable = false,
 			attackable = true,
 			hostile = false,
+			rewardBoss = isRewardBoss,
 			convinceable = false,
 			pushable = false,
 			illusionable = false,
@@ -361,35 +363,46 @@ function Context:place()
 	self:skip("the map has no free place near a temple")
 end
 
--- Creates a monster, which leaves the map when the test ends. The default is a dummy with 1000 of health.
--- Options: "name", for another monster, which keeps its own health, "fighter", for a dummy that can hurt the others, "health" and
--- "position".
-function Context:monster(options)
-	options = options or {}
-	registerDummy(dummyName)
-	registerDummy(fighterName, FACTION_LION, { FACTION_DEFAULT })
-	local name = options.name or (options.fighter and fighterName or dummyName)
-	local position = options.position or self:place()
+-- Removes in the end the corpse that a monster of the test leaves in this position. It is called before the monster dies.
+function Context:removeCorpseLater(position, corpseId)
 	local otherItems = Tile(position):getItems() or {}
-	local monster = Game.createMonster(name, position, false, true)
-	if not monster then
-		raise(string.format("the monster '%s' could not be created", name))
-	end
-	local corpse = monster:getType():corpseId()
 	self:cleanup(function()
-		if not monster:isRemoved() then
-			monster:remove()
-			return
-		end
 		-- What was there before is not of the test. What came after its corpse is not either, and the newest item is the first one.
 		local ownCorpse
 		for _, item in ipairs(Tile(position):getItems() or {}) do
-			if item:getId() == corpse and not table.contains(otherItems, item) then
+			if item:getId() == corpseId and not table.contains(otherItems, item) then
 				ownCorpse = item
 			end
 		end
 		if ownCorpse then
 			ownCorpse:remove()
+		end
+	end)
+end
+
+-- Creates a monster, which leaves the map when the test ends. The default is a dummy with 1000 of health.
+-- Options: "name", for another monster, which keeps its own health, "fighter", for a dummy that can hurt the others, "boss", for a
+-- dummy with a reward chest, "health" and "position".
+function Context:monster(options)
+	options = options or {}
+	registerDummy(dummyName)
+	registerDummy(fighterName, FACTION_LION, { FACTION_DEFAULT })
+	if options.boss then
+		-- The type of a boss has a function that runs when it appears, and the server does not take one from a coroutine.
+		self:main(function()
+			registerDummy(bossName, nil, nil, true)
+		end)
+	end
+	local name = options.name or (options.boss and bossName) or (options.fighter and fighterName or dummyName)
+	local position = options.position or self:place()
+	local monster = Game.createMonster(name, position, false, true)
+	if not monster then
+		raise(string.format("the monster '%s' could not be created", name))
+	end
+	self:removeCorpseLater(position, monster:getType():corpseId())
+	self:cleanup(function()
+		if not monster:isRemoved() then
+			monster:remove()
 		end
 	end)
 	monster:setMoveLocked(true)

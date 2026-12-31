@@ -31,7 +31,7 @@ namespace {
 	void registerLoaded(CreatureEvents &events, const std::string &name, CreatureEventType_t type) {
 		const auto event = std::make_shared<CreatureEvent>();
 		event->setName(name);
-		event->setEventType(type);
+		events.changeEventType(event, type);
 		event->setLoaded(true);
 		ASSERT_TRUE(events.registerLuaEvent(event));
 	}
@@ -60,7 +60,7 @@ TEST(CreatureEventsTest, AnEventRegisteredAgainAfterAReloadIsLoaded) {
 
 	const auto again = std::make_shared<CreatureEvent>();
 	again->setName("Login");
-	again->setEventType(CREATURE_EVENT_LOGIN);
+	events.changeEventType(again, CREATURE_EVENT_LOGIN);
 	again->setLoaded(true);
 	events.registerLuaEvent(again);
 
@@ -204,8 +204,7 @@ protected:
 			+ code + " end";
 		ASSERT_EQ(0, luaL_dostring(m_lua, script.c_str())) << lua_tostring(m_lua, -1);
 		event.setName("Test");
-		event.setEventType(CREATURE_EVENT_HEALTHCHANGE);
-		ASSERT_TRUE(event.loadScriptId());
+		ASSERT_TRUE(event.bindFunction());
 		event.setLoaded(true);
 	}
 
@@ -322,12 +321,15 @@ TEST_F(HealthChangeEventTest, AWrongReturnWarnsOnceUntilTheScriptsAreReloaded) {
 	for (const auto &wrong : wrongReturns) {
 		SCOPED_TRACE(wrong.code);
 		logger().reset();
-		CreatureEvent event;
-		loadScript(event, wrong.code);
+		CreatureEvents events;
+		const auto event = std::make_shared<CreatureEvent>();
+		loadScript(*event, wrong.code);
+		events.changeEventType(event, CREATURE_EVENT_HEALTHCHANGE);
+		ASSERT_TRUE(events.registerLuaEvent(event));
 
 		for (int hit = 0; hit < 3; ++hit) {
 			auto damage = createDamage(-10, COMBAT_FIREDAMAGE);
-			event.executeHealthChange(creature(), nullptr, damage);
+			event->executeHealthChange(creature(), nullptr, damage);
 			expectDamage(damage, wrong.primary, wrong.primaryType, 0, COMBAT_PHYSICALDAMAGE);
 		}
 		ASSERT_EQ(1U, logger().logCount());
@@ -336,10 +338,10 @@ TEST_F(HealthChangeEventTest, AWrongReturnWarnsOnceUntilTheScriptsAreReloaded) {
 		EXPECT_NE(std::string::npos, message.find("Event Test]")) << message;
 		EXPECT_NE(std::string::npos, message.find("return 0, primaryType, 0, secondaryType")) << message;
 
-		event.clearEvent();
-		loadScript(event, wrong.code);
+		events.clear();
+		loadScript(*event, wrong.code);
 		auto damage = createDamage(-10, COMBAT_FIREDAMAGE);
-		event.executeHealthChange(creature(), nullptr, damage);
+		event->executeHealthChange(creature(), nullptr, damage);
 		EXPECT_EQ(2U, logger().logCount());
 	}
 }

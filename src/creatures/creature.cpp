@@ -1507,57 +1507,11 @@ void Creature::setNormalCreatureLight() {
 }
 
 bool Creature::registerCreatureEvent(const std::string &name) {
-	const auto &event = g_creatureEvents().getEventByName(name);
-	if (!event) {
-		return false;
-	}
-
-	CreatureEventType_t type = event->getEventType();
-	if (hasEventRegistered(type)) {
-		for (const auto &creatureEventPtr : eventsList) {
-			if (creatureEventPtr == event) {
-				return false;
-			}
-		}
-	} else {
-		scriptEventsBitField |= static_cast<uint32_t>(1) << type;
-	}
-
-	eventsList.emplace_back(event);
-	return true;
+	return m_eventSubscriptions.add(g_creatureEvents().getEventByName(name));
 }
 
 bool Creature::unregisterCreatureEvent(const std::string &name) {
-	const auto &event = g_creatureEvents().getEventByName(name);
-	if (!event) {
-		return false;
-	}
-
-	CreatureEventType_t type = event->getEventType();
-	if (!hasEventRegistered(type)) {
-		return false;
-	}
-
-	bool resetTypeBit = true;
-
-	auto it = eventsList.begin(), end = eventsList.end();
-	while (it != end) {
-		const auto curEvent = *it;
-		if (curEvent == event) {
-			it = eventsList.erase(it);
-			continue;
-		}
-
-		if (curEvent->getEventType() == type) {
-			resetTypeBit = false;
-		}
-		++it;
-	}
-
-	if (resetTypeBit) {
-		scriptEventsBitField &= ~(static_cast<uint32_t>(1) << type);
-	}
-	return true;
+	return m_eventSubscriptions.remove(g_creatureEvents().getEventByName(name));
 }
 
 std::shared_ptr<Cylinder> Creature::getParent() {
@@ -1587,25 +1541,8 @@ void Creature::setParent(std::weak_ptr<Cylinder> cylinder) {
 }
 
 // creature script events
-bool Creature::hasEventRegistered(CreatureEventType_t event) const {
-	return (0 != (scriptEventsBitField & (static_cast<uint32_t>(1) << event)));
-}
-
 CreatureEventList Creature::getCreatureEvents(CreatureEventType_t type) const {
-	CreatureEventList tmpEventList;
-
-	if (!hasEventRegistered(type)) {
-		return tmpEventList;
-	}
-
-	for (const auto &creatureEventPtr : eventsList) {
-		// Without its script an event would answer false, and an unloaded onPrepareDeath would stop the death
-		if (creatureEventPtr->isLoaded() && creatureEventPtr->getEventType() == type) {
-			tmpEventList.emplace_back(creatureEventPtr);
-		}
-	}
-
-	return tmpEventList;
+	return m_eventSubscriptions.select(type);
 }
 
 bool FrozenPathingConditionCall::isInRange(const Position &startPos, const Position &testPos, const FindPathParams &fpp) const {

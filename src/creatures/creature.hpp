@@ -14,10 +14,10 @@
 #include "game/game_definitions.hpp"
 #include "game/movement/position.hpp"
 #include "items/thing.hpp"
+#include "lua/creature/creature_event_subscriptions.hpp"
 #include "map/map_const.hpp"
 #include "utils/utils_definitions.hpp"
 
-class CreatureEvent;
 class Condition;
 class Map;
 class Container;
@@ -36,9 +36,6 @@ struct Position;
 
 enum CreatureType_t : uint8_t;
 enum ZoneType_t : uint8_t;
-enum CreatureEventType_t : uint8_t;
-
-using CreatureEventList = std::list<std::shared_ptr<CreatureEvent>>;
 
 static constexpr uint8_t WALK_TARGET_NEARBY_EXTRA_COST = 2;
 static constexpr uint8_t WALK_FLOOR_CHANGE_EXTRA_COST = 2;
@@ -835,7 +832,7 @@ protected:
 	CountMap damageMap;
 
 	std::vector<std::shared_ptr<Creature>> m_summons;
-	CreatureEventList eventsList;
+	CreatureEventSubscriptions m_eventSubscriptions;
 	ConditionSet conditions;
 
 	std::vector<Direction> listWalkDir;
@@ -857,7 +854,6 @@ protected:
 
 	uint64_t lastStep = 0;
 	uint32_t id = 0;
-	uint32_t scriptEventsBitField = 0;
 	uint32_t eventWalk = 0;
 	uint32_t walkUpdateTicks = 0;
 	uint32_t lastHitCreatureId = 0;
@@ -913,7 +909,6 @@ protected:
 	std::map<std::string, CreatureIcon> creatureIcons = {};
 
 	// creature script events
-	bool hasEventRegistered(CreatureEventType_t event) const;
 	CreatureEventList getCreatureEvents(CreatureEventType_t type) const;
 
 	void onCreatureDisappear(const std::shared_ptr<Creature> &creature, bool isLogout);

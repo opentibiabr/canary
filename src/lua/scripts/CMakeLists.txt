@@ -3,5 +3,6 @@ target_sources(
     PRIVATE lua_environment.cpp
             luascript.cpp
             script_environment.cpp
+            script_function.cpp
             scripts.cpp
 )

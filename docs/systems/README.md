@@ -14,6 +14,7 @@ points.
 - [Lua API documentation generator](lua-api-docgen.md)
 - [Lua shared userdata ownership](lua-shared-userdata.md)
 - [Multiprotocol runtime profiles](multiprotocol.md)
+- [Script events](script-events.md)
 - [Vocations](vocations.md)
 - [XML raids](raids.md)
 - [Extensions](extensions/system-contract.md)

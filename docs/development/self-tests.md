@@ -135,7 +135,8 @@ limit can end it.
 
 | Function | What it gives |
 | --- | --- |
-| `t:monster(options)` | A monster on its own free tile, out of the protection zone. The default is a dummy with 1000 of health, a speed of 100, no defense and no attack. The options are `name`, `health`, `position` and `fighter`. A monster with a `name` keeps its own health. The monster and its corpse are removed at the end. |
+| `t:monster(options)` | A monster on its own free tile, out of the protection zone. The default is a dummy with 1000 of health, a speed of 100, no defense and no attack. The options are `name`, `health`, `position`, `fighter` and `boss`, for a dummy with a reward chest. A monster with a `name` keeps its own health. The monster and its corpse are removed at the end. |
+| `t:removeCorpseLater(position, corpseId)` | For a monster that the test did not create with `t:monster`: removes its corpse at the end. Call it before the monster dies |
 | `t:player()` | A new copy of a sample character of `schema.sql`, which is not in the game. What a test changes in it is not saved. |
 | `t:place()` | A free position that no other test uses |
 | `t:caller()` | The player who used `/selftest`. Without one, as in the CI, the test is skipped. It is the only skip that the CI accepts. |
@@ -207,6 +208,7 @@ found")`. One announcement allows one line, and the CI also fails when that line
 | `creature-events` | Registration by creature, order, `onThink`, `onHealthChange`, `onManaChange` with a gain, `onPrepareDeath`, `onDeath`, `onKill`, `onAdvance` | `onLogin`, `onLogout`, `onReconnect`, `onModalWindow`, `onTextEdit`, `onExtendedOpcode`, damage and mana loss of a player, unjustified kills |
 | `event-callbacks` | Priority, order, repeated names, refusals, new values, outfit, combat, health drain, skill tries, experience, storage, zones, loot | The callbacks of parties, trades, moved items, looks, reports and the others that need a client |
 | `global-events` | `onThink`: interval, failure, repeated names. Events without an interval, without a function or with a wrong time. | `onStartup`, `onShutdown`, `onSave`, `onRecord` and `onPeriodChange`, because to run them is to do these things |
+| `scripts` | Real scripts of the data packs: the reward of a boss, an encounter, the familiar at level 200, the events that a login gives. Only with `data-otservbr-global`: an invulnerable monster, the white deer, White Pale | The other bosses and quests. The CI runs only `data-canary`, so run the others in a local server |
 | `timers` | `addEvent` and `stopEvent`: arguments, their order, a call from a coroutine, a creature that becomes its id, a missing time or function | The conversion of items, how late a busy server runs them |
 | `raids` (on demand) | Results of `Game.startRaid`, the monsters of one real raid, two raids at once, a reload in the middle | Raids that start by themselves, areas, scripts of raids, loot, what the players read |
 | `chat` (on demand) | The channels of the file, who is not a member, the rules of the scripts of the channels, a reload | To open, close and talk with a client, private, party and guild channels |

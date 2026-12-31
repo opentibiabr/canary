@@ -9,6 +9,7 @@ target_sources(
             global_event_scheduler_test.cpp
             global_events_test.cpp
             monster_set_type_test.cpp
+            move_events_test.cpp
             network_message_functions_test.cpp
             npc_scripts_test.cpp
             lua_docgen_typed_test.cpp

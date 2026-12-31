@@ -983,6 +983,7 @@ void ItemParse::createAndRegisterScript(ItemType &itemType, pugi::xml_node attri
 	if (eventType != MOVE_EVENT_NONE) {
 		moveevent = std::make_shared<MoveEvent>();
 		moveevent->setItemId(itemType.id);
+		moveevent->setFromXml(true);
 		moveevent->setEventType(eventType);
 		if (eventType == MOVE_EVENT_DEEQUIP) {
 			itemType.hasDeEquipEvent = true;

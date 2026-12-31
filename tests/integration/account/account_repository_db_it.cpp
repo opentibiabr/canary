@@ -250,7 +250,7 @@ namespace it_account_repo_db {
 		EXPECT_TRUE(website.executeQuery(fmt::format("UPDATE `accounts` SET `coins` = `coins` + 30 WHERE `id` = {}", ids.id)));
 
 		AccountRepositoryDB accRepo {};
-		std::thread game([&] { change(accRepo, ids.id); });
+		std::jthread game([&] { change(accRepo, ids.id); });
 		// Time for the game to read the balance, which a change that is not atomic would write back later.
 		std::this_thread::sleep_for(std::chrono::milliseconds(300));
 		EXPECT_TRUE(website.executeQuery("COMMIT"));

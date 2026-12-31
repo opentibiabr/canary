@@ -11474,12 +11474,10 @@ void Game::playerAcceptMarketOffer(uint32_t playerId, uint32_t timestamp, uint16
 			return;
 		}
 
-		if (it.id == ITEM_STORE_COIN) {
-			if (buyerPlayer->getAccount()->addCoins(CoinType::Transferable, amount, "Purchased on Market") != AccountErrors_t::Ok) {
-				offerStatus << "Failed to add " << amount << " coins to player " << buyerPlayer->getName();
-				if (playerAccount->addCoins(CoinType::Transferable, amount, "Returned from Market") != AccountErrors_t::Ok) {
-					offerStatus << " and to return them";
-				}
+		if (it.id == ITEM_STORE_COIN && buyerPlayer->getAccount()->addCoins(CoinType::Transferable, amount, "Purchased on Market") != AccountErrors_t::Ok) {
+			offerStatus << "Failed to add " << amount << " coins to player " << buyerPlayer->getName();
+			if (playerAccount->addCoins(CoinType::Transferable, amount, "Returned from Market") != AccountErrors_t::Ok) {
+				offerStatus << " and to return them";
 			}
 		}
 

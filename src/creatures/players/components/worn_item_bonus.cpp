@@ -17,19 +17,19 @@
 
 namespace {
 	/// The sign of every number of the bonus.
-	enum Direction : int8_t {
-		Taken = -1,
-		Given = 1,
+	enum BonusSign : int8_t {
+		BonusTaken = -1,
+		BonusGiven = 1,
 	};
 
-	void changeImbuements(Player &player, const std::shared_ptr<Item> &item, Direction direction) {
-		if (direction == Given) {
+	void changeImbuements(Player &player, const std::shared_ptr<Item> &item, BonusSign sign) {
+		if (sign == BonusGiven) {
 			g_imbuementDecay().startImbuementDecay(item);
 		} else {
 			g_imbuementDecay().stopImbuementDecay(item);
 		}
 
-		const auto change = direction == Given ? &Player::addItemImbuementStats : &Player::removeItemImbuementStats;
+		const auto change = sign == BonusGiven ? &Player::addItemImbuementStats : &Player::removeItemImbuementStats;
 		for (uint8_t imbuementSlot = 0; imbuementSlot < item->getImbuementSlot(); ++imbuementSlot) {
 			player.updateImbuementTrackerStats();
 			if (ImbuementInfo info; item->getImbuementInfo(imbuementSlot, &info)) {
@@ -38,29 +38,29 @@ namespace {
 		}
 	}
 
-	void changeSpeed(Player &player, const ItemType &type, Direction direction) {
+	void changeSpeed(Player &player, const ItemType &type, BonusSign sign) {
 		if (const auto speed = type.getSpeed(); speed != 0) {
-			g_game().changePlayerSpeed(player.getPlayer(), direction * speed);
+			g_game().changePlayerSpeed(player.getPlayer(), sign * speed);
 		}
 	}
 
-	void changeSkills(Player &player, const ItemType &type, Direction direction) {
+	void changeSkills(Player &player, const ItemType &type, BonusSign sign) {
 		for (auto skill = static_cast<int>(SKILL_FIRST); skill <= SKILL_LAST; ++skill) {
-			player.setVarSkill(static_cast<skills_t>(skill), direction * type.getSkill(static_cast<skills_t>(skill)));
+			player.setVarSkill(static_cast<skills_t>(skill), sign * type.getSkill(static_cast<skills_t>(skill)));
 		}
 	}
 
 	/// A change of a stat also tells the clients, so nothing happens for a stat that the item does not have.
-	void changeStat(Player &player, const ItemType &type, stats_t stat, Direction direction) {
+	void changeStat(Player &player, const ItemType &type, stats_t stat, BonusSign sign) {
 		if (const auto points = type.getStat(stat); points != 0) {
-			player.setVarStats(stat, direction * points);
+			player.setVarStats(stat, sign * points);
 		}
 	}
 
 	/// The percentage counts from what the player has without items: 110 gives one tenth more.
-	void changeStatPercentage(Player &player, const Abilities &abilities, stats_t stat, Direction direction) {
+	void changeStatPercentage(Player &player, const Abilities &abilities, stats_t stat, BonusSign sign) {
 		if (const auto percentage = abilities.statsPercent[stat]; percentage != 0) {
-			player.setVarStats(stat, direction * static_cast<int32_t>(player.getDefaultStats(stat) * ((percentage - 100) / 100.f)));
+			player.setVarStats(stat, sign * static_cast<int32_t>(player.getDefaultStats(stat) * ((percentage - 100) / 100.f)));
 		}
 	}
 
@@ -78,7 +78,7 @@ bool WornItemBonus::give(Player &player, const std::shared_ptr<Item> &item, Slot
 	}
 
 	player.setItemAbility(slot, true);
-	changeImbuements(player, item, Given);
+	changeImbuements(player, item, BonusGiven);
 	if (!form.abilities) {
 		return true;
 	}
@@ -88,12 +88,12 @@ bool WornItemBonus::give(Player &player, const std::shared_ptr<Item> &item, Slot
 	const auto source = static_cast<ConditionId_t>(slot);
 	const PlayerConditions conditions(player);
 	conditions.startItemStates(source, abilities);
-	changeSpeed(player, type, Given);
+	changeSpeed(player, type, BonusGiven);
 	conditions.startItemCare(source, abilities);
-	changeSkills(player, type, Given);
+	changeSkills(player, type, BonusGiven);
 	forEachStat([&](stats_t stat) {
-		changeStat(player, type, stat, Given);
-		changeStatPercentage(player, abilities, stat, Given);
+		changeStat(player, type, stat, BonusGiven);
+		changeStatPercentage(player, abilities, stat, BonusGiven);
 	});
 	return true;
 }
@@ -104,7 +104,7 @@ bool WornItemBonus::take(Player &player, const std::shared_ptr<Item> &item, Slot
 	}
 
 	player.setItemAbility(slot, false);
-	changeImbuements(player, item, Taken);
+	changeImbuements(player, item, BonusTaken);
 
 	const auto &type = Item::items[item->getID()];
 	if (!type.abilities) {
@@ -114,10 +114,10 @@ bool WornItemBonus::take(Player &player, const std::shared_ptr<Item> &item, Slot
 	const auto &abilities = *type.abilities;
 	const PlayerConditions conditions(player);
 	conditions.endItemStates(static_cast<ConditionId_t>(slot), abilities);
-	forEachStat([&](stats_t stat) { changeStatPercentage(player, abilities, stat, Taken); });
-	changeSkills(player, type, Taken);
-	forEachStat([&](stats_t stat) { changeStat(player, type, stat, Taken); });
-	changeSpeed(player, type, Taken);
+	forEachStat([&](stats_t stat) { changeStatPercentage(player, abilities, stat, BonusTaken); });
+	changeSkills(player, type, BonusTaken);
+	forEachStat([&](stats_t stat) { changeStat(player, type, stat, BonusTaken); });
+	changeSpeed(player, type, BonusTaken);
 	conditions.endItemCare(abilities);
 	return true;
 }

@@ -1,7 +1,7 @@
 local enrage = CreatureEvent("enrageSoulPit")
 function enrage.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
 	if not creature or not creature:isMonster() and creature:getMaster() then
-		return true
+		return 0, primaryType, 0, secondaryType
 	end
 
 	local healthPercentage = creature:getHealth() / creature:getMaxHealth()

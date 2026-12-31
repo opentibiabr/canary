@@ -456,12 +456,17 @@ std::optional<std::chrono::hh_mm_ss<std::chrono::seconds>> parseTimeOfDay(const 
 	constexpr std::array limits { 24, 60, 60 };
 	std::array<int32_t, limits.size()> values {};
 
-	const auto parts = explodeString(text, ":");
-	for (size_t i = 0; i < std::min(parts.size(), limits.size()); ++i) {
-		const auto &part = parts[i];
-		const auto* first = part.data() + std::min(part.find_first_not_of(' '), part.size());
-		const auto [end, error] = std::from_chars(first, part.data() + part.size(), values[i]);
-		if (error != std::errc {} || values[i] < 0 || values[i] >= limits[i]) {
+	auto parts = explodeString(text, ":");
+	for (size_t i = 0; i < parts.size(); ++i) {
+		if (i >= limits.size()) {
+			return std::nullopt;
+		}
+
+		auto &part = parts[i];
+		trimString(part);
+		const auto* last = part.data() + part.size();
+		const auto [end, error] = std::from_chars(part.data(), last, values[i]);
+		if (error != std::errc {} || end != last || values[i] < 0 || values[i] >= limits[i]) {
 			return std::nullopt;
 		}
 	}

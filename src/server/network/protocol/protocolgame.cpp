@@ -1266,14 +1266,13 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 
 		if (foundPlayer->client) {
 			foundPlayer->client->sendSessionEndInformation(SESSION_END_TAKEOVER);
-			foundPlayer->isConnecting = true;
 
 			eventConnect = scheduleProtocolTask(
 				1000,
 				[self = getThis(), playerName = foundPlayer->getName(), operatingSystem, accountId] { self->connect(playerName, operatingSystem, accountId); }, "ProtocolGame::connect"
 			);
+			foundPlayer->m_pendingConnectTask = eventConnect;
 			if (eventConnect == 0) {
-				foundPlayer->isConnecting = false;
 				return;
 			}
 		} else {
@@ -1285,7 +1284,7 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 }
 
 void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t operatingSystem, uint32_t accountId) {
-	eventConnect = 0;
+	const uint32_t connectTask = std::exchange(eventConnect, 0);
 
 	std::shared_ptr<Player> foundPlayer = g_game().getPlayerByName(playerName);
 	if (!foundPlayer || foundPlayer->getAccountId() != accountId) {
@@ -1294,6 +1293,10 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	}
 
 	if (isConnectionExpired()) {
+		// Without this the player could never log out. A newer client that is still waiting keeps its own task.
+		if (foundPlayer->m_pendingConnectTask == connectTask) {
+			foundPlayer->m_pendingConnectTask = 0;
+		}
 		// ProtocolGame::release() has been called at this point and the Connection object
 		// no longer exists, so we return to prevent leakage of the Player.
 		return;
@@ -1308,7 +1311,7 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	player->clearModalWindows();
 	player->setOperatingSystem(operatingSystem);
 	player->setTacticsWithoutFightMode(hasProtocolFeature(protocolProfile, ProtocolFeature::TacticsWithoutFightMode));
-	player->isConnecting = false;
+	player->m_pendingConnectTask = 0;
 
 	player->client = getThis();
 	const bool suppressPreLoginPacketsBeforeConnectBootstrap = isCipsoft860Profile(protocolProfile);
@@ -1328,6 +1331,8 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 		player->setLoginProtection(g_configManager().getNumber(LOGIN_PROTECTION_TIME));
 	}
 	player->resetIdleTime();
+	// The new client did not have time to answer a ping yet.
+	player->receivePing();
 	acceptPackets = true;
 }
 
@@ -2533,6 +2538,12 @@ void ProtocolGame::checkCreatureAsKnown(uint32_t id, bool &known, uint32_t &remo
 	if (auto [creatureKnown, creatureInserted] = knownCreatureSet.insert(id);
 	    !creatureInserted) {
 		known = true;
+		removedKnown = 0;
+		if (!m_outdatedEmblems.empty() && m_outdatedEmblems.erase(id) != 0) {
+			// A creature that replaces itself keeps its object in the client, and the attack or follow on it.
+			known = false;
+			removedKnown = id;
+		}
 		return;
 	}
 	known = false;
@@ -5753,25 +5764,16 @@ void ProtocolGame::sendCreatureShield(const std::shared_ptr<Creature> &creature)
 }
 
 void ProtocolGame::sendCreatureEmblem(const std::shared_ptr<Creature> &creature) {
-	if (!creature || !canSee(creature) || oldProtocol) {
+	// The emblem is only part of a complete creature, which an unknown one always gets when it appears.
+	if (!creature || !knownCreatureSet.contains(creature->getID())) {
 		return;
 	}
 
-	auto tile = creature->getTile();
-	if (!tile) {
-		return;
+	// Out of the view it stays outdated until it appears again. The own creature is never replaced with itself.
+	if (creature != player) {
+		m_outdatedEmblems.insert(creature->getID());
 	}
-
-	// Remove creature from client and re-add to update
-	Position pos = creature->getPosition();
-	int32_t stackpos = tile->getClientIndexOfCreature(player, creature);
-	sendRemoveTileThing(pos, stackpos);
-	NetworkMessage msg;
-	msg.addByte(0x6A);
-	msg.addPosition(pos);
-	msg.addByte(static_cast<uint8_t>(stackpos));
-	AddCreature(msg, creature, false, creature->getID());
-	writeToOutputBuffer(msg);
+	reloadCreature(creature);
 }
 
 void ProtocolGame::sendCreatureSkull(const std::shared_ptr<Creature> &creature) {
@@ -12032,7 +12034,9 @@ void ProtocolGame::reloadCreature(const std::shared_ptr<Creature> &creature) {
 		msg.addByte(0x6B);
 		msg.addPosition(creature->getPosition());
 		msg.addByte(static_cast<uint8_t>(stackpos));
-		AddCreature(msg, creature, false, 0);
+		// With another id, or none, the client makes a new object and loses the attack or follow on the old one.
+		const uint32_t replacedId = m_outdatedEmblems.erase(creature->getID()) != 0 ? creature->getID() : 0;
+		AddCreature(msg, creature, false, replacedId);
 	} else {
 		sendAddCreature(creature, creature->getPosition(), stackpos, false);
 	}

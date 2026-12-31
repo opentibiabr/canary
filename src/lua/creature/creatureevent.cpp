@@ -19,7 +19,8 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
-	#include <cstdlib>
+	#include <cmath>
+	#include <limits>
 
 	#include <fmt/format.h>
 #endif
@@ -41,16 +42,27 @@ namespace {
 		return creature ? creature->getName() : "nil";
 	}
 
-	/// Reads a value and, in the position after it, its type. What is not a number is 0.
-	void readDamagePart(lua_State* L, int position, int32_t &value, CombatType_t &type) {
-		value = Lua::getNumber<int32_t>(L, position);
-		type = Lua::getNumber<CombatType_t>(L, position + 1);
+	/// The amount without its sign. It is a double, because the lowest int32_t has no positive value.
+	[[nodiscard]] double getSize(int32_t amount) {
+		return std::fabs(static_cast<double>(amount));
 	}
 
-	/// Reads the four values that the scripts of health and mana return.
-	void readDamage(lua_State* L, CombatDamage &damage) {
-		readDamagePart(L, -4, damage.primary.value, damage.primary.type);
-		readDamagePart(L, -2, damage.secondary.value, damage.secondary.type);
+	/// The size of an amount that a script returned, up to the largest int32_t. What is not a number is 0.
+	[[nodiscard]] int32_t readSize(lua_State* L, int position) {
+		constexpr auto largest = std::numeric_limits<int32_t>::max();
+		const double size = std::fabs(lua_tonumber(L, position));
+		if (std::isnan(size)) {
+			return 0;
+		}
+		return size < largest ? static_cast<int32_t>(size) : largest;
+	}
+
+	/// The four values that a script of health returns are numbers, and the two amounts are not negative.
+	[[nodiscard]] bool isHealthChangeReturn(lua_State* L) {
+		const auto isAmountAndType = [L](int position) {
+			return Lua::isNumber(L, position) && lua_tonumber(L, position) >= 0 && Lua::isNumber(L, position + 1);
+		};
+		return isAmountAndType(-4) && isAmountAndType(-2);
 	}
 }
 
@@ -66,6 +78,7 @@ bool CreatureEvent::bindFunction() {
 void CreatureEvent::unload() {
 	m_function.reset();
 	m_loaded = false;
+	m_warnedHealthChangeReturn = false;
 }
 
 void CreatureEvent::takeFunctionOf(const CreatureEvent &other) {
@@ -147,19 +160,31 @@ bool CreatureEvent::executeTextEdit(const std::shared_ptr<Player> &player, const
 	return m_function.callForAnswer(describe, player, item, text);
 }
 
-void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const {
+void CreatureEvent::executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) {
 	// onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	const auto describe = [this, &creature, &attacker] {
 		return fmt::format("[CreatureEvent::executeHealthChange - Creature {} attacker {} event {}] ", creature->getName(), getNameOrNil(attacker), m_name);
 	};
-	const auto readHealth = [&damage](lua_State* L) {
-		readDamage(L, damage);
-		// The primary type decides the sign of both values, whatever the script returned: only a healing is positive.
+	const auto readHealth = [this, &damage](lua_State* L) {
+		if (!m_warnedHealthChangeReturn && !isHealthChangeReturn(L)) {
+			m_warnedHealthChangeReturn = true;
+			g_logger().warn("[CreatureEvent::executeHealthChange - Event {}] "
+			                "Wrong return of onHealthChange in {}. Return primaryDamage, primaryType, secondaryDamage, secondaryType. "
+			                "The amounts are never negative, the type tells damage from healing. "
+			                "To block the change, return 0, primaryType, 0, secondaryType. "
+			                "This event does not warn again until the scripts are reloaded.",
+			                m_name, m_function.getFile());
+		}
+
+		damage.primary.type = Lua::getNumber<CombatType_t>(L, -3);
+		damage.secondary.type = Lua::getNumber<CombatType_t>(L, -1);
+		// The engine keeps a damage as a negative number, and the primary type decides the sign of both values.
 		const int32_t sign = damage.primary.type == COMBAT_HEALING ? 1 : -1;
-		damage.primary.value = sign * std::abs(damage.primary.value);
-		damage.secondary.value = sign * std::abs(damage.secondary.value);
+		damage.primary.value = sign * readSize(L, -4);
+		damage.secondary.value = sign * readSize(L, -2);
 	};
-	m_function.callForResults<4>(describe, readHealth, creature, attacker, damage);
+	// The scripts receive the sizes, and the type tells damage from healing.
+	m_function.callForResults<4>(describe, readHealth, creature, attacker, getSize(damage.primary.value), damage.primary.type, getSize(damage.secondary.value), damage.secondary.type, damage.origin);
 }
 
 void CreatureEvent::executeManaChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const {
@@ -168,7 +193,10 @@ void CreatureEvent::executeManaChange(const std::shared_ptr<Creature> &creature,
 		return fmt::format("[CreatureEvent::executeManaChange - Creature {} attacker {} event {}] ", creature->getName(), getNameOrNil(attacker), m_name);
 	};
 	const auto readMana = [&damage](lua_State* L) {
-		readDamage(L, damage);
+		damage.primary.value = Lua::getNumber<int32_t>(L, -4);
+		damage.primary.type = Lua::getNumber<CombatType_t>(L, -3);
+		damage.secondary.value = Lua::getNumber<int32_t>(L, -2);
+		damage.secondary.type = Lua::getNumber<CombatType_t>(L, -1);
 	};
 	m_function.callForResults<4>(describe, readMana, creature, attacker, damage);
 }
@@ -206,9 +234,13 @@ bool CreatureEvents::playerLogin(const std::shared_ptr<Player> &player) const {
 	});
 }
 
-bool CreatureEvents::playerLogout(const std::shared_ptr<Player> &player) const {
-	return runUntilRefused(CREATURE_EVENT_LOGOUT, [&player](const CreatureEvent &event) {
-		return event.executeOnLogout(player);
+bool CreatureEvents::playerLogout(const std::shared_ptr<Player> &player, std::string* refusedBy) const {
+	return runUntilRefused(CREATURE_EVENT_LOGOUT, [&player, refusedBy](const CreatureEvent &event) {
+		const bool isAllowed = event.executeOnLogout(player);
+		if (!isAllowed && refusedBy) {
+			*refusedBy = event.getName();
+		}
+		return isAllowed;
 	});
 }
 

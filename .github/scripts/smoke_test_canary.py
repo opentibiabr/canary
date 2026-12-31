@@ -169,6 +169,8 @@ def write_smoke_config(args: argparse.Namespace) -> None:
         "metricsEnablePrometheus": "false",
         "metricsEnableOstream": "false",
     }
+    if args.self_tests:
+        replacements.update(load_sibling("server_self_tests").CONFIG)
 
     for key, value in replacements.items():
         config = set_lua_value(config, key, value)
@@ -275,6 +277,46 @@ def assert_clean_log(log_text: str, fail_on_warnings: bool, expected_legacy_warn
         raise RuntimeError("Canary runtime log contains warning/error lines")
 
 
+def load_sibling(name: str):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(f"{name}.py"))
+    module = importlib.util.module_from_spec(spec)
+    # A dataclass looks for its module here.
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def wait_self_tests(args: argparse.Namespace, process: subprocess.Popen, log_paths: list[Path]) -> None:
+    """Return when the tests end, or when it is too late for them. The report says which one it was."""
+    self_tests = load_sibling("server_self_tests")
+    deadline = time.time() + args.self_tests_timeout_seconds
+    while time.time() < deadline:
+        has_stopped = process.poll() is not None
+        log_text = read_logs(log_paths)
+        report = self_tests.read_report(log_text)
+        if has_stopped:
+            print(log_text)
+            raise RuntimeError(f"Canary stopped with exit code {process.returncode}. " + "; ".join(report.problems()))
+        if report.is_done or (not report.has_started and "[error]" in report.other_log):
+            return
+        time.sleep(1)
+
+
+def assert_self_tests(log_text: str, fail_on_warnings: bool, expected_legacy_warning: str | None) -> None:
+    report = load_sibling("server_self_tests").read_report(log_text)
+    print("Self tests:")
+    for line in report.lines:
+        print(f"  {line}")
+
+    problems = report.problems()
+    for problem in problems:
+        print(f"::error title=Server self test::{github_escape(problem)}")
+    # Also when a test failed, because the log can have the reason.
+    assert_clean_log(report.other_log, fail_on_warnings, expected_legacy_warning)
+    if problems:
+        raise RuntimeError(f"The self tests had {len(problems)} problem(s)")
+
+
 def run_smoke(args: argparse.Namespace) -> None:
     binary = repo_path(args.binary_path)
     if not binary.exists():
@@ -289,6 +331,11 @@ def run_smoke(args: argparse.Namespace) -> None:
     probe_path = None
     probe_bytes = None
     probe_marker = None
+    self_tests_path = None
+    self_tests_name = f"self_tests_{uuid.uuid4().hex}"
+    if args.self_tests:
+        # A wrong list of suites must fail before the database is created again.
+        self_tests_source = load_sibling("server_self_tests").build_start_script(self_tests_name, args.self_tests)
     try:
         prepare_map(args)
         initialize_database(args)
@@ -304,6 +351,11 @@ def run_smoke(args: argparse.Namespace) -> None:
             with target.open("xb") as stream:
                 stream.write(probe_bytes)
             probe_path = target
+        if args.self_tests:
+            target = REPO_ROOT / args.data_pack / "scripts" / f"{self_tests_name}.lua"
+            with target.open("x", encoding="utf-8", newline="\n") as stream:
+                self_tests_path = target
+                stream.write(self_tests_source)
 
         log_dir = REPO_ROOT / "build/runtime-smoke-logs"
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -323,6 +375,10 @@ def run_smoke(args: argparse.Namespace) -> None:
                 time.sleep(2)
                 if process.poll() is not None:
                     log_text = read_logs(log_paths)
+                    if args.self_tests and "server online!" in log_text.lower():
+                        # A test stopped it, and wait_self_tests says which one.
+                        online = True
+                        break
                     print(log_text)
                     raise RuntimeError(f"Canary exited before becoming online with exit code {process.returncode}")
 
@@ -340,7 +396,10 @@ def run_smoke(args: argparse.Namespace) -> None:
                 print(log_text)
                 raise RuntimeError("Canary did not become ready before timeout")
 
-            time.sleep(5)
+            if args.self_tests:
+                wait_self_tests(args, process, log_paths)
+            else:
+                time.sleep(5)
             if process.poll() is not None:
                 log_text = read_logs(log_paths)
                 print(log_text)
@@ -354,7 +413,10 @@ def run_smoke(args: argparse.Namespace) -> None:
         runtime_log = read_logs(log_paths)
         print(runtime_log)
         expected = legacy_warning(args.data_pack) if args.world_configuration in {"legacy", "mixed"} else None
-        assert_clean_log(runtime_log, args.fail_on_warnings, expected)
+        if args.self_tests:
+            assert_self_tests(runtime_log, args.fail_on_warnings, expected)
+        else:
+            assert_clean_log(runtime_log, args.fail_on_warnings, expected)
         print(f"Canary runtime smoke passed for datapack={args.data_pack} map={args.map_name} world={args.world_configuration}.")
     finally:
         restore_config(config_path, config_existed, previous_config)
@@ -362,6 +424,8 @@ def run_smoke(args: argparse.Namespace) -> None:
             if probe_path.read_bytes() != probe_bytes:
                 raise RuntimeError(f"The temporary runtime probe changed externally; preserved '{probe_path}'")
             probe_path.unlink()
+        if self_tests_path is not None:
+            self_tests_path.unlink(missing_ok=True)
 
 
 def parse_args() -> argparse.Namespace:
@@ -371,6 +435,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--map-name", default="")
     parser.add_argument("--world-configuration", choices=["legacy", "world", "mixed"], default="legacy")
     parser.add_argument("--world-probe", action="store_true", help="Verify every v2 declaration through the live Lua API after startup.")
+    parser.add_argument(
+        "--self-tests",
+        nargs="?",
+        const="full",
+        metavar="SUITES",
+        help="Run the tests of data/selftest in the server. Without a list of suites, run all of them.",
+    )
+    parser.add_argument("--self-tests-timeout-seconds", type=int, default=180)
     parser.add_argument("--map-download-url", default="")
     parser.add_argument("--map-cache-path", default="")
     parser.add_argument("--db-host", default="127.0.0.1")
@@ -386,6 +458,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--skip-database-init", action="store_true")
     args = parser.parse_args()
 
+    if args.self_tests is not None and not args.self_tests.strip():
+        parser.error("--self-tests has an empty list of suites. Without a list, it runs all of them.")
     if not args.map_name:
         args.map_name = "canary" if args.data_pack == "data-canary" else "otservbr"
 

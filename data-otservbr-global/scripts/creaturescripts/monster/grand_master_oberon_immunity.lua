@@ -4,7 +4,7 @@ function grandMasterOberonImmunity.onHealthChange(creature, attacker, primaryDam
 	if creature and creature:isMonster() then
 		creature:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
 	end
-	return true
+	return 0, primaryType, 0, secondaryType
 end
 
 grandMasterOberonImmunity:register()

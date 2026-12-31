@@ -1160,6 +1160,11 @@ C++ Lua binding handlers and registration lines can override inferred signatures
 - Returns: `boolean`
 - Source: `src/lua/functions/core/game/game_functions.cpp`
 
+#### `Game.refreshGuildWars()`
+
+- Returns: `boolean false when the database query fails; the players then keep their wars`
+- Source: `src/lua/functions/core/game/game_functions.cpp`
+
 #### `Game.registerAchievement(id: number, name: string, description: string, secret: boolean, grade: number, points: number)`
 
 - Returns: `boolean`

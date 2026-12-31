@@ -688,13 +688,18 @@ void Creature::onDeath() {
 		}
 	}
 
+	// The frag step below is skipped after an unjustified last hit, so the same player keeps that answer.
+	if (!expertDeath && mostDamageCreature == lastHitCreature) {
+		mostDamageUnjustified = lastHitUnjustified;
+	}
+
 	for (const auto &killer : killers) {
 		if (thisMonster) {
 			killer->onKilledMonster(thisMonster);
 		} else if (thisPlayer) {
 			bool isResponsible = mostDamageCreature == killer || (mostDamageCreatureMaster && mostDamageCreatureMaster == killer);
 			if (!expertDeath && isResponsible && !lastHitUnjustified) {
-				killer->onKilledPlayer(thisPlayer, false);
+				mostDamageUnjustified = killer->onKilledPlayer(thisPlayer, false);
 			}
 
 			killer->removeAttacked(thisPlayer);
@@ -706,10 +711,7 @@ void Creature::onDeath() {
 	 */
 	if (mostDamageCreature && (mostDamageCreature != lastHitCreature || thisMonster) && mostDamageCreature != lastHitCreatureMaster) {
 		if (lastHitCreature != mostDamageCreatureMaster && (lastHitCreatureMaster == nullptr || mostDamageCreatureMaster != lastHitCreatureMaster)) {
-			const bool legacyUnjustified = mostDamageCreature->deprecatedOnKilledCreature(thisCreature, false);
-			if (!expertDeath) {
-				mostDamageUnjustified = legacyUnjustified;
-			}
+			mostDamageCreature->deprecatedOnKilledCreature(thisCreature, false);
 		}
 	}
 

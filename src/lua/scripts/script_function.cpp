@@ -34,6 +34,10 @@ bool ScriptFunction::bindFromStack(std::string_view owner) {
 	return true;
 }
 
+std::string ScriptFunction::getFile() const {
+	return getInterface().getFileById(m_id);
+}
+
 lua_State* ScriptFunction::begin() const {
 	if (!Lua::reserveScriptEnv()) {
 		return nullptr;

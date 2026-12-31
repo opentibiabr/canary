@@ -244,6 +244,7 @@ void GameFunctions::init(lua_State* L) {
 	Lua::registerMethod(L, "Game", "getClientVersion", GameFunctions::luaGameGetClientVersion);
 
 	Lua::registerMethod(L, "Game", "reload", GameFunctions::luaGameReload);
+	Lua::registerMethod(L, "Game", "refreshGuildWars", GameFunctions::luaGameRefreshGuildWars);
 
 	Lua::registerMethod(L, "Game", "hasDistanceEffect", GameFunctions::luaGameHasDistanceEffect);
 	Lua::registerMethod(L, "Game", "hasEffect", GameFunctions::luaGameHasEffect);
@@ -945,6 +946,18 @@ int GameFunctions::luaGameReload(lua_State* L) {
 
 	Lua::pushBoolean(L, GameReload::init(reloadType));
 	lua_gc(g_luaEnvironment().getLuaState(), LUA_GCCOLLECT, 0);
+	return 1;
+}
+
+/***
+ * Reads the active guild wars and updates the enemies and emblems of the online players.
+ * Call it after a change of the status of a war.
+ * @function Game.refreshGuildWars
+ * @return boolean false when the database query fails; the players then keep their wars
+ */
+int GameFunctions::luaGameRefreshGuildWars(lua_State* L) {
+	// Game.refreshGuildWars()
+	Lua::pushBoolean(L, g_game().refreshGuildWars());
 	return 1;
 }
 

@@ -281,6 +281,7 @@ jobs:
       CLIENT_RELEASE_TAG: ${{ needs.validate-client-release.outputs.client_tag }}
       PREVIOUS_TAG: ${{ needs.validate.outputs.previous_tag }}
       RELEASE_COMMIT_SHA: ${{ needs.prepare-tag.outputs.commit_sha }}
+      RELEASED_BY: ${{ github.actor }}
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - name: Checkout tag
@@ -334,6 +335,8 @@ jobs:
           ### [Download Tibia Client ${CLIENT_DISPLAY}](https://github.com/dudantas/tibia-client/releases/tag/${CLIENT_RELEASE_TAG})
           ### Full client packages are published in the linked Tibia client release.
           ### [Download OTClient Redemption](https://github.com/opentibiabr/otclient), thanks for @mehah
+
+          Released by @${RELEASED_BY}
 
           ------------------------------------
 

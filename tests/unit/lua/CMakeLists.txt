@@ -8,6 +8,7 @@ target_sources(
             event_registration_test.cpp
             global_event_agenda_test.cpp
             global_events_test.cpp
+            monster_set_type_test.cpp
             network_message_functions_test.cpp
             lua_docgen_typed_test.cpp
             lua_functions_loader_test.cpp

@@ -100,7 +100,8 @@ public:
 	bool executeAdvance(const std::shared_ptr<Player> &player, skills_t skill, uint32_t oldLevel, uint32_t newLevel) const;
 	void executeModalWindow(const std::shared_ptr<Player> &player, uint32_t modalWindowId, uint8_t buttonId, uint8_t choiceId) const;
 	bool executeTextEdit(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::string &text) const;
-	void executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const;
+	/// The first wrong return of the script after each load writes a warning.
+	void executeHealthChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage);
 	void executeManaChange(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Creature> &attacker, CombatDamage &damage) const;
 	void executeExtendedOpcode(const std::shared_ptr<Player> &player, uint8_t opcode, const std::string &buffer) const;
 
@@ -117,6 +118,7 @@ private:
 	ScriptFunction m_function;
 	CreatureEventType_t m_type = CREATURE_EVENT_NONE;
 	bool m_loaded = false;
+	bool m_warnedHealthChangeReturn = false;
 };
 
 /**
@@ -135,9 +137,9 @@ public:
 
 	static CreatureEvents &getInstance();
 
-	/// These three stop at the first event that refuses, and then return false.
+	/// These three stop at the first event that refuses, and then return false. The logout can tell the name of that event.
 	bool playerLogin(const std::shared_ptr<Player> &player) const;
-	bool playerLogout(const std::shared_ptr<Player> &player) const;
+	bool playerLogout(const std::shared_ptr<Player> &player, std::string* refusedBy = nullptr) const;
 	bool playerAdvance(const std::shared_ptr<Player> &player, skills_t skill, uint32_t oldLevel, uint32_t newLevel) const;
 
 	/// It finds only an event that is loaded.

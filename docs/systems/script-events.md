@@ -57,12 +57,13 @@ Both methods answer `false` for a name that no script registered, and for an eve
 
 ### Health and mana
 
-- The value of a damage arrives negative in `onHealthChange`, and the value of a healing arrives positive.
-- `onHealthChange` ignores the signs that the script returns. When the primary type is healing both values become positive, and with
-  any other type both become negative.
-- `onManaChange` uses the values with the signs that the script returns.
+- In `onHealthChange` the values are never negative. The primary type tells if it is a healing or a damage, also in the return, and it
+  counts for both values.
+- `onManaChange` receives a loss as a negative value, and uses the values with the signs that the script returns.
 - Each event receives the numbers that the event before it returned.
 - A missing result is 0, so a function that returns nothing cancels the hit. When the function has an error, the numbers do not change.
+- To block a hit on purpose, return `0, primaryType, 0, secondaryType`. The first return of `onHealthChange` that does not have four
+  numbers, or has a negative value, writes a warning with the name of the event and of the file.
 
 ## Global events
 
@@ -87,9 +88,8 @@ event:register()
 | `onRecord` | | players online, old record | When there are more players online than ever |
 | `onPeriodChange` | | light state, light level | When the day, the night, the sunset or the sunrise begins |
 
-The time accepts `"6"`, `"06:30"` and `"06:30:15"`. The hour, the minute and the second must each begin with a number, the hour up to
-23 and the others up to 59. When one does not, an error is written, `time()` answers `false`, and the event does not change. The server
-does not check what comes after a number, or after the third part.
+The time accepts `"6"`, `"06:30"` and `"06:30:15"`, with the hour up to 23 and the others up to 59. With any other text an error is
+written, `time()` answers `false`, and the event does not change.
 
 A name can be used once with an interval, once with a time, and once in all the other functions together. A second one writes a warning
 and is ignored.

@@ -69,9 +69,33 @@ void IOGuild::getWarList(uint32_t guildId, GuildWarVector &guildWarVector) {
 	do {
 		auto guild1 = result->getNumber<uint32_t>("guild1");
 		if (guildId != guild1) {
-			guildWarVector.push_back(guild1);
+			addEnemy(guildWarVector, guild1);
 		} else {
-			guildWarVector.push_back(result->getNumber<uint32_t>("guild2"));
+			addEnemy(guildWarVector, result->getNumber<uint32_t>("guild2"));
 		}
 	} while (result->next());
+}
+
+bool IOGuild::loadWarLists(GuildWarLists &warLists) {
+	bool querySucceeded = false;
+	const auto &result = Database::getInstance().storeQuery("SELECT `guild1`, `guild2` FROM `guild_wars` WHERE `status` = 1", querySucceeded);
+	if (!result) {
+		// No rows is a success: there is no active war.
+		return querySucceeded;
+	}
+
+	do {
+		const auto guild1 = result->getNumber<uint32_t>("guild1");
+		const auto guild2 = result->getNumber<uint32_t>("guild2");
+		addEnemy(warLists[guild1], guild2);
+		addEnemy(warLists[guild2], guild1);
+	} while (result->next());
+	return true;
+}
+
+void IOGuild::addEnemy(GuildWarVector &guildWarVector, uint32_t enemyGuildId) {
+	const auto it = std::ranges::lower_bound(guildWarVector, enemyGuildId);
+	if (it == guildWarVector.end() || *it != enemyGuildId) {
+		guildWarVector.insert(it, enemyGuildId);
+	}
 }

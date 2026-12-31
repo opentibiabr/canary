@@ -14,10 +14,12 @@ references in the surrounding subdirectories:
 | [`README.md`](README.md)                  | Project overview and documentation index                            |
 | [`architecture.md`](architecture.md)      | System design, components and technical architecture                 |
 | [`development.md`](development.md)        | Development environment, coding standards and contribution workflow  |
+| [`development/self-review.md`](development/self-review.md) | Self-review of AI-assisted pull requests: when it is required, install and use |
 | [`operations.md`](operations.md)          | Deployment, monitoring, security, backups and production operations  |
 | [`building/recompile.md`](building/recompile.md) | Linux recompilation, executable history, crash analysis and WSL validation |
 | [`building/server-window.md`](building/server-window.md) | Server window of the Windows builds: how to use it, build without it and distribute it |
 | [`hardware-sizing.md`](hardware-sizing.md) | RAM/CPU estimates, player activity and hardware capacity planning |
+| [`development/self-tests.md`](development/self-tests.md) | Tests that run inside the server, with `/selftest` or in the CI |
 | [`systems/content-reference-auditor.md`](systems/content-reference-auditor.md) | Profile-aware gameplay content and identifier auditing |
 | [`systems/conditions.md`](systems/conditions.md) | Behavior, saved format and code of the condition system |
 | [`maps/scripted-teleports.md`](maps/scripted-teleports.md) | Quest portal admission, startup ownership and regression tests |
@@ -260,11 +262,10 @@ Contributors are encouraged to:
 
 Before contributing:
 
-1. Read `architecture.md`
-2. Read `development.md`
-3. Follow coding standards
-4. Run tests locally
-5. Update documentation when necessary
+1. Read [`CONTRIBUTING.md`](../CONTRIBUTING.md), `architecture.md` and `development.md`
+2. Follow coding standards
+3. Run tests locally
+4. Update documentation when necessary
 
 ---
 

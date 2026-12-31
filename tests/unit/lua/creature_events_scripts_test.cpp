@@ -50,6 +50,7 @@ TEST_F(CreatureEventsScriptsTest, EachKindReceivesItsArguments) {
 	damage.secondary = { COMBAT_FIREDAMAGE, -5 };
 	damage.origin = ORIGIN_MELEE;
 	const auto damageText = fmt::format("-10 {} -5 {} {}", static_cast<int>(COMBAT_PHYSICALDAMAGE), static_cast<int>(COMBAT_FIREDAMAGE), static_cast<int>(ORIGIN_MELEE));
+	const auto sizesText = fmt::format("10 {} 5 {} {}", static_cast<int>(COMBAT_PHYSICALDAMAGE), static_cast<int>(COMBAT_FIREDAMAGE), static_cast<int>(ORIGIN_MELEE));
 
 	EXPECT_TRUE(getEvent("login")->executeOnLogin(player));
 	EXPECT_TRUE(getEvent("logout")->executeOnLogout(player));
@@ -75,7 +76,7 @@ TEST_F(CreatureEventsScriptsTest, EachKindReceivesItsArguments) {
 		"advance Player:Hero 14 8 10",
 		"modalwindow Player:Hero 1000 1 255",
 		"textedit Player:Hero {0000} a text",
-		"healthchange " + name + " Player:Hero " + damageText,
+		"healthchange " + name + " Player:Hero " + sizesText,
 		"manachange " + name + " nil " + damageText,
 		"extendedopcode Player:Hero 200 buffer",
 	};

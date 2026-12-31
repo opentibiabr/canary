@@ -7,6 +7,7 @@ points.
 - [Chat channels](chat-channels.md)
 - [Client 15.25 compatibility update](client-15-25-compatibility-update.md)
 - [Conditions](conditions.md)
+- [Health change events](health-change-events.md)
 - [Expert PvP porting plan](expert-pvp-porting-plan.md)
 - [Expert PvP implementation roadmap](expert-pvp-implementation-roadmap.md)
 - [Livestream](livestream/README.md)

@@ -3,7 +3,7 @@ function invulnerable.onHealthChange(creature, attacker, primaryDamage, primaryT
 	if not creature then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
-	return false
+	return 0, primaryType, 0, secondaryType
 end
 invulnerable:register()
 

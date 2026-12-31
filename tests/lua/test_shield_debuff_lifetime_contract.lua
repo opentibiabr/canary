@@ -33,9 +33,15 @@ local monkReduction = assert(game:match("void applyWayOfTheMonkMeleeReduction%(C
 assert(monkReduction:find("sourceOrigin != ORIGIN_MELEE && sourceOrigin != ORIGIN_FIST", 1, true), "the melee reduction must read the source origin")
 -- Wand and rod hits carry the melee origin too and must stay out of the melee reduction.
 assert(monkReduction:find("attackerWeapon && attackerWeapon->getWeaponType() == WEAPON_WAND", 1, true), "the melee reduction must leave wand and rod hits alone")
--- The damage dealt buff is applied a second time here only while the origin is still set; that guard must not follow
--- the debuff to the source origin, or the buff would count twice against players.
-assert(game:find("if %(damage%.origin != ORIGIN_NONE && attacker && damage%.primary%.type != COMBAT_HEALING%) {%s+damage%.primary%.value %*= attacker%->getBuff%(BUFF_DAMAGEDEALT%) / 100%.;"), "the damage dealt buff keeps its own origin guard")
+-- The damage dealt and damage received buffs belong to combatBlockHit, which runs once for each hit. A second place would
+-- count them twice.
+local _, dealt = game:gsub("getBuff%(BUFF_DAMAGEDEALT%)", "")
+local _, received = game:gsub("getBuff%(BUFF_DAMAGERECEIVED%)", "")
+assert(dealt == 1 and received == 1, "only one function may apply the damage buffs")
+local blockHit = assert(game:match("\nbool Game::combatBlockHit(.-)\n}"))
+local _, applied = blockHit:gsub("applyDamageBuffs%(damage%.", "")
+local _, appliedAnywhere = game:gsub("applyDamageBuffs%(damage%.", "")
+assert(applied == 4 and appliedAnywhere == 4, "combatBlockHit must apply the buffs once to each part, also for agony, and nothing else may")
 local creature = read("src/creatures/creature.cpp")
 local remove = assert(creature:match("void Creature::removeCondition%(const std::shared_ptr<Condition> &condition%)(.-)std::shared_ptr<Condition> Creature::getCondition"))
 assert(remove:find("conditions.remove(getCreature(), condition)", 1, true), "remove only the captured condition, never its replacement")

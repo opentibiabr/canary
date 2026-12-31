@@ -52,7 +52,7 @@ function Monster.beginSharedLife(self, hpid)
 		return false
 	end
 	if not hpCompartilhada[hpid] then
-		hpCompartilhada[hpid] = { hp = self:getMaxHealth(), monsters = {} }
+		hpCompartilhada[hpid] = { hp = self:getHealth(), monsters = {} }
 	end
 	table.insert(hpCompartilhada[hpid].monsters, self:getId())
 	self:setStorageValue("shared_storage", hpid)
@@ -94,7 +94,8 @@ function updateMonstersSharedLife(hpid, amount, orign, _type, kill)
 	for _, monster in pairs(hpCompartilhada[hpid].monsters) do
 		local mt = Monster(monster)
 		if mt and mt:getId() ~= orign then
-			if kill then
+			-- setHealth(0) does not kill, it leaves a monster that nothing can hurt
+			if kill or hpCompartilhada[hpid].hp <= 0 then
 				mt:addHealth(-mt:getHealth())
 			else
 				mt:setHealth(hpCompartilhada[hpid].hp)

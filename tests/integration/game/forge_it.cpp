@@ -19,6 +19,11 @@
 #include "utils/tools.hpp"
 #include "utils/utils_definitions.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <array>
+	#include <fmt/format.h>
+#endif
+
 namespace {
 	constexpr char kTestPathSuffix1[] = "\\tests\\integration\\game\\forge_it.cpp";
 	constexpr char kTestPathSuffix2[] = "/tests/integration/game/forge_it.cpp";
@@ -80,9 +85,20 @@ namespace {
 			secondForgeItemId = static_cast<uint16_t>(firstForgeItemId + 1);
 			donorItemId = static_cast<uint16_t>(firstForgeItemId + 2);
 			receiveItemId = static_cast<uint16_t>(firstForgeItemId + 3);
+			firstConvergenceItemId = static_cast<uint16_t>(firstForgeItemId + 4);
+			secondConvergenceItemId = static_cast<uint16_t>(firstForgeItemId + 5);
+			otherSlotConvergenceItemId = static_cast<uint16_t>(firstForgeItemId + 6);
 
 			auto &items = Item::items.getItems();
 			items.resize(firstForgeItemId + 20);
+
+			// Created first, so the classification picked below is another one.
+			auto* convergenceClassification = g_game().getItemsClassification(convergenceClassificationId, true);
+			if (convergenceClassification == nullptr) {
+				ready = false;
+				return;
+			}
+			convergenceClassification->addTier(2, 4, 320, convergenceFusionPrice, 700);
 
 			classificationId = pickAvailableClassificationId();
 			auto* classification = g_game().getItemsClassification(classificationId, true);
@@ -97,6 +113,9 @@ namespace {
 			setupItemType(secondForgeItemId);
 			setupItemType(donorItemId);
 			setupItemType(receiveItemId);
+			setupConvergenceItemType(firstConvergenceItemId, SLOTP_HAND);
+			setupConvergenceItemType(secondConvergenceItemId, SLOTP_TWO_HAND);
+			setupConvergenceItemType(otherSlotConvergenceItemId, SLOTP_ARMOR);
 			ready = true;
 		}
 
@@ -130,6 +149,11 @@ namespace {
 		uint16_t secondForgeItemId {};
 		uint16_t donorItemId {};
 		uint16_t receiveItemId {};
+		uint16_t firstConvergenceItemId {};
+		uint16_t secondConvergenceItemId {};
+		uint16_t otherSlotConvergenceItemId {};
+		static constexpr uint8_t convergenceClassificationId = 4;
+		static constexpr uint64_t convergenceFusionPrice = 500;
 		uint8_t classificationId {};
 		bool ready = false;
 
@@ -163,6 +187,13 @@ namespace {
 			itemType.slotPosition = 0;
 			itemType.type = ITEM_TYPE_TOOLS;
 			itemType.upgradeClassification = classificationId;
+		}
+
+		void setupConvergenceItemType(uint16_t itemId, uint32_t slotPosition) const {
+			setupItemType(itemId);
+			auto &itemType = Item::items.getItemType(itemId);
+			itemType.slotPosition = slotPosition;
+			itemType.upgradeClassification = convergenceClassificationId;
 		}
 	};
 
@@ -277,22 +308,19 @@ TEST_F(ForgeIntegrationTest, ForgeFuseItemsViaGameFlowAddsExaltationChestAndCons
 	const uint64_t dustCost = g_configManager().getNumber(FORGE_FUSION_DUST_COST);
 	const uint64_t goldCost = fixture.fusionCostForTier(2);
 	setPlayerResources(dustCost + 5, goldCost + 7);
-	addPlayerItemBackpack(fixture.firstForgeItemId, 1);
-	addPlayerItemBackpack(fixture.secondForgeItemId, 1);
+	addPlayerItemBackpack(fixture.firstForgeItemId, 1, 3);
 
 	const auto startDust = player->getForgeDusts();
 	const auto startBalance = player->getBankBalance();
 	const auto startChest = countItem(*player, ITEM_EXALTATION_CHEST, 0);
 	const auto startFirstTier = countItem(*player, fixture.firstForgeItemId, 1);
-	const auto startSecondTier = countItem(*player, fixture.secondForgeItemId, 1);
 
-	player->forgeFuseItems(ForgeAction_t::FUSION, fixture.firstForgeItemId, 1, fixture.secondForgeItemId, true, false, false, 0, 0);
+	player->forgeFuseItems(ForgeAction_t::FUSION, fixture.firstForgeItemId, 1, fixture.firstForgeItemId, true, false, false, 0, 0);
 
 	EXPECT_EQ(player->getForgeDusts(), startDust - dustCost);
 	EXPECT_EQ(player->getBankBalance(), startBalance - goldCost);
 	EXPECT_GT(countItem(*player, ITEM_EXALTATION_CHEST, 0), startChest);
-	EXPECT_EQ(countItem(*player, fixture.firstForgeItemId, 1), startFirstTier - 1u);
-	EXPECT_EQ(countItem(*player, fixture.secondForgeItemId, 1), startSecondTier - 1u);
+	EXPECT_EQ(countItem(*player, fixture.firstForgeItemId, 1), startFirstTier - 2u);
 }
 
 TEST_F(ForgeIntegrationTest, ForgeTransferItemTierViaGameFlowTransfersHigherTierIntoExaltationChest) {
@@ -337,19 +365,17 @@ TEST_F(ForgeIntegrationTest, ForgeFuseItemsFromGameFlowFailsWhenBackpackIsFull) 
 	const auto startDust = player->getForgeDusts();
 	const auto startBalance = player->getBankBalance();
 
-	addPlayerItemBackpack(fixture.firstForgeItemId, 1, 1);
-	addPlayerItemBackpack(fixture.secondForgeItemId, 1, 1);
+	addPlayerItemBackpack(fixture.firstForgeItemId, 1, 2);
 	fillBackpackWithCopies(fixture.receiveItemId);
 
 	ASSERT_EQ(0u, player->getFreeBackpackSlots());
 
-	player->forgeFuseItems(ForgeAction_t::FUSION, fixture.firstForgeItemId, 1, fixture.secondForgeItemId, true, false, false, 0, 0);
+	player->forgeFuseItems(ForgeAction_t::FUSION, fixture.firstForgeItemId, 1, fixture.firstForgeItemId, true, false, false, 0, 0);
 
 	EXPECT_FALSE(hasItem(*player, ITEM_EXALTATION_CHEST));
 	EXPECT_EQ(player->getBankBalance(), startBalance);
 	EXPECT_EQ(player->getForgeDusts(), startDust);
-	EXPECT_TRUE(hasItem(*player, fixture.firstForgeItemId, 1));
-	EXPECT_TRUE(hasItem(*player, fixture.secondForgeItemId, 1));
+	EXPECT_EQ(2u, countItem(*player, fixture.firstForgeItemId, 1));
 }
 
 // Regression (forge fusion same-item double-removal):
@@ -478,4 +504,126 @@ TEST_F(ForgeIntegrationTest, ForgeTransferItemTierWithSingleCopyAbortsBeforeMuta
 	EXPECT_TRUE(hasItem(*player, fixture.donorItemId, transferFromTier));
 	EXPECT_EQ(player->getForgeDusts(), startDust);
 	EXPECT_EQ(player->getBankBalance(), startBalance);
+}
+
+// The full cost is required for every roll, also when the bonus does not spend one of the resources.
+TEST_F(ForgeIntegrationTest, ForgeFuseItemsRequiresTheFullCostForEveryRoll) {
+	ensureBackpack();
+	const auto &fixture = testState();
+
+	const uint64_t dustCost = g_configManager().getNumber(FORGE_FUSION_DUST_COST);
+	const uint64_t goldCost = fixture.fusionCostForTier(2);
+	ASSERT_GT(dustCost, 0u);
+	ASSERT_GT(goldCost, 0u);
+	addPlayerItemBackpack(fixture.firstForgeItemId, 1, 2);
+
+	struct Request {
+		uint64_t dust;
+		uint64_t gold;
+		uint8_t coreCount;
+	};
+	const std::array<Request, 3> requests { {
+		{ dustCost - 1, goldCost, 0 },
+		{ dustCost, goldCost - 1, 0 },
+		{ dustCost, goldCost, 1 },
+	} };
+
+	for (const auto &[dust, gold, coreCount] : requests) {
+		for (const bool success : { true, false }) {
+			for (uint8_t bonus = 0; bonus <= 7; ++bonus) {
+				SCOPED_TRACE(fmt::format("dust {}, gold {}, cores {}, success {}, bonus {}", dust, gold, coreCount, success, bonus));
+				setPlayerResources(dust, gold);
+
+				player->forgeFuseItems(ForgeAction_t::FUSION, fixture.firstForgeItemId, 1, fixture.firstForgeItemId, success, false, false, bonus, coreCount);
+
+				EXPECT_FALSE(hasItem(*player, ITEM_EXALTATION_CHEST));
+				EXPECT_EQ(2u, countItem(*player, fixture.firstForgeItemId, 1));
+				EXPECT_EQ(player->getForgeDusts(), dust);
+				EXPECT_EQ(player->getBankBalance(), gold);
+			}
+		}
+	}
+}
+
+TEST_F(ForgeIntegrationTest, ForgeFuseItemsKeepsTheDustWithTheDustBonus) {
+	ensureBackpack();
+	const auto &fixture = testState();
+
+	const uint64_t dustCost = g_configManager().getNumber(FORGE_FUSION_DUST_COST);
+	setPlayerResources(dustCost, fixture.fusionCostForTier(2));
+	addPlayerItemBackpack(fixture.firstForgeItemId, 1, 2);
+
+	player->forgeFuseItems(ForgeAction_t::FUSION, fixture.firstForgeItemId, 1, fixture.firstForgeItemId, true, false, false, 1, 0);
+
+	EXPECT_TRUE(hasItem(*player, fixture.firstForgeItemId, 2));
+	EXPECT_EQ(player->getForgeDusts(), dustCost);
+	EXPECT_EQ(player->getBankBalance(), 0u);
+}
+
+TEST_F(ForgeIntegrationTest, ForgeFuseItemsRejectsItemsTheForgeDoesNotOffer) {
+	ensureBackpack();
+	const auto &fixture = testState();
+	setPlayerResources(100000, 100000);
+
+	struct Pair {
+		uint16_t firstItemId;
+		uint16_t secondItemId;
+		bool convergence;
+	};
+	const std::array<Pair, 3> pairs { {
+		{ fixture.firstForgeItemId, fixture.secondForgeItemId, false },
+		{ fixture.firstForgeItemId, fixture.secondForgeItemId, true },
+		{ fixture.firstConvergenceItemId, fixture.otherSlotConvergenceItemId, true },
+	} };
+	for (const auto itemId : { fixture.firstForgeItemId, fixture.secondForgeItemId, fixture.firstConvergenceItemId, fixture.otherSlotConvergenceItemId }) {
+		addPlayerItemBackpack(itemId, 1);
+	}
+
+	for (const auto &[firstItemId, secondItemId, convergence] : pairs) {
+		SCOPED_TRACE(fmt::format("first {}, second {}, convergence {}", firstItemId, secondItemId, convergence));
+		player->forgeFuseItems(ForgeAction_t::FUSION, firstItemId, 1, secondItemId, true, false, convergence, 0, 0);
+
+		EXPECT_FALSE(hasItem(*player, ITEM_EXALTATION_CHEST));
+		EXPECT_TRUE(hasItem(*player, firstItemId, 1));
+		EXPECT_TRUE(hasItem(*player, secondItemId, 1));
+		EXPECT_EQ(player->getForgeDusts(), 100000u);
+		EXPECT_EQ(player->getBankBalance(), 100000u);
+	}
+}
+
+// One and two handed weapons are offered together in a convergence fusion.
+TEST_F(ForgeIntegrationTest, ForgeConvergenceFusionAcceptsDifferentWeapons) {
+	ensureBackpack();
+	const auto &fixture = testState();
+
+	const uint64_t dustCost = g_configManager().getNumber(FORGE_CONVERGENCE_FUSION_DUST_COST);
+	setPlayerResources(dustCost, ForgeIntegrationState::convergenceFusionPrice);
+	addPlayerItemBackpack(fixture.firstConvergenceItemId, 1);
+	addPlayerItemBackpack(fixture.secondConvergenceItemId, 1);
+
+	player->forgeFuseItems(ForgeAction_t::FUSION, fixture.firstConvergenceItemId, 1, fixture.secondConvergenceItemId, true, false, true, 0, 0);
+
+	EXPECT_TRUE(hasItem(*player, fixture.firstConvergenceItemId, 2));
+	EXPECT_FALSE(hasItem(*player, fixture.secondConvergenceItemId, 1));
+	EXPECT_EQ(player->getForgeDusts(), 0u);
+	EXPECT_EQ(player->getBankBalance(), 0u);
+}
+
+TEST_F(ForgeIntegrationTest, ForgeConvergenceTransferRejectsOtherClassifications) {
+	ensureBackpack();
+	const auto &fixture = testState();
+	setPlayerResources(100000, 100000);
+	addPlayerItemBackpack(fixture.donorItemId, 2);
+	addPlayerItemBackpack(fixture.receiveItemId, 0);
+	const auto &forgeCores = Item::CreateItem(ITEM_FORGE_CORE, 10);
+	ASSERT_NE(nullptr, forgeCores);
+	ASSERT_EQ(RETURNVALUE_NOERROR, g_game().internalPlayerAddItem(player, forgeCores, false, CONST_SLOT_BACKPACK));
+
+	player->forgeTransferItemTier(ForgeAction_t::TRANSFER, fixture.donorItemId, 2, fixture.receiveItemId, true);
+
+	EXPECT_FALSE(hasItem(*player, ITEM_EXALTATION_CHEST));
+	EXPECT_TRUE(hasItem(*player, fixture.donorItemId, 2));
+	EXPECT_TRUE(hasItem(*player, fixture.receiveItemId, 0));
+	EXPECT_EQ(player->getForgeDusts(), 100000u);
+	EXPECT_EQ(player->getBankBalance(), 100000u);
 }

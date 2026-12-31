@@ -334,6 +334,7 @@ int GlobalFunctions::luaDoAreaCombatHealth(lua_State* L) {
 		if (creature) {
 			if (const auto &player = creature->getPlayer()) {
 				player->wheel().getCombatDataSpell(damage);
+				damage.augmentableShare = player->getAugmentableShare(damage);
 			}
 		}
 
@@ -378,6 +379,7 @@ int GlobalFunctions::luaDoTargetCombatHealth(lua_State* L) {
 	if (creature) {
 		if (const auto &player = creature->getPlayer()) {
 			player->wheel().getCombatDataSpell(damage);
+			damage.augmentableShare = player->getAugmentableShare(damage);
 		}
 	}
 
@@ -416,6 +418,7 @@ int GlobalFunctions::luaDoAreaCombatMana(lua_State* L) {
 		if (creature) {
 			if (const auto &player = creature->getPlayer()) {
 				player->wheel().getCombatDataSpell(damage);
+				damage.augmentableShare = player->getAugmentableShare(damage);
 			}
 		}
 
@@ -461,6 +464,7 @@ int GlobalFunctions::luaDoTargetCombatMana(lua_State* L) {
 	if (creature) {
 		if (const auto &player = creature->getPlayer()) {
 			player->wheel().getCombatDataSpell(damage);
+			damage.augmentableShare = player->getAugmentableShare(damage);
 		}
 	}
 

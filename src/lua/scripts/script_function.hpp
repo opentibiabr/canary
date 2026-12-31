@@ -48,6 +48,9 @@ public:
 		return m_id != noFunction;
 	}
 
+	/// The file and the function of the script, for the messages.
+	[[nodiscard]] std::string getFile() const;
+
 	/// For a script that answers yes or no. False, nil, nothing, an error and a call that could not be made are "no".
 	template <typename DescribeCaller, typename... Args>
 	[[nodiscard]] bool callForAnswer(const DescribeCaller &describeCaller, const Args &... args) const;

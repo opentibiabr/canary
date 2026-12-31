@@ -63,6 +63,7 @@ private:
 	static bool reloadScripts();
 	static bool reloadItems();
 	static bool reloadMonsters();
+	static bool loadMonsters();
 	static bool reloadNpcs();
 	static bool reloadRaids();
 };

@@ -16,6 +16,7 @@ function onTargetTile(creature, pos)
 		if target and target ~= creature then
 			if table.contains(monsters, target:getName():lower()) then
 				target:addHealth(healingValue)
+				target:removeCondition(CONDITION_PARALYZE, CONDITIONID_COMBAT, 0, true)
 			end
 		end
 	end
@@ -29,6 +30,7 @@ local spell = Spell("instant")
 
 function spell.onCastSpell(creature, variant)
 	creature:addHealth(healingValue) -- otherwise minotaur cult didnt heal itself, only allies
+	creature:removeCondition(CONDITION_PARALYZE, CONDITIONID_COMBAT, 0, true)
 	return combat:execute(creature, variant)
 end
 

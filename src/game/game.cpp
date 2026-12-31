@@ -23,6 +23,7 @@
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npc.hpp"
 #include "creatures/npcs/npcs.hpp"
+#include "creatures/players/flat_damage_healing.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/grouping/team_finder.hpp"
 #include "creatures/players/highscore_category.hpp"
@@ -315,6 +316,20 @@ namespace {
 		if (isHealthDamage(damage.secondary.type)) {
 			applyReduction(damage.secondary.value);
 		}
+	}
+
+	// Like a player from Game.getOfflinePlayer. It is in no list, and a removal by name would reach the same character when it
+	// is online.
+	bool wasNeverPlaced(const Creature &creature) {
+		return creature.getID() == 0 && !creature.getTile();
+	}
+
+	// Game::combatBlockHit is the only place that calls this, once for each part of a hit.
+	void applyDamageBuffs(int32_t &value, const std::shared_ptr<Creature> &attacker, const std::shared_ptr<Creature> &target) {
+		if (attacker) {
+			value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
+		}
+		value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 	}
 
 	MonsterPostThinkQueue &getMonsterPostThinkQueue(bool playerVisible) {
@@ -1784,7 +1799,7 @@ bool Game::placeCreature(const std::shared_ptr<Creature> &creature, const Positi
 
 bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogout /* = true*/) {
 	metrics::method_latency measure(__METRICS_METHOD_NAME__);
-	if (!creature || creature->isRemoved()) {
+	if (!creature || creature->isRemoved() || wasNeverPlaced(*creature)) {
 		return false;
 	}
 
@@ -1830,7 +1845,9 @@ bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogo
 		creature->setMaster(nullptr);
 	}
 
-	creature->getParent()->postRemoveNotification(creature, nullptr, 0);
+	if (const auto &parent = creature->getParent()) {
+		parent->postRemoveNotification(creature, nullptr, 0);
+	}
 	afterCreatureZoneChange(creature, fromZones, {});
 
 	raids.removeMapMarker(creature->getID());
@@ -1845,10 +1862,7 @@ bool Game::removeCreature(const std::shared_ptr<Creature> &creature, bool isLogo
 	}
 
 	if (creature->getPlayer() && isLogout) {
-		auto it = teamFinderMap.find(creature->getPlayer()->getGUID());
-		if (it != teamFinderMap.end()) {
-			teamFinderMap.erase(it);
-		}
+		teamFinderMap.erase(creature->getPlayer()->getGUID());
 	}
 
 	return true;
@@ -8149,7 +8163,13 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 		return true;
 	}
 
-	if (damage.primary.value > 0 || damage.primary.type == COMBAT_AGONYDAMAGE) {
+	if (damage.primary.value > 0) {
+		return false;
+	}
+	if (damage.primary.type == COMBAT_AGONYDAMAGE) {
+		// Agony ignores every defense, but not the damage buffs.
+		applyDamageBuffs(damage.primary.value, attacker, target);
+		applyDamageBuffs(damage.secondary.value, attacker, target);
 		return false;
 	}
 	// Skill dodge (ruse)
@@ -8194,9 +8214,8 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 			if (attacker->getPlayer() && attacker->getIncreasePercent(damage.primary.type) != 0) {
 				damageIncreaseMessage = true;
 			}
-			damage.primary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
 		}
-		damage.primary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
+		applyDamageBuffs(damage.primary.value, attacker, target);
 
 		const bool derivedExtension = damage.extension && damage.origin == ORIGIN_NONE;
 		const bool applyElementalPierce = !derivedExtension && damage.origin != ORIGIN_CONDITION;
@@ -8254,9 +8273,8 @@ bool Game::combatBlockHit(CombatDamage &damage, const std::shared_ptr<Creature> 
 			if (attacker->getPlayer() && attacker->getIncreasePercent(damage.secondary.type) != 0) {
 				damageIncreaseMessage = true;
 			}
-			damage.secondary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
 		}
-		damage.secondary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
+		applyDamageBuffs(damage.secondary.value, attacker, target);
 
 		const bool derivedExtension = damage.extension && damage.origin == ORIGIN_NONE;
 		const bool applyElementalPierce = !derivedExtension && damage.origin != ORIGIN_CONDITION;
@@ -8517,7 +8535,7 @@ float Game::pvpLevelDifferenceDamageMultiplier(const std::shared_ptr<Player> &at
 
 // Wheel of destiny combat helpers
 void Game::applyWheelOfDestinyHealing(CombatDamage &damage, const std::shared_ptr<Player> &attackerPlayer, std::shared_ptr<Creature> target) {
-	damage.primary.value += (damage.primary.value * damage.healingMultiplier) / 100.;
+	damage.primary.value += FlatDamageHealing::wholePart(damage.primary.value * damage.getHealingBonusPercent() / 100.);
 
 	if (attackerPlayer) {
 		damage.primary.value += attackerPlayer->wheel().getStat(WheelStat_t::HEALING);
@@ -8567,9 +8585,9 @@ void Game::applyWheelOfDestinyEffectsToDamage(CombatDamage &damage, const std::s
 		return;
 	}
 
-	if (damage.damageMultiplier > 0) {
-		damage.primary.value += (damage.primary.value * (damage.damageMultiplier)) / 100.;
-		damage.secondary.value += (damage.secondary.value * (damage.damageMultiplier)) / 100.;
+	if (const double damageBonusPercent = damage.getDamageBonusPercent(); damageBonusPercent > 0) {
+		damage.primary.value += FlatDamageHealing::wholePart(damage.primary.value * damageBonusPercent / 100.);
+		damage.secondary.value += FlatDamageHealing::wholePart(damage.secondary.value * damageBonusPercent / 100.);
 	}
 
 	if (attackerPlayer) {
@@ -8865,14 +8883,6 @@ bool Game::combatChangeHealth(const std::shared_ptr<Creature> &attacker, const s
 					"Game::consumeShieldAttackDebuff"
 				);
 			}
-		}
-		if (damage.origin != ORIGIN_NONE && attacker && damage.primary.type != COMBAT_HEALING) {
-			damage.primary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
-			damage.secondary.value *= attacker->getBuff(BUFF_DAMAGEDEALT) / 100.;
-		}
-		if (damage.origin != ORIGIN_NONE && target && damage.primary.type != COMBAT_HEALING) {
-			damage.primary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
-			damage.secondary.value *= target->getBuff(BUFF_DAMAGERECEIVED) / 100.;
 		}
 		auto healthChange = static_cast<int64_t>(damage.primary.value) + damage.secondary.value;
 		if (healthChange == 0) {
@@ -12216,6 +12226,59 @@ void Game::removeGuild(uint32_t guildId) {
 		g_saveManager().saveGuild(it->second);
 	}
 	guilds.erase(guildId);
+}
+
+bool Game::refreshGuildWars() {
+	GuildWarLists warLists;
+	if (!IOGuild::loadWarLists(warLists)) {
+		return false;
+	}
+
+	setGuildWarLists(warLists);
+	return true;
+}
+
+void Game::setGuildWarLists(const GuildWarLists &warLists) {
+	static const GuildWarVector noEnemies;
+
+	// Guilds with a different emblem: the ones with a new list, and the enemies they gained or lost.
+	std::unordered_set<uint32_t> changedGuilds;
+	for (const auto &player : getPlayers() | std::views::values) {
+		const auto &guild = player->getGuild();
+		if (!guild) {
+			continue;
+		}
+
+		const auto it = warLists.find(guild->getId());
+		const auto &enemies = it != warLists.end() ? it->second : noEnemies;
+		if (player->guildWarVector == enemies) {
+			continue;
+		}
+
+		changedGuilds.insert(guild->getId());
+		std::ranges::set_symmetric_difference(player->guildWarVector, enemies, std::inserter(changedGuilds, changedGuilds.end()));
+		player->guildWarVector = enemies;
+	}
+
+	if (changedGuilds.empty()) {
+		return;
+	}
+
+	std::vector<std::shared_ptr<Player>> changedPlayers;
+	for (const auto &player : getPlayers() | std::views::values) {
+		const auto &guild = player->getGuild();
+		if (guild && changedGuilds.contains(guild->getId())) {
+			changedPlayers.emplace_back(player);
+		}
+	}
+
+	for (const auto &viewer : getPlayers() | std::views::values) {
+		for (const auto &player : changedPlayers) {
+			viewer->sendCreatureEmblem(player);
+		}
+	}
+
+	ExpertPvp::refreshAllVisibleSituationMarks();
 }
 
 void Game::internalRemoveItems(const std::vector<std::shared_ptr<Item>> &itemVector, uint32_t amount, bool stackable) {

@@ -1,0 +1,4491 @@
+# area 32256,32256,8 size 128
+32293,32256 101
+32294,32256 5713
+32295,32256 101
+32296,32256 5715
+32297,32256 101
+32298,32256 5711
+32299,32256 101
+32300,32256 353 5630 5560
+32301,32256 352
+32302,32256 355
+32303,32256 355 5636
+32304,32256 5715
+32305,32256 101
+32306,32256 5712
+32307,32256 5711
+32308-32309,32256 101
+32310,32256 5716
+32311-32312,32256 101
+32313,32256 5712
+32314,32256 101
+32315,32256 4613 5630 5556
+32316,32256 4609 5636
+32317-32319,32256 101
+32320,32256 101 4420
+32321-32322,32256 101 4417
+32323,32256 101 4419
+32324,32256 5726
+32325,32256 101
+32326,32256 101 4418
+32327,32256 4427
+32328,32256 4427 1270
+32329-32331,32256 368
+32332,32256 368 2523
+32333,32256 368 1270
+32334-32335,32256 4427
+32336,32256 101 4426
+32337,32256 352 4419 5630 5560
+32338,32256 355
+32339,32256 355 1857
+32340,32256 351 5636
+32341,32256 5711
+32342,32256 101
+32343,32256 5717
+32344,32256 5720
+32345-32347,32256 101
+32348,32256 352 5630 5556
+32349,32256 355 5636
+32350-32357,32256 101
+32358,32256 5718
+32359,32256 101
+32360,32256 351 5630 5562
+32361,32256 354 5636
+32362,32256 101
+32363,32256 5716
+32364,32256 5714
+32365,32256 5712
+32366-32370,32256 101
+32371,32256 5715
+32372,32256 5726
+32373,32256 5711
+32374,32256 353 4635 5630 5556
+32375,32256 353 4635 5636
+32376,32256 5711
+32377,32256 101
+32378,32256 5713
+32379,32256 101
+32380,32256 5713
+32381,32256 5712
+32382,32256 101
+32383,32256 5711
+32293,32257 101
+32294,32257 5711
+32295-32296,32257 101
+32297,32257 5713
+32298,32257 101
+32299,32257 5720
+32300,32257 355 5630
+32301-32302,32257 355
+32303,32257 352 5636
+32304,32257 101
+32305-32306,32257 5712
+32307,32257 5726
+32308-32310,32257 101
+32311-32312,32257 5711
+32313,32257 101
+32314,32257 5715
+32315,32257 4609 4420 5649
+32316,32257 4611 4417 5648
+32317,32257 5711 4417
+32318-32319,32257 101 4417
+32320,32257 101 4425
+32321-32322,32257 4427
+32323,32257 5726 4426
+32324,32257 5716 4419
+32325,32257 101
+32326,32257 101 4418
+32327,32257 4427
+32328,32257 4427 1270
+32329-32330,32257 368 2525
+32331,32257 368
+32332,32257 368 2523
+32333,32257 368 1270
+32334-32335,32257 4427
+32336,32257 101
+32337,32257 353 4416 5630
+32338-32339,32257 355
+32340,32257 355 5636
+32341,32257 101
+32342,32257 5712
+32343-32347,32257 101
+32348,32257 352 4635 5630 5556
+32349,32257 355 4635 5636
+32350-32356,32257 101
+32357,32257 5713
+32358,32257 101
+32359,32257 5713
+32360,32257 351 5630 5556
+32361,32257 352 5636
+32362-32365,32257 101
+32366,32257 5716
+32367-32371,32257 101
+32372-32373,32257 5712
+32374,32257 4612 5630 5556
+32375,32257 4610 5636
+32376-32377,32257 101
+32378,32257 5713
+32379-32383,32257 101
+32293-32295,32258 101
+32296,32258 5726
+32297-32299,32258 101
+32300,32258 351 6480 5630
+32301,32258 351 6476
+32302,32258 355 6481 1854
+32303,32258 352 5636
+32304-32305,32258 101
+32306,32258 5715
+32307,32258 101
+32308,32258 5717
+32309-32310,32258 101
+32311,32258 5712 4420
+32312,32258 5717 4417
+32313,32258 5714 4417
+32314,32258 101 4417
+32315,32258 5712 4425
+32316,32258 4427
+32317,32258 4427 1272
+32318-32319,32258 4427 1271
+32320,32258 4427 1271 2929
+32321,32258 4427 1271
+32322,32258 4427 1273
+32323,32258 4427
+32324,32258 101 4426
+32325,32258 5726 4417
+32326,32258 101 4425
+32327,32258 4427
+32328,32258 4427 1270
+32329,32258 368 2471
+32330-32331,32258 368
+32332,32258 368 2523
+32333,32258 368 1270
+32334,32258 4427
+32335,32258 5717
+32336,32258 101
+32337,32258 353 4416 5630
+32338-32339,32258 355
+32340,32258 351 5636
+32341-32342,32258 101
+32343,32258 5713
+32344-32346,32258 101
+32347,32258 5716
+32348,32258 4611 5630 5556
+32349,32258 4612 5636
+32350-32353,32258 101
+32354,32258 5716
+32355-32357,32258 101
+32358,32258 5715
+32359,32258 101
+32360,32258 353 5630 5556
+32361,32258 352 5636
+32362-32367,32258 101
+32368,32258 5726
+32369-32372,32258 101
+32373,32258 5726
+32374,32258 4609 5630 5562
+32375,32258 4614 5636
+32376,32258 101
+32377,32258 5711
+32378,32258 101
+32379,32258 5714
+32380-32383,32258 101
+32293,32259 101
+32294,32259 5713
+32295,32259 101
+32296,32259 5714
+32297-32298,32259 101
+32299,32259 5714
+32300,32259 351 6478 5630
+32301,32259 351 6475
+32302,32259 351 6485
+32303,32259 355 6481 5636
+32304,32259 101
+32305,32259 5713
+32306,32259 101
+32307,32259 5717
+32308-32309,32259 101
+32310,32259 5717
+32311,32259 101 4418
+32312,32259 4427
+32313,32259 4427 1272
+32314-32316,32259 4427 1271
+32317,32259 4427 1276
+32318-32321,32259 429
+32322,32259 429 1270
+32323-32327,32259 4427
+32328,32259 4427 1277
+32329-32330,32259 368 1271
+32331,32259 368 5097
+32332,32259 368 1271
+32333,32259 368 1276
+32334,32259 4427
+32335,32259 101
+32336,32259 5712 4423
+32337,32259 355 4421 5630
+32338-32339,32259 355
+32340,32259 351 5636
+32341-32343,32259 101
+32344,32259 5717
+32345,32259 101
+32346,32259 5726
+32347,32259 101
+32348,32259 4613 5630
+32349,32259 4609 5636
+32350-32352,32259 101
+32353,32259 5713
+32354,32259 101
+32355,32259 5717
+32356-32358,32259 101
+32359,32259 5714
+32360,32259 354 5630
+32361,32259 355 5636
+32362,32259 5716
+32363-32367,32259 101
+32368,32259 5713
+32369-32370,32259 101
+32371,32259 5715
+32372,32259 5726
+32373,32259 101
+32374,32259 4610 5630
+32375,32259 4609 5636
+32376,32259 5717
+32377-32379,32259 101
+32380,32259 5712
+32381,32259 5716
+32382,32259 5717
+32383,32259 101
+32289-32299,32260 101
+32300,32260 353 6478 5649
+32301,32260 352 6475 5633
+32302,32260 354 6475 5632
+32303,32260 354 6479 5648
+32304,32260 5712
+32305,32260 5717
+32306-32310,32260 101
+32311,32260 5713 4418
+32312,32260 4427
+32313,32260 4427 1270
+32314,32260 429 2438[2816(text="We have learnt from captured demon servants that the Ruthless Seven have occupied some new base and are preparing some kind of doomsday device there. It seems to be their intention to attack one of the major cities and to turn it into hell on earth.\nOur sources are highly reliable. The Ruthless Seven have deployed some of their most powerful lieutenants to ensure the success of their mission. Strangely, the things we read in the minds of these lieutenants did not point to the Plains of Havoc as expected but to the remote isle of Edron.\nWe are aware that there are some ancient ruins north of Edron. Orshabaal, who is a powerful servant of the Ruthless Seven, might appear in this area to scare people away and to distract any attention.\nOur main task is to find this secret place of the Ruthless Seven and to kill the lieutenants there. Finally, the doomsday device has to be destroyed.")]
+32315,32260 429
+32316,32260 flags=pz,nologout 429 2472(aid=2000 uid=64142)[2821(text="I\nIt is of utmost importance to keep the subject unaware that he is under survey. To begin an inquiry it is necessary to start as casual as possible. The best thing to do is to ask 'how are you?' immediately after the exchange of greeting phrases. If the suspect answers that something troubles him, than immediately ask him about that subject. If not, ask the subject if he had any TROUBLE lately.\nII\nNext, ask him if he thinks that the AUTHORITIES will handle the subject that troubles him. If he states that the authorities will solve the trouble, ask him if he thinks that they could have AVOIDED the trouble in the first place. If he confirms that the trouble could have been avoided, he is to be observed for heretical tendencies. If the suspect has yet not shown any heretic opinion, ask him why he thinks that the GODS would ALLOW that such things are happening. If he claims that he doesn't know, it is implied that he doubts this godly decision and is to be observed for heretical tendencies. If he comes up with an explanation that suggests that the gods lack the power to prevent that such a thing happens, than he is to be observed for heretical tendencies as well. If he answers that only the gods know the answer or that the gods had some plausible reason, like testing humanity, he may have no heretical tendencies at all.\nIII\nIf the suspect claims that he has no trouble at all, ask him if he thinks that the lack of trouble is explained by the FORESIGHT of the AUTHORITIES. If he denies, he is to be observed for heretical tendencies. If he agrees, ask him if he thinks that it is ALSO for the GODS' will that he has no trouble. If he disagrees, he is to be observed for heretical tendencies. If the subject does not show any suspicious b haviour at this point, ask him if he thinks that any TROUBLE will arise in the near FUTURE. If he negates, he obviously will become lax in the line of his duty and he is to be observed for heretical tendencies. If he confirms that trouble might arise, continue as in paragraph II.")]
+32317,32260 5720 1270 2931
+32318-32321,32260 429
+32322,32260 429 1270
+32323-32327,32260 4427
+32328,32260 4427 1270
+32329-32330,32260 368 2523
+32331,32260 368
+32332,32260 368 2472
+32333,32260 368 1270
+32334,32260 4427
+32335,32260 101
+32336,32260 101 4416
+32337,32260 353 5630
+32338,32260 351 1534 1856
+32339,32260 352 1535
+32340,32260 353 5636
+32341,32260 5719
+32342-32344,32260 101
+32345,32260 5711
+32346-32347,32260 101
+32348,32260 4611 5630
+32349,32260 4612 5636
+32350,32260 5715
+32351-32353,32260 101
+32354,32260 5726
+32355,32260 101
+32356,32260 5726
+32357-32358,32260 101
+32359,32260 5712
+32360,32260 351 5630
+32361,32260 355 5636
+32362-32363,32260 101
+32364,32260 5714
+32365,32260 5715
+32366-32368,32260 101
+32369,32260 5717
+32370,32260 101
+32371,32260 5726
+32372,32260 101
+32373,32260 5715
+32374,32260 4614 5630
+32375,32260 4609 5636
+32376-32378,32260 101
+32379,32260 5711
+32380-32381,32260 101
+32382,32260 5714
+32383,32260 101
+32286-32289,32261 101
+32290,32261 5712
+32291-32295,32261 101
+32296,32261 5719
+32297-32298,32261 5712
+32299-32300,32261 101
+32301,32261 351 5630 5562
+32302,32261 353 5636
+32303,32261 101
+32304,32261 5716
+32305,32261 5713
+32306,32261 5711
+32307,32261 5717
+32308-32309,32261 101
+32310,32261 5716
+32311,32261 5715 4418
+32312,32261 4427
+32313,32261 4427 1270
+32314,32261 429 2439[2816(text="The captured vampires were quite young, only a few nights old. They were of no value concerning information about their secret society.\nNonetheless two of them were given to the torturers.\nAs expected nothing useful could be learnt, even though the vampiric regeneration could once again be observed.\nGiven the need for information on how to torture the creatures effectively, should a more valuable specimen fall into our hands, several new techniques were tried out. Most proved to be unsuccessful. Eventually both probands died at intended points of the experiment.\nThe other four were subjected to a series of experiments in order to learn more about the nature of the beasts.\nAs expected sunlight had an effect on the creatures though not as severe and effective as one might wish.\nThe vampires showed an incredible fear and aversion to it. Sure enough the tested specimens began to show an actual reaction to the sunlight. Sadly the reaction started off quite slow and later than expected. It took about half a minute before the vampires' skin turned reddish and began to peal off. Another half a minute later their bodies began to smoke, parts of the skin turning to ash. The process continued for another minute before they completely turned to dust.\nOne specimen was lost in that experiment. The others were salvaged in different states of sunburn and began to regenerate.\nAs with other tests it could be observed that the vampires have the ability of regeneration but not of regrowth.\nThe regeneration of those wounded worst took significantly longer than that of the lesser wounded. Adding blood improved the regeneration process considerably.\nIt is to be assumed that human blood would have had additional effects.\nThe worst burnt vampire took two weeks to regenerate, needing a considerable amount of blood.\nThe vampiric body proved highly resistant to cuts and slashes inflicted by magic weapons. Silver lowered that resistance considerably.\nFire and acid proved to be quite effective, contrary to this all administered poisons did not have any discernible effect.\nStakes made of various materials were tested. While some merely immobilized the creatures, blessed stakes eventually turned them into dust.\nTheir strengths and senses were also evaluated. Even the young vampires were extremely strong, matching the strength of three or four grown men.\nThey were all able to see in the dark. At least half of them seemed to have increased hearing capabilities. None of them, neither well fed nor under the threat of death could turn into a bat or a wolf.\nIn conclusion we can assume that the traditional means at our disposal are sufficient to eliminate any vampires we might encounter.\nTo ensure that they will not rise again, the use of a blessed stake is mandatory.\nWe have to assume that the abilities and reactions of older vampires differ, either being increased or reduced.")]
+32315-32316,32261 429
+32317,32261 429 1270
+32318,32261 429
+32319-32320,32261 413
+32321,32261 429
+32322,32261 429 1270
+32323-32327,32261 4427
+32328,32261 4427 1270
+32329,32261 368 2471
+32330-32331,32261 368
+32332,32261 368 2472
+32333,32261 368 1270
+32334,32261 4427
+32335,32261 101
+32336,32261 352 4416 5646
+32337,32261 354 5634
+32338,32261 355 1865
+32339,32261 355
+32340,32261 351 5636
+32341-32342,32261 5726
+32343-32344,32261 101
+32345,32261 5720
+32346-32347,32261 101
+32348,32261 4612 5630
+32349,32261 4609 5636
+32350,32261 101
+32351,32261 5713
+32352,32261 101
+32353,32261 5726
+32354,32261 5716
+32355-32356,32261 101
+32357,32261 5711
+32358-32359,32261 101
+32360,32261 351 5630
+32361,32261 351 5636
+32362,32261 101
+32363-32364,32261 5711
+32365,32261 101
+32366,32261 5716
+32367-32368,32261 101
+32369,32261 5717
+32370,32261 101
+32371,32261 5716
+32372-32373,32261 101
+32374,32261 4613 5630
+32375,32261 4609 5636
+32376-32378,32261 101
+32379,32261 5711
+32380-32381,32261 101
+32382,32261 5720
+32383,32261 101
+32286-32287,32262 101
+32288,32262 5720
+32289-32290,32262 101
+32291,32262 101 4420
+32292,32262 101 4419
+32293-32300,32262 101
+32301,32262 352 5630 5562
+32302,32262 353 5636
+32303-32310,32262 101
+32311,32262 5711 4422
+32312,32262 101 4424
+32313,32262 4427 1270
+32314,32262 429 2439[2816(text="The Beholder Threat IV\nThe braindeaths, whose own minds had suffered considerably through years of isolation and of unholy experiments, were enraged by this decision. They openly defied the scientists and even the high council. When the elders issued an ultimatum and threatened to destroy the undead by force, the braindeaths rebelled. A war ensued that was short, but vicious. Both sides fought without mercy, using any weapon at their disposal. The braindeaths were eventually overwhelmed and killed, but not without unleashing their undead menagerie. The beholders pursued them without mercy, but some of the undead, who were well capable of sentient thinking, escaped by blending in with the regular undead that employed in the city.\nToday, it is impossible to work out how many of those creatures escaped. However, it is safe to say that the powers they reportedly possessed are strikingly similar to those that are characteristic for vampires. For this reason it is safe to say that at least one of those creatures must have managed to escape from its subterranean prison. The beholders, however, destroyed the remaining laboratories. It is even said that the remaining scientists that had been sent to assess the braindeaths' experiments eventually asked to be executed, as their analyses had tainted their minds in a way that only beholders could understand. Their requests were granted. They were collectively put to death, taking their knowledge about the vile experiments to their graves. Today, nothing but speculation remains.") 2816(text="The Beholder Threat III\nThe beholders had learnt the bitter lessons from the gruesome wars that had led them to the brink of extinction. They had realised the limitations of their race, and they decided to work on their weaknesses. They found that they had relied too heavily on their intuitive powers in the past, and they decided to improve their innate powers through research and experiments. The dark art of necromancy seemed especially promising, so a group of beholders, which eventually became known as bone lords, concentrated all their efforts towards improving their powers to master the undead. \nThese efforts met with a first, important success when the bone lords managed to create a new kind of undead minion that was capable of acting on its own, without direct control by a bone master. Unfortunately, these minions still lacked intelligence, and although they were unwaveringly loyal they were of little use to their vile masters. And so it came that the bone lords continued their horrible experiments on living and dead ... They stole souls and implanted them, they switched minds and bodies between the dead and the living, but none of the gruesome experiments ever produced the kind of monstrosity they had in mind. \nEventually they started exposing undead bodies to evil energies and merging them with living beings into massive undead monstrosities, which, however, withered and died almost as soon as they were created. After some experiments that failed in an particularly spectacular manner, the bone lords were forced to abandon their experiments. Soon, their gruesome experiments faded from memory. They had been all but forgotten when a number of braindeath emerged in a remote beholder city, claiming to have achieved a decisive breakthrough in the field of necromancy. The high council of the beholder elders reluctantly sent a number of scientists down to the laboratories to examine the results. The undead creatures they found were so hideous and degenerated that the scientists flatly declared that these experiments that led their creation contradicted the very principles of beholderkin. All undead were to be destroyed and the experiments were to be abolished once and for all.") 2816(text="The Beholder Threat II\nIt seemed like the beholderkin, which was created by the gods as a counterweight to another race that preceded them in the god wars, was unstoppable. But, alas! In the end, they shared the same fate that most other races suffered during the god wars: Yet another race appeared on the scene which proved to be even mightier. They were well protected against the beholders' magical arsenal, and so it was only a question of time before the beholders' empire collapsed. The beholders were replaced by a succession of other races that were chosen by the dark gods to champion their cause. One race followed another, sometimes even before the previous race had become extinct. All the while, the beholders fared better than most of their successors: Owing to the fact that they had once conquered the whole world, small areas of their civilisation remained even while their once mighty cities disappeared and their mysterious pyramids crumbled to dust. Many beholders chose to hide below the surface of the world, fighting fierce underground wars to win supremacy over the other races that had fled the surface where the god wars raged on. Their successes were limited, but at least the beholders managed to establish a number of new subterranean bases, which were safe even though they lacked the grandeur of the beholders former cities.") 2816(text="The Beholder Threat I\nOnce in the olden days, the beholderkin numbered among the most powerful races of the world. Their mighty cities, which characteristically contained ominous dark pyramids, could be found all over the world. The beholders erected them using the same innate form of telekinesis which lets their bodies float in the air. However, they could not do completely without hands and arms that did their bidding. For this reason they relied on another innate power of their race - the dark power of necromancy. Thanks to the magical abilities of their eye stalks, which are capable of producing various powerful kinds of magic to an extent that is denied to other races unless they study for many decades, the beholders also knew how to command the dead. As a result, they used a monstrous strategy: Whenever they conquered an area they turned their unfortunate victims into undead slaves. Using these undead legions as their shock troops, the beholders went from victory to victory. They built a huge fortress that served as their power base, and from there they went to conquer the world.")]
+32315-32316,32262 429
+32317,32262 429 1270
+32318-32321,32262 429
+32322,32262 429 1270
+32323-32327,32262 4427
+32328,32262 4427 1270
+32329-32330,32262 368 2471
+32331,32262 368 2473 2473
+32332,32262 368 2472
+32333,32262 368 1270
+32334,32262 4427
+32335,32262 101
+32336,32262 354 4416 5630
+32337,32262 355 1948
+32338-32339,32262 355
+32340,32262 351 5636
+32341,32262 5715
+32342-32343,32262 101
+32344,32262 5714
+32345-32347,32262 101
+32348,32262 4614 5630
+32349,32262 4614 5636
+32350,32262 101
+32351,32262 5715
+32352,32262 5722
+32353,32262 101
+32354,32262 5717
+32355,32262 5726
+32356,32262 101
+32357,32262 5718
+32358,32262 5711
+32359,32262 101
+32360,32262 354 5630
+32361,32262 351 5636
+32362-32365,32262 101
+32366,32262 5717
+32367,32262 101
+32368,32262 5721
+32369-32370,32262 101
+32371,32262 5711
+32372,32262 101
+32373,32262 5716
+32374,32262 4613 5630
+32375,32262 4612 5636
+32376,32262 5726
+32377-32378,32262 101
+32379,32262 5711
+32380-32383,32262 101
+32285-32287,32263 101
+32288,32263 5718
+32289-32290,32263 101
+32291,32263 101 4418
+32292,32263 101 4426
+32293,32263 101 4419
+32294,32263 5714
+32295-32300,32263 101
+32301,32263 354 5630 5556
+32302,32263 351 5636
+32303,32263 5711
+32304-32305,32263 101
+32306,32263 5713
+32307,32263 5714
+32308,32263 101 4420
+32309-32311,32263 101 4417
+32312,32263 101 4425
+32313,32263 4427 1270
+32314,32263 429 2440[2824(text="We confirm that the Ruthless Seven have occupied the place which is known as Pits of Inferno. With the help of divination, we were able to see that they channelled their dark essence to some remote place in our world for unknown reasons. We could not figure out this place, though. It cannot be emphasised enough that it is extremely important to find this place and if possible, to destroy it.\n\nIt is certain that the gate from our world to the demon realm, which is situated somewhere in the pits, is currently inactive. It works similar like a volcano. Sometimes there is some activity there, most of the time nothing happens at all, but occasionally there is a tremendous eruption. \nWe assume that the last major eruption coincided with the destruction of the Nightmare Knights. Several earlier reports of increased demonic activity overlap with eruptions, too. \nThree things can be concluded from our observations: Firstly, the demons have no control over these eruptions, though they try to be as active as possible whenever an eruption occurs. \nSecondly, the demons cannot foresee the dates of these eruptions. For this reason, coordinated efforts to make use of the eruptions are delayed. \nThirdly, eruptions are not stable enough to support a longer campaign without risking the stranding of many powerful demons in our world like fish on dry land. \nThe worst thing that could happen is that a large amount of less powerful demons is breaching into our world to stay here permanently. They will have some guidance by their leaders as long as the eruption lasts. Once the eruption comes to an end, the demonic leaders will retreat to their realm, leaving a chaotic and rampaging demon army in our world. \nAs long as the pits were defended by the Nightmare Knights, who must have known previously when an eruption would occur, the demons could be fought back while they were still materialising and thus, most vulnerable. Now that the pits are lost and overrun by demonic hordes, an attack becomes more and more likely. \n\nThere was no massive demonic invasion in the past, and probably there won't by any in the future. If the demons had had such a possibility, they would have used it. At least some archdemons would have grabbed the chance, and a cabal such as the Ruthless Seven surely has the power to attack our world while defending its position in its own realm. It is surely no lack of ambition that keeps the demons from raiding us, there must be other forces that have prevented such an attack so far. \n\nEven before the creation of the humans, there have been several occurrences that can only be interpreted as attacks by demonic armies trying to stop the creation process. Inhuman sources tell of several armies that invaded our world in the course of many centuries.\nMost of these invasions could be tracked to some unholy centre of magic. From there immense forces were evoked to open a gate through which the demonic armies entered our world.\nThe gate was opened, an army passed through, and the gate eventually closed again. The invading armies had no supplies and were finally destroyed. The demonic leaders made only rare appearances on the battlefield, probably summoned by their minions for a while. So contrary to common belief, it seems possible that a large demonic army enters our world if certain conditions are met. It should be our top priority to find out what conditions this may be.") 2824(text="The principle of opening a gate for a demonic army is the same as summoning a demon. You need to accumulate some critical mass of synergistic energy and open a rift between the worlds. The needed ingredients consist of some of the negative energy that is similar to the essence of the demonic realm.\nThe first part of the summoning ritual opens only a small rift to the demonic realm. Through this rift demonic energy enters into our world infiltrating into the ingredients and filling them with more power. With stronger ingredients, the ritual opens a larger rift this time, letting more demonic energy in to strengthen the ingredients. This ritual is repeated over and over again until the ingredients are strong enough to open a portal through which the demons can pass.\nThis ritual can also be initiated from the demon side. Sightings of Orshabaal and similar entities clearly show all characteristics common for such rituals.\nOnce the gate is open, demonic minions appear and boost the negative energy of the place by their sheer presence. Later, the demonic master is following. His appearance causes a drop of the negative energy as the demon lord is feeding on it to sustain his existence in our realm.\nAs long as there are enough minions to boost the negative energy of a place, demons can exist for a very long time in our realm. So in theory, it would also be possible that the gate between the two realms is kept open, allowing more and more demons to enter our world that can easily form a demonic army causing mayhem and havoc.\nThe archdemon Shervad the Destroyer wore an armor made of an unknown material that allowed him to stay in our realm for at least three centuries. In his last battle, he lost his strength, even though he was not physically hurt - his enemies had destroyed his armor. It is said that the armor was made by some ore found in the old mines.")]
+32315-32316,32263 429
+32317,32263 429 1270 2931
+32318-32321,32263 429
+32322,32263 429 1270
+32323-32327,32263 4427
+32328,32263 4427 1275
+32329-32332,32263 368 1271
+32333,32263 368 1274
+32334,32263 4427
+32335,32263 101
+32336,32263 351 4416 5630
+32337-32339,32263 355
+32340,32263 354 5636
+32341-32343,32263 101
+32344,32263 5713
+32345-32347,32263 101
+32348,32263 4610 5649
+32349,32263 4609 5648
+32350,32263 5711
+32351,32263 5713
+32352-32359,32263 101
+32360,32263 354 5649
+32361,32263 352 5648
+32362,32263 5714
+32363-32367,32263 101
+32368,32263 5711
+32369-32370,32263 101
+32371,32263 5712
+32372,32263 5726
+32373,32263 101
+32374,32263 4614 5649
+32375,32263 4614 5648
+32376,32263 5717
+32377-32378,32263 101
+32379,32263 5713
+32380-32382,32263 101
+32383,32263 5721
+32285-32289,32264 101
+32290,32264 4420
+32291,32264 4425
+32292,32264 4427
+32293,32264 101 4426
+32294,32264 5716 4419
+32295,32264 5717
+32296,32264 5719
+32297,32264 101
+32298,32264 5715
+32299,32264 101
+32300,32264 5726
+32301,32264 354 5630 5556
+32302,32264 353 5636
+32303,32264 101
+32304,32264 101 4420
+32305-32306,32264 101 4417
+32307,32264 5721 4417
+32308,32264 101 4425
+32309-32312,32264 4427
+32313,32264 4427 1277
+32314,32264 429 1271
+32315,32264 429 1271 2929
+32316,32264 429 5104
+32317,32264 429 1278
+32318,32264 429 1271 2929
+32319,32264 429 5098
+32320,32264 429 1271
+32321,32264 429 1271 2929
+32322,32264 429 1276
+32323-32334,32264 4427
+32335,32264 101
+32336,32264 355 4416 5649
+32337,32264 352 5633
+32338,32264 351 1534 1856
+32339,32264 352 1535
+32340,32264 353 5636
+32341-32383,32264 101
+32282-32283,32265 101
+32284,32265 5722
+32285-32287,32265 101
+32288,32265 5725
+32289,32265 101 4420
+32290,32265 4425
+32291-32293,32265 4427
+32294,32265 5726 4426
+32295,32265 5712 4417
+32296-32297,32265 101 4417
+32298,32265 101 4419
+32299-32300,32265 101
+32301,32265 351 5630
+32302,32265 353 5636
+32303,32265 5721 4420
+32304,32265 5719 4425
+32305-32312,32265 4427
+32313,32265 4427 1270
+32314,32265 429 2359
+32315,32265 429 2321
+32316-32320,32265 429
+32321,32265 429 2473
+32322,32265 429 1270
+32323-32330,32265 4427
+32331,32265 5717
+32332-32333,32265 101
+32334-32335,32265 5719
+32336,32265 101 4416
+32337,32265 352 5630
+32338-32339,32265 355
+32340,32265 353 5636
+32341,32265 101
+32342,32265 5714
+32343-32344,32265 101
+32345,32265 5726
+32346,32265 101
+32347,32265 5711
+32348-32383,32265 101
+32282,32266 101
+32283,32266 5725
+32284,32266 5713
+32285-32287,32266 101
+32288,32266 4420
+32289,32266 4425
+32290-32297,32266 4427
+32298,32266 101 4426
+32299,32266 5718 4417
+32300,32266 5711 4417
+32301,32266 353 4417 5630 5556
+32302,32266 351 4417 5636
+32303,32266 101 4425
+32304-32312,32266 4427
+32313,32266 4427 1270 2931
+32314,32266 429
+32315,32266 429 2320
+32316-32321,32266 429
+32322,32266 429 1277
+32323,32266 house=3014 flags=pz 4427 1283
+32324,32266 house=3014 flags=pz 101 1282
+32325,32266 house=3014 flags=pz 4427 1290
+32326-32328,32266 house=3014 flags=pz 101 1282
+32329,32266 house=3014 flags=pz 4427 1284
+32330,32266 4427
+32331,32266 101
+32332,32266 5722 4423
+32333,32266 5714 4415
+32334,32266 5717 4415
+32335,32266 101 4415
+32336,32266 5718 4421
+32337,32266 352 5686
+32338,32266 355 1857
+32339,32266 355
+32340,32266 355 5636
+32341-32342,32266 101
+32343,32266 5713
+32344,32266 5715
+32345,32266 101
+32346,32266 5711
+32347-32383,32266 101
+32281-32287,32267 101
+32288,32267 101 4418
+32289,32267 4427
+32290,32267 house=2961 flags=pz 4427 1283
+32291,32267 house=2961 flags=pz 4427 1282
+32292,32267 house=2961 flags=pz 4427 5151 2909
+32293,32267 house=2961 flags=pz 4427 5151
+32294,32267 house=2961 flags=pz 4427 1290
+32295,32267 house=2961 flags=pz 4427 1282
+32296,32267 house=2961 flags=pz 4427 5151 2909
+32297,32267 house=2961 flags=pz 4427 5151
+32298,32267 house=2961 flags=pz 4427 1290
+32299-32300,32267 4427 1282
+32301,32267 4427 1290
+32302-32305,32267 4427 1282
+32306,32267 4427 1284
+32307-32312,32267 4427
+32313,32267 4427 1270
+32314,32267 429
+32315,32267 429 2110
+32316-32321,32267 429
+32322,32267 429 1277
+32323,32267 house=3014 flags=pz 4427 1281
+32324,32267 house=3014 flags=pz 408 1948
+32325,32267 house=3014 flags=pz 408 1281 2908
+32326,32267 house=3014 flags=pz 408
+32327,32267 house=3014 flags=pz 408 17389
+32328,32267 house=3014 flags=pz 408 17390
+32329,32267 house=3014 flags=pz 408 1281
+32330,32267 4427
+32331,32267 5717
+32332,32267 101 4416
+32333-32334,32267 101
+32335,32267 5711
+32336,32267 5712
+32337,32267 354 5638
+32338,32267 355
+32339,32267 355 1856
+32340,32267 355 5636
+32341,32267 101
+32342,32267 5712
+32343,32267 5715
+32344-32364,32267 101
+32371-32383,32267 101
+32281-32284,32268 101
+32285,32268 5719
+32286,32268 5711
+32287,32268 5717 4420
+32288,32268 5726 4425
+32289,32268 4427
+32290,32268 house=2961 flags=pz 4427 1281
+32291,32268 house=2961 flags=pz 409 2487
+32292-32296,32268 house=2961 flags=pz 409
+32297,32268 house=2961 flags=pz 409 2487
+32298,32268 house=2961 flags=pz 409 1281
+32299,32268 409 2487
+32300,32268 409 2472
+32301,32268 409 1281
+32302,32268 409 2435
+32303,32268 409 2436
+32304,32268 409 2437
+32305,32268 409 2522
+32306,32268 409 1281
+32307-32312,32268 4427
+32313,32268 4427 1270
+32314-32321,32268 429
+32322,32268 429 1277
+32323,32268 house=3014 flags=pz 4427 1281 2907
+32324,32268 house=3014 flags=pz 408
+32325,32268 house=3014 flags=pz 408 1638(door=1)
+32326,32268 house=3014 flags=pz 408
+32327,32268 house=3014 flags=pz 10145
+32328,32268 house=3014 flags=pz 408 10050 3500(depot=8)
+32329,32268 house=3014 flags=pz 408 1281
+32330-32331,32268 4427
+32332,32268 101 4426
+32333,32268 101 4419
+32334,32268 5721
+32335,32268 5712
+32336,32268 5726
+32337,32268 351 5638
+32338-32339,32268 355
+32340,32268 354 5636
+32341,32268 101
+32342,32268 5722
+32343-32344,32268 101
+32345,32268 5718
+32346,32268 101
+32347,32268 5716
+32348-32364,32268 101
+32371,32268 101
+32377-32383,32268 101
+32281-32285,32269 101
+32286,32269 101 4420
+32287,32269 101 4425
+32288-32289,32269 4427
+32290,32269 house=2961 flags=pz 4427 5153
+32291,32269 house=2961 flags=pz 409 2488
+32292-32296,32269 house=2961 flags=pz 409
+32297,32269 house=2961 flags=pz 409 2488
+32298,32269 house=2961 flags=pz 409 1281
+32299,32269 409 2488
+32300,32269 409
+32301,32269 409 1281
+32302,32269 409 2360
+32303-32304,32269 409
+32305,32269 409 2524(count=1)
+32306,32269 409 1281
+32307-32312,32269 4427
+32313,32269 4427 1270 2931
+32314-32316,32269 429
+32317,32269 429 2319
+32318-32321,32269 429
+32322,32269 429 1277
+32323,32269 house=3014 flags=pz 4427 1286
+32324,32269 house=3014 flags=pz 408 1282
+32325,32269 house=3014 flags=pz 408 1289
+32326-32328,32269 house=3014 flags=pz 408 1282
+32329,32269 house=3014 flags=pz 408 1285
+32330-32331,32269 4427
+32332,32269 101
+32333,32269 101 4416
+32334,32269 5713
+32335-32336,32269 101
+32337,32269 351 5685
+32338-32339,32269 355
+32340,32269 353 5636
+32341,32269 101
+32342,32269 5717
+32343-32344,32269 101
+32345,32269 5713
+32346,32269 101
+32347,32269 5726
+32348-32360,32269 101
+32377-32383,32269 101
+32281,32270 101
+32282,32270 5723
+32283-32284,32270 101
+32285,32270 101 4420
+32286,32270 5711 4425
+32287-32289,32270 4427
+32290,32270 house=2961 flags=pz 4427 5153
+32291-32297,32270 house=2961 flags=pz 409
+32298,32270 house=2961 flags=pz 409 1281
+32299-32300,32270 409
+32301,32270 409 1281
+32302,32270 409 2319 2927
+32303-32304,32270 409
+32305,32270 409 2321
+32306,32270 409 1281
+32307-32312,32270 4427
+32313,32270 4427 1270
+32314-32316,32270 429
+32317,32270 429 2358
+32318-32319,32270 429
+32320-32321,32270 429 2523
+32322,32270 429 1270
+32323-32331,32270 4427
+32332,32270 101
+32333,32270 101 4416
+32334-32336,32270 101
+32337,32270 353 5630
+32338-32339,32270 355
+32340,32270 355 5636
+32341-32357,32270 101
+32377-32383,32270 101
+32281-32284,32271 101
+32285,32271 101 4418
+32286-32289,32271 4427
+32290,32271 house=2961 flags=pz 4427 1281
+32291-32297,32271 house=2961 flags=pz 409
+32298,32271 house=2961 flags=pz 409 1288
+32299,32271 409 1284
+32300,32271 409
+32301,32271 409 1281
+32302,32271 409 2358
+32303-32304,32271 409
+32305,32271 409 2320
+32306,32271 409 1281
+32307-32312,32271 4427
+32313,32271 4427 1277
+32314-32315,32271 429 1271
+32316,32271 429 1279
+32317-32318,32271 429 1271
+32319,32271 429 5098
+32320,32271 429 1271 2597(text="Inquisition Room")
+32321,32271 429 1271
+32322,32271 429 1280
+32323-32324,32271 4427 1271
+32325,32271 4427 1279
+32326-32327,32271 4427 1271
+32328,32271 4427 1273
+32329-32331,32271 4427
+32332,32271 101
+32333,32271 101 4416
+32334,32271 354 5646
+32335-32336,32271 353 5631
+32337,32271 355 5634
+32338-32339,32271 355
+32340,32271 352 5635
+32341,32271 353 5631
+32342,32271 355 5631 5561
+32343,32271 354 5631
+32344,32271 353 5650
+32345,32271 101
+32346,32271 5717
+32347-32356,32271 101
+32377-32382,32271 101
+32281-32284,32272 101
+32285,32272 5713 4418
+32286-32289,32272 4427
+32290,32272 house=2961 flags=pz 4427 1288
+32291-32292,32272 house=2961 flags=pz 409 1282
+32293-32295,32272 house=2961 flags=pz 409 1290
+32296,32272 house=2961 flags=pz 409 1282
+32297,32272 house=2961 flags=pz 409 1640(door=1)
+32298,32272 house=2961 flags=pz 409 1291
+32299,32272 409 1947
+32300-32305,32272 409
+32306,32272 409 1281
+32307-32312,32272 4427
+32313,32272 4427 1270
+32314,32272 429
+32315,32272 429 2491
+32316,32272 429 1270
+32317,32272 429 2473
+32318-32320,32272 429
+32321,32272 429 2360
+32322,32272 429 1270
+32323,32272 429
+32324,32272 429 2491
+32325,32272 429 1270
+32326,32272 429
+32327,32272 429 2491
+32328,32272 429 1270
+32329-32331,32272 4427
+32332,32272 101
+32333,32272 101 4416
+32334,32272 354 5630
+32335,32272 386
+32336-32337,32272 355
+32338-32339,32272 355 1866
+32340-32343,32272 355
+32344,32272 355 5636
+32345,32272 5715
+32346,32272 101
+32347,32272 5711
+32348-32356,32272 101
+32377-32382,32272 101
+32281-32283,32273 101
+32284,32273 5717
+32285,32273 101 4418
+32286-32289,32273 4427
+32290,32273 4427 1281
+32291,32273 409 2321
+32292-32305,32273 409
+32306,32273 409 1281
+32307-32312,32273 4427
+32313,32273 4427 1270
+32314,32273 429
+32315,32273 429 2492
+32316,32273 429 1270
+32317-32320,32273 429
+32321,32273 429 2319
+32322,32273 429 1270
+32323,32273 429
+32324,32273 429 2492
+32325,32273 429 1270
+32326,32273 429
+32327,32273 429 2492
+32328,32273 429 1270
+32329-32331,32273 4427
+32332,32273 5712
+32333,32273 101 4426
+32334,32273 351 4748
+32335,32273 355 1032
+32336,32273 355 1857
+32337-32340,32273 355
+32341,32273 355 1866
+32342,32273 355
+32343,32273 355 1865
+32344,32273 354 5636
+32345,32273 5711
+32346-32356,32273 101
+32376-32382,32273 101
+32281-32284,32274 101
+32285,32274 101 4422
+32286,32274 5713 4424
+32287-32289,32274 4427
+32290,32274 4427 1281
+32291,32274 409 2320
+32292-32305,32274 409
+32306,32274 409 1281
+32307-32312,32274 4427
+32313,32274 4427 1270
+32314,32274 429
+32315,32274 429 2319
+32316,32274 429 1270
+32317-32320,32274 429
+32321,32274 429 3510
+32322,32274 429 1270
+32323,32274 429
+32324,32274 429 2319
+32325,32274 429 1270
+32326,32274 429
+32327,32274 429 2319
+32328,32274 429 1270
+32329-32334,32274 4427
+32335,32274 353 4430
+32336,32274 355 4748
+32337,32274 351 4748
+32338,32274 357 1032
+32339,32274 352 5637
+32340,32274 353 5637
+32341-32343,32274 352 5637
+32344,32274 352 5648
+32345-32356,32274 101
+32374-32382,32274 101
+32281,32275 5718
+32282-32285,32275 101
+32286,32275 5726 4418
+32287-32289,32275 4427
+32290,32275 house=2962 flags=pz 4427 1288
+32291,32275 house=2962 flags=pz 409 1282
+32292,32275 house=2962 flags=pz 409 5152 2909
+32293-32294,32275 house=2962 flags=pz 409 1290
+32295,32275 house=2962 flags=pz 409 1282
+32296,32275 house=2962 flags=pz 409 5152 2909
+32297,32275 house=2962 flags=pz 409 1640(door=1)
+32298,32275 house=2963 flags=pz 409 1291
+32299,32275 house=2963 flags=pz 409 1282
+32300,32275 house=2963 flags=pz 409 5152 2909
+32301,32275 house=2963 flags=pz 409 1640(door=1)
+32302,32275 house=2963 flags=pz 409 1290
+32303,32275 house=2963 flags=pz 409 1282
+32304,32275 house=2963 flags=pz 409 1282 2909
+32305,32275 house=2963 flags=pz 409 1290
+32306,32275 house=2963 flags=pz 409 1287
+32307-32312,32275 4427
+32313,32275 4427 1277
+32314,32275 429 5732
+32315,32275 429 1271
+32316,32275 429 1274 2929
+32317-32318,32275 429
+32319,32275 429 1271
+32320,32275 429
+32321,32275 429 2524(count=1)
+32322,32275 429 1275
+32323,32275 429 5732
+32324,32275 429 1271
+32325,32275 429 1278 2929
+32326,32275 429 5732
+32327,32275 429 1271
+32328,32275 429 1276
+32329,32275 4427
+32330,32275 4427 1272
+32331-32332,32275 4427 1271
+32333,32275 4427 1279
+32334-32335,32275 4427 1271
+32336,32275 4427 1273
+32337,32275 4427
+32338,32275 5712 4426
+32339,32275 5716 8879
+32340,32275 101
+32341,32275 5712
+32342,32275 5711
+32343,32275 101
+32344-32345,32275 5711
+32346-32356,32275 101
+32374-32382,32275 101
+32281,32276 5713
+32282-32284,32276 101
+32285,32276 5712
+32286,32276 101 4422
+32287,32276 101 4424
+32288-32289,32276 4427
+32290,32276 house=2962 flags=pz 4427 1281
+32291-32297,32276 house=2962 flags=pz 409
+32298,32276 house=2963 flags=pz 409 1281
+32299-32305,32276 house=2963 flags=pz 409
+32306,32276 house=2963 flags=pz 409 1281
+32307-32312,32276 4427
+32313,32276 4427 1270
+32314-32318,32276 429
+32319,32276 429 1947
+32320-32327,32276 429
+32328,32276 429 1270
+32329,32276 4427
+32330,32276 4427 1270
+32331,32276 408 2472
+32332,32276 408
+32333,32276 408 1270
+32334,32276 408 1948
+32335,32276 408
+32336,32276 408 1270
+32337,32276 4427
+32338,32276 5716
+32339,32276 101 4423
+32340-32341,32276 101
+32342,32276 5712
+32343-32346,32276 101
+32347,32276 5717
+32348-32356,32276 101
+32367-32382,32276 101
+32281-32286,32277 101
+32287,32277 5714 4418
+32288-32289,32277 4427
+32290,32277 house=2962 flags=pz 4427 1281
+32291-32297,32277 house=2962 flags=pz 409
+32298,32277 house=2963 flags=pz 409 5154
+32299-32305,32277 house=2963 flags=pz 409
+32306,32277 house=2963 flags=pz 409 1281
+32307-32312,32277 4427
+32313,32277 4427 1270
+32314-32327,32277 429
+32328,32277 429 1270
+32329,32277 4427
+32330,32277 4427 1270
+32331,32277 408 2523
+32332,32277 408
+32333,32277 408 5106
+32334-32335,32277 408
+32336,32277 408 1270
+32337,32277 4427
+32338,32277 5716
+32339,32277 101 4416
+32340,32277 101
+32341,32277 5718
+32342,32277 101
+32343,32277 5719
+32344-32345,32277 5711
+32346,32277 5714
+32347-32356,32277 101
+32366-32382,32277 101
+32281,32278 5713
+32282,32278 101
+32283,32278 5718
+32284,32278 101
+32285,32278 5712
+32286,32278 101
+32287,32278 101 4418
+32288-32289,32278 4427
+32290,32278 house=2962 flags=pz 4427 5153
+32291,32278 house=2962 flags=pz 409 2487
+32292-32296,32278 house=2962 flags=pz 409
+32297,32278 house=2962 flags=pz 409 2487
+32298,32278 house=2963 flags=pz 409 1281
+32299,32278 house=2963 flags=pz 409 2487
+32300-32304,32278 house=2963 flags=pz 409
+32305,32278 house=2963 flags=pz 409 2487
+32306,32278 house=2963 flags=pz 409 1281
+32307-32312,32278 4427
+32313,32278 4427 1277
+32314,32278 429 5732
+32315,32278 429 1271
+32316,32278 429 1279
+32317,32278 429 5732
+32318,32278 429 1271
+32319,32278 429 1279
+32320,32278 429 5732
+32321,32278 429 1271
+32322,32278 429 1279
+32323,32278 429 5732
+32324,32278 429 1271
+32325,32278 429 1279
+32326,32278 429 5732
+32327,32278 429 1271
+32328,32278 429 1276
+32329,32278 4427
+32330,32278 4427 1270 2930
+32331,32278 408 2473 2473
+32332,32278 408
+32333,32278 408 1270 2930
+32334,32278 408 2321
+32335,32278 408
+32336,32278 408 1270
+32337,32278 4427
+32338,32278 101
+32339,32278 101 4416
+32340-32344,32278 101
+32345,32278 5726
+32346-32356,32278 101
+32365-32377,32278 101
+32281-32282,32279 101
+32283,32279 5711
+32284-32286,32279 101
+32287,32279 5711 4422
+32288,32279 101 4424
+32289,32279 4427
+32290,32279 house=2962 flags=pz 4427 5153
+32291,32279 house=2962 flags=pz 409 2488
+32292-32296,32279 house=2962 flags=pz 409
+32297,32279 house=2962 flags=pz 409 2488
+32298,32279 house=2963 flags=pz 409 5154
+32299,32279 house=2963 flags=pz 409 2488
+32300-32304,32279 house=2963 flags=pz 409
+32305,32279 house=2963 flags=pz 409 2488
+32306,32279 house=2963 flags=pz 409 1281
+32307-32312,32279 4427
+32313,32279 4427 1270
+32314,32279 429
+32315,32279 429 2491
+32316,32279 429 1270
+32317,32279 429
+32318,32279 429 2491
+32319,32279 429 1270
+32320,32279 429
+32321,32279 429 2491
+32322,32279 429 1270
+32323,32279 429
+32324,32279 429 2491
+32325,32279 429 1270
+32326,32279 429
+32327,32279 429 2491
+32328,32279 429 1270
+32329,32279 4427
+32330,32279 4427 1270
+32331-32332,32279 408 2471
+32333,32279 408 1270
+32334,32279 408 2320
+32335,32279 408
+32336,32279 408 1270
+32337,32279 4427
+32338,32279 101
+32339,32279 5712 4416
+32340-32344,32279 101
+32345,32279 5713
+32346,32279 5715
+32347-32356,32279 101
+32365-32370,32279 101
+32281-32287,32280 101
+32288,32280 101 4418
+32289,32280 4427
+32290,32280 house=2962 flags=pz 4427 1286
+32291-32293,32280 house=2962 flags=pz 409 1282
+32294,32280 house=2962 flags=pz 409 1290
+32295-32297,32280 house=2962 flags=pz 409 1282
+32298,32280 house=2963 flags=pz 409 1289
+32299-32301,32280 house=2963 flags=pz 409 1282
+32302,32280 house=2963 flags=pz 101 1290
+32303-32305,32280 house=2963 flags=pz 409 1282
+32306,32280 house=2963 flags=pz 409 1285
+32307,32280 4427
+32308-32309,32280 101
+32310,32280 5713
+32311-32312,32280 4427
+32313,32280 4427 1270
+32314,32280 429
+32315,32280 429 2492
+32316,32280 429 1270
+32317,32280 429
+32318,32280 429 2492
+32319,32280 429 1270
+32320,32280 429
+32321,32280 429 2492
+32322,32280 429 1270
+32323,32280 429
+32324,32280 429 2492
+32325,32280 429 1270
+32326,32280 429
+32327,32280 429 2492
+32328,32280 429 1270
+32329,32280 4427
+32330,32280 4427 1275
+32331-32332,32280 408 1271
+32333,32280 408 1278
+32334-32335,32280 408 1271
+32336,32280 408 1274
+32337,32280 4427
+32338,32280 101
+32339,32280 101 4416
+32340-32341,32280 101
+32342,32280 5716
+32343,32280 101
+32351-32356,32280 101
+32365-32369,32280 101
+32281-32287,32281 101
+32288,32281 101 4422
+32289,32281 4424
+32291-32307,32281 4427
+32308,32281 101
+32309,32281 101 4423
+32310,32281 101 4415
+32311,32281 101 4424
+32312,32281 4427
+32313,32281 4427 1270
+32314,32281 429
+32315,32281 429 2319
+32316,32281 429 1270
+32317,32281 429
+32318,32281 429 2319
+32319,32281 429 1270
+32320,32281 429
+32321,32281 429 2319
+32322,32281 429 1270
+32323,32281 429
+32324,32281 429 2319
+32325,32281 429 1270
+32326,32281 429
+32327,32281 429 2319
+32328,32281 429 1270
+32329-32337,32281 4427
+32338,32281 101
+32339,32281 101 4416
+32340,32281 5711
+32341-32343,32281 101
+32351-32356,32281 101
+32365-32369,32281 101
+32282-32288,32282 101
+32289,32282 4418
+32290-32307,32282 4427
+32308,32282 101
+32309,32282 101 4416
+32310,32282 101
+32311,32282 5714 4418
+32312,32282 4427
+32313,32282 4427 1275
+32314-32315,32282 429 1271
+32316,32282 429 1278
+32317-32318,32282 429 1271
+32319,32282 429 1278
+32320-32321,32282 429 1271
+32322,32282 429 1278
+32323-32324,32282 429 1271
+32325,32282 429 1278
+32326-32327,32282 429 1271
+32328,32282 429 1274
+32329-32332,32282 4427
+32333,32282 101
+32334,32282 5711
+32335-32336,32282 101
+32337,32282 5716
+32338,32282 101
+32339,32282 101 4416
+32340-32343,32282 101
+32351-32356,32282 101
+32365-32369,32282 101
+32284-32287,32283 101
+32288,32283 5715
+32289,32283 4418
+32290-32306,32283 4427
+32307-32308,32283 101
+32309,32283 5713 4416
+32310,32283 5712
+32311,32283 101 4422
+32312,32283 101 4424
+32313-32330,32283 4427
+32331,32283 5721
+32332,32283 5726
+32333,32283 5720
+32334,32283 101 4423
+32335,32283 5726 4415
+32336,32283 101 4415
+32337,32283 5711 4415
+32338,32283 5716 4415
+32339,32283 101 4421
+32340,32283 101
+32341,32283 5717
+32342,32283 101
+32343,32283 5726
+32344-32345,32283 101
+32351-32356,32283 101
+32364-32369,32283 101
+32277,32284 5717
+32278,32284 101
+32279,32284 5718
+32280,32284 101
+32281,32284 5711
+32282,32284 101
+32283,32284 101 4418
+32284-32296,32284 4427
+32297,32284 5716
+32298,32284 101 4423
+32299,32284 101 4415
+32300-32305,32284 4427
+32306-32307,32284 101
+32308,32284 101 4423
+32309,32284 101 4421
+32310-32311,32284 101
+32312,32284 101 4422
+32313,32284 101 4424
+32314-32327,32284 4427
+32328-32331,32284 101
+32332,32284 101 4423
+32333,32284 5712 4415
+32334,32284 101 4421
+32335,32284 101
+32336,32284 5711
+32337-32338,32284 101
+32339,32284 5712
+32340,32284 101
+32341,32284 5718
+32342-32344,32284 101
+32345,32284 5719
+32346,32284 5726
+32347-32348,32284 101
+32349,32284 5721
+32350-32357,32284 101
+32364-32369,32284 101
+32275-32277,32285 101
+32278,32285 5726
+32279-32281,32285 101
+32282,32285 101 4420
+32283,32285 5714 4425
+32284-32296,32285 4427
+32297,32285 5713
+32298,32285 101 4416
+32299-32300,32285 101
+32301,32285 5714
+32302-32304,32285 4427
+32305-32306,32285 101
+32307,32285 5720 4423
+32308,32285 101 4421
+32309-32311,32285 101
+32312,32285 5721
+32313,32285 101 4422
+32314,32285 101 4424
+32315-32322,32285 101
+32323,32285 5720
+32324-32328,32285 101
+32329,32285 101 4423
+32330-32331,32285 101 4415
+32332,32285 101 4421
+32333,32285 5711
+32334-32339,32285 101
+32340,32285 5711
+32341-32347,32285 101
+32348,32285 5715
+32349,32285 5726
+32350,32285 5717
+32351-32358,32285 101
+32359,32285 363
+32363-32368,32285 101
+32275-32281,32286 101
+32282,32286 101 4418
+32283-32296,32286 4427
+32297,32286 5711
+32298,32286 5719 4416
+32299,32286 101
+32300,32286 5717
+32301,32286 5713
+32302-32305,32286 101
+32306,32286 101 4423
+32307,32286 101 4421
+32308-32313,32286 101
+32314,32286 101 4422
+32315-32316,32286 101 4415
+32317,32286 5726 4415
+32318-32326,32286 101 4415
+32327,32286 5713 4415
+32328,32286 101 4415
+32329,32286 101 4421
+32330,32286 101
+32331,32286 5719
+32332-32335,32286 101
+32336,32286 5714
+32337,32286 5721
+32338,32286 5720
+32339,32286 101
+32340,32286 5719
+32341-32346,32286 101
+32347,32286 5724
+32348,32286 5726
+32349,32286 101
+32350,32286 5717
+32351-32367,32286 101
+32275-32277,32287 101
+32278,32287 5715
+32279-32280,32287 101
+32281,32287 101 4420
+32282,32287 101 4425
+32283-32296,32287 4427
+32297,32287 101
+32298,32287 101 4416
+32299-32303,32287 101
+32304-32305,32287 101 4415
+32306,32287 101 4421
+32307-32317,32287 101
+32318,32287 5724
+32319-32320,32287 101
+32321,32287 5715
+32322-32332,32287 101
+32333,32287 5724
+32334,32287 5721
+32335,32287 101
+32336,32287 5719
+32337,32287 101
+32338,32287 5723
+32339,32287 101
+32340,32287 5721
+32341,32287 5722
+32342-32344,32287 101
+32345,32287 5712
+32346,32287 5722
+32347-32349,32287 101
+32350,32287 5721
+32351-32367,32287 101
+32275-32277,32288 101
+32278,32288 5722
+32279,32288 5715
+32280,32288 101
+32281,32288 101 4418
+32282-32284,32288 4427
+32285,32288 4427 1296
+32286,32288 4427 1295
+32287,32288 4427 1303
+32288-32293,32288 4427 1295 6121
+32294,32288 4427 1297
+32295-32296,32288 4427
+32297,32288 101
+32298,32288 101 4416
+32299,32288 5715
+32300-32307,32288 101
+32332,32288 5723
+32333,32288 5720
+32334,32288 5719
+32335-32353,32288 101
+32275-32277,32289 101
+32278,32289 5717
+32279,32289 5720
+32280,32289 101
+32281,32289 101 4418
+32282-32283,32289 4427
+32284,32289 4427 1296
+32285,32289 4427 1298
+32286,32289 flags=pz 416 2433
+32287,32289 flags=pz 416 1294
+32288,32289 flags=pz 416 2302 2699 3465(count=0)
+32289,32289 flags=pz 416 2303 3465(count=2)
+32290,32289 flags=pz 416 2303 3465(count=4)
+32291,32289 flags=pz 416 2303 3465(count=1)
+32292,32289 flags=pz 416 2303 3465(count=3)
+32293,32289 flags=pz 416 2304 3465(count=5)
+32294,32289 flags=pz 416 1294
+32295,32289 4427
+32296-32297,32289 101
+32298,32289 101 4416
+32299-32303,32289 101
+32332,32289 101
+32333,32289 5718
+32334-32353,32289 101
+32275-32277,32290 101
+32278,32290 5726
+32279-32280,32290 101
+32281,32290 101 4418
+32282,32290 4427
+32283,32290 4427 1296
+32284,32290 4427 1298
+32285-32286,32290 flags=pz 416
+32287,32290 flags=pz 416 1294 8931
+32288,32290 flags=pz 416 2305
+32289,32290 flags=pz 416 2306 873(count=0)
+32290,32290 flags=pz 416 2306
+32291,32290 flags=pz 416 2306 11440
+32292,32290 flags=pz 416 2306 869(count=0)
+32293,32290 flags=pz 416 2307
+32294,32290 flags=pz 416 1294
+32295,32290 4427
+32296,32290 101
+32297,32290 101 4423
+32298,32290 101 4421
+32299-32303,32290 101
+32332,32290 101
+32333,32290 5715
+32334-32353,32290 101
+32275-32278,32291 101
+32279,32291 101 4420
+32280,32291 101 4417
+32281,32291 101 4425
+32282,32291 4427
+32283,32291 4427 1294
+32284,32291 flags=pz 416 8524
+32285,32291 flags=pz 413
+32286,32291 flags=pz 416
+32287,32291 flags=pz 416 1294
+32288,32291 flags=pz 416
+32289,32291 flags=pz 416 2895(count=4)
+32290-32291,32291 flags=pz 416
+32292,32291 flags=pz 416 3115(count=0)
+32293,32291 flags=pz 416 2344 5946
+32294,32291 flags=pz 416 1294
+32295,32291 4427
+32296,32291 101
+32297,32291 5718 4416
+32298,32291 5711
+32299-32303,32291 101
+32332,32291 101
+32333,32291 5714
+32334,32291 5717
+32335-32343,32291 101
+32344,32291 4399 5647
+32345,32291 4399 5651
+32346-32354,32291 101
+32275-32278,32292 101
+32279,32292 101 4418
+32280-32282,32292 4427
+32283,32292 4427 1294
+32284,32292 flags=pz 416 1958
+32285-32286,32292 flags=pz 416
+32287,32292 flags=pz 416 6258
+32288,32292 flags=pz 416
+32289,32292 flags=pz 416 3125(count=0)
+32290,32292 flags=pz 416
+32291,32292 flags=pz 416 2892(count=0)
+32292,32292 flags=pz 416 2897(count=0)
+32293,32292 flags=pz 416 2345 9110
+32294,32292 flags=pz 416 1294
+32295-32296,32292 4427
+32297,32292 101 4426
+32298,32292 5711 4419
+32299-32303,32292 101
+32332,32292 101
+32333,32292 5715
+32334,32292 5717
+32335-32342,32292 101
+32343,32292 4406 5647 5559
+32344,32292 4399 5644 5558
+32345,32292 4405 5645
+32346,32292 4397 5651
+32347-32354,32292 101
+32275-32277,32293 101
+32278,32293 5715
+32279,32293 101 4422
+32280,32293 101 4424
+32281-32282,32293 4427
+32283,32293 4427 1294
+32284-32286,32293 flags=pz 416
+32287,32293 flags=pz 416 1294 6122
+32288,32293 flags=pz 416 2542
+32289,32293 flags=pz 416
+32290,32293 flags=pz 416 3115(count=0)
+32291-32292,32293 flags=pz 416
+32293,32293 flags=pz 416 2345 9108
+32294,32293 flags=pz 416 1294
+32295-32296,32293 4427
+32297,32293 101
+32298,32293 5726 4416
+32299,32293 5711
+32300-32303,32293 101
+32332-32342,32293 101
+32343,32293 4396 5638 5556
+32344,32293 4409 4574
+32345,32293 4405 4570
+32346,32293 4408 4577 5645
+32347,32293 4394 5639 5557
+32348,32293 4402 5639
+32349,32293 4410 5651
+32350-32354,32293 101
+32275-32277,32294 101
+32278,32294 5712
+32279,32294 101
+32280,32294 101 4422
+32281,32294 101 4424
+32282,32294 4427
+32283,32294 4427 1299
+32284,32294 flags=pz 416 1297
+32285-32286,32294 flags=pz 416
+32287,32294 flags=pz 416 1294
+32288,32294 flags=pz 416 2008
+32289,32294 flags=pz 416 2009
+32290,32294 flags=pz 416
+32291,32294 flags=pz 416 3116(count=0)
+32292,32294 flags=pz 416
+32293,32294 flags=pz 416 2345 3454
+32294,32294 flags=pz 416 1294
+32295-32297,32294 4427
+32298,32294 101 4426
+32299,32294 101 4419
+32300,32294 5717
+32301-32303,32294 101
+32332-32340,32294 101
+32341,32294 4403 5647 5559
+32342,32294 4399 5639
+32343,32294 4397 4550 5644 5558
+32344,32294 4397 4545 4581
+32345,32294 4409 4545 4569
+32346,32294 4405 4545 4570
+32347,32294 4409 4545
+32348,32294 4404 4549
+32349,32294 4406 4576 5645
+32350,32294 4397 5651
+32351-32354,32294 101
+32275-32278,32295 101
+32279,32295 5714
+32280,32295 101
+32281,32295 101 4418
+32282-32283,32295 4427
+32284,32295 4427 1299
+32285,32295 flags=pz 416 1297
+32286,32295 flags=pz 416
+32287,32295 flags=pz 416 1294 2634
+32288,32295 flags=pz 416 2010
+32289,32295 flags=pz 416 2011
+32290,32295 flags=pz 416 3134
+32291,32295 flags=pz 416 2523
+32292,32295 flags=pz 416
+32293,32295 flags=pz 416 8524
+32294,32295 flags=pz 416 1294
+32295-32297,32295 4427
+32298,32295 101
+32299,32295 101 4416
+32300-32303,32295 101
+32332-32340,32295 101
+32341,32295 4407 5638 5562
+32342,32295 4409 5620
+32343,32295 4398 4544
+32344,32295 4564 4569
+32345,32295 4584 4574
+32346,32295 4565 1859
+32347,32295 4563 4572 1857
+32348,32295 4403 4546
+32349,32295 4403
+32350,32295 4407 5640
+32351-32354,32295 101
+32275-32277,32296 101
+32278,32296 5715
+32279,32296 101
+32280,32296 5711
+32281,32296 101 4422
+32282,32296 101 4424
+32283-32284,32296 4427
+32285,32296 4427 1299
+32286,32296 416 1295
+32287,32296 416 1302
+32288-32293,32296 flags=pz 416 1295
+32294,32296 flags=pz 416 1298
+32295-32297,32296 4427
+32298,32296 101
+32299,32296 101 4416
+32300,32296 5715
+32301-32303,32296 101
+32332-32338,32296 101
+32339,32296 4406 5647 5559
+32340,32296 4403 5639
+32341,32296 4398 5644
+32342,32296 4398
+32343,32296 4404 4548 4550
+32344,32296 4405 4543 4549 1866
+32345,32296 4397 4552 1857
+32346,32296 4564 4579
+32347,32296 4562 4580
+32348,32296 4399 4546 4577
+32349,32296 4406 4550 4579
+32350,32296 4405 4549 5640
+32351-32354,32296 101
+32275-32280,32297 101
+32281,32297 5711
+32282,32297 101 4422
+32283,32297 101 4424
+32284-32295,32297 4427
+32296-32298,32297 101
+32299,32297 101 4416
+32300-32303,32297 101
+32332-32338,32297 101
+32339,32297 4409 5638 5556
+32340,32297 4407 4577
+32341,32297 4408 5621
+32342,32297 4405 4579 389
+32343,32297 4397 4548 4577
+32344,32297 4395 4547 4572 4573
+32345,32297 4399 4548 4571 4570
+32346,32297 4394 4543 4572
+32347,32297 4399 4543 4570
+32348,32297 4394 4547 4550 4570
+32349,32297 4402 4554
+32350,32297 4406 4553 5640
+32351-32354,32297 101
+32275-32281,32298 101
+32282,32298 5711
+32283,32298 101 4422
+32284,32298 101 4424
+32285,32298 101
+32286-32291,32298 4427
+32292-32294,32298 101
+32295,32298 5711
+32296,32298 101
+32297,32298 101 4423
+32298,32298 101 4415
+32299,32298 101 4421
+32300-32303,32298 101
+32332-32337,32298 101
+32338,32298 4399 5647
+32339,32298 4409 5644
+32340,32298 4405 4550
+32341,32298 4394 4545
+32342,32298 4394 4549 4569
+32343,32298 4406 4577 1865
+32344,32298 4405 4572 4577
+32345,32298 4397 4579
+32346,32298 4396
+32347,32298 4406 5642
+32348,32298 4398 4548 5641
+32349,32298 4403 4552 5641
+32350,32298 4407 4551 5652
+32351-32354,32298 101
+32276-32280,32299 101
+32281,32299 5716
+32282,32299 5712
+32283,32299 5718
+32284,32299 5711 4422
+32285,32299 101 4415
+32286,32299 101 4424
+32287-32290,32299 4427
+32291-32292,32299 101
+32293,32299 101 4423
+32294-32296,32299 101 4415
+32297,32299 5714 4421
+32298-32303,32299 101
+32332-32337,32299 101
+32338,32299 4408 5653
+32339,32299 4408 5643
+32340,32299 4409 4554
+32341,32299 4555 4575
+32342,32299 4394 4553 4575
+32343,32299 4406 4549 4570
+32344,32299 4405 4550 4574
+32345,32299 4408 4549 4577 4583
+32346,32299 4402 5642
+32347,32299 4399 5652
+32348-32356,32299 101
+32276-32285,32300 101
+32286,32300 101 4422
+32287,32300 101 4424
+32288-32289,32300 101
+32290,32300 5718
+32291,32300 5726
+32292,32300 5711 4423
+32293,32300 101 4421
+32294,32300 5726
+32295,32300 5711
+32296-32303,32300 101
+32332-32338,32300 101
+32339,32300 4408 5653
+32340,32300 4555 4579 5641
+32341,32300 4555 5643
+32342,32300 4555
+32343,32300 4407 4546 4577 4575
+32344,32300 4408 4548 4574
+32345,32300 4399 4547 4577 4570 393
+32346,32300 4396 5640
+32347-32356,32300 101
+32277-32282,32301 101
+32283,32301 5712
+32284,32301 5726
+32285,32301 101
+32286,32301 5726
+32287,32301 101 4422
+32288,32301 5715 4415
+32289-32291,32301 101 4415
+32292,32301 5726 4421
+32293,32301 5716
+32294-32303,32301 101
+32332-32340,32301 101
+32341,32301 4555 5653
+32342,32301 4555 5643
+32343,32301 4408 4546
+32344,32301 4409 4570
+32345,32301 4402
+32346,32301 4396 5640
+32347-32356,32301 101
+32256-32259,32302 101
+32260,32302 5713
+32261-32265,32302 101
+32266,32302 5720
+32267-32273,32302 101
+32278-32291,32302 101
+32292,32302 5716
+32293-32301,32302 101
+32332-32341,32302 101
+32342,32302 4402 4543 5638 5556
+32343,32302 4397 4547 4582
+32344,32302 4403 4583
+32345,32302 4394 4550 4570
+32346,32302 4408 4545 5645
+32347,32302 4405 4545 5651
+32348-32356,32302 101
+32256-32257,32303 101
+32258,32303 5723
+32259-32264,32303 101
+32265,32303 5722
+32266-32275,32303 101
+32279-32288,32303 101
+32289,32303 5715
+32290-32291,32303 101
+32292,32303 5712
+32293-32296,32303 101
+32332-32341,32303 101
+32342,32303 4407 5638 5556
+32343,32303 4399 4569
+32344,32303 4404 4550 4573
+32345,32303 4406 4554 4569
+32346,32303 4565
+32347,32303 4563 5640
+32348-32356,32303 101
+32256,32304 101
+32257,32304 101 4420
+32258,32304 5722 4417
+32259,32304 101 4419
+32260-32261,32304 101
+32262,32304 5716
+32263-32265,32304 101
+32266,32304 5712
+32267-32276,32304 101
+32331-32339,32304 101
+32340,32304 4405 5647
+32341,32304 4406 5639
+32342,32304 4399 4550 5644 5558
+32343,32304 4402 4549 4570
+32344,32304 4396 4544
+32345,32304 4560
+32346,32304 4555
+32347,32304 4565 5645 5561
+32348,32304 4563 5639 5563
+32349,32304 4398 4546 5651
+32350-32356,32304 101
+32256,32305 5714
+32257,32305 101 4418
+32258,32305 4427
+32259,32305 101 4426
+32260-32266,32305 101 4417
+32267,32305 5724 4417
+32268-32272,32305 101 4417
+32273,32305 5712 4417
+32274,32305 101 4419
+32275-32277,32305 101
+32330-32339,32305 101
+32340,32305 4396 5638
+32341,32305 4408 4550 4569
+32342,32305 4403 4554 4579
+32343,32305 4398 4553 4570
+32344,32305 4397 4544 4549 4569
+32345,32305 4568 4580
+32346,32305 4559
+32347,32305 4563
+32348,32305 4559
+32349,32305 4404 4546 5640
+32350-32356,32305 101
+32256,32306 101 4417
+32257,32306 101 4425
+32258-32273,32306 4427
+32274,32306 101 4426
+32275,32306 5726 4419
+32276-32277,32306 101
+32330-32337,32306 101
+32338,32306 4407 5647
+32339,32306 4405 5639
+32340,32306 4405 5644
+32341,32306 4394 4548
+32342,32306 4398 4552
+32343,32306 4397 4551 4581
+32344,32306 4394 4544 4547 4582
+32345,32306 4563 4569
+32346-32347,32306 4561
+32348,32306 4563
+32349,32306 4405 4546 5645
+32350,32306 4399 5651
+32351-32356,32306 101
+32256-32258,32307 4427
+32259-32271,32307 house=3013 flags=pz 101
+32273,32307 4427
+32274,32307 101
+32275,32307 101 4416
+32276-32277,32307 101
+32330-32337,32307 101
+32338,32307 4397 5638 5556
+32339,32307 4406 388
+32340,32307 4405
+32341,32307 4406 4578
+32342,32307 4402 4548 4579
+32343,32307 4396 4547 4570
+32344,32307 4394 4548
+32345,32307 4406 4552
+32346,32307 4564
+32347,32307 4565
+32348,32307 4402 4551
+32349,32307 4397 4547
+32350,32307 4399 5645
+32351,32307 4399 5651
+32352-32356,32307 101
+32256-32258,32308 4427
+32259,32308 house=3013 flags=pz 429 1296
+32260-32268,32308 house=3013 flags=pz 4427 1295
+32269,32308 house=3013 flags=pz 4427 1295 2910
+32270-32272,32308 house=3013 flags=pz 4427 1295
+32273,32308 4427
+32274,32308 101
+32275,32308 101 4416
+32276-32277,32308 101
+32279,32308 101
+32330-32336,32308 101
+32337,32308 4399 5647
+32338,32308 4405 5644
+32339,32308 4394 4550
+32340,32308 4405 4545
+32341,32308 4409 4545 4570
+32342,32308 4409 4549 4577
+32343,32308 4405 4577
+32344,32308 4398
+32345,32308 4407 4544 4569 1856
+32346,32308 4399 4551 1857
+32347,32308 4402 4543
+32348,32308 4409 4547 4569
+32349,32308 4405 4550 4575
+32350,32308 4394 4545 4572
+32351,32308 4405 4549 5645
+32352,32308 4399 5651
+32353-32356,32308 101
+32256-32258,32309 4427
+32259,32309 house=3013 flags=pz 429 1299
+32260-32262,32309 house=3013 flags=pz 429
+32263,32309 house=3013 flags=pz 429 1299
+32264,32309 house=3013 flags=pz 429 2526
+32265-32270,32309 house=3013 flags=pz 429
+32271,32309 house=3013 flags=pz 429 1948
+32272,32309 flags=pz 1299
+32273,32309 4427
+32274,32309 101
+32275,32309 101 4416
+32276,32309 5716
+32277,32309 101
+32279,32309 101
+32330-32335,32309 101
+32336,32309 4400 5647
+32337,32309 4398 5644
+32338,32309 4408 5619
+32339,32309 4398 4544
+32340,32309 4563
+32341,32309 4565 1861
+32342,32309 4409 4546 1862
+32343,32309 4406 4578
+32344,32309 4394 4570
+32345,32309 4398 4544
+32346,32309 4407 4553 1876
+32347,32309 4406 4459
+32348,32309 4402 4462
+32349,32309 4397 4548 4575
+32350,32309 4405 4543 4570
+32351,32309 4402 4547 4579
+32352,32309 4398 5640
+32353-32356,32309 101
+32256-32258,32310 4427
+32259,32310 house=3013 flags=pz 429 1299
+32260-32262,32310 house=3013 flags=pz 429
+32263,32310 house=3013 flags=pz 429 6254(door=1)
+32264-32265,32310 house=3013 flags=pz 429
+32266,32310 house=3013 flags=pz 429 1296
+32267-32268,32310 house=3013 flags=pz 429 1295
+32269,32310 house=3013 flags=pz 429 6256(door=6)
+32270,32310 house=3013 flags=pz 429 1295 2910
+32271,32310 house=3013 flags=pz 429 1295
+32272,32310 flags=pz 1302
+32273,32310 4427
+32274,32310 5715
+32275,32310 101 4416
+32276-32277,32310 101
+32279,32310 101
+32330-32335,32310 101
+32336,32310 4405 4545 5638
+32337,32310 4399 4545 5618
+32338,32310 4406 4545
+32339,32310 4397 4554
+32340,32310 4563
+32341,32310 4562 1863
+32342,32310 4408 4553 4570 1864
+32343,32310 4399 4549 4577
+32344,32310 4396
+32345,32310 4399 4548 4570 1855
+32346,32310 4405 4552 1951
+32347,32310 4409 4553 1950
+32348,32310 4399 4545 4461
+32349,32310 4410 4549 4572
+32350,32310 4399 4550 1854
+32351,32310 4405 4549 4579
+32352,32310 4394 5645
+32353,32310 4405 5639 5561
+32354,32310 4405 5651
+32355-32356,32310 101
+32256-32258,32311 4427
+32259,32311 house=3013 flags=pz 429 1299 2908
+32260,32311 house=3013 flags=pz 429
+32261,32311 house=3013 flags=pz 429 17388
+32262,32311 house=3013 flags=pz 429 17390
+32263,32311 house=3013 flags=pz 429 1299
+32264-32265,32311 house=3013 flags=pz 429
+32266,32311 house=3013 flags=pz 429 1299
+32267-32269,32311 house=3013 flags=pz 429
+32270,32311 house=3013 flags=pz 429 2493
+32271,32311 house=3013 flags=pz 429 2494
+32272,32311 flags=pz 1299
+32273,32311 4427
+32274,32311 5717
+32275,32311 101 4416
+32276,32311 5719
+32277,32311 101
+32279,32311 101
+32329-32334,32311 101
+32335,32311 4555 5647
+32336,32311 4565 5644
+32337,32311 4561
+32338,32311 4562 4579 1856
+32339,32311 4562 4577
+32340,32311 4561 4578
+32341,32311 4565
+32342,32311 4562
+32343,32311 4397 4546 4575
+32344,32311 4409 4577
+32345,32311 4405 4579
+32346,32311 4397 4544
+32347,32311 4563 4463
+32348,32311 4566 4581 4464
+32349,32311 4394 4546 4577
+32350,32311 4408 4548 4572
+32351,32311 4394 4547 4577 4581
+32352-32353,32311 4406 4577
+32354,32311 4403 5640
+32355-32356,32311 101
+32256-32258,32312 4427
+32259,32312 house=3013 flags=pz 429 1299
+32260,32312 house=3013 flags=pz 429
+32261,32312 10146
+32262,32312 house=3013 flags=pz 429 10051 3500(depot=8)
+32263,32312 house=3013 flags=pz 429 1299 2908
+32264-32265,32312 house=3013 flags=pz 429
+32266,32312 house=3013 flags=pz 429 1299
+32267-32269,32312 house=3013 flags=pz 429
+32270,32312 house=3013 flags=pz 429 2493
+32271,32312 house=3013 flags=pz 429 2494
+32272,32312 flags=pz 1299
+32273,32312 4427
+32274,32312 101
+32275,32312 101 4416
+32276,32312 101
+32277,32312 5717
+32328-32332,32312 101
+32333,32312 4399 5647
+32334,32312 4405 4544 5639 5561
+32335,32312 4563 5644
+32336,32312 4565
+32337,32312 4562
+32338,32312 4559 4574
+32339,32312 4555 4575
+32340,32312 4567 4577 1867
+32341,32312 4559 4580
+32342,32312 4564
+32343,32312 4405 4546
+32344,32312 4407
+32345,32312 4406 4550 1867
+32346,32312 4398 4554 4569
+32347,32312 4561
+32348,32312 4562 4581
+32349,32312 4406 4546 4572
+32350,32312 4399 4579
+32351,32312 4398 4571 4579
+32352,32312 4398 4579 5642
+32353,32312 4405 5641
+32354,32312 4402 5652
+32355-32356,32312 101
+32256-32258,32313 4427
+32259,32313 house=3013 flags=pz 429 1299
+32260-32262,32313 house=3013 flags=pz 429 1295
+32263,32313 house=3013 flags=pz 429 1304
+32264-32265,32313 house=3013 flags=pz 429
+32266,32313 house=3013 flags=pz 429 1299 2908
+32267-32271,32313 house=3013 flags=pz 429
+32272,32313 flags=pz 1299
+32273,32313 4427
+32274,32313 101
+32275,32313 101 4416
+32276-32277,32313 101
+32326-32330,32313 101
+32331,32313 4409 5647
+32332,32313 4403 5639 5557
+32333,32313 4406 5644
+32334,32313 4395 4544 5622
+32335,32313 4561
+32336,32313 4584
+32337,32313 4562 392
+32338,32313 4405 4551
+32339,32313 4398 4552 4572 1857
+32340,32313 4563 4570
+32341,32313 4565
+32342,32313 4402 4551
+32343,32313 4405 4547
+32344,32313 4398 4570
+32345,32313 4398 4548
+32346,32313 4398 4552 4574 4577
+32347,32313 4555 4579
+32348,32313 4563
+32349,32313 4397 4553
+32350,32313 4399 5642
+32351,32313 4403 5641
+32352,32313 4409 5652
+32353-32356,32313 101
+32256-32258,32314 4427
+32259,32314 house=3013 flags=pz 429 1299
+32260-32262,32314 house=3013 flags=pz 429
+32263,32314 house=3013 flags=pz 429 1299
+32264-32265,32314 house=3013 flags=pz 429
+32266,32314 house=3013 flags=pz 429 1299
+32267-32268,32314 house=3013 flags=pz 429 2487
+32269,32314 house=3013 flags=pz 429
+32270-32271,32314 house=3013 flags=pz 429 2487
+32272,32314 flags=pz 1299
+32273-32274,32314 4427
+32275,32314 101 4426
+32276,32314 101 4419
+32277,32314 101
+32324-32328,32314 101
+32329,32314 4405 5647
+32330,32314 4405 5639
+32331,32314 4405 5644 5558
+32332,32314 4406
+32333,32314 4397 4550 4577
+32334,32314 4394 4554 4579
+32335,32314 4564
+32336,32314 4561
+32337,32314 4563 388
+32338,32314 4407 4553 4574 4571
+32339,32314 4397 4554 4569 1855
+32340,32314 4562 4570
+32341,32314 4562 4577
+32342,32314 4409 4546 4576
+32343,32314 4399
+32344,32314 4403 4583
+32345,32314 4405 4578 392
+32346,32314 4405 4548 4580
+32347,32314 4405 4552
+32348,32314 4555 4570
+32349,32314 4555 5642
+32350,32314 4399 5652
+32351-32355,32314 101
+32256-32258,32315 4427
+32259,32315 house=3013 flags=pz 429 1299 2908
+32260-32262,32315 house=3013 flags=pz 429
+32263,32315 house=3013 flags=pz 429 6254(door=5)
+32264-32265,32315 house=3013 flags=pz 429
+32266,32315 house=3013 flags=pz 429 1299
+32267-32268,32315 house=3013 flags=pz 429 2488
+32269,32315 house=3013 flags=pz 429
+32270-32271,32315 house=3013 flags=pz 429 2488
+32272,32315 flags=pz 1299
+32273-32274,32315 4427
+32275,32315 101
+32276,32315 101 4416
+32277,32315 5721
+32324-32328,32315 101
+32329,32315 4408 4550 5638 5556
+32330,32315 4394 4545
+32331,32315 4400 4545 4570
+32332,32315 4394 4545 4572 4577
+32333,32315 4405 4554 4570 1857
+32334,32315 4562 4571
+32335,32315 4563 4569
+32336,32315 4562 4572
+32337,32315 4555
+32338,32315 4560 4579
+32339,32315 4555 4573 4581 1856
+32340,32315 4565 4570
+32341,32315 4567 4576
+32342,32315 4409 4546 1855
+32343,32315 4402
+32344,32315 4401 4569
+32345,32315 4403
+32346,32315 4394
+32347,32315 4405 4544 4570
+32348,32315 4555 4575 5642
+32349,32315 4555 5652
+32350-32355,32315 101
+32256,32316 4427
+32257,32316 5715
+32258,32316 4427
+32259,32316 house=3013 flags=pz 429 1299
+32260-32262,32316 house=3013 flags=pz 429
+32263,32316 house=3013 flags=pz 429 1299
+32264-32265,32316 house=3013 flags=pz 429
+32266,32316 house=3013 flags=pz 429 1299 2908
+32267-32271,32316 house=3013 flags=pz 429
+32272,32316 house=3013 flags=pz 429 1299
+32273-32274,32316 4427
+32275,32316 101
+32276,32316 101 4416
+32277,32316 5717
+32324-32327,32316 101
+32328,32316 4406 5647
+32329,32316 4406 4548 4579 5644
+32330,32316 4402 4552 4577
+32331,32316 4567
+32332,32316 4559 4579 4570
+32333,32316 4562 4576
+32334,32316 4562
+32335,32316 4559 4572 1865
+32336,32316 4562
+32337,32316 4563 4569
+32338,32316 4565 4573
+32339,32316 4555 4569
+32340,32316 4562 1854
+32341,32316 4566
+32342,32316 4399 4546 5642
+32343,32316 4404 5641
+32344,32316 4408 5641
+32345,32316 4395 5643
+32346,32316 4399 5642
+32347,32316 4394 5641
+32348,32316 4399 5652
+32349-32355,32316 101
+32256-32258,32317 4427
+32259,32317 house=3013 flags=pz 429 1299
+32260-32262,32317 house=3013 flags=pz 429
+32263,32317 house=3013 flags=pz 429 1299 2908
+32264,32317 house=3013 flags=pz 429
+32265,32317 house=3013 flags=pz 438
+32266,32317 house=3013 flags=pz 429 1299
+32267-32268,32317 house=3013 flags=pz 429 2487
+32269,32317 house=3013 flags=pz 429
+32270-32271,32317 house=3013 flags=pz 429 2487
+32272,32317 house=3013 flags=pz 429 1299
+32273,32317 4427
+32274-32275,32317 101
+32276,32317 101 4416
+32277,32317 101
+32324-32327,32317 101
+32328,32317 4397 5638
+32329,32317 4403 393
+32330,32317 4394 4544 4570
+32331,32317 4567 4570 1868
+32332,32317 4564 4581 4577 1869
+32333,32317 4562 4569
+32334,32317 4565
+32335,32317 4562 4579 1860
+32336,32317 4584 4577
+32337,32317 4555 4577
+32338,32317 4555 4570 1866
+32339,32317 4408 4551 4572
+32340,32317 4407 4543
+32341,32317 4410 4543 5642
+32342,32317 4399 4547 5652
+32343-32344,32317 101
+32345,32317 4409 5653
+32346,32317 4398 5652
+32347-32355,32317 101
+32256-32258,32318 4427
+32259,32318 house=3013 flags=pz 429 1299
+32260-32262,32318 house=3013 flags=pz 429
+32263,32318 house=3013 flags=pz 429 1299
+32264-32265,32318 house=3013 flags=pz 429
+32266,32318 house=3013 flags=pz 429 1299
+32267-32268,32318 house=3013 flags=pz 429 2488
+32269,32318 house=3013 flags=pz 429
+32270-32271,32318 house=3013 flags=pz 429 2488
+32272,32318 house=3013 flags=pz 429 1299
+32273,32318 4427
+32274,32318 101
+32275,32318 101 4423
+32276,32318 101 4421
+32277,32318 5721
+32324-32327,32318 101
+32328,32318 4399 5638 5556
+32329,32318 4396 4573
+32330,32318 4406 4544 4582
+32331,32318 4565 4572 1870
+32332,32318 4560 1871
+32333,32318 4567 4580
+32334,32318 4565 4581
+32335,32318 4568 4569
+32336,32318 4567 4581 1855
+32337,32318 4555 4577
+32338,32318 4409 4551 4570
+32339,32318 4406 4547 4570 393
+32340,32318 4405 5642
+32341,32318 4396 5652
+32342-32355,32318 101
+32256-32258,32319 4427
+32259,32319 house=3013 flags=pz 101 1299
+32260-32262,32319 house=3013 flags=pz 101 1295
+32263,32319 house=3013 flags=pz 5724 1304
+32264,32319 house=3013 flags=pz 101 1295
+32265,32319 house=3013 flags=pz 429 1295
+32266,32319 house=3013 flags=pz 101 1298
+32267-32271,32319 house=3013 flags=pz 101 1295
+32272,32319 house=3013 flags=pz 101 1298
+32273-32274,32319 4427
+32275,32319 101 4426
+32276,32319 5716 4419
+32277,32319 5720
+32324-32327,32319 101
+32328,32319 4398 5638 5556
+32329,32319 4401 4550 4577
+32330,32319 4397 4554
+32331,32319 4562 4578 1865
+32332,32319 4562 4570
+32333,32319 4560 4580
+32334,32319 4559 4574 1865
+32335,32319 4559 4573
+32336,32319 4559
+32337,32319 4406 4551 4577
+32338,32319 4396 4547 1865
+32339,32319 4394 4570
+32340,32319 4407 5640
+32341-32355,32319 101
+32256-32274,32320 4427
+32275,32320 101
+32276,32320 101 4416
+32277,32320 101
+32324-32327,32320 101
+32328,32320 4399 5653
+32329,32320 4407 4544 4577 5643
+32330,32320 4402 4551 4569
+32331,32320 4402 4543 4582
+32332,32320 4403 4543 4569 4575
+32333,32320 4405 4552
+32334,32320 4560 4577
+32335,32320 4568 4577
+32336,32320 4562 4577
+32337,32320 4408 4546 4579 1856
+32338,32320 4402
+32339,32320 4401
+32340,32320 4406 5640
+32341-32355,32320 101
+32256-32270,32321 4427
+32271-32275,32321 101
+32276,32321 101 4416
+32277,32321 101
+32324-32328,32321 101
+32329,32321 4399 4548 5653
+32330,32321 4403 4547 5643
+32331,32321 4396
+32332,32321 4406 4577
+32333,32321 4398 4548 4573
+32334,32321 4403 4543
+32335,32321 4408 4543 1856
+32336,32321 4394 4543 4577
+32337,32321 4409 4547 4580
+32338,32321 4403
+32339,32321 4410 5642
+32340,32321 4402 5652
+32341-32355,32321 101
+32256-32267,32322 4427
+32268-32271,32322 101
+32272,32322 101 4423
+32273-32275,32322 101 4415
+32276,32322 101 4421
+32277,32322 101
+32324-32329,32322 101
+32330,32322 4397 5653
+32331,32322 4400 5643
+32332,32322 4399 4579
+32333,32322 4408 1866
+32334,32322 4402 4577
+32335,32322 4397 4550 4570 1854
+32336,32322 4403 4549 4579
+32337,32322 4405 1866
+32338,32322 4403 4574
+32339,32322 4396 5640
+32340-32348,32322 101
+32256,32323 101 4424
+32257-32259,32323 101
+32260,32323 101 4415
+32261-32268,32323 101
+32269,32323 101 4423
+32270-32271,32323 101 4415
+32272,32323 101 4421
+32273-32275,32323 101
+32324-32330,32323 101
+32331,32323 4400 5653
+32332,32323 4397 5643
+32333,32323 4403
+32334,32323 4405 4577
+32335,32323 4408 4544 4573
+32336,32323 4394 4546
+32337,32323 4403 4579
+32338,32323 4394 4577 5642
+32339,32323 4404 5652
+32340-32346,32323 101
+32256,32324 101 4422
+32257-32268,32324 101 4415
+32269,32324 4421
+32271-32275,32324 101
+32324-32331,32324 101
+32332,32324 4406 5653
+32333,32324 4395 5643
+32334,32324 4402
+32335,32324 4399 4548 4577
+32336,32324 4402 4547 4570
+32337,32324 4409 5642
+32338,32324 4403 5652
+32339-32346,32324 101
+32256,32325 101
+32257,32325 5724
+32258-32267,32325 101
+32271,32325 5726
+32272,32325 101
+32273,32325 5719
+32274,32325 101
+32324-32332,32325 101
+32333,32325 4409 5653
+32334,32325 4408 5643
+32335,32325 4405
+32336,32325 4404 5642
+32337,32325 4398 5652
+32338-32344,32325 101
+32258-32263,32326 101
+32286-32292,32326 101
+32293,32326 5712
+32294-32305,32326 101
+32324-32333,32326 101
+32334,32326 4397 5653
+32335,32326 4399 5641
+32336,32326 4406 5652
+32337-32344,32326 101
+32285-32286,32327 101
+32287,32327 5713
+32288-32290,32327 101
+32291,32327 5715
+32292,32327 5716
+32293-32296,32327 101
+32297,32327 5712
+32298-32299,32327 101
+32300,32327 5715
+32301-32306,32327 101
+32324-32344,32327 101
+32260-32263,32328 101
+32284-32288,32328 101
+32289,32328 5720
+32290-32294,32328 101
+32295,32328 5714
+32296-32298,32328 101
+32299,32328 5711
+32300-32306,32328 101
+32325-32344,32328 101
+32284-32286,32329 101
+32287,32329 5713
+32288-32294,32329 101
+32295,32329 5714
+32296-32306,32329 101
+32327-32344,32329 101
+32284-32291,32330 101
+32292,32330 5717 7519
+32293,32330 5711 7519
+32294-32295,32330 101 7519
+32296,32330 101
+32297,32330 5720
+32298-32299,32330 101
+32300,32330 5715
+32301-32306,32330 101
+32284,32331 101
+32285,32331 5711
+32286-32287,32331 101
+32288,32331 5716
+32289-32291,32331 101
+32292,32331 352 5646
+32293,32331 352 5631 184
+32294,32331 351 5631 193 182
+32295,32331 353 5631 182
+32296,32331 351 5631 185
+32297,32331 353 5631
+32298,32331 352 5650
+32299-32300,32331 101
+32301,32331 5711
+32302-32306,32331 101
+32282-32287,32332 101
+32288,32332 5726
+32289,32332 101
+32290,32332 351 5646
+32291,32332 351 5631 185
+32292,32332 352 5634
+32293,32332 355 1856
+32294,32332 351
+32295,32332 354 1855
+32296,32332 351
+32297,32332 354 1855
+32298,32332 353 5635
+32299,32332 353 5631
+32300,32332 355 5650
+32301-32306,32332 101
+32282-32286,32333 101
+32287,32333 5713
+32288,32333 5721
+32289,32333 101
+32290,32333 354 5630 183
+32291,32333 353
+32292,32333 351 201
+32293-32294,32333 351
+32295,32333 354
+32296,32333 351
+32297,32333 354
+32298,32333 352
+32299,32333 352 233
+32300,32333 353 5636
+32301,32333 5714
+32302-32306,32333 101
+32282-32283,32334 101
+32284,32334 5713
+32285,32334 101
+32286,32334 5716
+32287,32334 101
+32288,32334 351 5646
+32289,32334 355 5631 191
+32290,32334 351 5634
+32291,32334 354
+32292,32334 351
+32293,32334 353
+32294,32334 352
+32295,32334 351
+32296,32334 386
+32297,32334 351
+32298,32334 352
+32299,32334 355
+32300,32334 355 5635
+32301,32334 351 5650
+32302,32334 5711
+32303-32306,32334 101
+32282-32283,32335 101
+32284,32335 5713
+32285,32335 5726
+32286-32287,32335 101
+32288,32335 351 5630 190
+32289,32335 352 233
+32290,32335 352
+32291,32335 351 1855
+32292-32293,32335 351
+32294-32295,32335 352
+32296-32297,32335 351
+32298,32335 353 1855
+32299,32335 354
+32300,32335 352
+32301,32335 353 5636
+32302-32303,32335 101
+32304,32335 5711
+32305,32335 101
+32306,32335 5715
+32282-32283,32336 101
+32284,32336 5726
+32285,32336 101
+32286,32336 5711
+32287,32336 101
+32288,32336 354 5649
+32289,32336 351 5633
+32290-32291,32336 351
+32292,32336 352
+32293,32336 353
+32294,32336 351 1856
+32295,32336 351
+32296,32336 353 1856
+32297,32336 355
+32298-32299,32336 351
+32300,32336 354 202
+32301,32336 352 5636
+32302,32336 5719
+32303,32336 5713
+32304-32305,32336 101
+32306,32336 5726
+32282-32285,32337 101
+32286,32337 5720
+32287-32288,32337 101
+32289,32337 353 5649
+32290,32337 351 5633
+32291,32337 353
+32292,32337 352
+32293-32294,32337 353
+32295,32337 355 1866
+32296,32337 352
+32297,32337 351 1866
+32298,32337 351
+32299,32337 352
+32300,32337 354 5632
+32301,32337 353 5648
+32302,32337 5718
+32303,32337 101
+32304,32337 5711
+32305-32314,32337 101
+32282-32284,32338 101
+32285,32338 5719
+32286,32338 5711
+32287,32338 5718
+32288,32338 5719
+32289,32338 101
+32290,32338 351 5649
+32291,32338 351 5637
+32292,32338 355 5633
+32293,32338 352
+32294-32296,32338 351
+32297,32338 352
+32298,32338 352 1855 1857
+32299,32338 353 5632
+32300,32338 354 5648
+32301-32314,32338 101
+32282-32283,32339 101
+32284,32339 5712
+32285-32287,32339 101
+32288,32339 5717
+32289,32339 101
+32290,32339 5715
+32291,32339 5711
+32292,32339 351 5630 200
+32293,32339 353 233 192
+32294,32339 351
+32295,32339 353 201
+32296,32339 351
+32297,32339 353
+32298,32339 352 5632
+32299,32339 355 5648
+32300-32301,32339 101
+32302,32339 5711
+32303-32306,32339 101
+32307,32339 5726
+32308-32309,32339 101
+32310,32339 5711
+32311,32339 101
+32312,32339 5711
+32313-32317,32339 101
+32282-32288,32340 101
+32289,32340 5712
+32290-32291,32340 101
+32292,32340 353 5649
+32293-32297,32340 351 5637
+32298,32340 353 5648
+32299,32340 5712
+32300-32305,32340 101
+32306,32340 5713
+32307,32340 5715
+32308-32309,32340 101
+32310,32340 5714
+32311,32340 101
+32312,32340 5714
+32313,32340 5711
+32314-32318,32340 101
+32282-32291,32341 101
+32292-32293,32341 5726
+32294,32341 101
+32295,32341 5717
+32296-32301,32341 101
+32302,32341 5717
+32303,32341 5711
+32304,32341 352 5646
+32305,32341 352 5631 184
+32306,32341 351 5631 182
+32307,32341 353 5631
+32308,32341 352 5650
+32309,32341 101
+32310,32341 5715
+32311,32341 101
+32312,32341 5717
+32313-32318,32341 101
+32283-32290,32342 101
+32291,32342 5715
+32292-32294,32342 101
+32295,32342 5716
+32296-32299,32342 101
+32300,32342 5716
+32301-32303,32342 101
+32304,32342 351 5630
+32305,32342 352 192
+32306,32342 353 233
+32307,32342 354 1855
+32308,32342 351 5636
+32309-32310,32342 101
+32311,32342 5711
+32312-32318,32342 101
+32284-32290,32343 101
+32291,32343 5726
+32292-32297,32343 101
+32298,32343 5717
+32299,32343 101
+32300,32343 5726
+32301,32343 101
+32302,32343 351 5646
+32303,32343 351 5631 199
+32304,32343 352 5634
+32305,32343 355 1856
+32306,32343 351
+32307,32343 354 1855
+32308,32343 353 5635
+32309,32343 353 5631 182
+32310,32343 355 5650
+32311-32312,32343 101
+32313,32343 5713
+32314-32318,32343 101
+32285-32289,32344 101
+32290,32344 5711
+32291-32292,32344 101
+32293,32344 5726
+32294-32298,32344 101
+32299,32344 5713
+32300,32344 5721
+32301,32344 101
+32302,32344 354 5630 200 183
+32303,32344 353 192
+32304,32344 351 1854
+32305-32306,32344 351
+32307,32344 354
+32308-32309,32344 352
+32310,32344 353 5636
+32311,32344 5714
+32312-32318,32344 101
+32286-32293,32345 101
+32294,32345 5713
+32295,32345 101
+32296,32345 5716
+32297-32299,32345 101
+32300,32345 351 5646
+32301,32345 355 5631 191
+32302,32345 351 5634 183
+32303,32345 354
+32304-32305,32345 352
+32306,32345 386
+32307,32345 351
+32308,32345 352
+32309,32345 355
+32310,32345 355 5635 191
+32311,32345 351 5650
+32312,32345 5711
+32313-32318,32345 101
+32294,32346 5713
+32295,32346 5726
+32296-32299,32346 101
+32300,32346 351 5630 190
+32301,32346 352 233
+32302,32346 352
+32303,32346 351 1855
+32304,32346 351
+32305,32346 354
+32306-32307,32346 351
+32308,32346 353 1855
+32309,32346 354
+32310,32346 352 192
+32311,32346 353 5636
+32312-32313,32346 101
+32314,32346 5711
+32315-32318,32346 101
+32294,32347 5726
+32295,32347 101
+32296,32347 5711
+32297-32299,32347 101
+32300,32347 354 5649
+32301,32347 351 5633
+32302,32347 351
+32303,32347 351 1855
+32304,32347 351
+32305,32347 351 1867
+32306,32347 351 1856
+32307,32347 354
+32308,32347 352 1867
+32309,32347 351
+32310,32347 354
+32311,32347 352 5636
+32312,32347 5719
+32313,32347 5713
+32314-32318,32347 101
+32294-32295,32348 101
+32296,32348 5720
+32297,32348 101
+32298,32348 5717
+32299-32300,32348 101
+32301,32348 353 5649
+32302,32348 351 5633
+32303-32304,32348 353
+32305-32306,32348 352
+32307,32348 351 1866
+32308,32348 351 1867
+32309,32348 352 1858
+32310,32348 354 5632
+32311,32348 353 5648
+32312,32348 5718
+32313,32348 101
+32314,32348 5711
+32315-32318,32348 101
+32294,32349 101
+32295,32349 5719
+32296,32349 5711
+32297,32349 5718
+32298,32349 101
+32299,32349 5726
+32300,32349 5719
+32301,32349 101
+32302,32349 351 5649
+32303,32349 351 5637
+32304,32349 355 5633
+32305,32349 352
+32306,32349 351
+32307,32349 354
+32308,32349 352 1855 1857
+32309,32349 353 5632
+32310,32349 354 5648
+32311-32330,32349 101
+32294,32350 5712
+32295-32297,32350 101
+32298,32350 5711
+32299,32350 101
+32300,32350 5717
+32301,32350 101
+32302,32350 5715
+32303,32350 5711
+32304,32350 351 5630
+32305,32350 353 192
+32306,32350 351
+32307,32350 353
+32308,32350 352 5632
+32309,32350 355 5648
+32310-32311,32350 101
+32312,32350 5711
+32313-32338,32350 101
+32294-32297,32351 101
+32298,32351 5714
+32299-32300,32351 101
+32301,32351 5712
+32302-32303,32351 101
+32304,32351 353 5649
+32305-32307,32351 351 5637
+32308,32351 353 5648
+32309,32351 5712
+32310-32340,32351 101
+32294-32296,32352 101
+32297,32352 5712
+32298-32305,32352 101
+32306,32352 5715
+32307,32352 5713
+32308,32352 101 7519
+32309,32352 5716 7519
+32310,32352 5718 7519
+32311,32352 101 7519
+32312,32352 5713
+32313-32314,32352 101
+32315,32352 5711
+32316-32339,32352 101
+32340,32352 5711
+32341-32342,32352 101
+32294-32306,32353 101
+32307,32353 5717
+32308,32353 101
+32309,32353 5711
+32310,32353 101
+32311,32353 5726
+32312,32353 5714
+32313-32315,32353 101
+32316,32353 5711
+32317-32330,32353 101
+32331-32332,32353 5712
+32333-32334,32353 101
+32335,32353 5718
+32336,32353 101
+32337,32353 5726
+32338,32353 101
+32339,32353 5717
+32340-32342,32353 101
+32343,32353 5725
+32294-32299,32354 101
+32300,32354 5712
+32301,32354 101
+32302,32354 5713
+32303-32306,32354 101
+32307,32354 5713
+32308-32309,32354 101
+32310,32354 5715
+32311,32354 101
+32312,32354 5711
+32313-32314,32354 5714
+32315,32354 5726
+32316-32333,32354 101
+32334,32354 5711
+32335-32337,32354 101
+32338,32354 5718
+32339,32354 101
+32340,32354 5713
+32341,32354 101
+32342,32354 5726
+32343,32354 5711
+32344,32354 101
+32345,32354 5711
+32346,32354 5712
+32347-32351,32354 101
+32352,32354 5714
+32353,32354 5712
+32354-32356,32354 101
+32294-32302,32355 101
+32303,32355 5711
+32304-32306,32355 101
+32307,32355 5717
+32308-32313,32355 101
+32314,32355 5713
+32315-32334,32355 101
+32335,32355 5717
+32336,32355 5712
+32337-32338,32355 101
+32339,32355 5713
+32340-32344,32355 101
+32345,32355 5717
+32346,32355 5726
+32347,32355 101
+32348,32355 5716
+32349,32355 5715
+32350-32351,32355 101
+32352,32355 5718
+32353-32355,32355 101
+32356,32355 5711
+32294-32304,32356 101
+32305,32356 5715
+32306-32308,32356 101
+32309,32356 5712
+32310-32311,32356 101
+32312,32356 5711
+32313-32329,32356 101
+32330,32356 5715
+32331,32356 5713
+32332-32333,32356 101
+32334,32356 5712
+32335,32356 5726
+32336,32356 101
+32337,32356 5711
+32338-32340,32356 101
+32341,32356 5712
+32342-32343,32356 101
+32344,32356 5711
+32345-32347,32356 101
+32348,32356 5711
+32349,32356 101
+32350,32356 5713
+32351-32352,32356 101
+32353,32356 5712
+32354-32355,32356 101
+32356,32356 5711
+32357,32356 5712
+32294-32307,32357 101
+32308,32357 5719
+32309,32357 5726
+32310,32357 5713
+32311-32312,32357 101
+32313,32357 5711
+32314,32357 5713
+32315,32357 5712
+32316-32329,32357 101
+32330,32357 5726
+32331,32357 5712
+32332,32357 5714
+32333,32357 5715
+32334,32357 101
+32335,32357 5716
+32336,32357 5711
+32337,32357 101
+32338,32357 5723
+32339,32357 5712
+32340-32341,32357 101
+32342,32357 5726
+32343,32357 5715
+32344-32352,32357 101
+32353,32357 5715
+32354,32357 5711
+32355,32357 5713
+32356,32357 5726
+32357,32357 101
+32295-32310,32358 101
+32311,32358 5712
+32312,32358 5721
+32313-32314,32358 101
+32315,32358 5718
+32316-32335,32358 101
+32336,32358 5716
+32337,32358 101
+32338,32358 5726
+32339,32358 101
+32340,32358 5717
+32341-32342,32358 101
+32343,32358 377
+32344,32358 373
+32345,32358 378
+32346,32358 101
+32347,32358 377
+32348,32358 373
+32349,32358 378
+32350-32351,32358 101
+32352,32358 5715
+32353-32357,32358 101
+32294-32329,32359 101
+32330,32359 5712
+32331,32359 5714
+32332,32359 101
+32333,32359 5726
+32334-32336,32359 101
+32337,32359 5715
+32338-32341,32359 101
+32342,32359 377
+32343,32359 381
+32344,32359 429
+32345,32359 382
+32346,32359 373 5561
+32347,32359 381
+32348,32359 429
+32349,32359 382
+32350,32359 378
+32351-32357,32359 101
+32294-32297,32360 101
+32298,32360 5714
+32299,32360 101
+32300,32360 5726
+32301-32304,32360 101
+32305,32360 5714
+32306-32308,32360 101
+32309,32360 5714
+32310-32329,32360 101
+32330,32360 5715
+32331-32332,32360 5726
+32333,32360 101
+32334,32360 5716
+32335,32360 5717
+32336,32360 5712
+32337-32338,32360 101
+32339,32360 5717
+32340,32360 101
+32341,32360 377
+32342,32360 381
+32343-32345,32360 429
+32346,32360 355(aid=101)
+32347-32349,32360 429
+32350,32360 382
+32351,32360 378
+32352-32353,32360 101
+32354,32360 5715
+32355,32360 101
+32356,32360 5711
+32357,32360 101
+32294-32298,32361 101
+32299,32361 5726
+32300-32301,32361 101
+32302,32361 5714
+32303-32305,32361 101
+32306,32361 5714
+32307-32310,32361 101
+32311,32361 5717
+32312,32361 5712
+32313-32332,32361 101
+32333,32361 5717
+32334,32361 101
+32335,32361 5713
+32336,32361 5712
+32337-32339,32361 101
+32340,32361 5715
+32341,32361 375
+32342-32350,32361 429
+32351,32361 376
+32352,32361 5716
+32353-32354,32361 101
+32355,32361 5717
+32356,32361 101
+32357,32361 5713
+32294-32297,32362 101
+32298,32362 5711
+32299,32362 5715
+32300,32362 5714
+32301,32362 101
+32302,32362 5718
+32303-32305,32362 101
+32306-32307,32362 5712
+32308-32309,32362 101
+32310,32362 5726
+32311,32362 101
+32312,32362 5711
+32313-32329,32362 101
+32330,32362 5715
+32331,32362 5726
+32332-32333,32362 101
+32334,32362 5725
+32335,32362 5712
+32336,32362 5726
+32337,32362 101
+32338,32362 5715
+32339,32362 101
+32340,32362 5712
+32341,32362 380
+32342,32362 384
+32343-32345,32362 429
+32346,32362 flags=pz 429 1297
+32347-32349,32362 429
+32350,32362 383
+32351,32362 379
+32352-32356,32362 101
+32357,32362 5711
+32294-32297,32363 101
+32298,32363 5714
+32299-32300,32363 101
+32301,32363 5717
+32302-32303,32363 101
+32304,32363 5718
+32305-32307,32363 101
+32308,32363 5717
+32309,32363 101
+32310-32311,32363 5711
+32312-32313,32363 101
+32314,32363 5718
+32315,32363 5726
+32316-32324,32363 101
+32325,32363 5712
+32326,32363 101
+32327,32363 5711
+32328-32329,32363 101
+32330,32363 5717
+32331-32332,32363 101
+32333,32363 5715
+32334,32363 101
+32335,32363 5726
+32336,32363 5711
+32337,32363 5718
+32338-32341,32363 101
+32342,32363 375 5558
+32343,32363 351
+32344-32345,32363 429
+32346,32363 flags=pz 429 1947
+32347-32348,32363 429
+32349,32363 351
+32350,32363 376
+32351-32354,32363 101
+32355,32363 5712
+32356,32363 5715
+32357-32367,32363 101
+32368,32363 5715
+32369-32372,32363 101
+32382-32383,32363 101
+32256,32364 101
+32258-32261,32364 101
+32294,32364 101
+32295,32364 5711
+32296,32364 5713
+32297,32364 101
+32298,32364 5713
+32299,32364 101
+32300,32364 5712
+32301,32364 101
+32302,32364 5713
+32303-32304,32364 101
+32305,32364 5726
+32306,32364 5718
+32307-32312,32364 101
+32313,32364 5714
+32314,32364 5713
+32315-32316,32364 101
+32317,32364 5712
+32318,32364 101
+32319-32320,32364 5716
+32323,32364 5711
+32324,32364 5713
+32325-32326,32364 101
+32327,32364 5717
+32328-32331,32364 101
+32332,32364 5711
+32333,32364 5720
+32334,32364 101
+32335,32364 5711
+32336,32364 5726
+32337,32364 5711
+32338-32339,32364 101
+32340,32364 5716
+32341,32364 377
+32342,32364 381
+32343-32349,32364 429
+32350,32364 382
+32351,32364 378
+32352,32364 5714
+32353-32355,32364 101
+32356,32364 5712
+32357-32360,32364 101
+32361,32364 5726
+32362-32367,32364 101
+32368,32364 5716
+32369,32364 5711
+32370,32364 101
+32371,32364 5726
+32372-32383,32364 101
+32256-32263,32365 101
+32295,32365 101
+32296,32365 5726
+32297,32365 5712
+32298,32365 5716
+32299-32303,32365 101
+32304,32365 5715
+32305,32365 101
+32306,32365 5725
+32307,32365 101
+32308,32365 5717
+32309-32310,32365 101
+32311,32365 5712
+32312,32365 5713
+32313-32315,32365 101
+32316,32365 5711
+32317,32365 101
+32318,32365 5713
+32319-32320,32365 101
+32325-32326,32365 101
+32327,32365 5726
+32328-32331,32365 101
+32332,32365 5714
+32333,32365 5711
+32334,32365 101
+32335,32365 5726
+32336,32365 5711
+32337,32365 5718
+32338-32340,32365 101
+32341,32365 375
+32342-32350,32365 429
+32351,32365 376
+32352,32365 5716
+32353,32365 5711
+32354,32365 101
+32355,32365 5711
+32356,32365 5714
+32357-32359,32365 101
+32360,32365 5717
+32361-32362,32365 101
+32363,32365 5723
+32364-32365,32365 101
+32366,32365 5712
+32367-32368,32365 101
+32369,32365 5713
+32370-32383,32365 101
+32256-32257,32366 101
+32258,32366 5718
+32259-32264,32366 101
+32299-32300,32366 101
+32301,32366 5712
+32302,32366 5713
+32303,32366 101
+32304,32366 5717
+32305,32366 5714
+32306,32366 5711
+32307,32366 101
+32308,32366 5712
+32309,32366 5726
+32310-32311,32366 101
+32312,32366 5712
+32313,32366 101
+32314,32366 5711
+32315,32366 101
+32316,32366 5716
+32317-32320,32366 101
+32321,32366 5714
+32326-32328,32366 101
+32329,32366 5712
+32330-32332,32366 101
+32333,32366 5716
+32334,32366 101
+32335-32336,32366 5711
+32337,32366 5726
+32338-32339,32366 101
+32340,32366 5711
+32341,32366 380
+32342,32366 384
+32343-32345,32366 429
+32346,32366 351
+32347-32349,32366 429
+32350,32366 383
+32351,32366 379
+32352-32353,32366 101
+32354,32366 5726
+32355,32366 5711
+32356-32357,32366 101
+32358,32366 5711
+32359,32366 5718
+32360,32366 101
+32361,32366 5717
+32362-32366,32366 101
+32367,32366 5714
+32368-32369,32366 101
+32370-32371,32366 5726
+32372-32383,32366 101
+32256-32266,32367 101
+32299,32367 5726
+32300,32367 5715
+32301,32367 101
+32302,32367 5722
+32303-32305,32367 101
+32306,32367 5717
+32307,32367 101
+32308,32367 5726
+32309-32314,32367 101
+32315,32367 5713
+32316,32367 5718
+32317-32321,32367 101
+32323-32325,32367 101
+32326,32367 5717
+32327,32367 5715
+32328-32334,32367 101
+32335,32367 5726
+32336,32367 101
+32337,32367 5717
+32338-32339,32367 101
+32340,32367 5726
+32341,32367 101
+32342,32367 380
+32343,32367 384
+32344,32367 429
+32345,32367 383
+32346,32367 374
+32347,32367 384
+32348,32367 429
+32349,32367 383
+32350,32367 379
+32351-32354,32367 101
+32355,32367 5714
+32356,32367 101
+32357,32367 5715
+32358,32367 101
+32359,32367 5717
+32360-32361,32367 101
+32362,32367 5711
+32363,32367 101
+32364,32367 5715
+32365-32368,32367 101
+32369,32367 5715
+32370,32367 5726
+32371,32367 5711
+32372,32367 101
+32373,32367 5714
+32374-32375,32367 101
+32376,32367 5718
+32377-32379,32367 101
+32380,32367 5714
+32381,32367 5717
+32382,32367 5726
+32383,32367 5713
+32256-32267,32368 101
+32299-32300,32368 101
+32301,32368 5711
+32302-32306,32368 101
+32307,32368 4405 5647
+32308,32368 4395 4550 5639
+32309,32368 4406 4545 5639
+32310,32368 4399 4545 5639
+32311,32368 4398 4549 5651
+32312-32319,32368 101
+32320,32368 5726
+32321-32325,32368 101
+32326,32368 5725
+32327,32368 5715
+32328-32332,32368 101
+32333,32368 5715
+32334-32335,32368 101
+32336,32368 5726
+32337-32342,32368 101
+32343,32368 380
+32344,32368 374
+32345,32368 379
+32346,32368 101
+32347,32368 380
+32348,32368 374
+32349,32368 379
+32350-32352,32368 101
+32353,32368 5716
+32354,32368 101
+32355,32368 5718
+32356-32360,32368 101
+32361,32368 5725
+32362,32368 5711
+32363,32368 5715
+32364-32367,32368 101
+32368,32368 5723
+32369-32370,32368 101
+32371,32368 5723
+32372,32368 101
+32373,32368 5711
+32374,32368 101
+32375,32368 5715
+32376,32368 101
+32377-32378,32368 5711
+32379,32368 5715
+32380,32368 5716
+32381,32368 5713
+32382,32368 5711
+32383,32368 5713
+32256-32263,32369 101
+32264,32369 5712
+32265-32268,32369 101
+32299,32369 5718
+32300-32305,32369 101
+32306,32369 4402 5647
+32307,32369 4397 5644
+32308,32369 4397 4544 5709
+32309,32369 4561
+32310,32369 4560 1867
+32311,32369 4394 4546 5645
+32312,32369 4408 5639
+32313,32369 4406 5651
+32314-32317,32369 101
+32318,32369 5716
+32319-32320,32369 101
+32321,32369 5714
+32322,32369 101
+32323,32369 5715
+32324,32369 5726
+32325-32336,32369 101
+32337,32369 5711
+32338-32339,32369 101
+32340,32369 5714
+32341,32369 5711
+32342,32369 5726
+32343,32369 5712
+32344,32369 5723
+32345,32369 101
+32346,32369 5715
+32347-32351,32369 101
+32352,32369 5714
+32353,32369 101
+32354,32369 5714
+32355,32369 101
+32356,32369 5711
+32357-32360,32369 101
+32361,32369 5717
+32362-32365,32369 101
+32366,32369 5726
+32367-32368,32369 101
+32369,32369 5712
+32370,32369 5717
+32371-32373,32369 101
+32374,32369 5716
+32375,32369 101
+32376,32369 5716
+32377-32381,32369 101
+32382,32369 5715
+32383,32369 101
+32256-32261,32370 101
+32262,32370 5722
+32263,32370 101
+32264,32370 5724
+32265-32269,32370 101
+32299,32370 5713
+32300,32370 101
+32301,32370 5717
+32302-32303,32370 101
+32304,32370 4405 5647
+32305,32370 4402 5639
+32306,32370 4407 5644 5558
+32307,32370 4407
+32308,32370 4397 4544 1865
+32309,32370 4561 1856 1855
+32310,32370 4561 1866
+32311,32370 4407 4546
+32312,32370 4406
+32313,32370 4407 5645
+32314,32370 4408 5651
+32315-32318,32370 101
+32319,32370 5711
+32320,32370 101
+32321,32370 5717
+32322,32370 5714
+32323,32370 101
+32324,32370 5717
+32325-32326,32370 101
+32327,32370 5717
+32328,32370 5712
+32329-32330,32370 101
+32331,32370 5723
+32332-32348,32370 101
+32349,32370 5711
+32350,32370 101
+32351,32370 5711
+32352-32358,32370 101
+32359,32370 377
+32360-32361,32370 373
+32362,32370 373 5557
+32363,32370 373
+32364,32370 378
+32365-32366,32370 101
+32367,32370 5718
+32368,32370 101
+32369,32370 5711
+32370-32372,32370 101
+32373,32370 5711
+32374-32377,32370 101
+32378,32370 5714
+32379-32380,32370 101
+32381,32370 5713
+32382-32383,32370 101
+32256-32258,32371 101
+32259,32371 5720
+32260-32270,32371 101
+32299,32371 5712
+32300,32371 5726
+32301-32303,32371 101
+32304,32371 4409 5638
+32305,32371 4399 4550 1856
+32306,32371 4397 4545
+32307,32371 4403 4545
+32308,32371 4403 4554
+32309,32371 4562
+32310,32371 4561
+32311,32371 4394 4546
+32312,32371 4405
+32313,32371 4398 1854
+32314,32371 4403 5640
+32315-32316,32371 101
+32317,32371 5714
+32318,32371 101
+32319,32371 5726
+32320,32371 5712
+32321-32322,32371 101
+32323,32371 5712
+32324,32371 101
+32325,32371 5716
+32326,32371 5718
+32327,32371 101
+32328,32371 5714
+32329,32371 5711
+32330,32371 101
+32331,32371 5711
+32332,32371 101
+32333,32371 5717
+32334,32371 5713
+32335,32371 5718
+32336,32371 5716
+32337,32371 5714
+32338,32371 5711
+32339-32341,32371 101
+32342,32371 5726
+32343,32371 101
+32344,32371 5711
+32345-32346,32371 101
+32347,32371 5711
+32348,32371 5717
+32349-32351,32371 101
+32352,32371 5726
+32353-32356,32371 101
+32357,32371 377
+32358,32371 373
+32359,32371 381
+32360,32371 355 1952
+32361,32371 355 1953
+32362,32371 353 603
+32363,32371 351
+32364,32371 382
+32365,32371 378
+32366-32367,32371 101
+32368,32371 5714
+32369,32371 5711
+32370,32371 101
+32371,32371 5711
+32372,32371 101
+32373,32371 5716
+32374-32377,32371 101
+32378,32371 5715
+32379,32371 5714
+32380,32371 5713
+32381,32371 5711
+32382-32383,32371 101
+32256,32372 5716
+32257-32258,32372 101
+32259,32372 5714
+32260-32271,32372 101
+32299,32372 101
+32300,32372 5714
+32301,32372 5713
+32302,32372 5720
+32303,32372 4402 5647
+32304,32372 4397 5644
+32305,32372 4395 4544
+32306,32372 4561 1855
+32307,32372 4560 1867
+32308,32372 4561 4459
+32309,32372 4559 4462
+32310,32372 4565 392
+32311,32372 4409 4546
+32312,32372 4394
+32313,32372 4394 1865
+32314,32372 4403 5645
+32315,32372 4397 5651
+32316-32317,32372 101
+32318,32372 5715
+32319,32372 5713
+32320,32372 5718
+32321,32372 101
+32322,32372 5726
+32323-32324,32372 101
+32325,32372 5726
+32326,32372 5718
+32327,32372 5711
+32328,32372 5717
+32329,32372 5712
+32330-32334,32372 101
+32335,32372 5711
+32336-32337,32372 101
+32338,32372 5726
+32339-32341,32372 101
+32342,32372 5716
+32343,32372 5721
+32344,32372 5713
+32345,32372 5712
+32346,32372 5711
+32347,32372 5726
+32348-32349,32372 101
+32350,32372 5713
+32351,32372 101
+32352,32372 5713
+32353-32355,32372 101
+32356,32372 377
+32357,32372 381
+32358,32372 351
+32359,32372 351 1866
+32360,32372 355
+32361,32372 353
+32362,32372 351
+32363,32372 354
+32364,32372 351
+32365,32372 376
+32366,32372 5712
+32367-32370,32372 101
+32371,32372 5715
+32372-32373,32372 101
+32374,32372 5713
+32375,32372 101
+32376,32372 5718
+32377-32378,32372 101
+32379,32372 5713
+32380-32382,32372 101
+32383,32372 5713
+32256,32373 5711
+32257,32373 5714
+32258-32272,32373 101
+32299,32373 101
+32300,32373 5711
+32301,32373 101
+32302,32373 5717
+32303,32373 4402 5638
+32304,32373 4394 5619
+32305,32373 4398 4544
+32306,32373 4555 1856
+32307,32373 4560
+32308,32373 4565 4463
+32309,32373 4562 4464
+32310,32373 4560
+32311,32373 4409 4553 1867
+32312,32373 4399 4549
+32313,32373 4402
+32314,32373 4405
+32315,32373 4403 5640
+32316,32373 5714
+32317,32373 101
+32318,32373 5713
+32319-32324,32373 101
+32325,32373 5712
+32326,32373 101
+32327,32373 5711
+32328,32373 101
+32329,32373 5714
+32330-32331,32373 101
+32332,32373 5711
+32333,32373 101
+32334,32373 5712
+32335,32373 101
+32336,32373 5712
+32337-32339,32373 101
+32340,32373 4397 5647
+32341,32373 4397 5639 5557
+32342,32373 4394 5639 5557
+32343,32373 4407 5651
+32344,32373 101
+32345-32346,32373 5711
+32347,32373 5713
+32348,32373 5726
+32349,32373 5713
+32350,32373 101
+32351,32373 5717
+32352,32373 5715
+32353-32354,32373 101
+32355,32373 377
+32356,32373 381
+32357-32358,32373 351
+32359,32373 354
+32360,32373 351
+32361,32373 351 1857
+32362-32363,32373 353
+32364,32373 351 1867
+32365,32373 382
+32366,32373 378
+32367-32369,32373 101
+32370,32373 5714
+32371,32373 5712
+32372,32373 5716
+32373,32373 101
+32374,32373 5716
+32375,32373 101
+32376,32373 5711
+32377,32373 101
+32378,32373 5713
+32379-32380,32373 101
+32381,32373 5717
+32382,32373 5713
+32383,32373 101
+32256-32257,32374 101
+32258-32259,32374 5714
+32260,32374 101
+32261-32262,32374 5711
+32263-32268,32374 101
+32269,32374 5723
+32270-32272,32374 101
+32299,32374 5711
+32300,32374 101
+32301,32374 5716
+32302,32374 101
+32303,32374 4394 5638 5560
+32304,32374 4409
+32305,32374 4399 4544 1855
+32306,32374 4568 388
+32307,32374 4584 1854 1865
+32308,32374 4562
+32309,32374 4559
+32310,32374 4561
+32311,32374 4568
+32312,32374 4409 4553
+32313,32374 4407 4549
+32314,32374 4406
+32315,32374 4394 5645
+32316,32374 101 5651
+32317,32374 101
+32318,32374 5717
+32319-32321,32374 101
+32322,32374 5718
+32323,32374 5714
+32324-32325,32374 101
+32326,32374 5713
+32327-32328,32374 101
+32329,32374 5715
+32330,32374 101
+32331,32374 5717
+32332,32374 5712
+32333,32374 5715
+32334,32374 5726
+32335,32374 5711
+32336,32374 101
+32337,32374 4405 5647
+32338,32374 4405 5639
+32339,32374 4394 5639 5557
+32340,32374 4394 4550 5644
+32341,32374 4408 4549
+32342,32374 4397
+32343,32374 4409 5640
+32344-32346,32374 101
+32347,32374 5717
+32348,32374 5718
+32349,32374 5726
+32350-32352,32374 101
+32353,32374 5718
+32354,32374 101
+32355,32374 375
+32356,32374 353
+32357,32374 354
+32358,32374 351
+32359,32374 353 1857
+32360,32374 383
+32361,32374 384
+32362,32374 352
+32363,32374 354
+32364-32365,32374 353
+32366,32374 376
+32367,32374 101
+32368,32374 5711
+32369-32371,32374 101
+32372-32373,32374 5711
+32374,32374 101
+32375,32374 5715
+32376,32374 101
+32377,32374 5711
+32378,32374 101
+32379,32374 5720
+32380-32382,32374 101
+32383,32374 5718
+32256,32375 5712
+32257,32375 5720
+32258,32375 5713
+32259-32261,32375 101
+32262,32375 5714
+32263-32264,32375 101
+32265,32375 5718
+32266-32272,32375 101
+32299-32300,32375 101
+32301,32375 5714
+32302,32375 5726
+32303,32375 4398 5638
+32304,32375 4397 4550
+32305,32375 4407 4554
+32306,32375 4560 1866
+32307,32375 4562
+32308-32309,32375 4565
+32310,32375 4555
+32311,32375 4561
+32312,32375 4565
+32313,32375 4405 4546
+32314,32375 4394 1857
+32315,32375 4400
+32316,32375 4395 5640
+32317,32375 101
+32318,32375 5717
+32319-32322,32375 101
+32323,32375 4405 5647
+32324,32375 4409 5651
+32325-32326,32375 101
+32327,32375 5717
+32328,32375 101
+32329,32375 5711
+32330-32335,32375 101
+32336,32375 4407 5647
+32337,32375 4396 5644
+32338,32375 4405 5709
+32339,32375 4397 4550
+32340,32375 4409 4549 4548
+32341,32375 4398 4547
+32342,32375 4409 1857
+32343,32375 4403 5645
+32344,32375 4409 5651
+32345-32346,32375 101
+32347,32375 5717
+32348-32354,32375 101
+32355,32375 375 5560
+32356-32359,32375 351
+32360,32375 376
+32361,32375 380
+32362,32375 384
+32363,32375 351
+32364-32365,32375 354 1857
+32366,32375 382
+32367,32375 378
+32368,32375 377
+32369-32373,32375 373
+32374,32375 378
+32375-32378,32375 101
+32379,32375 5722
+32380,32375 101
+32381,32375 5711
+32382-32383,32375 101
+32256-32257,32376 101
+32258,32376 5712
+32259,32376 5718
+32260,32376 5715
+32261,32376 5712
+32262-32265,32376 101
+32266,32376 5712
+32267-32272,32376 101
+32299-32301,32376 101
+32302,32376 5717
+32303,32376 4402 5653
+32304,32376 4394 4548 5643
+32305,32376 4405 4552
+32306,32376 4406 4551
+32307,32376 4410 4543
+32308,32376 4403 4552
+32309,32376 4560 4459
+32310,32376 4562 4462
+32311,32376 4564 1857 1867
+32312,32376 4562 1856
+32313,32376 4406 4553
+32314,32376 4402 4549
+32315,32376 4397
+32316,32376 4406 5640
+32317-32318,32376 101
+32319-32320,32376 5713
+32321,32376 101
+32322,32376 4398 5647
+32323,32376 4408 5644
+32324,32376 4394 5645
+32325,32376 4399 5651
+32326,32376 101
+32327,32376 5711
+32328,32376 5726
+32329,32376 101
+32330,32376 4403 5647
+32331,32376 4406 5651
+32332-32335,32376 101
+32336,32376 4405 5638
+32337,32376 4408
+32338,32376 4394
+32339,32376 4403 4544
+32340,32376 4395 4546
+32341,32376 4399 392
+32342,32376 4394
+32343,32376 4409
+32344,32376 4397 5640
+32345,32376 101
+32346,32376 5714
+32347,32376 5717
+32348,32376 5714
+32349-32350,32376 101
+32351,32376 5711
+32352,32376 5726
+32353,32376 5711
+32354,32376 101
+32355,32376 375
+32356,32376 352 1865
+32357,32376 355
+32358,32376 354 1855
+32359,32376 352
+32360,32376 382
+32361,32376 378
+32362,32376 380
+32363,32376 384
+32364-32366,32376 353
+32367,32376 382
+32368,32376 381 5558
+32369-32371,32376 351
+32372,32376 351 1855
+32373,32376 353
+32374,32376 376
+32375-32377,32376 101
+32378,32376 5711
+32379,32376 101
+32380,32376 5724
+32381,32376 5726
+32382,32376 101
+32383,32376 5719
+32256-32257,32377 356
+32258,32377 361
+32259-32260,32377 101
+32261-32262,32377 5711
+32263,32377 5712
+32264,32377 101
+32265-32266,32377 5726
+32267-32272,32377 101
+32299-32301,32377 101
+32302,32377 5712
+32303,32377 101
+32304,32377 4399 5638
+32305,32377 4409 4544 1865
+32306,32377 4406 4546
+32307,32377 4409
+32308,32377 4394 4548
+32309,32377 4396 4543 4457
+32310,32377 4399 4552 4461
+32311,32377 4562 393
+32312,32377 4564
+32313,32377 4407 4551
+32314,32377 4403 4547
+32315,32377 4399
+32316,32377 4396 5645
+32317,32377 4405 5639
+32318,32377 4401 5651
+32319-32320,32377 101
+32321,32377 4409 5647
+32322,32377 4399 5644
+32323,32377 4394
+32324,32377 4406 1867
+32325,32377 4402 5645
+32326,32377 4398 5651
+32327,32377 101
+32328,32377 5711
+32329,32377 4406 5647
+32330,32377 4397 5644
+32331,32377 4409 5645
+32332,32377 4405 5639
+32333,32377 4406 5639
+32334,32377 4399 5639
+32335,32377 4404 5639
+32336,32377 4406 5644 5558
+32337,32377 4394
+32338,32377 4409
+32339,32377 4409 4548
+32340,32377 4396 4547 388
+32341,32377 4399 5642
+32342,32377 4409 5641
+32343,32377 4402 5641
+32344,32377 4397 5652
+32345-32351,32377 101
+32352,32377 5712
+32353-32354,32377 101
+32355,32377 375
+32356,32377 354
+32357,32377 355
+32358,32377 351
+32359,32377 351 1856
+32360,32377 355
+32361,32377 382
+32362,32377 373
+32363,32377 381
+32364,32377 353 1858
+32365,32377 354
+32366,32377 353
+32367,32377 351 1855
+32368-32370,32377 351
+32371,32377 352
+32372,32377 351
+32373,32377 351 1856
+32374,32377 382
+32375,32377 378
+32376,32377 5716
+32377-32379,32377 101
+32380,32377 5713
+32381,32377 5716
+32382,32377 101
+32383,32377 5726
+32256,32378 353
+32257,32378 354
+32258,32378 359
+32259,32378 101
+32260,32378 5712
+32261,32378 101
+32262,32378 5718
+32263,32378 5716
+32264-32266,32378 5711
+32267-32272,32378 101
+32299,32378 5714
+32300,32378 5726
+32301-32302,32378 5711
+32303,32378 5714
+32304,32378 4404 5638
+32305,32378 4405 4548
+32306,32378 4405 4547 4550
+32307,32378 4394 4545
+32308,32378 4394 4549
+32309,32378 4403 4463
+32310,32378 4399 4548 4464
+32311,32378 4402 4543 1867
+32312,32378 4399 4543
+32313,32378 4405 4547
+32314,32378 4402
+32315,32378 4399
+32316,32378 4398
+32317,32378 4395
+32318,32378 4402 5645
+32319,32378 4406 5639
+32320,32378 4408 5639
+32321,32378 4399 5644
+32322,32378 4406 393
+32323,32378 4406 4550
+32324,32378 4410 4545 1857
+32325,32378 4399 4545
+32326,32378 4407 4545 5645
+32327,32378 4394 4549 5639
+32328,32378 4407 5639
+32329,32378 4399 5644
+32330,32378 4406
+32331,32378 4402
+32332,32378 4397
+32333,32378 4409
+32334-32335,32378 4397
+32336,32378 4402
+32337,32378 4406
+32338,32378 4394 1865
+32339,32378 4409 5642
+32340,32378 4394 5641
+32341,32378 4405 5652
+32342-32345,32378 101
+32346,32378 5726
+32347,32378 5713
+32348-32349,32378 101
+32350,32378 5711
+32351,32378 101
+32352,32378 5712
+32353-32354,32378 101
+32355,32378 380
+32356,32378 384
+32357,32378 351
+32358,32378 353
+32359,32378 351
+32360-32361,32378 355
+32362,32378 354 1866
+32363,32378 351
+32364,32378 355 1856
+32365,32378 351
+32366,32378 354 1856
+32367,32378 351
+32368,32378 351 1855
+32369,32378 351 1866
+32370,32378 351 1867
+32371,32378 351
+32372,32378 351 1855
+32373-32374,32378 351
+32375,32378 382
+32376,32378 378
+32377,32378 101
+32378,32378 5714
+32379,32378 5711
+32380-32381,32378 101
+32382,32378 5711
+32383,32378 101
+32256,32379 354
+32257,32379 351
+32258,32379 359
+32259-32260,32379 101
+32261,32379 5726
+32262-32263,32379 101
+32264,32379 5717
+32265,32379 5715
+32266-32272,32379 101
+32299-32300,32379 101
+32301,32379 5713
+32302,32379 101
+32303,32379 5715
+32304,32379 4397 5653
+32305,32379 4406 5643
+32306,32379 4394 4544
+32307,32379 4398 4551 1856
+32308,32379 4405 4547 1856
+32309,32379 4399
+32310,32379 4406
+32311,32379 4407
+32312,32379 4406
+32313,32379 4399
+32314,32379 4408
+32315,32379 4407 4550
+32316,32379 4402 4549
+32317,32379 4405
+32318,32379 4401 4463
+32319,32379 4405 4467
+32320,32379 4397 4465
+32321,32379 4399 4464
+32322,32379 4394
+32323,32379 4396 4544
+32324,32379 4560 1856
+32325,32379 4559
+32326,32379 4561
+32327,32379 4399 4546
+32328,32379 4396
+32329,32379 4394 5619
+32330,32379 4410
+32331,32379 4402
+32332,32379 4407 4459
+32333,32379 4402 4458
+32334,32379 4394 4458
+32335,32379 4406 4462
+32336,32379 4409 4550 389
+32337-32338,32379 4405 4545
+32339,32379 4405 4545 5640
+32340-32342,32379 101
+32343,32379 5715
+32344-32346,32379 101
+32347,32379 5726
+32348,32379 101
+32349,32379 5726
+32350,32379 5716
+32351-32355,32379 101
+32356,32379 380
+32357,32379 384
+32358,32379 351
+32359,32379 354
+32360,32379 351 1865
+32361,32379 354
+32362,32379 351
+32363,32379 352 1856
+32364,32379 352 1857
+32365-32366,32379 351
+32367,32379 354
+32368-32369,32379 351
+32370,32379 354
+32371-32372,32379 351
+32373,32379 351 1867
+32374-32375,32379 351
+32376,32379 376
+32377,32379 5718
+32378-32380,32379 101
+32381,32379 5726
+32382,32379 5715
+32383,32379 5711
+32256,32380 354
+32257,32380 352
+32258,32380 365
+32259,32380 356
+32260-32261,32380 356 5557
+32262,32380 356
+32263,32380 361
+32264,32380 5713
+32265,32380 5716
+32266,32380 5714
+32267-32272,32380 101
+32299,32380 5712
+32300,32380 101
+32301,32380 5716
+32302,32380 5711
+32303-32304,32380 101
+32305,32380 4405 5638
+32306,32380 4407 4548
+32307,32380 4404 4547
+32308,32380 4409
+32309,32380 4407 1867
+32310,32380 4406
+32311,32380 4397 5642
+32312,32380 4405 5641
+32313,32380 4396 5641
+32314,32380 4398 5643
+32315,32380 4404 4548
+32316,32380 4406 4547
+32317,32380 4409
+32318,32380 4402
+32319,32380 4402 4463
+32320,32380 4406 4464
+32321,32380 4398 4550 5709
+32322,32380 4405 4545
+32323,32380 4408 4554
+32324,32380 4565
+32325,32380 4563
+32326,32380 4555
+32327,32380 4398 4553
+32328,32380 4394 4549
+32329,32380 4397
+32330,32380 4398
+32331,32380 4399
+32332,32380 4403 4463
+32333,32380 4394 4460
+32334,32380 4397 4550 4467
+32335,32380 4399 4545 4461
+32336,32380 4397 4554
+32337,32380 4560
+32338,32380 4566
+32339,32380 4562 5640
+32340,32380 5717
+32341,32380 5715
+32342-32343,32380 101
+32344,32380 5711
+32345-32348,32380 101
+32349,32380 5722
+32350,32380 5714
+32351,32380 5711
+32352,32380 5714
+32353-32356,32380 101
+32357,32380 380
+32358,32380 384
+32359,32380 351 1858
+32360,32380 351
+32361,32380 353
+32362-32363,32380 351
+32364,32380 353 1865
+32365,32380 351 3627
+32366,32380 351 3628
+32367,32380 351
+32368,32380 351 1867
+32369,32380 354
+32370,32380 352
+32371,32380 351
+32372,32380 354
+32373,32380 352
+32374-32375,32380 351
+32376,32380 376
+32377,32380 5711
+32378,32380 5713
+32379-32380,32380 101
+32381,32380 5717
+32382,32380 5713
+32383,32380 5726
+32256,32381 353 6480
+32257,32381 353 6476
+32258,32381 352 6481
+32259,32381 352 1867
+32260,32381 351
+32261,32381 353
+32262,32381 352
+32263,32381 359
+32264-32266,32381 101
+32267,32381 5717
+32268-32272,32381 101
+32299,32381 101
+32300,32381 5714
+32301,32381 101
+32302,32381 5715
+32303,32381 5726
+32304,32381 101
+32305,32381 4399 5653
+32306,32381 4407 5641
+32307,32381 4405 5643
+32308,32381 4404
+32309,32381 4409
+32310,32381 4409 5642
+32311,32381 4404 5652
+32312-32313,32381 101
+32314,32381 4409 5653
+32315,32381 4405 5643
+32316,32381 4408
+32317,32381 4405
+32318,32381 4401 4544
+32319,32381 4555
+32320,32381 4402 4549
+32321,32381 4408 4544
+32322,32381 4561
+32323,32381 4568
+32324,32381 4567
+32325,32381 4560
+32326,32381 4555
+32327,32381 4563 1855
+32328,32381 4405 4553
+32329,32381 4394 4545
+32330,32381 4402 4545 388
+32331,32381 4407 4549
+32332-32333,32381 4405
+32334,32381 4399 4544 4463
+32335,32381 4560 4464
+32336,32381 4559
+32337,32381 4555
+32338,32381 4561 5642
+32339,32381 4560 5652
+32340,32381 101
+32341,32381 5715
+32342-32343,32381 101
+32344,32381 5717
+32345,32381 5716
+32346,32381 101
+32347,32381 5713
+32348,32381 5718
+32349,32381 5724
+32350-32351,32381 101
+32352,32381 5712
+32353-32354,32381 101
+32355,32381 5715
+32356,32381 5711
+32357,32381 101
+32358,32381 380
+32359,32381 384
+32360,32381 351
+32361,32381 354
+32362,32381 353
+32363,32381 383
+32364,32381 374
+32365,32381 384
+32366,32381 355
+32367-32369,32381 351
+32370,32381 351 1867
+32371-32374,32381 351
+32375,32381 353
+32376,32381 376
+32377,32381 5714
+32378,32381 5711
+32379,32381 101
+32380,32381 5712
+32381,32381 5711
+32382,32381 5715
+32383,32381 5717
+32256,32382 4515 4794 6478
+32257,32382 353 6475
+32258,32382 352 6485 1858
+32259,32382 352 4663 6481
+32260,32382 351 4658 1856
+32261,32382 353 4658
+32262,32382 353 4662 1854
+32263,32382 359
+32264-32265,32382 101
+32266,32382 5716
+32267-32269,32382 101
+32270,32382 5720
+32271-32272,32382 101
+32299-32300,32382 101
+32301,32382 5715
+32302,32382 5713
+32303-32306,32382 101
+32307,32382 4409 5653
+32308,32382 4405 5641
+32309,32382 4402 5641
+32310,32382 4406 5652
+32311,32382 101
+32312,32382 5712
+32313-32314,32382 101
+32315,32382 4402 5653
+32316,32382 4402 5643
+32317,32382 4408 388
+32318,32382 4404 4544
+32319,32382 4399 4551
+32320,32382 4394 4547
+32321,32382 4408 4544
+32322,32382 4566
+32323,32382 4555 1856
+32324,32382 4555 4459
+32325,32382 4562 4458
+32326,32382 4559 4462
+32327,32382 4566
+32328,32382 4563
+32329,32382 4562
+32330,32382 4568 1951
+32331,32382 4406 4546 1950
+32332,32382 4402 4461
+32333,32382 4402 4550
+32334,32382 4403 4554
+32335,32382 4562
+32336,32382 4565
+32337,32382 4565 5642
+32338,32382 4397 5652
+32339-32341,32382 101
+32342,32382 5713
+32343,32382 101
+32344,32382 5716
+32345,32382 101
+32346,32382 5726
+32347,32382 5714
+32348,32382 101
+32349,32382 5712
+32350,32382 101
+32351,32382 5711
+32352-32353,32382 101
+32354,32382 5715
+32355,32382 101
+32356,32382 5717
+32357,32382 377
+32358,32382 373
+32359,32382 381
+32360,32382 353
+32361-32362,32382 351
+32363,32382 376
+32364,32382 5724
+32365,32382 375
+32366-32369,32382 351
+32370,32382 354
+32371-32373,32382 351
+32374,32382 383
+32375,32382 374
+32376,32382 379
+32377,32382 5717
+32378,32382 5718
+32379,32382 101
+32380,32382 5718
+32381,32382 5717
+32382,32382 5713
+32383,32382 5726
+32256,32383 4515 4796 6483
+32257,32383 354 6486 1867
+32258,32383 354 4663 6475
+32259,32383 353 4667 6480 6479
+32260-32261,32383 103 6476
+32262,32383 351 4659 6476 1858
+32263,32383 359
+32264,32383 5726
+32265-32268,32383 101
+32269,32383 5726
+32270-32272,32383 101
+32299,32383 5714
+32300,32383 5711
+32301,32383 101
+32302,32383 5726
+32303-32311,32383 101
+32312,32383 5726
+32313,32383 101
+32314,32383 5712
+32315,32383 101
+32316,32383 4403 5641 5653
+32317,32383 4407 5643
+32318,32383 4403 4548 392
+32319,32383 4402 4547 1865
+32320,32383 4405 1866
+32321,32383 4398 4544
+32322-32323,32383 4562
+32324,32383 4559 4457
+32325,32383 4555 4465
+32326,32383 4563 4464
+32327,32383 4562 5619
+32328,32383 4560 389
+32329,32383 4565
+32330,32383 4561
+32331,32383 4396 4546
+32332,32383 4394 1858
+32333,32383 4406 4544
+32334,32383 4563
+32335-32336,32383 4561
+32337,32383 4560 5640
+32338,32383 101
+32339,32383 5711
+32340,32383 5714
+32341-32344,32383 101
+32345,32383 5712
+32346,32383 5714
+32347,32383 101
+32348,32383 5714
+32349-32350,32383 101
+32351,32383 5717
+32352-32353,32383 101
+32354,32383 5713
+32355,32383 5714
+32356,32383 101
+32357,32383 375
+32358-32362,32383 351
+32363,32383 376
+32364,32383 5711
+32365,32383 380
+32366,32383 374
+32367,32383 384
+32368-32369,32383 351
+32370,32383 351 1865
+32371,32383 351 1856
+32372,32383 351 1866
+32373,32383 351
+32374,32383 382
+32375,32383 378
+32376-32378,32383 101
+32379-32380,32383 5715
+32381-32383,32383 101

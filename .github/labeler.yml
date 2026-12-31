@@ -6,13 +6,13 @@
   - any: ['data/**/*']
 
 "Area: Datapack Global":
-  - any: ['data-otservbr-global/**/*', '!data-otservbr-global/world/*']
+  - any: ['data-otservbr-global/**/*', '!data-otservbr-global/world/*', '!data-otservbr-global/world/map/**']
 
 "Area: Datapack Canary":
   - any: ['data-canary/**/*', '!data-canary/world/*']
 
 "Area: Map Global":
-  - any: ['data-otservbr-global/world/*']
+  - any: ['data-otservbr-global/world/*', 'data-otservbr-global/world/map/**']
 
 "Area: Map Canary":
   - any: ['data-canary/world/*']

@@ -3,8 +3,8 @@
 Canary releases are published from stable SemVer tags such as `v3.6.0`. Pushing
 a release tag starts `.github/workflows/release.yml`, materializes release
 metadata from the tag, moves the tag to that materialized commit when needed,
-builds the release artifacts, copies `otservbr.otbm` from the latest published
-release, publishes the GitHub release after all assets are uploaded, and opens a
+builds the release artifacts and the map from its
+[text](maps/world-source.md), publishes the GitHub release after all assets are uploaded, and opens a
 pull request that syncs tracked release metadata back to `main`.
 
 ## Publish
@@ -136,7 +136,7 @@ Pushing the tag is the only action that starts the release. The workflow then:
   metadata was stale;
 - runs checks and release builds;
 - downloads the GitHub Actions artifact zips and uploads them as release assets;
-- copies `otservbr.otbm` from the latest published release;
+- builds `otservbr.otbm` from the text in `data-otservbr-global/world/map`;
 - publishes the GitHub release;
 - announces the release in Discord, when the webhook is configured;
 - opens `release-vX.Y.Z-metadata` so the same metadata can be merged into
@@ -319,6 +319,6 @@ release assets:
 - `canary-docker.zip`
 - `otservbr.otbm`
 
-`otservbr.otbm` is copied from the latest published GitHub release. If the map
-needs a new file, replace the map asset on the release after the automated
-publish step.
+`otservbr.otbm` is built from the text of the tagged commit, so a map change goes
+through a pull request like any other. See [the world map as
+text](maps/world-source.md).

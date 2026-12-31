@@ -209,34 +209,25 @@ jobs:
             --startup-timeout-seconds 420 \
             --fail-on-warnings
 
-      - name: Detect global map cache key
+      - name: Detect world map cache key
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke
         id: global-map
-        shell: bash
         run: |
           set -euo pipefail
-          map_url="$(grep -E '^mapDownloadUrl[[:space:]]*=' config.lua.dist | sed -E 's/.*"([^"]+)".*/\1/')"
-          if [[ -z "${map_url}" ]]; then
-            echo "mapDownloadUrl not found in config.lua.dist" >&2
-            exit 1
-          fi
-          # The map of a release can be replaced under the same URL, so its version is part of the key.
-          map_version="$(curl --fail --silent --show-error --location --head --retry 3 "${map_url}" | tr -d '\r' | awk 'tolower($1) == "etag:" { version = $2 } END { print version }')"
-          if [[ -z "${map_version}" ]]; then
-            echo "No ETag found for ${map_url}" >&2
-            exit 1
-          fi
-          map_hash="$(printf '%s %s' "${map_url}" "${map_version}" | sha256sum | cut -c1-16)"
-          echo "url=${map_url}" >> "$GITHUB_OUTPUT"
-          echo "key=canary-global-map-${map_hash}" >> "$GITHUB_OUTPUT"
+          echo "key=canary-world-map-$(git ls-tree HEAD data-otservbr-global/world/map tools/worldmap | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      - name: Restore global map cache
+      - name: Restore world map cache
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke
         id: restore-global-map
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
-          path: .cache/canary-maps/otservbr.otbm
+          path: .git/worldmap
           key: ${{ steps.global-map.outputs.key }}
+          restore-keys: canary-world-map-
+
+      - name: Build the world map from its text
+        if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke
+        run: python3 tools/worldmap build
 
       - name: Smoke test Global legacy, World and mixed startup
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke
@@ -249,8 +240,6 @@ jobs:
               --map-name otservbr \
               --world-configuration "${mode}" \
               --world-probe \
-              --map-download-url "${{ steps.global-map.outputs.url }}" \
-              --map-cache-path .cache/canary-maps/otservbr.otbm \
               --db-host 127.0.0.1 \
               --db-port 3306 \
               --db-user root \
@@ -263,11 +252,11 @@ jobs:
               --fail-on-warnings
           done
 
-      - name: Save global map cache
+      - name: Save world map cache
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke && steps.restore-global-map.outputs.cache-hit != 'true'
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
-          path: .cache/canary-maps/otservbr.otbm
+          path: .git/worldmap
           key: ${{ steps.global-map.outputs.key }}
 
       - name: Import Database Schema

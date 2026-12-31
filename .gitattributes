@@ -17,3 +17,5 @@ docker/**/*.yml text eol=lf
 docker/**/*.yaml text eol=lf
 docker/**/*.md text eol=lf
 docker/**/*.dist text eol=lf
+data-otservbr-global/world/map/** text eol=lf merge=worldmap linguist-generated
+tools/worldmap/*.py text eol=lf

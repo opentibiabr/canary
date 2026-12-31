@@ -122,6 +122,21 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		check("after")
 	end)
 
+	test("the action of an item is there again", function(t)
+		-- The health potion has an action in the scripts of both data packs, so the server refuses another one for it.
+		local potionId = 266
+		t:expectLog("Duplicate registered item with id: " .. potionId)
+		t:expectLog("missing id/aid/uid/position for one script event")
+		reload(t, function()
+			local action = Action()
+			action.onUse = function()
+				return false
+			end
+			action:id(potionId)
+			action:register()
+		end)
+	end)
+
 	test("the movement events of the scripts are there again", function(t)
 		-- Two events that both data packs have: an oven bakes the dough, and only a player of this level can wear the claw.
 		local oven, dough, bread, claw = 2535, 3604, 3600, 9393

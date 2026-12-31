@@ -10,9 +10,9 @@
 #pragma once
 
 #include "declarations.hpp"
+#include "lua/scripts/script_function.hpp"
 
 class Action;
-class LuaScriptInterface;
 class Player;
 class Item;
 class Creature;
@@ -52,53 +52,36 @@ public:
 		checkFloor = state;
 	}
 
-	std::vector<uint16_t> getItemIdsVector() const {
+	const std::vector<uint16_t> &getItemIds() const {
 		return itemIds;
 	}
 
-	void setItemIdsVector(uint16_t id) {
+	void addItemId(uint16_t id) {
 		itemIds.emplace_back(id);
 	}
 
-	std::vector<uint16_t> getUniqueIdsVector() const {
+	const std::vector<uint16_t> &getUniqueIds() const {
 		return uniqueIds;
 	}
 
-	void setUniqueIdsVector(uint16_t id) {
+	void addUniqueId(uint16_t id) {
 		uniqueIds.emplace_back(id);
 	}
 
-	std::vector<uint16_t> getActionIdsVector() const {
+	const std::vector<uint16_t> &getActionIds() const {
 		return actionIds;
 	}
 
-	void setActionIdsVector(uint16_t id) {
+	void addActionId(uint16_t id) {
 		actionIds.emplace_back(id);
 	}
 
-	std::vector<Position> getPositionsVector() const {
+	const std::vector<Position> &getPositions() const {
 		return positions;
 	}
 
-	void setPositionsVector(Position pos) {
-		positions.emplace_back(pos);
-	}
-
-	bool hasPosition(Position position) {
-		return std::ranges::find_if(positions.begin(), positions.end(), [position](Position storedPosition) {
-				   if (storedPosition == position) {
-					   return true;
-				   }
-				   return false;
-			   })
-			!= positions.end();
-	}
-
-	std::vector<Position> getPositions() const {
-		return positions;
-	}
-	void setPositions(Position pos) {
-		positions.emplace_back(pos);
+	void addPosition(const Position &position) {
+		positions.emplace_back(position);
 	}
 
 	virtual ReturnValue canExecuteAction(const std::shared_ptr<Player> &player, const Position &toPos);
@@ -109,21 +92,17 @@ public:
 
 	virtual std::shared_ptr<Thing> getTarget(const std::shared_ptr<Player> &player, const std::shared_ptr<Creature> &targetCreature, const Position &toPosition, uint8_t toStackPos) const;
 
-	LuaScriptInterface* getScriptInterface() const;
-	bool loadScriptId();
-	int32_t getScriptId() const;
-	void setScriptId(int32_t newScriptId);
-	bool isLoadedScriptId() const;
+	/// Takes the function on the top of the Lua stack. With any other value there the action has no function.
+	bool loadFunction() {
+		return m_function.bindFromStack("Action");
+	}
+	/// A rune and an action of the world keep their function in another place, so this is false for them.
+	[[nodiscard]] bool hasFunction() const {
+		return m_function.isBound();
+	}
 
 private:
-	int32_t m_scriptId {};
-
-	std::function<bool(
-		const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item,
-		const Position &fromPosition, const std::shared_ptr<Thing> &target,
-		const Position &toPosition, bool isHotkey
-	)>
-		useFunction = nullptr;
+	ScriptFunction m_function;
 
 	// Atributes
 	bool allowFarUse = false;
@@ -135,8 +114,6 @@ private:
 	std::vector<uint16_t> uniqueIds;
 	std::vector<uint16_t> actionIds;
 	std::vector<Position> positions;
-
-	friend class Actions;
 };
 
 class Actions {
@@ -157,67 +134,11 @@ public:
 	ReturnValue canUse(const std::shared_ptr<Player> &player, const Position &pos, const std::shared_ptr<Item> &item);
 	ReturnValue canUseFar(const std::shared_ptr<Creature> &creature, const Position &toPos, bool checkLineOfSight, bool checkFloor) const;
 
-	bool registerLuaItemEvent(const std::shared_ptr<Action> &action);
-	bool registerLuaUniqueEvent(const std::shared_ptr<Action> &action);
-	bool registerLuaActionEvent(const std::shared_ptr<Action> &action);
-	bool registerLuaPositionEvent(const std::shared_ptr<Action> &action);
 	bool registerLuaEvent(const std::shared_ptr<Action> &action);
 	// Clear maps for reloading
 	void clear();
 
 private:
-	bool hasPosition(const Position &position) const {
-		if (const auto it = actionPositionMap.find(position);
-		    it != actionPositionMap.end()) {
-			return true;
-		}
-		return false;
-	}
-
-	[[nodiscard]] std::map<Position, std::shared_ptr<Action>> getPositionsMap() const {
-		return actionPositionMap;
-	}
-
-	void setPosition(const Position &position, const std::shared_ptr<Action> &action) {
-		actionPositionMap.try_emplace(position, action);
-	}
-
-	bool hasItemId(uint16_t itemId) const {
-		if (const auto it = useItemMap.find(itemId);
-		    it != useItemMap.end()) {
-			return true;
-		}
-		return false;
-	}
-
-	void setItemId(uint16_t itemId, const std::shared_ptr<Action> &action) {
-		useItemMap.try_emplace(itemId, action);
-	}
-
-	bool hasUniqueId(uint16_t uniqueId) const {
-		if (const auto it = uniqueItemMap.find(uniqueId);
-		    it != uniqueItemMap.end()) {
-			return true;
-		}
-		return false;
-	}
-
-	void setUniqueId(uint16_t uniqueId, const std::shared_ptr<Action> &action) {
-		uniqueItemMap.try_emplace(uniqueId, action);
-	}
-
-	bool hasActionId(uint16_t actionId) const {
-		if (const auto it = actionItemMap.find(actionId);
-		    it != actionItemMap.end()) {
-			return true;
-		}
-		return false;
-	}
-
-	void setActionId(uint16_t actionId, const std::shared_ptr<Action> &action) {
-		actionItemMap.try_emplace(actionId, action);
-	}
-
 	ReturnValue internalUseItem(const std::shared_ptr<Player> &player, const Position &pos, uint8_t index, const std::shared_ptr<Item> &item, bool isHotkey);
 	static void showUseHotkeyMessage(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, uint32_t count);
 

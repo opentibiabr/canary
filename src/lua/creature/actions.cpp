@@ -24,6 +24,31 @@
 #include "lua/scripts/scripts.hpp"
 #include "lib/di/container.hpp"
 
+namespace {
+	/// A script reads the fields of the target without a check, so a use without a target gives it a table with zeros and not nil.
+	struct UseTarget {
+		const std::shared_ptr<Thing> &thing;
+
+		void push(lua_State* L) const {
+			Lua::pushThing(L, thing);
+		}
+	};
+
+	/// The first action of a key keeps it, and each one that comes later is a warning. Returns true when the action got at least one key.
+	template <typename Key, typename DescribeDuplicate>
+	bool registerKeys(std::map<Key, std::shared_ptr<Action>> &actions, const std::vector<Key> &keys, const std::shared_ptr<Action> &action, const DescribeDuplicate &describeDuplicate) {
+		bool isRegistered = false;
+		for (const auto &key : keys) {
+			if (actions.try_emplace(key, action).second) {
+				isRegistered = true;
+			} else {
+				g_logger().warn("{}, for script: {}", describeDuplicate(key), g_scripts().getScriptInterface().getLoadingScriptName());
+			}
+		}
+		return isRegistered;
+	}
+} // namespace
+
 Actions::Actions() = default;
 Actions::~Actions() = default;
 
@@ -38,143 +63,25 @@ void Actions::clear() {
 	actionPositionMap.clear();
 }
 
-bool Actions::registerLuaItemEvent(const std::shared_ptr<Action> &action) {
-	auto itemIdVector = action->getItemIdsVector();
-	if (itemIdVector.empty()) {
-		return false;
-	}
-
-	std::vector<uint16_t> tmpVector;
-	tmpVector.reserve(itemIdVector.size());
-
-	for (const auto &itemId : itemIdVector) {
-		// Check if the item is already registered and prevent it from being registered again
-		if (hasItemId(itemId)) {
-			g_logger().warn(
-				"[{}] - Duplicate "
-				"registered item with id: {} in range from id: {}, to id: {}, for script: {}",
-				__FUNCTION__,
-				itemId,
-				itemIdVector.at(0),
-				itemIdVector.at(itemIdVector.size() - 1),
-				action->getScriptInterface()->getLoadingScriptName()
-			);
-			continue;
-		}
-
-		// Register item in the action item map
-		setItemId(itemId, action);
-		tmpVector.emplace_back(itemId);
-	}
-
-	itemIdVector = std::move(tmpVector);
-	return !itemIdVector.empty();
-}
-
-bool Actions::registerLuaUniqueEvent(const std::shared_ptr<Action> &action) {
-	auto uniqueIdVector = action->getUniqueIdsVector();
-	if (uniqueIdVector.empty()) {
-		return false;
-	}
-
-	std::vector<uint16_t> tmpVector;
-	tmpVector.reserve(uniqueIdVector.size());
-
-	for (const auto &uniqueId : uniqueIdVector) {
-		// Check if the unique is already registered and prevent it from being registered again
-		if (!hasUniqueId(uniqueId)) {
-			// Register unique id the unique item map
-			setUniqueId(uniqueId, action);
-			tmpVector.emplace_back(uniqueId);
-		} else {
-			g_logger().warn(
-				"[{}] duplicate registered item with uid: {} in range from uid: {}, to uid: {}, for script: {}",
-				__FUNCTION__,
-				uniqueId,
-				uniqueIdVector.at(0),
-				uniqueIdVector.at(uniqueIdVector.size() - 1),
-				action->getScriptInterface()->getLoadingScriptName()
-			);
-		}
-	}
-
-	uniqueIdVector = std::move(tmpVector);
-	return !uniqueIdVector.empty();
-}
-
-bool Actions::registerLuaActionEvent(const std::shared_ptr<Action> &action) {
-	auto actionIdVector = action->getActionIdsVector();
-	if (actionIdVector.empty()) {
-		return false;
-	}
-
-	std::vector<uint16_t> tmpVector;
-	tmpVector.reserve(actionIdVector.size());
-
-	for (const auto &actionId : actionIdVector) {
-		// Check if the unique is already registered and prevent it from being registered again
-		if (!hasActionId(actionId)) {
-			// Register action in the action item map
-			setActionId(actionId, action);
-			tmpVector.emplace_back(actionId);
-		} else {
-			g_logger().warn(
-				"[{}] duplicate registered item with aid: {} in range from aid: {}, to aid: {}, for script: {}",
-				__FUNCTION__,
-				actionId,
-				actionIdVector.at(0),
-				actionIdVector.at(actionIdVector.size() - 1),
-				action->getScriptInterface()->getLoadingScriptName()
-			);
-		}
-	}
-
-	actionIdVector = std::move(tmpVector);
-	return !actionIdVector.empty();
-}
-
-bool Actions::registerLuaPositionEvent(const std::shared_ptr<Action> &action) {
-	auto positionVector = action->getPositionsVector();
-	if (positionVector.empty()) {
-		return false;
-	}
-
-	std::vector<Position> tmpVector;
-	tmpVector.reserve(positionVector.size());
-
-	for (const auto &position : positionVector) {
-		// Check if the position is already registered and prevent it from being registered again
-		if (!hasPosition(position)) {
-			// Register position in the action position map
-			setPosition(position, action);
-			tmpVector.emplace_back(position);
-		} else {
-			g_logger().warn(
-				"[{}] duplicate registered script with range position: {}, for script: {}",
-				__FUNCTION__,
-				position.toString(),
-				action->getScriptInterface()->getLoadingScriptName()
-			);
-		}
-	}
-
-	positionVector = std::move(tmpVector);
-	return !positionVector.empty();
-}
-
 bool Actions::registerLuaEvent(const std::shared_ptr<Action> &action) {
-	// Call all register lua events
-	if (registerLuaItemEvent(action) || registerLuaUniqueEvent(action) || registerLuaActionEvent(action) || registerLuaPositionEvent(action)) {
+	const auto registerIds = [&action](ActionUseMap &actions, const std::vector<uint16_t> &ids, std::string_view start, std::string_view kind) {
+		return registerKeys(actions, ids, action, [&ids, start, kind](uint16_t id) {
+			return fmt::format("{} registered item with {}: {} in range from {}: {}, to {}: {}", start, kind, id, kind, ids.front(), kind, ids.back());
+		});
+	};
+	const auto describePosition = [](const Position &position) {
+		return fmt::format("[registerLuaPositionEvent] duplicate registered script with range position: {}", position.toString());
+	};
+
+	// Only the first kind of key that registers something is used.
+	if (registerIds(useItemMap, action->getItemIds(), "[registerLuaItemEvent] - Duplicate", "id")
+	    || registerIds(uniqueItemMap, action->getUniqueIds(), "[registerLuaUniqueEvent] duplicate", "uid")
+	    || registerIds(actionItemMap, action->getActionIds(), "[registerLuaActionEvent] duplicate", "aid")
+	    || registerKeys(actionPositionMap, action->getPositions(), action, describePosition)) {
 		return true;
-	} else {
-		g_logger().warn(
-			"[{}] missing id/aid/uid/position for one script event, for script: {}",
-			__FUNCTION__,
-			action->getScriptInterface()->getLoadingScriptName()
-		);
-		return false;
 	}
-	g_logger().debug("[{}] missing or incorrect script: {}", __FUNCTION__, action->getScriptInterface()->getLoadingScriptName());
+
+	g_logger().warn("[{}] missing id/aid/uid/position for one script event, for script: {}", __FUNCTION__, g_scripts().getScriptInterface().getLoadingScriptName());
 	return false;
 }
 
@@ -288,16 +195,12 @@ ReturnValue Actions::internalUseItem(const std::shared_ptr<Player> &player, cons
 		g_logger().warn("[{}] item with id {} already have action registered and cannot be use transformTo tag", __FUNCTION__, itemId);
 	}
 
-	if (action != nullptr) {
-		if (action->isLoadedScriptId()) {
-			if (action->executeUse(player, item, pos, nullptr, pos, isHotkey)) {
-				return RETURNVALUE_NOERROR;
-			}
-			if (item->isRemoved()) {
-				return RETURNVALUE_CANNOTUSETHISOBJECT;
-			}
-		} else if (action->useFunction && action->useFunction(player, item, pos, nullptr, pos, isHotkey)) {
+	if (action && action->hasFunction()) {
+		if (action->executeUse(player, item, pos, nullptr, pos, isHotkey)) {
 			return RETURNVALUE_NOERROR;
+		}
+		if (item->isRemoved()) {
+			return RETURNVALUE_CANNOTUSETHISOBJECT;
 		}
 	}
 
@@ -469,13 +372,6 @@ bool Actions::useItemEx(const std::shared_ptr<Player> &player, const Position &f
 		showUseHotkeyMessage(player, item, player->getItemTypeCount(item->getID(), subType != item->getItemCount() ? subType : -1));
 	}
 
-	if (action->useFunction) {
-		if (action->useFunction(player, item, fromPos, action->getTarget(player, creature, toPos, toStackPos), toPos, isHotkey)) {
-			return true;
-		}
-		return false;
-	}
-
 	if (!action->executeUse(player, item, fromPos, action->getTarget(player, creature, toPos, toStackPos), toPos, isHotkey)) {
 		if (!action->hasOwnErrorHandler()) {
 			player->sendCancelMessage(RETURNVALUE_CANNOTUSETHISOBJECT);
@@ -518,33 +414,6 @@ void Actions::showUseHotkeyMessage(const std::shared_ptr<Player> &player, const 
 // Action constructor
 Action::Action() = default;
 
-LuaScriptInterface* Action::getScriptInterface() const {
-	return &g_scripts().getScriptInterface();
-}
-
-bool Action::loadScriptId() {
-	LuaScriptInterface &luaInterface = g_scripts().getScriptInterface();
-	m_scriptId = luaInterface.getEvent();
-	if (m_scriptId == -1) {
-		g_logger().error("[MoveEvent::loadScriptId] Failed to load event. Script name: '{}', Module: '{}'", luaInterface.getLoadingScriptName(), luaInterface.getInterfaceName());
-		return false;
-	}
-
-	return true;
-}
-
-int32_t Action::getScriptId() const {
-	return m_scriptId;
-}
-
-void Action::setScriptId(int32_t newScriptId) {
-	m_scriptId = newScriptId;
-}
-
-bool Action::isLoadedScriptId() const {
-	return m_scriptId > 0;
-}
-
 ReturnValue Action::canExecuteAction(const std::shared_ptr<Player> &player, const Position &toPos) {
 	if (!allowFarUse) {
 		return g_actions().canUse(player, toPos);
@@ -562,29 +431,8 @@ std::shared_ptr<Thing> Action::getTarget(const std::shared_ptr<Player> &player, 
 
 bool Action::executeUse(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const Position &fromPosition, const std::shared_ptr<Thing> &target, const Position &toPosition, bool isHotkey) {
 	// onUse(player, item, fromPosition, target, toPosition, isHotkey)
-	if (!LuaScriptInterface::reserveScriptEnv()) {
-		g_logger().error("[Action::executeUse - Player {}, on item {}] "
-		                 "Call stack overflow. Too many lua script calls being nested.",
-		                 player->getName(), item->getName());
-		return false;
-	}
-
-	ScriptEnvironment* scriptEnvironment = LuaScriptInterface::getScriptEnv();
-	scriptEnvironment->setScriptId(getScriptId(), getScriptInterface());
-
-	lua_State* L = getScriptInterface()->getLuaState();
-
-	getScriptInterface()->pushFunction(getScriptId());
-
-	LuaScriptInterface::pushUserdata<Player>(L, player);
-	LuaScriptInterface::setMetatable(L, -1, "Player");
-
-	LuaScriptInterface::pushThing(L, item);
-	LuaScriptInterface::pushPosition(L, fromPosition);
-
-	LuaScriptInterface::pushThing(L, target);
-	LuaScriptInterface::pushPosition(L, toPosition);
-
-	LuaScriptInterface::pushBoolean(L, isHotkey);
-	return getScriptInterface()->callFunction(6);
+	const auto describeCaller = [&player, &item] {
+		return fmt::format("[Action::executeUse - Player {}, on item {}] ", player->getName(), item->getName());
+	};
+	return m_function.callForAnswer(describeCaller, player, item, fromPosition, UseTarget { target }, toPosition, isHotkey);
 }

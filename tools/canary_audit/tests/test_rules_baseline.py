@@ -152,6 +152,20 @@ class FingerprintAndBaselineTests(unittest.TestCase):
 
 		self.assertEqual(waived[0].baseline_status, "waived")
 
+	def test_self_tests_may_register_a_taken_action(self) -> None:
+		def registration(path: str):
+			return fact(domain="action.item_id", role="registration", value=266, path=path, profiles=("canary",), layer="core")
+
+		script = registration("data/scripts/actions/items/potions.lua")
+		self_test = registration("data/selftest/suites/actions.lua")
+		other_script = registration("data/scripts/actions/items/other.lua")
+
+		def duplicates(*facts):
+			return [f for f in evaluate_rules(facts, self.config, ("canary",)) if f.rule_id == "action.duplicate-registration"]
+
+		self.assertEqual(duplicates(script, self_test), [])
+		self.assertEqual(len(duplicates(script, self_test, other_script)), 1)
+
 	def test_baseline_schema_requires_hash_and_engineering_reason(self) -> None:
 		valid = {
 			"schemaVersion": 1,

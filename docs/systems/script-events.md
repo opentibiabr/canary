@@ -14,6 +14,8 @@ server calls them in the same way, with `ScriptFunction`. In `onThink`, `onMove`
 `true` skips what the server still has to do after the function, such as to walk and to talk in `onThink`, or to end the conversation
 in `onCloseChannel`. The other functions run last, so their answer does nothing: in `onSellItem` the item is already sold.
 
+The actions of the items are explained in [Item actions](#item-actions).
+
 ## Creature events
 
 ```lua
@@ -157,7 +159,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 
 | File | Contents |
 | --- | --- |
-| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs and for the event callbacks. |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks and for the item actions. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
 | `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |
@@ -224,6 +226,44 @@ Against the code before it, in a benchmark of only the calls with an empty scrip
 | Callback with 2 numbers that the script can change | 437 ns | 358 ns |
 | Callback with 6 numbers that the script can change | 560 ns | 424 ns |
 | Callback with the table of the damage | 1132 ns | 1100 ns |
+
+## Item actions
+
+```lua
+local lever = Action()
+
+function lever.onUse(player, item, fromPosition, target, toPosition, isHotkey)
+	return true
+end
+
+lever:id(2772)
+lever:register()
+```
+
+An action (`src/lua/creature/actions.*`) runs when a player uses an item, alone or with a target.
+
+| | Use | Use with |
+| --- | --- | --- |
+| `target` | Never there | The creature or the item, or nothing when the place is empty |
+| `toPosition` | The same as `fromPosition` | The place of the target |
+| When the function does not answer true | A bed, a container or a text is used as usual. Any other item cannot be used. | The item cannot be used |
+| When the action lost its function | The function is skipped, without an error | An error of the script, and the item cannot be used |
+
+- **A target that is not there is a table, not nil**: its `uid`, `itemid`, `actionid` and `type` are 0, and it has no methods. So
+  `if not target` never finds it. Ask for `target.itemid == 0`.
+- An action uses only the first kind of key that registers something, in this order: `id`, `uid`, `aid`, `position`.
+- The first action of a key keeps it. Another one for the same key writes a warning, but its `register()` also answers `true`: the
+  answer only says that the action has a function.
+- To find the action of an item, the server first asks the [world layers](world-layers.md). Then it looks at the place of the item, its
+  unique id, its action id and its id, in this order.
+- A rune is also an action, but its function belongs to the spell. That is why a rune is cast only by "use with".
+- The time of a use is the same as before `ScriptFunction`: about 1.1 µs for a whole use with an empty script, 0 to 3% less than before.
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| The action keeps a `ScriptFunction` | The call, its errors and its limit are the same of the other scripts. | | |
+| A small type of the actions, `UseTarget`, puts the target in the stack | The scripts read the fields of the target without a check, and for `ScriptFunction` a missing object is nil. | One more type, which only the actions use. | If other scripts needed the same table, an argument of `ScriptFunction`. |
+| One function registers the four kinds of keys | The rule of the first one and the warning are written once. | Each kind gives the text of its own warning. | If the rules of the kinds become different. |
 
 ## Adding a kind of creature event
 

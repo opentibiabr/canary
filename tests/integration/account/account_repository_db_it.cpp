@@ -1,4 +1,6 @@
+#include "account/account.hpp"
 #include "account/account_repository_db.hpp"
+#include "enums/account_errors.hpp"
 #include "enums/account_type.hpp"
 #include "lib/logging/in_memory_logger.hpp"
 #include "test_env.hpp"
@@ -258,6 +260,28 @@ namespace it_account_repo_db {
 			EXPECT_EQ(websiteLastDay, row->getNumber<time_t>("lastday"));
 			EXPECT_EQ(41, row->getNumber<uint32_t>("premdays_purchased"));
 			EXPECT_EQ(7, row->getNumber<uint32_t>("house_bid_id"));
+		})();
+	}
+
+	TEST_F(AccountRepositoryDBTest, SettingTheTypeWritesItOverTheOneOfTheWebsite) {
+		auto &db = g_database();
+		databaseTest(db, [&db] {
+			auto ids = getTestIds();
+			ASSERT_NO_FATAL_FAILURE(createAccount(db, ids));
+			Account acc { ids.id };
+			ASSERT_EQ(AccountErrors_t::Ok, acc.load());
+			const auto storedType = [&] {
+				const auto row = db.storeQuery(fmt::format("SELECT `type` FROM `accounts` WHERE `id` = {}", ids.id));
+				return row ? row->getNumber<int32_t>("type") : -1;
+			};
+
+			// The loaded type, and the one with the value 0.
+			for (const auto type : { acc.getAccountType(), AccountType::ACCOUNT_TYPE_NONE }) {
+				ASSERT_TRUE(db.executeQuery(fmt::format("UPDATE `accounts` SET `type` = 5 WHERE `id` = {}", ids.id)));
+				acc.setAccountType(type);
+				EXPECT_EQ(AccountErrors_t::Ok, acc.save());
+				EXPECT_EQ(static_cast<int32_t>(type), storedType());
+			}
 		})();
 	}
 

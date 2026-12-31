@@ -240,7 +240,7 @@ void Account::setPremiumDays(const int32_t &days) {
 AccountErrors_t Account::setAccountType(AccountType accountType) {
 	m_account->accountType = accountType;
 	// The website can have changed the type after the load, so the next save writes it even when it is the loaded one.
-	m_account->stored.accountType = ACCOUNT_TYPE_NONE;
+	m_account->stored.accountType.reset();
 	return AccountErrors_t::Ok;
 }
 

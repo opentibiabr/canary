@@ -12,6 +12,7 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <parallel_hashmap/phmap.h>
 	#include <cstdint>
+	#include <optional>
 #endif
 
 #include "enums/account_type.hpp"
@@ -35,7 +36,8 @@ struct AccountInfo {
 	struct Stored {
 		uint32_t premiumRemainingDays = 0;
 		time_t premiumLastDay = 0;
-		AccountType accountType = ACCOUNT_TYPE_NONE;
+		// Empty when the next save must write the type, whatever the row has.
+		std::optional<AccountType> accountType;
 		uint32_t premiumDaysPurchased = 0;
 		uint32_t creationTime = 0;
 		uint32_t houseBidId = 0;

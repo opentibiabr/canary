@@ -367,6 +367,7 @@ function Context:monster(options)
 	registerDummy(fighterName, FACTION_LION, { FACTION_DEFAULT })
 	local name = options.name or (options.fighter and fighterName or dummyName)
 	local position = options.position or self:place()
+	local otherCorpses = Tile(position):getItemCountById(corpseId)
 	local monster = Game.createMonster(name, position, false, true)
 	if not monster then
 		raise(string.format("the monster '%s' could not be created", name))
@@ -375,9 +376,10 @@ function Context:monster(options)
 		if not monster:isRemoved() then
 			monster:remove()
 		end
-		local corpse = Tile(position):getItemById(corpseId)
-		if corpse then
-			corpse:remove()
+		-- The newest corpse is the first one. An older one is not of the test.
+		local tile = Tile(position)
+		if tile:getItemCountById(corpseId) > otherCorpses then
+			tile:getItemById(corpseId):remove()
 		end
 	end)
 	monster:setMoveLocked(true)

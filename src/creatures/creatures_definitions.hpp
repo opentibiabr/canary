@@ -1617,17 +1617,6 @@ struct VIPEntry {
 	bool notify = false;
 };
 
-struct VIPGroupEntry {
-	VIPGroupEntry(uint8_t initId, std::string initName, bool initCustomizable) :
-		id(initId),
-		name(std::move(initName)),
-		customizable(initCustomizable) { }
-
-	uint8_t id = 0;
-	std::string name;
-	bool customizable = false;
-};
-
 struct Skill {
 	uint64_t tries = 0;
 	uint16_t level = 10;

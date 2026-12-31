@@ -445,72 +445,55 @@ void IOLoginData::removeVIPEntry(uint32_t accountId, uint32_t guid) {
 	g_database().executeQuery(query);
 }
 
-std::vector<VIPGroupEntry> IOLoginData::getVIPGroupEntries(uint32_t accountId, uint32_t guid) {
+uint32_t IOLoginData::addVIPGroupEntry(uint32_t accountId, const std::string &groupName, bool customizable) {
+	// The database chooses the id, because another character of the account can create a group at the same time.
+	const auto name = g_database().escapeString(groupName);
 	const std::string query = fmt::format(
-		"SELECT `id`, `name`, `customizable` FROM `account_vipgroups` WHERE `account_id` = {}",
-		accountId
-	);
-
-	std::vector<VIPGroupEntry> entries;
-
-	if (const auto &result = g_database().storeQuery(query)) {
-		entries.reserve(result->countResults());
-
-		do {
-			entries.emplace_back(
-				result->getNumber<uint8_t>("id"),
-				result->getString("name"),
-				result->getNumber<uint8_t>("customizable") != 0
-			);
-		} while (result->next());
-	}
-	return entries;
-}
-
-void IOLoginData::addVIPGroupEntry(uint8_t groupId, uint32_t accountId, const std::string &groupName, bool customizable) {
-	const std::string query = fmt::format(
-		"INSERT INTO `account_vipgroups` (`id`, `account_id`, `name`, `customizable`) VALUES ({}, {}, {}, {})",
-		groupId,
+		"INSERT INTO `account_vipgroups` (`account_id`, `name`, `customizable`) VALUES ({}, {}, {})",
 		accountId,
-		g_database().escapeString(groupName),
+		name,
 		customizable
 	);
-	if (!g_database().executeQuery(query)) {
-		g_logger().error("Failed to add VIP Group entry for account {} and group {}. QUERY: {}", accountId, groupId, query.c_str());
+	if (g_database().executeQuery(query)) {
+		if (const auto &result = g_database().storeQuery(fmt::format("SELECT MAX(`id`) AS `id` FROM `account_vipgroups` WHERE `account_id` = {} AND `name` = {}", accountId, name))) {
+			return result->getNumber<uint32_t>("id");
+		}
 	}
+	g_logger().error("Failed to add VIP Group entry for account {}. QUERY: {}", accountId, query);
+	return 0;
 }
 
-void IOLoginData::editVIPGroupEntry(uint8_t groupId, uint32_t accountId, const std::string &groupName, bool customizable) {
+void IOLoginData::editVIPGroupEntry(uint32_t savedId, uint32_t accountId, const std::string &groupName, bool customizable) {
 	const std::string query = fmt::format(
 		"UPDATE `account_vipgroups` SET `name` = {}, `customizable` = {} WHERE `id` = {} AND `account_id` = {}",
 		g_database().escapeString(groupName),
 		customizable,
-		groupId,
+		savedId,
 		accountId
 	);
 	if (!g_database().executeQuery(query)) {
-		g_logger().error("Failed to update VIP Group entry for account {} and group {}. QUERY: {}", accountId, groupId, query.c_str());
+		g_logger().error("Failed to update VIP Group entry for account {} and group {}. QUERY: {}", accountId, savedId, query.c_str());
 	}
 }
 
-void IOLoginData::removeVIPGroupEntry(uint8_t groupId, uint32_t accountId) {
+void IOLoginData::removeVIPGroupEntry(uint32_t savedId, uint32_t accountId) {
 	const std::string query = fmt::format(
 		"DELETE FROM `account_vipgroups` WHERE `id` = {} AND `account_id` = {}",
-		groupId,
+		savedId,
 		accountId
 	);
 	g_database().executeQuery(query);
 }
 
-void IOLoginData::addGuidVIPGroupEntry(uint8_t groupId, uint32_t accountId, uint32_t guid) {
+void IOLoginData::addGuidVIPGroupEntry(uint32_t savedId, uint32_t accountId, uint32_t guid) {
 	const std::string query = fmt::format(
 		"INSERT INTO `account_vipgrouplist` (`account_id`, `player_id`, `vipgroup_id`) VALUES ({}, {}, {})",
 		accountId,
 		guid,
-		groupId
+		savedId
 	);
 	if (!g_database().executeQuery(query)) {
-		g_logger().error("Failed to add guid VIP Group entry for account {}, player {} and group {}. QUERY: {}", accountId, guid, groupId, query.c_str());
+		g_logger().error("Failed to add guid VIP Group entry for account {}, player {} and group {}. QUERY: {}", accountId, guid, savedId, query.c_str());
 	}
 }
 

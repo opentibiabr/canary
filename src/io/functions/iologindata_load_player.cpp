@@ -815,11 +815,11 @@ void IOLoginDataLoad::loadPlayerVip(const std::shared_ptr<Player> &player, DBRes
 		} while (result->next());
 	}
 
-	query = fmt::format("SELECT `id`, `name`, `customizable` FROM `account_vipgroups` WHERE `account_id` = {}", accountId);
+	query = fmt::format("SELECT `id`, `name`, `customizable` FROM `account_vipgroups` WHERE `account_id` = {} ORDER BY `customizable`, `id`", accountId);
 	if ((result = db.storeQuery(query))) {
 		do {
 			player->vip().addGroupInternal(
-				result->getNumber<uint8_t>("id"),
+				result->getNumber<uint32_t>("id"),
 				result->getString("name"),
 				result->getNumber<uint8_t>("customizable") == 0 ? false : true
 			);
@@ -830,7 +830,7 @@ void IOLoginDataLoad::loadPlayerVip(const std::shared_ptr<Player> &player, DBRes
 	if ((result = db.storeQuery(query))) {
 		do {
 			player->vip().addGuidToGroupInternal(
-				result->getNumber<uint8_t>("vipgroup_id"),
+				result->getNumber<uint32_t>("vipgroup_id"),
 				result->getNumber<uint32_t>("player_id")
 			);
 		} while (result->next());

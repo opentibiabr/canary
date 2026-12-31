@@ -9,7 +9,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -290,16 +289,50 @@ class TestDatabase final {
 		std::filesystem::remove(defaultsFile);
 	}
 
-	inline static std::optional<DbConfig> connectedConfig;
+	static DbConfig readConfig() {
+		const auto env = loadEnvFile(pickEnvPath());
+
+		std::string host = get(env, "TEST_DB_HOST", "127.0.0.1");
+		std::string user = get(env, "TEST_DB_USER", "root");
+		std::string pass = get(env, "TEST_DB_PASSWORD", nullptr, /*required=*/true);
+		std::string database = get(env, "TEST_DB_NAME", "canary_test");
+		std::string portStr = get(env, "TEST_DB_PORT", "3306");
+		auto port = static_cast<uint32_t>(std::strtoul(portStr.c_str(), nullptr, 10));
+		std::string sock = get(env, "TEST_DB_SOCKET", "");
+		std::string schemaPath = get(env, "TEST_DB_SCHEMA", nullptr);
+#ifdef TESTS_SCHEMA_DEFAULT
+		if (schemaPath.empty()) {
+			schemaPath = TESTS_SCHEMA_DEFAULT;
+		}
+#endif
+
+		return {
+			.host = host,
+			.user = user,
+			.pass = pass,
+			.database = database,
+			.port = port,
+			.sock = sock,
+			.schemaPath = schemaPath,
+			.clientPath = resolveMysqlClient(env),
+			.allowReset = getBool(env, "TEST_DB_ALLOW_RESET", false),
+		};
+	}
 
 public:
+	// Another connection to the database of the tests, as the website has.
+	static bool connect(Database &database) {
+		const auto config = readConfig();
+		return database.connect(&config.host, &config.user, &config.pass, &config.database, config.port, &config.sock);
+	}
+
 	[[nodiscard]] static bool canCreateDatabase() {
-		return connectedConfig.value().allowReset;
+		return readConfig().allowReset;
 	}
 
 	// Creates another database with schema.sql in the same server. The name must be the one of a test database.
 	static void createDatabase(std::string_view name) {
-		auto config = connectedConfig.value();
+		auto config = readConfig();
 		config.database = name;
 		resetDatabase(config);
 	}
@@ -307,34 +340,7 @@ public:
 	static void init() {
 		static std::once_flag initOnce;
 		std::call_once(initOnce, [] {
-			const auto envPath = pickEnvPath();
-			const auto env = loadEnvFile(envPath);
-
-			std::string host = get(env, "TEST_DB_HOST", "127.0.0.1");
-			std::string user = get(env, "TEST_DB_USER", "root");
-			std::string pass = get(env, "TEST_DB_PASSWORD", nullptr, /*required=*/true);
-			std::string database = get(env, "TEST_DB_NAME", "canary_test");
-			std::string portStr = get(env, "TEST_DB_PORT", "3306");
-			auto port = static_cast<uint32_t>(std::strtoul(portStr.c_str(), nullptr, 10));
-			std::string sock = get(env, "TEST_DB_SOCKET", "");
-			std::string schemaPath = get(env, "TEST_DB_SCHEMA", nullptr);
-#ifdef TESTS_SCHEMA_DEFAULT
-			if (schemaPath.empty()) {
-				schemaPath = TESTS_SCHEMA_DEFAULT;
-			}
-#endif
-
-			const DbConfig config {
-				.host = host,
-				.user = user,
-				.pass = pass,
-				.database = database,
-				.port = port,
-				.sock = sock,
-				.schemaPath = schemaPath,
-				.clientPath = resolveMysqlClient(env),
-				.allowReset = getBool(env, "TEST_DB_ALLOW_RESET", false),
-			};
+			const auto config = readConfig();
 
 			int schemaRetries = 30;
 			while (schemaRetries > 0) {
@@ -355,9 +361,8 @@ public:
 
 			int retries = 30;
 			while (retries > 0) {
-				if (g_database().connect(&host, &user, &pass, &database, port, &sock)) {
+				if (connect(g_database())) {
 					if (g_database().executeQuery("SELECT 1")) {
-						connectedConfig = config;
 						return;
 					}
 					g_logger().warn("Database connected but failed verification (SELECT 1). Retrying...");

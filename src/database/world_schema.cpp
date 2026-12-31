@@ -167,6 +167,8 @@ namespace {
 		copy("boosted_creature", "1");
 		// It says that the old tables were already read, which is true for a new world.
 		copy("kv_store", "`key_name` = 'cyclopedia.atomic.migration-v1'");
+		// No donations yet. The same first value as in schema.sql, because the one of the main world has its totals.
+		execute(fmt::format("INSERT INTO `{}`.`kv_store` (`key_name`, `timestamp`, `value`) VALUES ('cyclopedia.atomic.donations', UNIX_TIMESTAMP() * 1000, 0x0a257b2276657273696f6e223a312c226c6173745f646179223a302c226172656173223a7b7d7d)", world.database));
 
 		// The gods can enter the new world before a website creates characters in it. Everything else in them is new.
 		constexpr auto columns = "`name`, `group_id`, `account_id`, `level`, `vocation`, `health`, `healthmax`, `experience`, `looktype`, `lookhead`, `lookbody`, `looklegs`, `lookfeet`, `mana`, `manamax`, `town_id`, `cap`, `sex`";

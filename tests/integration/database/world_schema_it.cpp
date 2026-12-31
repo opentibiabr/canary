@@ -92,6 +92,10 @@ TEST_F(WorldSchemaDBTest, TheNewWorldHasTheTablesOfTheMainOneWithoutTheRows) {
 	EXPECT_EQ(columns(MAIN), columns(SECOND));
 	EXPECT_EQ(version, number(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", SECOND)));
 
+	// It starts with the same values as a database made from schema.sql, such as the one without Cyclopedia donations.
+	EXPECT_LT(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`kv_store`", MAIN)));
+	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`kv_store` `m` LEFT JOIN `{}`.`kv_store` `s` ON `s`.`key_name` = `m`.`key_name` AND `s`.`value` = `m`.`value` WHERE `s`.`key_name` IS NULL", MAIN, SECOND)));
+
 	// Only the god is there, with an id of this world. A new guild receives its ranks from the trigger.
 	EXPECT_EQ(1, number(fmt::format("SELECT COUNT(*) FROM `{}`.`players`", SECOND)));
 	EXPECT_EQ(FIRST_ID + 1, number(fmt::format("SELECT `id` FROM `{}`.`players` WHERE `name` = 'GOD' AND `group_id` = 6", SECOND)));

@@ -176,6 +176,19 @@ TEST_F(PlayerEventsTest, DeathHasNoUnjustifiedKillInAnEnforcedWorld) {
 	EXPECT_FALSE(mostDamager->hasKilled(victim));
 }
 
+// Game.getOfflinePlayer gives such a player, and its character can be online at the same time.
+TEST_F(PlayerEventsTest, RemovingAPlayerThatWasNeverPlacedDoesNotRunTheLogoutEvents) {
+	const auto offline = std::make_shared<Player>();
+	offline->setGroup(std::make_shared<Group>());
+	runLua("logoutRuns = 0");
+	registerEvent("countLogout", "logout", "onLogout(function(player) logoutRuns = logoutRuns + 1 return true end)");
+
+	offline->removePlayer(true);
+
+	EXPECT_EQ("0", luaText("logoutRuns"));
+	EXPECT_FALSE(offline->isRemoved());
+}
+
 class PlayerRemovalTest : public PlayerEventsTest {
 protected:
 	void SetUp() override {

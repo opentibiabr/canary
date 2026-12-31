@@ -36,5 +36,14 @@ SelfTest.suite("accounts", { description = "what the game writes in the account"
 		local removed = readAccount(id)
 		t:equal(removed.premdays, 52)
 		t:near(removed.lastday, lastDay + 12 * day, 5)
+
+		-- To remove everything also removes what the website added, and does not count days that were never there.
+		db.query(string.format("UPDATE `accounts` SET `lastday` = `lastday` + %d, `premdays_purchased` = 100 WHERE `id` = %d", 10 * day, id))
+		t:equal(player:removePremiumDays(0xFFFF), true)
+		local empty = readAccount(id)
+		t:equal(empty.premdays, 0)
+		t:equal(empty.lastday, 0)
+		t:equal(empty.premdays_purchased, 38)
+		t:equal(player:getPremiumDays(), 0)
 	end)
 end)

@@ -25,7 +25,8 @@ function string:split(separator)
 	return parts
 end
 
-local saves, events
+-- The website sold 30 days after the login, so the server still has 10 in memory.
+local saves, events, memoryDays, storedDays
 local player = {
 	getName = function()
 		return "Target"
@@ -37,12 +38,15 @@ local player = {
 		return 10
 	end,
 	getVipDays = function()
-		return 10
+		return memoryDays
 	end,
 	addPremiumDays = function()
 		return saves
 	end,
-	removePremiumDays = function()
+	removePremiumDays = function(_, days)
+		if saves then
+			memoryDays = math.max(0, storedDays - days)
+		end
 		return saves
 	end,
 }
@@ -63,7 +67,7 @@ end
 Action, TalkAction = newScript, newScript
 
 local function run(result, callback)
-	saves, events = result, {}
+	saves, events, memoryDays, storedDays = result, {}, 10, 40
 	return pcall(callback)
 end
 
@@ -98,7 +102,7 @@ assert(removed == 1 and events.sendTextMessage == 1)
 -- The command of the staff.
 dofile("data/scripts/talkactions/god/manage_vip.lua")
 local vip = registered
-for param, vipEvent in pairs({ ["adddays, Target, 5"] = "onAddVip", ["removedays, Target, 5"] = false, ["removedays, Target, 50"] = "onRemoveVip", ["remove, Target"] = "onRemoveVip" }) do
+for param, vipEvent in pairs({ ["adddays, Target, 5"] = "onAddVip", ["removedays, Target, 5"] = false, ["removedays, Target, 15"] = false, ["removedays, Target, 50"] = "onRemoveVip", ["remove, Target"] = "onRemoveVip" }) do
 	assert(run(false, function()
 		vip.onSay(player, "/vip", param)
 	end))
@@ -106,6 +110,8 @@ for param, vipEvent in pairs({ ["adddays, Target, 5"] = "onAddVip", ["removedays
 	assert(run(true, function()
 		vip.onSay(player, "/vip", param)
 	end))
-	assert(events.sendTextMessage == 1 and not events.sendCancelMessage and (not vipEvent or events[vipEvent] == 1), param)
+	assert(events.sendTextMessage == 1 and not events.sendCancelMessage, param)
+	assert(events.onAddVip == (vipEvent == "onAddVip" and 1 or nil) and events.onRemoveVip == (vipEvent == "onRemoveVip" and 1 or nil), param)
+	assert(vipEvent ~= "onRemoveVip" or memoryDays == 0, param)
 end
 print("premium days failure regressions passed")

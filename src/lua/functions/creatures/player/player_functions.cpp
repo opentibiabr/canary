@@ -3186,7 +3186,9 @@ namespace {
 			}
 
 			const auto premiumDays = account->getPremiumRemainingDays();
-			const int32_t days = premiumDays == std::numeric_limits<uint16_t>::max() ? 0 : std::min<int32_t>(0xFFFE - premiumDays, requestedDays);
+			// Nobody loses more than there is. The last day can have only some hours left.
+			const int32_t limit = sign > 0 ? 0xFFFE - static_cast<int32_t>(premiumDays) : std::max<int32_t>(premiumDays, account->getPremiumLastDay() > getTimeNow() ? 1 : 0);
+			const int32_t days = premiumDays == std::numeric_limits<uint16_t>::max() ? 0 : std::min<int32_t>(limit, requestedDays);
 			if (days <= 0) {
 				return true;
 			}

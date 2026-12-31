@@ -260,13 +260,14 @@ end
 -- not hurt each other, so the fighter belongs to a faction that has the others as enemies. They are "undead" to leave no blood.
 local dummyName = "Self Test Dummy"
 local fighterName = "Self Test Fighter"
+local bossName = "Self Test Boss"
 local corpseId = 5964 -- a dead rat, which goes away in seconds
 -- How many places the search wants, and how far from the temple it goes.
 local wantedPlaces = 96
 local searchRadius = 100
 local places = nil
 
-local function registerDummy(name, faction, enemyFactions)
+local function registerDummy(name, faction, enemyFactions, isRewardBoss)
 	-- It fails when the type exists, and MonsterType(name) writes an error in the log when it does not. A reload of the monsters
 	-- removes it, so each creation tries again.
 	local isNew, monsterType = pcall(Game.createMonsterType, name)
@@ -289,6 +290,7 @@ local function registerDummy(name, faction, enemyFactions)
 			summonable = false,
 			attackable = true,
 			hostile = false,
+			rewardBoss = isRewardBoss,
 			convinceable = false,
 			pushable = false,
 			illusionable = false,
@@ -362,13 +364,19 @@ function Context:place()
 end
 
 -- Creates a monster, which leaves the map when the test ends. The default is a dummy with 1000 of health.
--- Options: "name", for another monster, which keeps its own health, "fighter", for a dummy that can hurt the others, "health" and
--- "position".
+-- Options: "name", for another monster, which keeps its own health, "fighter", for a dummy that can hurt the others, "boss", for a
+-- dummy with a reward chest, "health" and "position".
 function Context:monster(options)
 	options = options or {}
 	registerDummy(dummyName)
 	registerDummy(fighterName, FACTION_LION, { FACTION_DEFAULT })
-	local name = options.name or (options.fighter and fighterName or dummyName)
+	if options.boss then
+		-- The type of a boss has a function that runs when it appears, and the server does not take one from a coroutine.
+		self:main(function()
+			registerDummy(bossName, nil, nil, true)
+		end)
+	end
+	local name = options.name or (options.boss and bossName) or (options.fighter and fighterName or dummyName)
 	local position = options.position or self:place()
 	local otherItems = Tile(position):getItems() or {}
 	local monster = Game.createMonster(name, position, false, true)

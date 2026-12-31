@@ -15,6 +15,7 @@ local suiteFiles = {
 	"event-callbacks",
 	"creature-events",
 	"global-events",
+	"scripts",
 	"raids",
 	"chat",
 	"reload",

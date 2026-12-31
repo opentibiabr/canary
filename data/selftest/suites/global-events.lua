@@ -24,6 +24,22 @@ SelfTest.suite("global-events", { description = "events that run again and again
 		end
 	end)
 
+	suite:test("an event registered by another one keeps its interval", { timeout = 90000 }, function(t)
+		local first, second = {}, {}
+		t:globalEvent(1000, function()
+			if #first == 0 then
+				t:globalEvent(1500, function()
+					second[#second + 1] = systemTime()
+					return true
+				end)
+			end
+			first[#first + 1] = systemTime()
+			return true
+		end)
+		t:waitForPace(first, 1000)
+		t:waitForPace(second, 1500)
+	end)
+
 	suite:test("onThink that returns false writes an error and runs again", function(t)
 		local calls = {}
 		local name = t:globalEvent(1000, function()

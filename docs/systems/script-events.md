@@ -257,6 +257,7 @@ An action (`src/lua/creature/actions.*`) runs when a player uses an item, alone 
 - To find the action of an item, the server first asks the [world layers](world-layers.md). Then it looks at the place of the item, its
   unique id, its action id and its id, in this order.
 - A rune is also an action, but its function belongs to the spell. That is why a rune is cast only by "use with".
+- The time of a use is the same as before `ScriptFunction`: about 1.1 µs for a whole use with an empty script, 0 to 3% less than before.
 
 | Choice | Reason | Cost | When another one is better |
 | --- | --- | --- | --- |

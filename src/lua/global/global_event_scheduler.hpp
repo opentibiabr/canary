@@ -28,31 +28,31 @@ using GlobalEventMap = std::map<std::string, std::shared_ptr<GlobalEvent>>;
  * Each wake-up visits the events by name, runs the ones that are due and asks for the next wake-up when the first of the others is due.
  * There is never more than one pending wake-up, not even when a script registers or clears events while it runs.
  *
- * It must be owned by a shared pointer: the pending wake-up keeps a weak reference and does nothing after the agenda is gone.
+ * It must be owned by a shared pointer: the pending wake-up keeps a weak reference and does nothing after the scheduler is gone.
  */
-class GlobalEventAgenda final : public std::enable_shared_from_this<GlobalEventAgenda> {
+class GlobalEventScheduler final : public std::enable_shared_from_this<GlobalEventScheduler> {
 public:
-	/// What is different between the two agendas. The clock decides the unit of all the moments and waits.
+	/// What is different between the two schedulers. The clock decides the unit of all the moments and waits.
 	struct Rules {
 		std::string_view name; ///< For the log.
 		std::string_view context; ///< For the dispatcher and the log.
 		int64_t (*getNow)();
 		int64_t (*getPeriod)(const GlobalEvent &event); ///< From one run to the next one.
 		uint32_t (*toDelay)(int64_t wait); ///< To the milliseconds of the dispatcher.
-		bool (*run)(const GlobalEvent &event); ///< Returns whether the event stays in the agenda.
+		bool (*run)(const GlobalEvent &event); ///< Returns whether the event stays in the scheduler.
 	};
 
 	/// For onThink: milliseconds, and the period is the interval of the event.
 	static const Rules thinkRules;
-	/// For onTime: seconds, once per day. An event that answers false leaves the agenda.
+	/// For onTime: seconds, once per day. An event that answers false leaves the scheduler.
 	static const Rules timerRules;
 
-	explicit GlobalEventAgenda(const Rules &rules) :
+	explicit GlobalEventScheduler(const Rules &rules) :
 		m_rules(rules) { }
 
 	// non-copyable
-	GlobalEventAgenda(const GlobalEventAgenda &) = delete;
-	GlobalEventAgenda &operator=(const GlobalEventAgenda &) = delete;
+	GlobalEventScheduler(const GlobalEventScheduler &) = delete;
+	GlobalEventScheduler &operator=(const GlobalEventScheduler &) = delete;
 
 	/// Returns false when the name is already there, or when the dispatcher refuses the first wake-up. Then the event is not kept.
 	bool add(const std::shared_ptr<GlobalEvent> &event);

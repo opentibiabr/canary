@@ -6,7 +6,7 @@ target_sources(
             event_callback_manager_test.cpp
             event_type_functions_test.cpp
             event_registration_test.cpp
-            global_event_agenda_test.cpp
+            global_event_scheduler_test.cpp
             global_events_test.cpp
             monster_set_type_test.cpp
             network_message_functions_test.cpp

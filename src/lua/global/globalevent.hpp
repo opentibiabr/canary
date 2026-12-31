@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "lua/global/global_event_agenda.hpp"
+#include "lua/global/global_event_scheduler.hpp"
 #include "lua/lua_definitions.hpp"
 #include "lua/scripts/script_function.hpp"
 
@@ -104,7 +104,7 @@ private:
 };
 
 /**
- * All the global events of the server: the agenda of the intervals, the agenda of the times of the day, and the events that wait for
+ * All the global events of the server: the scheduler of the intervals, the scheduler of the times of the day, and the events that wait for
  * an occasion of the server. The same name can be once in each of the three.
  */
 class GlobalEvents final {
@@ -132,10 +132,10 @@ private:
 	/// Runs the events of a kind that has no arguments. A script can register and clear events while it runs.
 	void runOccasion(GlobalEvent_t type) const;
 	/// Nothing for the kinds that wait for an occasion.
-	[[nodiscard]] GlobalEventAgenda* findAgenda(GlobalEvent_t type) const;
+	[[nodiscard]] GlobalEventScheduler* findScheduler(GlobalEvent_t type) const;
 
-	std::shared_ptr<GlobalEventAgenda> m_thinkAgenda = std::make_shared<GlobalEventAgenda>(GlobalEventAgenda::thinkRules);
-	std::shared_ptr<GlobalEventAgenda> m_timerAgenda = std::make_shared<GlobalEventAgenda>(GlobalEventAgenda::timerRules);
+	std::shared_ptr<GlobalEventScheduler> m_thinkScheduler = std::make_shared<GlobalEventScheduler>(GlobalEventScheduler::thinkRules);
+	std::shared_ptr<GlobalEventScheduler> m_timerScheduler = std::make_shared<GlobalEventScheduler>(GlobalEventScheduler::timerRules);
 	GlobalEventMap m_occasionEvents;
 };
 

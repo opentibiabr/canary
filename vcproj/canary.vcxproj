@@ -257,7 +257,7 @@
     <ClInclude Include="..\src\lua\functions\map\tile_functions.hpp" />
     <ClInclude Include="..\src\lua\functions\map\town_functions.hpp" />
     <ClInclude Include="..\src\lua\global\baseevents.hpp" />
-    <ClInclude Include="..\src\lua\global\global_event_agenda.hpp" />
+    <ClInclude Include="..\src\lua\global\global_event_scheduler.hpp" />
     <ClInclude Include="..\src\lua\global\globalevent.hpp" />
     <ClInclude Include="..\src\lua\lua_definitions.hpp" />
     <ClInclude Include="..\src\lua\modules\modules.hpp" />
@@ -531,7 +531,7 @@
     <ClCompile Include="..\src\lua\functions\map\tile_functions.cpp" />
     <ClCompile Include="..\src\lua\functions\map\town_functions.cpp" />
     <ClCompile Include="..\src\lua\global\baseevents.cpp" />
-    <ClCompile Include="..\src\lua\global\global_event_agenda.cpp" />
+    <ClCompile Include="..\src\lua\global\global_event_scheduler.cpp" />
     <ClCompile Include="..\src\lua\global\globalevent.cpp" />
     <ClCompile Include="..\src\lua\modules\modules.cpp" />
     <ClCompile Include="..\src\lua\scripts\luascript.cpp" />

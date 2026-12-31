@@ -106,20 +106,20 @@ void GlobalEvents::runOccasion(GlobalEvent_t type) const {
 	}
 }
 
-GlobalEventAgenda* GlobalEvents::findAgenda(GlobalEvent_t type) const {
+GlobalEventScheduler* GlobalEvents::findScheduler(GlobalEvent_t type) const {
 	switch (type) {
 		case GLOBALEVENT_NONE:
-			return m_thinkAgenda.get();
+			return m_thinkScheduler.get();
 		case GLOBALEVENT_TIMER:
-			return m_timerAgenda.get();
+			return m_timerScheduler.get();
 		default:
 			return nullptr;
 	}
 }
 
 GlobalEventMap GlobalEvents::getEventMap(GlobalEvent_t type) const {
-	if (const auto* agenda = findAgenda(type)) {
-		return agenda->getEvents();
+	if (const auto* scheduler = findScheduler(type)) {
+		return scheduler->getEvents();
 	}
 
 	GlobalEventMap events;
@@ -131,18 +131,18 @@ GlobalEventMap GlobalEvents::getEventMap(GlobalEvent_t type) const {
 
 bool GlobalEvents::registerLuaEvent(const std::shared_ptr<GlobalEvent> &globalEvent) {
 	const auto &name = globalEvent->getName();
-	auto* agenda = findAgenda(globalEvent->getEventType());
-	const auto &events = agenda ? agenda->getEvents() : m_occasionEvents;
+	auto* scheduler = findScheduler(globalEvent->getEventType());
+	const auto &events = scheduler ? scheduler->getEvents() : m_occasionEvents;
 	if (events.contains(name)) {
 		g_logger().warn("Duplicate registered globalevent with name: {}", name);
 		return false;
 	}
 
-	return agenda ? agenda->add(globalEvent) : m_occasionEvents.try_emplace(name, globalEvent).second;
+	return scheduler ? scheduler->add(globalEvent) : m_occasionEvents.try_emplace(name, globalEvent).second;
 }
 
 void GlobalEvents::clear() {
-	m_thinkAgenda->clear();
-	m_timerAgenda->clear();
+	m_thinkScheduler->clear();
+	m_timerScheduler->clear();
 	m_occasionEvents.clear();
 }

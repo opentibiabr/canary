@@ -154,18 +154,18 @@ A script can reload the scripts while an event runs. The rest of its own functio
 | `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
-| `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two agendas and the events of the other occasions. |
-| `src/lua/global/global_event_agenda.*` | `GlobalEventAgenda`: the events that run when their moment comes, and their only wake-up. It is used once for the intervals and once for the times of the day. |
+| `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |
+| `src/lua/global/global_event_scheduler.*` | `GlobalEventScheduler`: the events that run when their moment comes, and their only wake-up. It is used once for the intervals and once for the times of the day. |
 | `src/lua/functions/events/creature_event_functions.*`, `global_event_functions.*` | The methods for Lua |
 
 - `ScriptFunction` has three forms of call: with a yes or no answer, without an answer, and with a fixed number of results that the
   caller reads. The message for "too many nested calls" is built only when it is written.
 - An event in `CreatureEvents` is never removed, because the creatures keep the same object. That is why a reload is simple for them.
-- The two agendas differ only in their `Rules`: the clock, the time between two runs, the limits of the wait, and what an answer of
+- The two schedulers differ only in their `Rules`: the clock, the time between two runs, the limits of the wait, and what an answer of
   false does.
-- An agenda has one pending wake-up at most. When a script registers an event while the agenda runs, the new event asks for a wake-up in
+- A scheduler has one pending wake-up at most. When a script registers an event while the scheduler runs, the new event asks for a wake-up in
   50 milliseconds, and the end of the pass does not ask for another one.
-- The wake-up keeps a weak reference to the agenda, so it does nothing after the agenda is gone.
+- The wake-up keeps a weak reference to the scheduler, so it does nothing after the scheduler is gone.
 
 ### Why it is organized this way
 
@@ -176,7 +176,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 | After each function the next event is searched by name | A script can register, change and clear events while they run. | One search in a small ordered map after each function, which is much less than the call to Lua. | A copy of the list, when new events must not run in the same pass. |
 | The events of a creature are a pointer to a list, with a set of the kinds beside it | Most questions are about a kind that the creature does not have, and most creatures have few events. | One more allocation for the first event of a creature. | If most creatures had many events of each kind, one list for each kind. |
 | The selection of the events of a creature is a copy | A script can change the events of the creature while they run. | One allocation, only when there is an event to run. | |
-| One agenda class with a table of rules | The wake-up, the order and the changes while it runs are written and tested once. | A few calls through pointers in each wake-up. | If the two agendas become very different, two classes. |
+| One scheduler class with a table of rules | The wake-up, the order and the changes while it runs are written and tested once. | A few calls through pointers in each wake-up. | If the two schedulers become very different, two classes. |
 
 ### Cost of the questions
 
@@ -186,7 +186,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 | The events of a kind that a creature has | A visit to the events of that creature and one allocation |
 | Login, logout and advance | Only the events of that kind, with one search by name for each |
 | An event by name | A search in an ordered map |
-| A wake-up of an agenda | A visit to all the events of that agenda |
+| A wake-up of a scheduler | A visit to all the events of that scheduler |
 
 ## Adding a kind of creature event
 

@@ -7,7 +7,7 @@
  * Website: https://docs.opentibiabr.com/
  */
 
-#include "lua/global/global_event_agenda.hpp"
+#include "lua/global/global_event_scheduler.hpp"
 
 #include "game/scheduling/dispatcher.hpp"
 #include "lib/logging/logger.hpp"
@@ -28,7 +28,7 @@ namespace {
 	constexpr int64_t secondsPerDay = 24 * 60 * 60;
 }
 
-constinit const GlobalEventAgenda::Rules GlobalEventAgenda::thinkRules {
+constinit const GlobalEventScheduler::Rules GlobalEventScheduler::thinkRules {
 	.name = "think",
 	.context = "GlobalEvents::think",
 	// The clock of the dispatcher, which does not move while the events run.
@@ -43,7 +43,7 @@ constinit const GlobalEventAgenda::Rules GlobalEventAgenda::thinkRules {
 		return true; },
 };
 
-constinit const GlobalEventAgenda::Rules GlobalEventAgenda::timerRules {
+constinit const GlobalEventScheduler::Rules GlobalEventScheduler::timerRules {
 	.name = "timer",
 	.context = "GlobalEvents::timer",
 	.getNow = [] {
@@ -56,7 +56,7 @@ constinit const GlobalEventAgenda::Rules GlobalEventAgenda::timerRules {
 	.run = [](const GlobalEvent &event) { return event.executeEvent(); },
 };
 
-bool GlobalEventAgenda::add(const std::shared_ptr<GlobalEvent> &event) {
+bool GlobalEventScheduler::add(const std::shared_ptr<GlobalEvent> &event) {
 	const auto [it, isNew] = m_events.try_emplace(event->getName(), event);
 	if (!isNew) {
 		return false;
@@ -71,7 +71,7 @@ bool GlobalEventAgenda::add(const std::shared_ptr<GlobalEvent> &event) {
 	return true;
 }
 
-void GlobalEventAgenda::clear() {
+void GlobalEventScheduler::clear() {
 	if (const auto wakeUpId = std::exchange(m_wakeUpId, 0); wakeUpId != 0) {
 		g_dispatcher().stopEvent(wakeUpId);
 	}
@@ -79,7 +79,7 @@ void GlobalEventAgenda::clear() {
 	++m_clearCount;
 }
 
-void GlobalEventAgenda::wakeUp() {
+void GlobalEventScheduler::wakeUp() {
 	m_wakeUpId = 0;
 
 	const auto now = m_rules.getNow();
@@ -96,7 +96,7 @@ void GlobalEventAgenda::wakeUp() {
 			continue;
 		}
 
-		// The script can clear the agenda, so the event needs one more owner while it runs.
+		// The script can clear the scheduler, so the event needs one more owner while it runs.
 		const auto event = it->second;
 		const bool stays = m_rules.run(*event);
 		if (m_clearCount != clearCount) {
@@ -122,15 +122,15 @@ void GlobalEventAgenda::wakeUp() {
 	}
 }
 
-bool GlobalEventAgenda::schedule(uint32_t delay) {
+bool GlobalEventScheduler::schedule(uint32_t delay) {
 	m_wakeUpId = DispatcherPolicy::scheduleWithFallbackLane(
 		[this, delay](DispatcherLane lane) {
-			const auto wakeUpAgenda = [agenda = weak_from_this()] {
-				if (const auto self = agenda.lock()) {
+			const auto wakeUpScheduler = [scheduler = weak_from_this()] {
+				if (const auto self = scheduler.lock()) {
 					self->wakeUp();
 				}
 			};
-			return g_dispatcher().scheduleEvent(delay, wakeUpAgenda, m_rules.context, lane);
+			return g_dispatcher().scheduleEvent(delay, wakeUpScheduler, m_rules.context, lane);
 		},
 		DispatcherLane::Maintenance,
 		DispatcherLane::WorldCommit

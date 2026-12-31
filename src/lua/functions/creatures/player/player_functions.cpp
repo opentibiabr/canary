@@ -3173,10 +3173,10 @@ namespace {
 		}
 
 		const auto requestedDays = Lua::getNumber<uint16_t>(L, 2);
-		bool nothingToChange = false;
+		const auto &account = player->getAccount();
+		const auto before = account->getInfo();
 		// The row stays locked from the read to the save, so a purchase on the website comes before or after both.
 		const bool saved = DBTransaction::executeWithinTransactionRollbackOnFailure([&] {
-			const auto &account = player->getAccount();
 			if (!account->refreshPremium()) {
 				return false;
 			}
@@ -3184,7 +3184,6 @@ namespace {
 			const auto premiumDays = account->getPremiumRemainingDays();
 			const int32_t days = premiumDays == std::numeric_limits<uint16_t>::max() ? 0 : std::min<int32_t>(0xFFFE - premiumDays, requestedDays);
 			if (days <= 0) {
-				nothingToChange = true;
 				return true;
 			}
 
@@ -3192,9 +3191,11 @@ namespace {
 			return account->save() == AccountErrors_t::Ok;
 		});
 
-		if (!nothingToChange) {
-			Lua::pushBoolean(L, saved);
+		if (!saved) {
+			account->restore(before);
 		}
+
+		Lua::pushBoolean(L, saved);
 		return 1;
 	}
 }

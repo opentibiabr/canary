@@ -594,6 +594,25 @@ TEST_F(AccountTest, AddPremiumDaysAfterRefreshKeepsTheDaysBoughtOnTheWebsite) {
 	EXPECT_EQ(45, acc.getPremiumRemainingDays());
 }
 
+TEST_F(AccountTest, RestoreForgetsTheDaysThatCouldNotBeSaved) {
+	const auto lastDay = getTimeNow() + 10 * 86400 + 3600;
+	repository().addAccount("canary@test.com", AccountInfo { 1, 10, lastDay, AccountType::ACCOUNT_TYPE_NORMAL });
+	Account acc { 1 };
+	ASSERT_TRUE(eqEnum(acc.load(), AccountErrors_t::Ok));
+
+	const auto before = acc.getInfo();
+	acc.addPremiumDays(30);
+	repository().failSave = true;
+	EXPECT_TRUE(eqEnum(acc.save(), AccountErrors_t::Storage));
+	acc.restore(before);
+	repository().failSave = false;
+
+	EXPECT_EQ(10, acc.getPremiumRemainingDays());
+	EXPECT_EQ(lastDay, acc.getPremiumLastDay());
+	EXPECT_EQ(before.stored.premiumLastDay, acc.getInfo().stored.premiumLastDay);
+	EXPECT_EQ(before.premiumDaysPurchased, acc.getPremiumDaysPurchased());
+}
+
 TEST_F(AccountTest, RefreshPremiumFailsWhenItCannotRead) {
 	repository().addAccount("canary@test.com", AccountInfo { 1, 10, getTimeNow() + 10 * 86400 + 3600, AccountType::ACCOUNT_TYPE_NORMAL });
 	Account acc { 1 };

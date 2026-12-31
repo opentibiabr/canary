@@ -211,6 +211,14 @@ bool Account::refreshPremium() {
 	return true;
 }
 
+void Account::restore(const AccountInfo &before) {
+	*m_account = before;
+}
+
+AccountInfo Account::getInfo() const {
+	return *m_account;
+}
+
 void Account::addPremiumDays(const int32_t &days) {
 	auto timeLeft = std::max(0, static_cast<int>((m_account->premiumLastDay - getTimeNow()) % 86400));
 	setPremiumDays(m_account->premiumRemainingDays + days);

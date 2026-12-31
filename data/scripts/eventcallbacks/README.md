@@ -68,6 +68,8 @@ To use the `EventCallback` system, you first need to create an instance of `Even
 
 Below are examples for each category of game entities:
 
+A callback that is registered while the same event is running begins with the next event. When a callback reloads the scripts, the event that is running still finishes with the old callbacks.
+
 ### Creature Callback
 
 ```lua

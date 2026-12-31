@@ -75,7 +75,8 @@ void EventCallback::DamageTable::push(lua_State* L) const {
 
 void EventCallback::ItemOrNil::push(lua_State* L) const {
 	if (item) {
-		Lua::pushThing(L, item);
+		Lua::pushUserdata<Item>(L, item);
+		Lua::setItemMetatable(L, -1, item);
 	} else {
 		lua_pushnil(L);
 	}

@@ -6,7 +6,8 @@ A script can ask the server to call one of its functions when something happens.
 - **Global events**: something happens to the server, such as the start, a save, or a time of the day.
 
 It explains when each event runs, what the function receives, what its answer does, and how the code is organized. The events of
-`EventCallback` are another system.
+`EventCallback` have their own page for the authors of scripts, the [Event Callback Usage Guide](../../data/scripts/eventcallbacks/README.md).
+Here only their code is explained, in [Event callbacks](#event-callbacks).
 
 The functions of an NPC, such as `npcType.onSay`, belong to the type of the NPC (`NpcType` in `src/creatures/npcs/npcs.hpp`). The
 server calls them in the same way, with `ScriptFunction`. In `onThink`, `onMove`, `onDisappear` and `onCloseChannel`, an answer of
@@ -156,7 +157,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 
 | File | Contents |
 | --- | --- |
-| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups and for the functions of the NPCs. |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs and for the event callbacks. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
 | `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |
@@ -192,6 +193,35 @@ A script can reload the scripts while an event runs. The rest of its own functio
 | Login, logout and advance | Only the events of that kind, with one search by name for each |
 | An event by name | A search in an ordered map |
 | A wake-up of a scheduler | A visit to all the events of that scheduler |
+
+## Event callbacks
+
+| File | Contents |
+| --- | --- |
+| `src/lua/callbacks/event_callback.*` | `EventCallback`: one callback of a script, with its event, its priority and its `ScriptFunction` |
+| `src/lua/callbacks/events_callbacks.*` | `EventsCallbacks`: the callbacks of each event, the three ways to raise an event, and the subscribers in C++ of the [extensions](extensions/system-contract.md) |
+
+The call of an event says what the script can change. An argument given with `std::ref` is replaced by the result of the script, and all
+the others only go in. A `CombatDamage` goes as a table, and the callback reads its fields back after the function, also when the function
+had an error. The compiler refuses a `CombatDamage` without `std::ref`.
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| One list for each event, in an array | The server asks for events without callbacks all the time, and this is one look in the array. | A pointer for each event, also for the ones without callbacks. | With thousands of events, a map. |
+| A list never changes. A registration makes a new one, and a running event keeps its own. | A script can register callbacks and reload the scripts while the event runs. | A copy of a short list for each registration, and one count of references for each event that has callbacks. | If callbacks were registered all the time, a list that can change. |
+| The number of results is known when the server is compiled | The results are read from the stack of Lua, without memory for a list of them. | One small function for each form of call. | If the scripts decided how many results there are. |
+| The callback keeps the `ScriptFunction` as a value | One call has one way through the code, the same of the other events. | | |
+
+Against the code before it, in a benchmark of only the calls with an empty script function:
+
+| Operation | Before | Now |
+| --- | --- | --- |
+| Event without callbacks | 2.5 ns | 2.0 ns |
+| Callback that answers true | 285 ns | 232 ns |
+| Callback that answers a reason | 364 ns | 357 ns |
+| Callback with 2 numbers that the script can change | 437 ns | 358 ns |
+| Callback with 6 numbers that the script can change | 560 ns | 424 ns |
+| Callback with the table of the damage | 1132 ns | 1100 ns |
 
 ## Adding a kind of creature event
 

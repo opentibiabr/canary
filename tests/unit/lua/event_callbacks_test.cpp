@@ -9,6 +9,7 @@
 
 #include "script_events_test_fixture.hpp"
 
+#include "creatures/players/grouping/party.hpp"
 #include "game/zones/zone.hpp"
 #include "items/containers/container.hpp"
 #include "items/item.hpp"
@@ -129,9 +130,12 @@ TEST_F(EventCallbacksTest, AScriptRegistersWithTheFunctionsOfLua) {
 	EXPECT_EQ("true 50 true true", run("local c = EventCallback('Script') local t = c:type('playerOnTurn') c:priority(50) "
 	                                   "local l = load(c, function() write('script') return true end) "
 	                                   "return tostring(t) .. ' ' .. c:priority() .. ' ' .. tostring(l) .. ' ' .. tostring(c:register())"));
-	EXPECT_EQ("nil", run("local c = EventCallback('Script') c:type('playerOnTurn') load(c, function() end) return tostring(c:register())"));
+	// The report of an error asks the environment which script it is.
+	ASSERT_TRUE(Lua::reserveScriptEnv());
+	EXPECT_EQ("nil", run("local c = EventCallback('Script') c:type('playerOnTurn') load(c, function() end) return tostring((c:register()))"));
+	Lua::resetScriptEnv();
 	EXPECT_EQ(1U, countLogs("error", "EventCallback is duplicated for event with name: Script"));
-	EXPECT_EQ("nil", run("local c = EventCallback('Empty') c:type('playerOnTurn') return tostring(c:register())"));
+	EXPECT_EQ("nil", run("local c = EventCallback('Empty') c:type('playerOnTurn') return tostring((c:register()))"));
 
 	EXPECT_TRUE(turn());
 	EXPECT_EQ((std::vector<std::string> { "script" }), takeTexts());
@@ -143,12 +147,14 @@ TEST_F(EventCallbacksTest, ACallbackThatLosesItsFunctionIsSkipped) {
 	add(playerOnTurn, "write('next') return true");
 	EXPECT_FALSE(turn());
 
-	run("return 'nothing stays in the stack'");
+	auto* L = g_luaEnvironment().getLuaState();
+	lua_pushnil(L);
 	EXPECT_FALSE(callback->loadFunction());
+	lua_pop(L, 1);
 	EXPECT_FALSE(callback->hasFunction());
 	EXPECT_TRUE(turn());
 	EXPECT_EQ((std::vector<std::string> { "next" }), takeTexts());
-	EXPECT_EQ(1U, countLogs("warn", "Invalid script id for 'callback'"));
+	EXPECT_EQ(1U, countLogs("warning", "Invalid script id for 'callback'"));
 }
 
 TEST_F(EventCallbacksTest, ACallbackThatIsRegisteredByAnEventBeginsWithTheNextOne) {
@@ -330,6 +336,44 @@ TEST_F(EventCallbacksTest, ACreatureHasItsOwnClass) {
 	EXPECT_TRUE(m_events->checkCallback(playerOnMoveCreature, hero, rat, std::shared_ptr<Creature>(rat), std::shared_ptr<Creature>(hero)));
 	const auto monster = "Monster:" + rat->getName();
 	EXPECT_EQ((std::vector<std::string> { fmt::format("Player:Hero {} {} Player:Hero", monster, monster) }), takeTexts());
+}
+
+TEST_F(EventCallbacksTest, AnObjectHasTheClassOfItsType) {
+	auto* L = g_luaEnvironment().getLuaState();
+	for (const auto* className : { "Item", "Container", "Tile", "Party" }) {
+		luaL_newmetatable(L, className);
+		lua_pushcfunction(L, Lua::luaGarbageCollection);
+		lua_setfield(L, -2, "__gc");
+		lua_pushstring(L, className);
+		lua_setfield(L, -2, "className");
+		lua_pushvalue(L, -1);
+		lua_setfield(L, -2, "__index");
+		lua_pop(L, 1);
+	}
+
+	// An item needs its type. Other tests can have loaded them.
+	auto &types = Item::items.getItems();
+	const auto typeCount = types.size();
+	types.resize(std::max<size_t>(typeCount, 1));
+
+	const auto item = std::make_shared<Item>(0);
+	const auto container = std::make_shared<Container>(0);
+	const auto tile = std::make_shared<DynamicTile>(Position(100, 200, 7));
+	add(playerOnMoveItem, "local names = {} for i, object in ipairs({ ... }) do names[i] = object.className end write(unpack(names)) return true");
+	EXPECT_TRUE(m_events->checkCallback(
+		playerOnMoveItem, item, std::shared_ptr<Item>(container), container, std::shared_ptr<Tile>(tile), std::shared_ptr<Cylinder>(tile),
+		std::shared_ptr<Cylinder>(container), std::shared_ptr<Thing>(item), std::make_shared<Party>()
+	));
+	EXPECT_EQ((std::vector<std::string> { "Item Container Container Tile Tile Container Item Party" }), takeTexts());
+	types.resize(typeCount);
+}
+
+TEST_F(EventCallbacksTest, AValueArrivesAsItIs) {
+	add(playerOnReportBug, "local player, message, position, category, id, isOpen = ... write(player, message, position.x, position.y, position.z, category, id, isOpen) return true");
+	EXPECT_TRUE(m_events->checkCallback(
+		playerOnReportBug, m_player, std::string("text"), Position(100, 200, 7), static_cast<uint8_t>(255), static_cast<uint16_t>(65535), false
+	));
+	EXPECT_EQ((std::vector<std::string> { "nil text 100 200 7 255 65535 false" }), takeTexts());
 }
 
 TEST_F(EventCallbacksTest, TheCallsHaveALimit) {

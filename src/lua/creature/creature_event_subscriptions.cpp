@@ -38,12 +38,14 @@ bool CreatureEventSubscriptions::remove(const std::shared_ptr<CreatureEvent> &ev
 		return false;
 	}
 
+	const auto type = event->getEventType();
 	std::erase(*m_events, event);
-	m_kinds = 0;
-	for (const auto &remaining : *m_events) {
-		m_kinds |= getKindBit(remaining->getEventType());
+	// The other kinds stay as they are: an event whose kind changed must not start to run because a different one was removed.
+	if (std::ranges::none_of(*m_events, [type](const auto &remaining) { return remaining->getEventType() == type; })) {
+		m_kinds &= ~getKindBit(type);
 	}
-	if (m_events->empty()) {
+	// A kind can stay without events after such a change, and then the list is still needed.
+	if (m_kinds == 0 && m_events->empty()) {
 		m_events.reset();
 	}
 	return true;

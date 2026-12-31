@@ -78,6 +78,36 @@ TEST(CreatureEventSubscriptionsTest, RemovingAnswersIfThereWasAnEventOfTheKind) 
 	EXPECT_TRUE(subscriptions.add(event));
 }
 
+// Without a new registration, an event whose kind changed does not run as the new kind.
+TEST(CreatureEventSubscriptionsTest, RemovingAnotherEventDoesNotStartAChangedOne) {
+	const auto changed = createEvent("Changed", CREATURE_EVENT_THINK);
+	const auto other = createEvent("Other", CREATURE_EVENT_TEXTEDIT);
+	CreatureEventSubscriptions subscriptions;
+	EXPECT_TRUE(subscriptions.add(changed));
+	EXPECT_TRUE(subscriptions.add(other));
+
+	CreatureEvents().changeEventType(changed, CREATURE_EVENT_PREPAREDEATH);
+	EXPECT_TRUE(subscriptions.remove(other));
+	EXPECT_TRUE(subscriptions.select(CREATURE_EVENT_PREPAREDEATH).empty());
+	EXPECT_FALSE(subscriptions.add(changed));
+	EXPECT_EQ((CreatureEventList { changed }), subscriptions.select(CREATURE_EVENT_PREPAREDEATH));
+}
+
+// The list is empty and the first kind of the event is still marked.
+TEST(CreatureEventSubscriptionsTest, AKindCanStayWithoutEvents) {
+	const auto event = createEvent("Changed", CREATURE_EVENT_THINK);
+	CreatureEventSubscriptions subscriptions;
+	EXPECT_TRUE(subscriptions.add(event));
+	CreatureEvents().changeEventType(event, CREATURE_EVENT_DEATH);
+	EXPECT_FALSE(subscriptions.add(event));
+	EXPECT_TRUE(subscriptions.remove(event));
+
+	EXPECT_TRUE(subscriptions.select(CREATURE_EVENT_THINK).empty());
+	EXPECT_TRUE(subscriptions.remove(createEvent("Think", CREATURE_EVENT_THINK)));
+	EXPECT_FALSE(subscriptions.remove(createEvent("Think", CREATURE_EVENT_THINK)));
+	EXPECT_TRUE(subscriptions.add(event));
+}
+
 TEST(CreatureEventSubscriptionsTest, TheSelectionIsACopy) {
 	const auto event = createEvent("Death", CREATURE_EVENT_DEATH);
 	CreatureEventSubscriptions subscriptions;

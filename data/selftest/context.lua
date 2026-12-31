@@ -103,9 +103,10 @@ function Context:notEqual(actual, unwanted, explanation)
 	end
 end
 
--- What is not a number (0 / 0) fails, because it is not in any range.
+-- The result of 0 / 0 is not equal to itself, and it fails.
 function Context:near(actual, expected, tolerance, explanation)
-	if type(actual) ~= "number" or not (math.abs(actual - expected) <= tolerance) then
+	local isNumber = type(actual) == "number" and actual == actual
+	if not isNumber or math.abs(actual - expected) > tolerance then
 		raise(string.format("expected %s, %s more or less, got %s", expected, tolerance, describe(actual)), explanation)
 	end
 end

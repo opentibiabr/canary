@@ -174,7 +174,8 @@ namespace it_account_repo_db {
 			ASSERT_NO_FATAL_FAILURE(createAccount(db, ids));
 			auto acc = std::make_unique<AccountInfo>();
 			ASSERT_TRUE(accRepo.loadByID(ids.id, acc));
-			acc->premiumLastDay = getTimeNow() + 10 * 86400;
+			// One more hour, so the count of days does not change when the clock ticks during the test.
+			acc->premiumLastDay = getTimeNow() + 10 * 86400 + 3600;
 			acc->premiumRemainingDays = 10;
 			acc->premiumDaysPurchased = 0;
 			EXPECT_TRUE(accRepo.save(acc));

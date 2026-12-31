@@ -5,6 +5,17 @@ local config = {
 	maxDays = 90, -- maximum days that can be added
 }
 
+-- The server removes only the days that the account has, also the ones that the website added after the login.
+local allDays = 0xFFFF
+
+local function removeDays(player, target, days)
+	if target:removePremiumDays(days) then
+		return true
+	end
+	player:sendCancelMessage("The VIP days could not be saved. Nothing changed.")
+	return false
+end
+
 function vipGod.onSay(player, words, param)
 	if not configManager.getBoolean(configKeys.VIP_SYSTEM_ENABLED) then
 		player:sendCancelMessage("Vip System are not enabled!")
@@ -35,8 +46,8 @@ function vipGod.onSay(player, words, param)
 	if action == "check" then
 		player:sendTextMessage(MESSAGE_STATUS, string.format('"%s" has %s VIP day(s) left.', targetName, (targetVipDays == 0xFFFF and "infinite" or targetVipDays)))
 	elseif action == "adddays" then
-		local amount = tonumber(params[3])
-		if not amount or amount <= 0 then
+		local amount = math.floor(tonumber(params[3]) or 0)
+		if amount <= 0 then
 			player:sendCancelMessage("<value> has to be a numeric value.")
 			return true
 		end
@@ -46,27 +57,33 @@ function vipGod.onSay(player, words, param)
 			return true
 		end
 
-		target:addPremiumDays(amount)
+		if not target:addPremiumDays(amount) then
+			player:sendCancelMessage("The VIP days could not be saved. Nothing changed.")
+			return true
+		end
 		target:onAddVip(amount)
 		target:getPosition():sendMagicEffect(CONST_ME_HOLYAREA)
 		player:sendTextMessage(MESSAGE_STATUS, string.format('"%s" received %d VIP day(s) and now has %d VIP day(s)', targetName, amount, target:getVipDays()))
 	elseif action == "removedays" then
-		local amount = tonumber(params[3])
-		if not amount then
+		local amount = math.floor(tonumber(params[3]) or 0)
+		if amount <= 0 then
 			player:sendTextMessage(MESSAGE_LOOK, "<value> has to be a numeric value.")
 			return true
 		end
-		if amount > targetVipDays then
-			target:removePremiumDays(targetVipDays)
+		if not removeDays(player, target, math.min(amount, allDays)) then
+			return true
+		end
+		if target:getVipDays() == 0 then
 			target:onRemoveVip()
 			target:getPosition():sendMagicEffect(CONST_ME_MAGIC_RED)
 			player:sendTextMessage(MESSAGE_STATUS, string.format("You removed all VIP days from %s.", targetName))
 		else
-			target:removePremiumDays(amount)
 			player:sendTextMessage(MESSAGE_STATUS, string.format("%s lost %s VIP day(s) and now has %s VIP day(s).", targetName, amount, target:getVipDays()))
 		end
 	elseif action == "remove" then
-		target:removePremiumDays(targetVipDays)
+		if not removeDays(player, target, allDays) then
+			return true
+		end
 		target:onRemoveVip()
 		target:getPosition():sendMagicEffect(CONST_ME_MAGIC_RED)
 		player:sendTextMessage(MESSAGE_STATUS, string.format("You removed all VIP days from %s.", targetName))

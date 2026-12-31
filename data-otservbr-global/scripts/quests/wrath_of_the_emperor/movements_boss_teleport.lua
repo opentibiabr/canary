@@ -1,18 +1,18 @@
 local teleports = {
 	[3189] = {
-		destination = Position(33041, 31086, 15),
+		destination = Position(33042, 31090, 15),
 		storage = Storage.Quest.U8_6.WrathOfTheEmperor.Bosses.Fury,
 	},
 	[3190] = {
-		destination = Position(33091, 31083, 15),
+		destination = Position(33092, 31087, 15),
 		storage = Storage.Quest.U8_6.WrathOfTheEmperor.Bosses.Wrath,
 	},
 	[3191] = {
-		destination = Position(33094, 31118, 15),
+		destination = Position(33095, 31122, 15),
 		storage = Storage.Quest.U8_6.WrathOfTheEmperor.Bosses.Scorn,
 	},
 	[3192] = {
-		destination = Position(33038, 31119, 15),
+		destination = Position(33039, 31123, 15),
 		storage = Storage.Quest.U8_6.WrathOfTheEmperor.Bosses.Spite,
 	},
 }

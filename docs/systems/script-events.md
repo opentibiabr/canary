@@ -322,6 +322,7 @@ wears an item or takes it off.
 | One function registers the four kinds of keys | The order, the first group that works and the warnings are written once. | | If the rules of the kinds become different. |
 | The kind of the event chooses its native function, by a plain pointer | `items.xml` and the scripts get the same function without a second table, and the call counts no references. | A native function cannot keep data of its own. | If a kind needed more than one native function. |
 | An event whose function is not a function stays a scripted one, and it is refused | Without this it would look like an event without a script and give the bonus of the item. | One more field. | |
+| `WornItemBonus` (`src/creatures/players/components/worn_item_bonus.*`) gives and takes the bonus of a worn item with the same code | What an item gives is exactly what it takes away. With two copies, a new bonus could be added to only one of them. | A direction, 1 or -1, goes through the code. | If to take a bonus away needed other steps than to give it. |
 
 ## Talkactions
 

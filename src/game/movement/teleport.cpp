@@ -53,12 +53,26 @@ bool Teleport::checkInfinityLoop(const std::shared_ptr<Tile> &destTile) {
 		return false;
 	}
 
-	if (std::shared_ptr<Teleport> teleport = destTile->getTeleportItem()) {
-		const Position &nextDestPos = teleport->getDestPos();
-		if (getPosition() == nextDestPos) {
+	const auto getNextTile = [](const Tile &tile) {
+		const auto teleport = tile.getTeleportItem();
+		return teleport ? g_game().map.getTile(teleport->getDestPos()) : nullptr;
+	};
+
+	// The loop can be ahead and never come back to this teleport. The slow tile goes one teleport for each two of the other one, so both
+	// are the same tile only inside of a loop.
+	auto slowTile = destTile;
+	auto tile = getNextTile(*destTile);
+	for (bool isSecondStep = false; tile; isSecondStep = !isSecondStep) {
+		if (tile->getPosition() == getPosition()) {
 			return true;
 		}
-		return checkInfinityLoop(g_game().map.getTile(nextDestPos));
+		if (isSecondStep) {
+			slowTile = getNextTile(*slowTile);
+			if (slowTile == tile) {
+				return true;
+			}
+		}
+		tile = getNextTile(*tile);
 	}
 	return false;
 }

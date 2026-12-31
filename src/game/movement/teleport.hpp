@@ -38,6 +38,7 @@ public:
 		destPos = pos;
 	}
 
+	/// If who goes to this tile would be teleported for ever, through this teleport or only through others.
 	bool checkInfinityLoop(const std::shared_ptr<Tile> &destTile);
 
 	// cylinder implementations

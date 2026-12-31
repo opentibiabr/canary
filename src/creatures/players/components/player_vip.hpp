@@ -15,14 +15,17 @@ class Player;
 
 class VIPGroup {
 public:
+	// The number that the client knows, from 1 to 8.
 	uint8_t id = 0;
+	// The id in the database, which is not repeated between accounts. 0 when the group is not saved.
+	uint32_t savedId = 0;
 	std::string name;
 	bool customizable = false;
 	phmap::flat_hash_set<uint32_t> vipGroupGuids;
 
 	VIPGroup() = default;
-	VIPGroup(uint8_t id, std::string name, bool customizable) :
-		id(id), name(std::move(name)), customizable(customizable) { }
+	VIPGroup(uint8_t id, uint32_t savedId, std::string name, bool customizable) :
+		id(id), savedId(savedId), name(std::move(name)), customizable(customizable) { }
 };
 
 class PlayerVIP {
@@ -54,12 +57,12 @@ public:
 	std::shared_ptr<VIPGroup> getGroupByID(uint8_t groupId) const;
 	std::shared_ptr<VIPGroup> getGroupByName(const std::string &name) const;
 
-	void addGroupInternal(uint8_t groupId, const std::string &name, bool customizable);
+	void addGroupInternal(uint32_t savedId, const std::string &name, bool customizable);
 	void removeGroup(uint8_t groupId);
 	void addGroup(const std::string &name, bool customizable = true);
 	void editGroup(uint8_t groupId, const std::string &newName, bool customizable = true) const;
 
-	void addGuidToGroupInternal(uint8_t groupId, uint32_t guid) const;
+	void addGuidToGroupInternal(uint32_t savedId, uint32_t guid) const;
 
 	uint8_t getFreeId() const;
 	std::vector<uint8_t> getGroupsIdGuidBelongs(uint32_t guid) const;

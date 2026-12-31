@@ -83,7 +83,10 @@ def encode(content, ground):
                 if mark == " ":
                     continue
                 code, kind = ATTRIBUTES[key]
-                data = unquote(value) if kind == "text" else position(value) if kind == "position" else struct.pack(kind, int(value))
+                if kind == "text":
+                    data = unquote(value)
+                else:
+                    data = position(value) if kind == "position" else struct.pack(kind, int(value))
                 body += bytes([code]) + data
             i += 1
         if tokens[i][3] == "[":
@@ -371,7 +374,7 @@ def _coordinates(table={}):
 
 def split(data):
     """Map bytes -> (header, {column: [(start, end)]}, trailer) without reading a single square."""
-    root, at = _properties(data, 6)
+    _, at = _properties(data, 6)
     if data[4:6] != b"\xfe\x00" or data[at:at + 2] != b"\xfe\x02":
         raise MapError("this is not an OTBM map")
     _, first = _properties(data, at + 2)
@@ -423,7 +426,7 @@ def world_text(header, trailer):
 def world_bytes(text):
     """Text of world.txt -> (header, trailer)."""
     facts, attributes, towns, waypoints = {}, b"", b"", b""
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(text.rstrip("\n").split("\n"), 1):
         try:
             word, rest = line.split(" ", 1)
             if word in HEADER:

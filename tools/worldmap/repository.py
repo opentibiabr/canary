@@ -31,7 +31,7 @@ class Repository:
             if self.git:
                 common, own = ((self.root / folder).resolve() for folder in folders[1:])
         except (OSError, subprocess.CalledProcessError):
-            pass  # an unpacked copy without Git, as in a container build
+            pass  # an unpacked copy without Git, such as the source archive of a release
         self.cache = common / "worldmap"
         self.state_file = own / "worldmap.json"
 
@@ -58,7 +58,7 @@ class Repository:
         if not self.git:
             for path in filter(Path.is_file, (self.root / TEXT).rglob("*")):
                 data = path.read_bytes().replace(b"\r\n", b"\n")
-                found[path.relative_to(self.world).as_posix()] = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+                found[path.relative_to(self.world).as_posix()] = hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()  # the name Git gives a file
             return found
         if revision:
             entries = self.run("ls-tree", "-r", "-z", revision, "--", TEXT)

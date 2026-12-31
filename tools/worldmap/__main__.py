@@ -27,6 +27,7 @@ ASIDE = ".before-build"
 LOG = "otservbr-changes.log"
 CONFLICT = ".conflict"
 COMMAND = "python tools/worldmap"
+EVERY_CHANGE = "list every change"
 WHOLE = 500  # a commit with more files wrote the world, it did not edit it
 EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # Git's name for a revision without files
 
@@ -79,7 +80,8 @@ def make_room(repo, state, name, discard):
         print(f"{name} was not built from the text; it is now {aside.name}")
     elif saved_since(repo, state, name):
         raise MapError(f"{name} was saved after the last build. Run `{COMMAND} import` to keep those edits, "
-                       f"or `{COMMAND} build --discard` to throw them away")
+                       f"or `{COMMAND} build --discard` to throw them away. If the server downloaded this file, or it is another map, "
+                       "use --discard: an import would undo what is newer in the text")
 
 
 def part(files):
@@ -103,7 +105,7 @@ def build(repo, discard=False):
     hidden = [] if repo.git else sorted(repo.areas(files).keys() - {path.split("/")[1] for path in files})
     if hidden:  # with Git the hidden text comes from there
         raise MapError(f"{TEXT} lacks {len(hidden)} of the places in areas.txt, such as {hidden[0]}, and without Git nothing can bring "
-                       "them back. A container build needs the whole text on disk: run `git sparse-checkout disable` in the checkout first")
+                       "them back. Run `git sparse-checkout disable` in the clone that this folder was copied from, and copy it again")
     recipe, text = digest(f"{RECIPE} {sorted(repo.items()['ground'])}".encode()), part(files)
     if not text:
         raise MapError(f"{TEXT} has no map; is this an old branch?")
@@ -122,6 +124,8 @@ def build(repo, discard=False):
 
 
 def build_map(repo, files, state, recipe):
+    target = repo.world / MAP
+    before = stamp(target) if target.exists() else None
     if HEADER not in files:
         raise MapError(f"{HEADER} is missing")
     header, trailer = otbm.world_bytes(repo.texts({HEADER: files[HEADER]})[HEADER])
@@ -131,18 +135,20 @@ def build_map(repo, files, state, recipe):
     missing = sum(not (repo.cache / name).exists() for _, _, name in columns)
     if missing:
         print(f"Building {missing} of {len(columns)} map columns" + (", about a minute" if missing > 50 else ""), flush=True)
-    target, whole, hashes = repo.world / MAP, hashlib.sha256(header), {}
+    whole, hashes = hashlib.sha256(header), {}
     temporary = target.with_name(f"{MAP}.{os.getpid()}.tmp")
     try:
         with open(temporary, "wb") as out:
             out.write(header)
             for column, blocks, name in columns:
-                data = repo.cached(name, lambda: otbm.pack_column(column, repo.texts(blocks), ground))
+                data = repo.cached(name, lambda column=column, blocks=blocks: otbm.pack_column(column, repo.texts(blocks), ground))
                 out.write(data)
                 whole.update(data)
                 hashes["%d,%d" % column] = digest(data)
             out.write(trailer)
             whole.update(trailer)
+        if (stamp(target) if target.exists() else None) != before:
+            raise MapError(f"{MAP} was saved while the build was running, and was not replaced; run the build again")
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
@@ -226,8 +232,8 @@ def map_changes(new, base_hashes, base_blocks, base_header):
                 changes[path] = before.get(path, ""), after.get(path, "")
     # Every editor signs the description and names the creature files after its own map; that is not a change to the world.
     signed = tuple(word + " " for word in otbm.HEADER)
-    signature = [line for line in base_header.splitlines() if line.startswith(signed)]
-    rest = [line for line in new.header.splitlines() if not line.startswith(signed)]
+    signature = [line for line in base_header.split("\n") if line.startswith(signed)]
+    rest = [line for line in new.header.rstrip("\n").split("\n") if not line.startswith(signed)]
     header = "\n".join(rest[:4] + signature + rest[4:]) + "\n"
     if header != base_header:
         changes[HEADER] = base_header, header
@@ -385,7 +391,7 @@ def described(repo, changes, count, balance, inside=lambda x, y: True, wanted=la
         if path in (HEADER, AREAS, ZONES):
             count["files"] += 1
             yield path
-            old, new = (Counter(text.splitlines()) for text in changes[path])
+            old, new = (Counter(text.split("\n")) for text in changes[path])
             yield from (f"  {sign} {line.strip()}" for sign, more in (("-", old - new), ("+", new - old)) for line in more)
             continue
         floor, runs = otbm.block_origin(path)[2], []
@@ -555,7 +561,7 @@ def around(position, radius):
 
 
 def show(repo, position, radius):
-    (x, y, z), names, files = position, repo.item_names(), repo.files()
+    (x, y, _), names, files = position, repo.item_names(), repo.files()
     inside = lambda a, b: abs(a - x) <= radius and abs(b - y) <= radius
     for path, text in repo.texts({path: files[path] for path in around(position, radius) if path in files}).items():
         found = [f"  {b},{a}  {named(value, names)}" for (a, b), value in sorted(otbm.parse(text, path).items()) if inside(b, a)]
@@ -590,8 +596,10 @@ def picture(repo, output, revision):
                 before, after = old.get((y, x)), new.get((y, x))
                 if before == after:
                     mark = (0, 0, 0) if (y, x) in outline else (190 + sum(colour(after)) // 12,) * 3
+                elif before is None:
+                    mark = (40, 170, 70)
                 else:
-                    mark = (40, 170, 70) if before is None else (210, 50, 50) if after is None else (240, 150, 20)
+                    mark = (210, 50, 50) if after is None else (240, 150, 20)
                 for panel, value in zip(panels, (colour(before), colour(after), mark)):
                     panel += bytes(value) * scale
             rows += (b"\0" + (white * gap).join(bytes(panel) for panel in panels)) * scale
@@ -778,16 +786,16 @@ def main(arguments=None):
     option = add("import", "what the map editor saved -> text")
     option.add_argument("--from", dest="new", metavar="FILE", help="another .otbm instead of the built one")
     option.add_argument("--base", metavar="FILE", help="the version that file started from")
-    option.add_argument("--all", action="store_true", help="list every change")
+    option.add_argument("--all", action="store_true", help=EVERY_CHANGE)
     option = add("diff", "changed squares, with item names")
     option.add_argument("revision", nargs="?", default="HEAD")
     option.add_argument("other", nargs="?")
-    option.add_argument("--all", action="store_true", help="list every change")
+    option.add_argument("--all", action="store_true", help=EVERY_CHANGE)
     option = add("history", "who changed a place, when, and what came and left")
     option.add_argument("where", nargs="*", help="x,y,z or a name, such as port hope; nothing is the whole world")
     option.add_argument("--radius", type=int, default=0, help="squares around the position")
     option.add_argument("--since", metavar="DATE", help="such as 2026-12-01 or '2 weeks ago'")
-    option.add_argument("--all", action="store_true", help="list every change")
+    option.add_argument("--all", action="store_true", help=EVERY_CHANGE)
     option = add("show", "squares around a position, with item names")
     option.add_argument("position", type=point)
     option.add_argument("radius", type=int, nargs="?", default=3)
@@ -834,7 +842,9 @@ def main(arguments=None):
         elif options.command == "open":
             open_place(repo, " ".join(options.where))
         elif options.command == "check":
-            base = EMPTY if options.all else options.against or ("HEAD" if options.staged else default_base(repo))
+            base = options.against or ("HEAD" if options.staged else default_base(repo))
+            if options.all:
+                base = EMPTY
             return bool(check(repo, base, options.fix and not options.staged, options.staged))
         elif options.command == "picture":
             picture(repo, options.output, options.against or default_base(repo))

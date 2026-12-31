@@ -396,12 +396,17 @@ jobs:
           download_artifact_zip "canary-macos-release" "canary-macos-release.zip"
           download_artifact_zip "canary-docker" "canary-docker.zip"
 
-      - name: Build the map from its text
+      - name: Prepare the map
         run: |
           set -euo pipefail
           mkdir -p dist
-          python3 tools/worldmap build
-          cp data-otservbr-global/world/otservbr.otbm dist/
+          if [[ -d data-otservbr-global/world/map ]]; then
+            python3 tools/worldmap build
+            cp data-otservbr-global/world/otservbr.otbm dist/
+          else  # a release from a commit older than the text
+            gh release download "${PREVIOUS_TAG}" --repo "${GITHUB_REPOSITORY}" --pattern otservbr.otbm --dir dist
+          fi
+          test -s dist/otservbr.otbm
 
       - name: Create or update draft release
         if: env.DRY_RUN != 'true'

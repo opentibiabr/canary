@@ -65,7 +65,6 @@ class Formats(unittest.TestCase):
         for body in ("32368,32241 100\n32368,32241 100\n", "32368-32370,32241 100\n32369,32241 200\n", "33000,32241 100\n", "32380-32390,32241 100\n",
                      "32368 32241 100\n", "32368,32241 100", "<<<<<<< ours\n"):
             with self.assertRaises(otbm.MapError, msg=body):
-                otbm.parse(head + body, THAIS)
                 otbm.pack_column((32256, 32000), {THAIS: head + body}, {100})
         with self.assertRaises(otbm.MapError):
             otbm.parse("# area 32256,32128,8 size 128\n", THAIS)
@@ -79,7 +78,8 @@ class Formats(unittest.TestCase):
         self.assertEqual(otbm.unpack_column((32256, 32000), data), {THAIS: TEMPLE})
 
     def test_header_survives(self):
-        self.assertEqual(otbm.world_text(*otbm.world_bytes(HEADER)), HEADER)
+        for header in (HEADER, HEADER.replace("temple", "temple\x85")):  # Python calls it a line break, the text does not
+            self.assertEqual(otbm.world_text(*otbm.world_bytes(header)), header)
 
 
 class Merges(unittest.TestCase):
@@ -395,6 +395,20 @@ class Commands(unittest.TestCase):
             tool.apply = write
             tool.import_saved(repo)
         self.assertIn("32369,32242 302 ", self.read(THAIS))
+
+    def test_a_save_during_the_build_is_not_lost(self):
+        spec = importlib.util.spec_from_file_location("worldmap_tool", self.root / "tools/worldmap/__main__.py")
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        repo = tool.Repository(self.root)
+        self.tool("build")
+        self.write(f"{WORLD}/{EDRON}", CASTLE + "33172,31800 100\n")
+        read = repo.items
+        repo.items = lambda: (read(), self.editor(THAIS, "32369,32242 100 ", "32369,32242 300 "))[0] if sys._getframe(1).f_code.co_name == "build_map" else read()
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(otbm.MapError, "was not replaced"):
+            tool.build(repo)
+        self.assertIn("32369,32242,7", self.tool("import"))
+        self.assertIn("32369,32242 300 ", self.read(THAIS))
 
     def test_the_file_of_a_conflicting_import_survives_the_next_build(self):
         self.tool("build")

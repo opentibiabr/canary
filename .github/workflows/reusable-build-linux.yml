@@ -225,9 +225,16 @@ jobs:
           key: ${{ steps.global-map.outputs.key }}
           restore-keys: canary-world-map-
 
-      - name: Build the world map from its text
+      - name: Prepare the world map
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke
-        run: python3 tools/worldmap build
+        run: |
+          set -euo pipefail
+          if [[ -d data-otservbr-global/world/map ]]; then
+            python3 tools/worldmap build
+          else  # a release from a commit older than the text
+            map_url="$(grep -E '^mapDownloadUrl[[:space:]]*=' config.lua.dist | sed -E 's/.*"([^"]+)".*/\1/')"
+            curl --fail --location --retry 3 --output data-otservbr-global/world/otservbr.otbm "${map_url}"
+          fi
 
       - name: Smoke test Global legacy, World and mixed startup
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke

@@ -245,7 +245,8 @@ branch such as `release/15.25`:
 2. Cherry-pick the fixes you want and keep the `(#N)` at the end of each commit
    title.
 3. Bring the whole `.github` folder from `main`. A tag runs the workflows of its
-   own commit.
+   own commit. A commit without the text of the map takes the map of the
+   previous release.
 4. Commit, push the branch and run the `CI` workflow manually on it.
 5. When it passes, push the tag from the branch.
 
@@ -275,7 +276,7 @@ workflow manually with:
 - `dry_run`: `true`
 
 Dry runs validate metadata, build artifacts, download the Action artifact zips,
-copy the map from the latest release, and prepare release notes. They skip tag
+build the map from its text, and prepare release notes. They skip tag
 updates, release creation, asset upload, publishing, and the metadata pull
 request.
 

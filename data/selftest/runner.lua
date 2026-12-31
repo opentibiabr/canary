@@ -17,6 +17,7 @@ local suiteFiles = {
 	"creature-events",
 	"global-events",
 	"actions",
+	"move-events",
 	"equipment",
 	"talkactions",
 	"scripts",

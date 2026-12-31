@@ -261,9 +261,10 @@ TEST_P(ExpiredEquipmentTest, AScriptCanRemoveTheNewFormWhileTheOldOneLeaves) {
 		GTEST_SKIP() << "the item itself changes, so there is no new one to remove";
 	}
 	// The function of a script runs after the server took the bonus away.
-	const auto events = g_moveEvents().getItemIdMap();
+	const auto event = g_moveEvents().getEvent(std::make_shared<Item>(chargedId), MOVE_EVENT_DEEQUIP);
+	ASSERT_NE(event, nullptr);
 	pushFunction("act() return true");
-	ASSERT_TRUE(events.at(chargedId).moveEvent.at(MOVE_EVENT_DEEQUIP).front()->loadScriptId());
+	ASSERT_TRUE(event->loadFunction());
 	setAction([this] {
 		const auto worn = getWorn();
 		if (worn && worn->getID() == spentId) {

@@ -81,6 +81,8 @@ namespace {
 	protected:
 		void SetUp() override {
 			ScriptEventsTest::SetUp();
+			// The clock of the server is zero until its first update, and then every item would expire at once.
+			UPDATE_OTSYS_TIME();
 			setUpItems();
 
 			g_vocations().replaceAll({ { 1, VocationData {} } });

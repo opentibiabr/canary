@@ -164,7 +164,13 @@ void ScriptFunction::pushArgument(lua_State* L, const ItemType* itemType) {
 }
 
 void ScriptFunction::pushArgument(lua_State* L, const std::shared_ptr<Item> &item) {
-	Lua::pushThing(L, item);
+	if (item) {
+		// The type is already known, so this does not ask the object for it like pushThing() does.
+		Lua::pushUserdata<Item>(L, item);
+		Lua::setItemMetatable(L, -1, item);
+	} else {
+		Lua::pushThing(L, nullptr);
+	}
 }
 
 void ScriptFunction::pushArgument(lua_State* L, const CombatDamage &damage) {

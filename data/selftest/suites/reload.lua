@@ -122,6 +122,21 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		check("after")
 	end)
 
+	test("the action of an item is there again", function(t)
+		-- The health potion has an action in the scripts of both data packs, so the server refuses another one for it.
+		local potionId = 266
+		t:expectLog("Duplicate registered item with id: " .. potionId)
+		t:expectLog("missing id/aid/uid/position for one script event")
+		reload(t, function()
+			local action = Action()
+			action.onUse = function()
+				return false
+			end
+			action:id(potionId)
+			action:register()
+		end)
+	end)
+
 	test("a monster stays and a new one can be created", function(t)
 		local monster = t:monster()
 		reload(t)

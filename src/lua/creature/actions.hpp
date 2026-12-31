@@ -13,7 +13,6 @@
 #include "lua/scripts/script_function.hpp"
 
 class Action;
-class LuaScriptInterface;
 class Player;
 class Item;
 class Creature;

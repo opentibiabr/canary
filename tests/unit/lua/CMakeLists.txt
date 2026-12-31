@@ -1,6 +1,7 @@
 target_sources(
     canary_ut
-    PRIVATE creature_event_subscriptions_test.cpp
+    PRIVATE action_scripts_test.cpp
+            creature_event_subscriptions_test.cpp
             creature_events_scripts_test.cpp
             creature_events_test.cpp
             event_callbacks_test.cpp

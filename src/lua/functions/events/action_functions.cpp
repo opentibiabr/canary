@@ -15,18 +15,18 @@
 #include "lua/functions/lua_functions_loader.hpp"
 
 namespace {
-	/// Gives the action each number after the first argument. Without any, the id is 0.
-	int addIds(lua_State* L, void (Action::*add)(uint16_t)) {
+	/// Gives the action each number after the first argument. Without any, the id is 0. The logs show the function that calls this one.
+	int addIds(lua_State* L, const char* caller, void (Action::*add)(uint16_t), std::source_location location = std::source_location::current()) {
 		const auto &action = Lua::getUserdataShared<Action>(L, 1, "Action");
 		if (!action) {
-			Lua::reportErrorFunc(Lua::getErrorDesc(LUA_ERROR_ACTION_NOT_FOUND));
+			Lua::reportError(caller, Lua::getErrorDesc(LUA_ERROR_ACTION_NOT_FOUND), true);
 			Lua::pushBoolean(L, false);
 			return 1;
 		}
 
 		const int lastArgument = std::max(2, lua_gettop(L));
 		for (int argument = 2; argument <= lastArgument; ++argument) {
-			(*action.*add)(Lua::getNumber<uint16_t>(L, argument));
+			(*action.*add)(Lua::getNumber<uint16_t>(L, argument, location));
 		}
 		Lua::pushBoolean(L, true);
 		return 1;
@@ -99,17 +99,17 @@ int ActionFunctions::luaActionRegister(lua_State* L) {
 
 int ActionFunctions::luaActionItemId(lua_State* L) {
 	// action:id(ids)
-	return addIds(L, &Action::addItemId);
+	return addIds(L, __FUNCTION__, &Action::addItemId);
 }
 
 int ActionFunctions::luaActionActionId(lua_State* L) {
 	// action:aid(aids)
-	return addIds(L, &Action::addActionId);
+	return addIds(L, __FUNCTION__, &Action::addActionId);
 }
 
 int ActionFunctions::luaActionUniqueId(lua_State* L) {
 	// action:uid(uids)
-	return addIds(L, &Action::addUniqueId);
+	return addIds(L, __FUNCTION__, &Action::addUniqueId);
 }
 
 int ActionFunctions::luaActionPosition(lua_State* L) {

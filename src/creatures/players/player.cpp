@@ -652,6 +652,10 @@ uint16_t Player::calculateFlatDamageHealing() const {
 	return FlatDamageHealing::calculateBase(level);
 }
 
+double Player::getAugmentableShare(const CombatDamage &damage) const {
+	return FlatDamageHealing::augmentableShare(static_cast<int64_t>(damage.primary.value) + damage.secondary.value, calculateFlatDamageHealing());
+}
+
 FlatDamageHealing::Stats Player::getFlatDamageHealingStats() const {
 	return FlatDamageHealing::calculate(level, m_wheelPlayer.getStat(WheelStat_t::DAMAGE));
 }

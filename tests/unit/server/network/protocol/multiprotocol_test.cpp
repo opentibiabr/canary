@@ -12,6 +12,7 @@
 #include "creatures/players/vocations/vocation.hpp"
 #include "injection_fixture.hpp"
 #include "items/item.hpp"
+#include "items/tile.hpp"
 #include "server/network/protocol/protocol.hpp"
 #include "server/network/protocol/protocolgame.hpp"
 #include "server/network/protocol/protocol_profile.hpp"
@@ -140,6 +141,28 @@ protected:
 		}
 	}
 
+	bool isSentAsKnown(uint32_t creatureId) {
+		bool known = false;
+		uint32_t removedKnown = 0;
+		protocol->checkCreatureAsKnown(creatureId, known, removedKnown);
+		// Only a creature that is sent complete again replaces one in the client, and only itself.
+		EXPECT_EQ(known ? 0U : m_replacedId, removedKnown);
+		m_replacedId = 0;
+		return known;
+	}
+
+	// A second player, with what a complete creature of it needs.
+	static std::shared_ptr<Player> createOtherPlayer() {
+		const auto other = std::make_shared<Player>();
+		other->vocation = std::make_shared<Vocation>(1);
+		other->setGroup(std::make_shared<Group>());
+		other->setGUID(2);
+		other->setID();
+		return other;
+	}
+
+	uint32_t m_replacedId = 0;
+
 	std::shared_ptr<ProtocolGame> protocol;
 	std::shared_ptr<Player> player;
 
@@ -175,6 +198,68 @@ TEST_F(SkillAdvanceGameEventTest, SendsClientSkillIdsOnRegularAdvances) {
 
 TEST_F(SkillAdvanceGameEventTest, SendsClientSkillIdsOnOfflineTrainingAdvances) {
 	expectGameplayAdvances(true);
+}
+
+TEST_F(SkillAdvanceGameEventTest, ANewEmblemOutOfTheViewIsSentOnceOnTheNextAppearance) {
+	const auto other = std::make_shared<Player>();
+	other->setGUID(2);
+	other->setID();
+
+	// An unknown creature is always sent complete, so there is nothing to refresh.
+	player->sendCreatureEmblem(other);
+	EXPECT_FALSE(isSentAsKnown(other->getID()));
+	EXPECT_TRUE(isSentAsKnown(other->getID()));
+
+	player->sendCreatureEmblem(other);
+	player->sendCreatureEmblem(other);
+	m_replacedId = other->getID();
+	EXPECT_FALSE(isSentAsKnown(other->getID()));
+	EXPECT_TRUE(isSentAsKnown(other->getID()));
+}
+
+TEST_F(SkillAdvanceGameEventTest, ANewEmblemInTheViewReplacesTheCreatureWithItself) {
+	const auto other = createOtherPlayer();
+	const auto tile = std::make_shared<DynamicTile>(Position(100, 100, 7));
+	tile->addThing(player);
+	tile->addThing(other);
+	ASSERT_FALSE(isSentAsKnown(other->getID()));
+	protocol->getCurrentBuffer().reset();
+
+	player->sendCreatureEmblem(other);
+
+	const auto &output = protocol->getCurrentBuffer();
+	ASSERT_NE(nullptr, output);
+	output->setBufferPosition(NetworkMessage::INITIAL_BUFFER_POSITION);
+	EXPECT_EQ(0x6B, output->getByte());
+	EXPECT_EQ(100U, output->get<uint16_t>());
+	EXPECT_EQ(100U, output->get<uint16_t>());
+	EXPECT_EQ(7, output->getByte());
+	EXPECT_EQ(tile->getClientIndexOfCreature(player, other), output->getByte());
+	EXPECT_EQ(0x61, output->get<uint16_t>());
+	EXPECT_EQ(other->getID(), output->get<uint32_t>()); // Replaced creature.
+	EXPECT_EQ(other->getID(), output->get<uint32_t>());
+	EXPECT_TRUE(isSentAsKnown(other->getID()));
+}
+
+TEST_F(SkillAdvanceGameEventTest, ANewEmblemOfTheOwnCreatureRemovesNoCreature) {
+	player->setGUID(1);
+	player->setID();
+	const auto tile = std::make_shared<DynamicTile>(Position(100, 100, 7));
+	tile->addThing(player);
+	ASSERT_FALSE(isSentAsKnown(player->getID()));
+	protocol->getCurrentBuffer().reset();
+
+	player->sendCreatureEmblem(player);
+
+	const auto &output = protocol->getCurrentBuffer();
+	ASSERT_NE(nullptr, output);
+	output->setBufferPosition(NetworkMessage::INITIAL_BUFFER_POSITION);
+	EXPECT_EQ(0x6B, output->getByte());
+	output->skipBytes(6); // Position and stack position.
+	EXPECT_EQ(0x61, output->get<uint16_t>());
+	EXPECT_EQ(0U, output->get<uint32_t>()); // Removed creature.
+	EXPECT_EQ(player->getID(), output->get<uint32_t>());
+	EXPECT_TRUE(isSentAsKnown(player->getID()));
 }
 
 TEST_F(SkillAdvanceGameEventTest, TheLargestGainNeverReducesTheProgress) {

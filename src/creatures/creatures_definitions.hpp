@@ -1768,6 +1768,11 @@ struct CombatDamage {
 	int32_t damageMultiplier = 0;
 	int32_t damageReductionMultiplier = 0;
 	int32_t healingMultiplier = 0;
+	// Percent of the "base damage" and "base healing" augments of the spell. They raise only augmentableShare of the
+	// value, because the flat part that comes from the level is not base damage.
+	int32_t baseDamageAugment = 0;
+	int32_t baseHealingAugment = 0;
+	double augmentableShare = 1.0;
 	int32_t manaLeech = 0;
 	int32_t manaLeechChance = 0;
 	int32_t lifeLeech = 0;
@@ -1780,8 +1785,16 @@ struct CombatDamage {
 
 	CombatDamage() = default;
 
+	[[nodiscard]] double getDamageBonusPercent() const {
+		return damageMultiplier + baseDamageAugment * augmentableShare;
+	}
+
+	[[nodiscard]] double getHealingBonusPercent() const {
+		return healingMultiplier + baseHealingAugment * augmentableShare;
+	}
+
 	bool isEmpty() const {
-		return primary.type == COMBAT_NONE && primary.value == 0 && secondary.type == COMBAT_NONE && secondary.value == 0 && origin == ORIGIN_NONE && originalOrigin == ORIGIN_NONE && critical == false && affected == 1 && extension == false && exString.empty() && fatal == false && sharedConservationSecondary == false && suppressCharms == false && criticalDamage == 0 && criticalChance == 0 && damageMultiplier == 0 && damageReductionMultiplier == 0 && healingMultiplier == 0 && beamMasterySideDamagePercent == 0 && manaLeech == 0 && manaLeechChance == 0 && lifeLeech == 0 && lifeLeechChance == 0 && healingLink == 0 && instantSpellName.empty() && runeSpellName.empty();
+		return primary.type == COMBAT_NONE && primary.value == 0 && secondary.type == COMBAT_NONE && secondary.value == 0 && origin == ORIGIN_NONE && originalOrigin == ORIGIN_NONE && critical == false && affected == 1 && extension == false && exString.empty() && fatal == false && sharedConservationSecondary == false && suppressCharms == false && criticalDamage == 0 && criticalChance == 0 && damageMultiplier == 0 && damageReductionMultiplier == 0 && healingMultiplier == 0 && baseDamageAugment == 0 && baseHealingAugment == 0 && beamMasterySideDamagePercent == 0 && manaLeech == 0 && manaLeechChance == 0 && lifeLeech == 0 && lifeLeechChance == 0 && healingLink == 0 && instantSpellName.empty() && runeSpellName.empty();
 	}
 };
 

@@ -64,13 +64,13 @@ the next round. Any other review can read uncommitted changes.
 
 ## Tests
 
-- A new feature or a bug fix has an automated test that covers what changed. A unit test, a test of
-  `tests/lua` or an integration test is enough when it can see the effect. When only a running server
-  shows it, the test is a [self test](../../docs/development/self-tests.md).
-- When no test covers a new feature or a bug fix and the pull request does not say why, report it as a
-  finding: name the case and the kind of test that could cover it. For a self test, name the suite where
-  it fits, or say that it needs a new one. If no automated test can cover the case, ask for the reason,
-  such as "it needs a client". Without a pull request yet, the author adds the test or keeps the reason
+- A new feature or a bug fix has an automated test that covers what changed, of any kind. When only a
+  running server shows the effect and no other test covers it, the test is a
+  [self test](../../docs/development/self-tests.md).
+- When no test covers a new feature or a bug fix and one could, report it as a finding: name the case and
+  the kind of test. For a self test, name the suite where it fits, or say that it needs a new one.
+- When no automated test can cover the case, the pull request says why, such as "it needs a client". If
+  it does not, report that as a finding. Without a pull request yet, ask the author to keep the reason
   for its description.
 
 ## Pull request text

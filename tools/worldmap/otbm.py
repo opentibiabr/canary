@@ -297,6 +297,8 @@ def pack_column(column, blocks, ground):
                     raise MapError(f"{path}: {first + p - row - (first & 255)},{y} appears twice")
                 cells[slot] = kind + _XY[p] + body
                 groups.add(slot // 17)
+    if not groups:  # every block is empty, so there is no tile area to close
+        return b""
     floor = -1
     for group in sorted(groups):
         if group % 16 != floor:
@@ -423,6 +425,11 @@ def world_text(header, trailer):
     return "\n".join(out) + "\n"
 
 
+def _too_new_or_old(word, rest):
+    """Whether the server refuses a map with this line in its header."""
+    return word == "version" and int(rest) > 5 or word == "items" and int(rest.split(",")[0]) < 3
+
+
 def world_bytes(text):
     """Text of world.txt -> (header, trailer)."""
     facts, attributes, towns, waypoints = {}, b"", b"", b""
@@ -432,12 +439,14 @@ def world_bytes(text):
             if word in HEADER:
                 attributes += bytes([HEADER[word]]) + unquote(rest)
             elif word == "town":
-                number, place, name = rest.split(" ", 2)
-                towns += b"\xfe\x0d" + escape(struct.pack("<I", int(number)) + unquote(name) + position(place)) + b"\xff"
+                town, place, name = rest.split(" ", 2)
+                towns += b"\xfe\x0d" + escape(struct.pack("<I", int(town)) + unquote(name) + position(place)) + b"\xff"
             elif word == "waypoint":
                 place, name = rest.split(" ", 1)
                 waypoints += b"\xfe\x10" + escape(unquote(name) + position(place)) + b"\xff"
             elif word in ("magic", "version", "size", "items"):
+                if _too_new_or_old(word, rest):
+                    raise MapError(f"map/world.txt:{number}: the server does not open a map with {line[:80]!r}")
                 facts[word] = rest
             else:
                 raise ValueError(word)

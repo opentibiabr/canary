@@ -10,4 +10,6 @@ target_sources(
             map_download.cpp
             mapcache.cpp
             spectators.cpp
+            world_map_build.cpp
+            world_map_text.cpp
 )

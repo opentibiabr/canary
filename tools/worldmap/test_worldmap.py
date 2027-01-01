@@ -2,6 +2,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import re
@@ -15,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import otbm
 from merge import merge
+from repository import Repository
 
 WORLD = "data-otservbr-global/world"
 THAIS, EDRON = "map/32256-32128/07.map", "map/33152-31744/07.map"
@@ -77,9 +79,23 @@ class Formats(unittest.TestCase):
         data = otbm.pack_column((32256, 32000), {THAIS: TEMPLE}, {100})
         self.assertEqual(otbm.unpack_column((32256, 32000), data), {THAIS: TEMPLE})
 
+    def test_a_column_with_only_empty_blocks_adds_nothing(self):
+        self.assertEqual(otbm.pack_column((32256, 32000), {THAIS: ""}, {100}), b"")
+
     def test_header_survives(self):
         for header in (HEADER, HEADER.replace("temple", "temple\x85")):  # Python calls it a line break, the text does not
             self.assertEqual(otbm.world_text(*otbm.world_bytes(header)), header)
+
+    def test_a_header_that_the_server_does_not_open_is_refused(self):
+        for good, bad in (("version 4", "version 6"), ("items 4,4", "items 2,4")):
+            header = HEADER.replace(good, bad)
+            with self.subTest(bad), self.assertRaisesRegex(otbm.MapError, "the server does not open"):
+                otbm.world_bytes(header)
+
+    def test_a_wrong_town_is_reported_with_its_line(self):
+        header = HEADER.rstrip("\n") + '\ntown 77 nowhere "Thais"\n'
+        with self.assertRaisesRegex(otbm.MapError, f"world.txt:{header.count(chr(10))}: cannot read"):
+            otbm.world_bytes(header)
 
 
 class Merges(unittest.TestCase):
@@ -231,6 +247,54 @@ class Commands(unittest.TestCase):
         self.assertIn("32256-32128 (Thais City, Fibula)\n  32369,32242,7  + 300:thing\nItems: +1 thing (300)\n", log)
         self.assertNotIn(".log", self.git("status", "--short"))
 
+    def test_a_map_that_the_server_built(self):
+        state = self.root / WORLD / "otservbr.otbm.state"
+        self.write(f"{WORLD}/{THAIS}", TEMPLE.replace("32369,32242 100 ", "32369,32242 100 250 "))  # built from a text that Git never saw
+        self.tool("build")
+        facts = json.loads(state.read_text())
+        number = facts["files"][THAIS]
+        stored = self.root / ".git/objects" / number[:2] / number[2:]
+        stored.chmod(0o600)  # Git writes it read-only, and Windows does not delete such a file
+        stored.unlink()
+        del facts["lists"]
+        state.write_text(json.dumps({**facts, "fingerprint": "sizes and dates"}))  # as the server writes it
+        self.editor(THAIS, "32369,32242 100 250 ", "32369,32242 100 250 300 ")
+        self.assertIn("Changes: 1 squares in 1 files.", self.tool("import"))
+        self.assertIn("32369,32242 100 250 300 ", self.read(THAIS))
+        self.assertNotIn("fingerprint", json.loads(state.read_text()))
+
+    def test_goes_on_after_a_build_that_was_stopped(self):
+        state, built = self.root / WORLD / "otservbr.otbm.state", self.root / WORLD / "otservbr.otbm"
+        self.tool("build")
+        old, old_map = json.loads(state.read_text()), built.read_bytes()
+        self.write(f"{WORLD}/{THAIS}", TEMPLE.replace("32369,32242 100 ", "32369,32242 100 250 "))
+        self.tool("build")
+        new, new_map = json.loads(state.read_text()), built.read_bytes()
+        stopped = json.dumps({**old, "next": new})
+        state.write_text(stopped)  # after the new map replaced the old one
+        self.assertIn("already matches", self.tool("build"))
+        self.assertNotIn("next", json.loads(state.read_text()))
+        state.write_text(stopped)  # before that
+        built.write_bytes(old_map)
+        self.assertNotIn("already matches", self.tool("build"))
+        self.assertEqual(built.read_bytes(), new_map)
+        state.write_text(stopped)  # and somebody saved the map before the next command
+        built.write_bytes(b"work of a person")
+        self.assertIn("nobody knows which text it came from", self.tool("import", code=1))
+        self.assertIn("was saved after the last build", self.tool("build", code=1))
+        self.assertEqual(built.read_bytes(), b"work of a person")
+        state.write_text(json.dumps({"next": new}))  # the first build of a folder, where the map is already another one
+        built.write_bytes(b"map of a release")
+        self.assertIn("it is now otservbr.otbm.before-build", self.tool("build"))
+        self.assertEqual(built.read_bytes(), new_map)
+
+    def test_the_state_of_an_older_version_of_the_tool(self):
+        self.tool("build")
+        state, old = self.root / WORLD / "otservbr.otbm.state", self.root / ".git/worldmap.json"
+        os.replace(state, old)
+        self.assertIn("already matches", self.tool("build"))
+        self.assertEqual((state.exists(), old.exists()), (True, False))
+
     def test_houses_saved_by_the_editor(self):
         house = '\t<house name="{}" houseid="{}" entryx="{}" entryy="31801" entryz="7" rent="{}" townid="8" size="{}" />\n'
         saved = lambda *facts: "<houses>\n" + "".join(house.format(*fact) for fact in facts) + "</houses>\n"
@@ -245,7 +309,7 @@ class Commands(unittest.TestCase):
         self.write(path, saved((*castle[:4], 41), (*tower[:4], 12), (*attic[:4], 6)))  # nobody changed anything, the editor only counted again
         self.assertIn("3 houses without changed squares keep the size they had; the editor had counted them again.\nNo changes.\n", self.tool("import"))
         self.assertEqual(self.git("status", "--short"), "")
-        state = self.root / ".git/worldmap.json"
+        state = self.root / WORLD / "otservbr.otbm.state"
         state.write_text(re.sub(r'(otservbr-(?:house|zones).xml": ")[0-9a-f]{40}', r"\g<1>" + "1" * 40, state.read_text()))  # what Git cleaned up
         self.editor(EDRON, "house=7 100\n", "house=7 100\n33170,31801 house=7 100\n")
         self.write(path, saved((*castle[:4], 42), (*tower[:3], 250, 12), (*attic[:4], 6)))
@@ -409,6 +473,31 @@ class Commands(unittest.TestCase):
             tool.build(repo)
         self.assertIn("32369,32242,7", self.tool("import"))
         self.assertIn("32369,32242 300 ", self.read(THAIS))
+
+    def test_a_save_while_the_build_looks_at_the_map_is_not_lost(self):
+        spec = importlib.util.spec_from_file_location("worldmap_tool", self.root / "tools/worldmap/__main__.py")
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        self.tool("build")
+        target = self.root / WORLD / "otservbr.otbm"
+        os.utime(target, (1, 1))  # only the date changed, so the build reads the whole file
+        self.write(f"{WORLD}/{EDRON}", CASTLE + "33172,31800 100\n")
+        read = tool.file_digest
+        tool.file_digest = lambda path: (read(path), self.editor(THAIS, "32369,32242 100 ", "32369,32242 300 "))[0]
+        repo = tool.Repository(self.root)
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(otbm.MapError, "was not replaced"):
+            tool.build(repo)
+        self.assertIn("32369,32242,7", self.tool("import"))
+
+    def test_a_stopped_build_leaves_the_state_of_another_program(self):
+        repo = Repository(self.root)
+        state = self.root / WORLD / "otservbr.otbm.state"
+        repo.save_state({"next": 1})
+        repo.undo_state({"next": 1}, {"old": 1})
+        self.assertEqual(json.loads(state.read_text()), {"old": 1})
+        state.write_text('{"of": "the server"}')
+        repo.undo_state({"next": 1}, {"old": 1})
+        self.assertEqual(json.loads(state.read_text()), {"of": "the server"})
 
     def test_the_file_of_a_conflicting_import_survives_the_next_build(self):
         self.tool("build")

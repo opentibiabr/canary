@@ -117,7 +117,7 @@ namespace {
 		if (left.z != right.z) {
 			return UINT32_MAX;
 		}
-		return static_cast<uint32_t>(std::max(std::abs(static_cast<int>(left.x) - right.x), std::abs(static_cast<int>(left.y) - right.y)));
+		return static_cast<uint32_t>(Position::getDiagonalDistance(left, right));
 	}
 }
 

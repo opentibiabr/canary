@@ -8,7 +8,14 @@
  */
 
 #include "game/movement/position.hpp"
-#include "utils/tools.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <set>
+	#include <sstream>
+	#include <string>
+	#include <vector>
+	#include <gtest/gtest.h>
+#endif
 
 struct GetDirectionToTestCase {
 	Position from;
@@ -74,4 +81,74 @@ TEST(GetPrimaryDirectionTest, PrefersHorizontalDirectionOnExactDiagonal) {
 	EXPECT_EQ(DIRECTION_WEST, getPrimaryDirection(origin, Position { 99, 99, 7 }));
 	EXPECT_EQ(DIRECTION_SOUTHWEST, getDirectionTo(origin, Position { 99, 101, 7 }));
 	EXPECT_EQ(DIRECTION_WEST, getPrimaryDirection(origin, Position { 99, 101, 7 }));
+}
+
+TEST(GetNextPositionTest, MovesOneTileInEachDirection) {
+	const Position origin { 100, 100, 7 };
+
+	EXPECT_EQ(Position(100, 99, 7), getNextPosition(DIRECTION_NORTH, origin));
+	EXPECT_EQ(Position(101, 100, 7), getNextPosition(DIRECTION_EAST, origin));
+	EXPECT_EQ(Position(100, 101, 7), getNextPosition(DIRECTION_SOUTH, origin));
+	EXPECT_EQ(Position(99, 100, 7), getNextPosition(DIRECTION_WEST, origin));
+	EXPECT_EQ(Position(99, 101, 7), getNextPosition(DIRECTION_SOUTHWEST, origin));
+	EXPECT_EQ(Position(101, 101, 7), getNextPosition(DIRECTION_SOUTHEAST, origin));
+	EXPECT_EQ(Position(99, 99, 7), getNextPosition(DIRECTION_NORTHWEST, origin));
+	EXPECT_EQ(Position(101, 99, 7), getNextPosition(DIRECTION_NORTHEAST, origin));
+	EXPECT_EQ(origin, getNextPosition(DIRECTION_NONE, origin));
+}
+
+TEST(GetNextPositionTest, WrapsAroundAtTheEdgeOfTheMap) {
+	EXPECT_EQ(Position(65535, 65535, 7), getNextPosition(DIRECTION_NORTHWEST, Position { 0, 0, 7 }));
+	EXPECT_EQ(Position(0, 0, 7), getNextPosition(DIRECTION_SOUTHEAST, Position { 65535, 65535, 7 }));
+}
+
+TEST(PositionTest, GreaterIsFalseForEqualPositions) {
+	const Position position { 100, 100, 7 };
+
+	EXPECT_FALSE(position > position);
+	EXPECT_FALSE(position < position);
+	EXPECT_TRUE(Position(101, 100, 7) > position);
+	EXPECT_FALSE(position > Position(101, 100, 7));
+}
+
+TEST(PositionTest, MeasuresLongEuclideanDistances) {
+	EXPECT_DOUBLE_EQ(5.0, Position::getEuclideanDistance(Position { 100, 100, 7 }, Position { 103, 96, 7 }));
+	EXPECT_DOUBLE_EQ(50000.0, Position::getEuclideanDistance(Position { 0, 0, 7 }, Position { 30000, 40000, 7 }));
+}
+
+TEST(PositionTest, PicksOnlyTheFourStraightDirectionsAtRandom) {
+	std::set<Direction> picked;
+	for (int i = 0; i < 1000; ++i) {
+		picked.insert(Position::getRandomDirection());
+	}
+
+	EXPECT_EQ((std::set<Direction> { DIRECTION_NORTH, DIRECTION_EAST, DIRECTION_SOUTH, DIRECTION_WEST }), picked);
+}
+
+TEST(PositionTest, WritesTheNameOfEachDirection) {
+	const auto name = [](Direction direction) {
+		std::ostringstream stream;
+		stream << direction;
+		return stream.str();
+	};
+
+	EXPECT_EQ("North", name(DIRECTION_NORTH));
+	EXPECT_EQ("East", name(DIRECTION_EAST));
+	EXPECT_EQ("South", name(DIRECTION_SOUTH));
+	EXPECT_EQ("West", name(DIRECTION_WEST));
+	EXPECT_EQ("South-West", name(DIRECTION_SOUTHWEST));
+	EXPECT_EQ("South-East", name(DIRECTION_SOUTHEAST));
+	EXPECT_EQ("North-West", name(DIRECTION_NORTHWEST));
+	EXPECT_EQ("North-East", name(DIRECTION_NORTHEAST));
+	EXPECT_EQ("", name(DIRECTION_NONE));
+}
+
+TEST(GetDirectionTest, ReadsNamesShortNamesAndNumbers) {
+	EXPECT_EQ(DIRECTION_EAST, getDirection("east"));
+	EXPECT_EQ(DIRECTION_EAST, getDirection("e"));
+	EXPECT_EQ(DIRECTION_EAST, getDirection("1"));
+	EXPECT_EQ(DIRECTION_SOUTHWEST, getDirection("south-west"));
+	EXPECT_EQ(DIRECTION_NORTHEAST, getDirection(std::string("north east")));
+	EXPECT_EQ(DIRECTION_NORTH, getDirection("unknown"));
+	EXPECT_EQ(DIRECTION_NORTH, getDirection(""));
 }

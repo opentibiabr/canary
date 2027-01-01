@@ -13,6 +13,7 @@
 #include "creatures/conditions/condition.hpp"
 #include "creatures/conditions/condition_damage.hpp"
 #include "creatures/players/components/weapon_proficiency.hpp"
+#include "game/movement/position.hpp"
 #include "items/weapons/weapons.hpp"
 #include "lua/creature/movement.hpp"
 #include "utils/pugicast.hpp"

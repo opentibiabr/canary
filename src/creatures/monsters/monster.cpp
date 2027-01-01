@@ -870,12 +870,12 @@ bool Monster::searchTargetImmediate(TargetSearchType_t searchType) {
 
 				if (++it != resultList.end()) {
 					const Position &targetPosition = getTarget->getPosition();
-					int32_t minRange = std::max<int32_t>(Position::getDistanceX(myPos, targetPosition), Position::getDistanceY(myPos, targetPosition))
+					int32_t minRange = Position::getDiagonalDistance(myPos, targetPosition)
 						+ static_cast<int32_t>(getTarget->getFaction()) * 100;
 					do {
 						const Position &pos = (*it)->getPosition();
 
-						int32_t distance = std::max<int32_t>(Position::getDistanceX(myPos, pos), Position::getDistanceY(myPos, pos))
+						int32_t distance = Position::getDiagonalDistance(myPos, pos)
 							+ static_cast<int32_t>((*it)->getFaction()) * 100;
 						if (distance < minRange) {
 							getTarget = *it;
@@ -892,7 +892,7 @@ bool Monster::searchTargetImmediate(TargetSearchType_t searchType) {
 
 					const Position &pos = creature->getPosition();
 					int32_t factionOffset = static_cast<int32_t>(getTarget->getFaction()) * 100;
-					int32_t distance = std::max<int32_t>(Position::getDistanceX(myPos, pos), Position::getDistanceY(myPos, pos)) + factionOffset;
+					int32_t distance = Position::getDiagonalDistance(myPos, pos) + factionOffset;
 					if (distance < minRange) {
 						getTarget = creature;
 						minRange = distance;
@@ -2001,7 +2001,7 @@ bool Monster::hasExtraSwing() {
 bool Monster::canUseAttack(const Position &pos, const std::shared_ptr<Creature> &target) const {
 	if (isHostile()) {
 		const Position &targetPos = target->getPosition();
-		uint32_t distance = std::max<uint32_t>(Position::getDistanceX(pos, targetPos), Position::getDistanceY(pos, targetPos));
+		auto distance = static_cast<uint32_t>(Position::getDiagonalDistance(pos, targetPos));
 		for (const spellBlock_t &spellBlock : attackSpells) {
 			if (spellBlock.range != 0 && distance <= spellBlock.range) {
 				return g_game().isSightClear(pos, targetPos, true);
@@ -2037,7 +2037,7 @@ bool Monster::canUseSpell(const Position &pos, const Position &targetPos, const 
 		}
 	}
 
-	if (sb.range != 0 && std::max<uint32_t>(Position::getDistanceX(pos, targetPos), Position::getDistanceY(pos, targetPos)) > sb.range) {
+	if (sb.range != 0 && static_cast<uint32_t>(Position::getDiagonalDistance(pos, targetPos)) > sb.range) {
 		inRange = false;
 		return false;
 	}
@@ -2418,7 +2418,7 @@ void Monster::doWalkBack(uint32_t &flags, Direction &nextDirection, bool &result
 			ignoreFieldDamage = false;
 		}
 
-		int32_t distance = std::max<int32_t>(Position::getDistanceX(position, masterPos), Position::getDistanceY(position, masterPos));
+		int32_t distance = Position::getDiagonalDistance(position, masterPos);
 		if (distance == 0) {
 			isWalkingBack = false;
 			return;

@@ -236,6 +236,33 @@ TEST_F(SpellScriptsTest, EachAimGivesItsVariant) {
 	EXPECT_EQ(expected, takeTexts());
 }
 
+TEST_F(SpellScriptsTest, TheScriptCanAskForTheTargetOfItsCast) {
+	addInstant("self")->setSelfTarget(true);
+	// The first cast of a player has the token 1, and a token is used once.
+	std::optional<uint32_t> target;
+	std::optional<uint32_t> again;
+	setAction([&] {
+		target = player()->consumeHomingMissileRoll(1);
+		again = player()->consumeHomingMissileRoll(1);
+	});
+
+	EXPECT_EQ(TALKACTION_BREAK, say("self").first);
+	EXPECT_EQ(std::optional(player()->getID()), target);
+	EXPECT_EQ(std::nullopt, again);
+}
+
+TEST_F(SpellScriptsTest, TheLevelThatTheSpellAsksForIsEnough) {
+	const auto spell = addInstant("level");
+	spell->setLevel(player()->getLevel());
+	EXPECT_EQ(TALKACTION_BREAK, say("level").first);
+
+	const auto higher = addInstant("higher");
+	higher->setLevel(player()->getLevel() + 1);
+	higher->setSpellId(3);
+	higher->setGroup(SPELLGROUP_HEALING);
+	EXPECT_EQ(TALKACTION_FAILED, say("higher").first);
+}
+
 TEST_F(SpellScriptsTest, OnlyASuccessfulScriptIsPaid) {
 	const auto refused = addInstant("refused", false);
 	refused->setMana(40);

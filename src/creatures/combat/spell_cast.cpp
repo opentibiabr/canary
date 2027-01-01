@@ -378,9 +378,6 @@ std::optional<SpellCast::Refusal> SpellCast::checkInstantPosition(const Position
 	if (position.x == 0xFFFF) {
 		return std::nullopt;
 	}
-	if (const auto floor = checkFloors(m_player->getPosition(), position)) {
-		return Refusal { .message = floor, .puff = true };
-	}
 
 	const auto &tile = g_game().map.getOrCreateTile(position);
 	if (!tile) {

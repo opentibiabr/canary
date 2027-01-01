@@ -80,6 +80,7 @@ private:
 	[[nodiscard]] std::optional<Refusal> aimAtCreature(Aim &aim, std::string &parameter) const;
 	[[nodiscard]] std::optional<Refusal> aimAtText(Aim &aim, std::string &parameter) const;
 	[[nodiscard]] std::optional<Refusal> aimAhead(Aim &aim) const;
+	/// The position is always on the floor of the player.
 	[[nodiscard]] std::optional<Refusal> checkInstantPosition(const Position &position) const;
 	[[nodiscard]] std::optional<Refusal> checkRunePosition(const Position &position) const;
 	[[nodiscard]] std::optional<Refusal> checkRuneTarget(const std::shared_ptr<Creature> &target) const;

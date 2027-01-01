@@ -25,6 +25,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
+	#include <limits>
 	#include <optional>
 	#include <utility>
 
@@ -32,6 +33,11 @@
 #endif
 
 namespace {
+	/// The costs are paid with signed numbers, so a percent without sense costs the largest one, which nobody has.
+	int32_t getPercentCost(int64_t maximum, uint32_t percent) {
+		return static_cast<int32_t>(std::min<int64_t>(maximum * percent / 100, std::numeric_limits<int32_t>::max()));
+	}
+
 	/// What the attack hits, for the script: the id of the creature, or the place where a shot that missed lands.
 	struct AttackVariant {
 		const LuaVariant &variant;
@@ -280,14 +286,14 @@ uint32_t Weapon::getManaCost(const std::shared_ptr<Player> &player) const {
 	if (m_costs.mana != 0 || m_costs.manaPercent == 0) {
 		return m_costs.mana;
 	}
-	return static_cast<uint32_t>(static_cast<uint64_t>(player->getMaxMana()) * m_costs.manaPercent / 100);
+	return static_cast<uint32_t>(getPercentCost(player->getMaxMana(), m_costs.manaPercent));
 }
 
 int32_t Weapon::getHealthCost(const std::shared_ptr<Player> &player) const {
 	if (m_costs.health != 0 || m_costs.healthPercent == 0) {
 		return m_costs.health;
 	}
-	return static_cast<int32_t>(static_cast<int64_t>(player->getMaxHealth()) * m_costs.healthPercent / 100);
+	return getPercentCost(player->getMaxHealth(), m_costs.healthPercent);
 }
 
 std::shared_ptr<Combat> Weapon::getCombat() {

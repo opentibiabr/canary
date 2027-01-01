@@ -20,6 +20,8 @@
 #include "items/tile.hpp"
 #include "items/weapons/weapons.hpp"
 #include "lua/creature/creatureevent.hpp"
+#include "lua/creature/movement.hpp"
+#include "lua/functions/events/move_event_functions.hpp"
 #include "lua/functions/items/weapon_functions.hpp"
 #include "lua/global/lua_variant.hpp"
 #include "utils/tools.hpp"
@@ -325,6 +327,19 @@ TEST_F(WeaponScriptsTest, AnAttackThatCannotBePaidDoesNotHappen) {
 	EXPECT_EQ(5, star->getItemCount());
 }
 
+TEST_F(WeaponScriptsTest, AHugePercentCannotBePaid) {
+	// As a signed number of 32 bits, 3,000,000,000 would be a negative cost, which gives health.
+	constexpr uint64_t cost = 3'000'000'000;
+	const auto star = wear(starId);
+	const auto health = player()->getHealth();
+	registerStar(true, onUse("write('call')") + fmt::format("weapon:healthPercent({})", cost * 100 / player()->getMaxHealth()));
+	EXPECT_FALSE(attack(star));
+	EXPECT_EQ(health, player()->getHealth());
+	registerStar(true, onUse("write('call')") + fmt::format("weapon:manaPercent({})", cost * 100 / player()->getMaxMana()));
+	EXPECT_FALSE(attack(star));
+	EXPECT_TRUE(takeTexts().empty());
+}
+
 TEST_F(WeaponScriptsTest, TheSkillAdvancesBeforeTheCosts) {
 	run("local event = CreatureEvent('Advance') event:type('advance') event:onAdvance(function(_, skill, old, new) write('skill', skill, new) act() return true end) event:register()");
 	registerStar(true, onUse("write('script')") + "weapon:mana(20) weapon:action('removecount')");
@@ -602,6 +617,35 @@ TEST_F(WeaponScriptsTest, ACleaveTakesAChargeOfEachItem) {
 	EXPECT_EQ(15, player()->getCleavePercent());
 }
 
+TEST_F(WeaponScriptsTest, TheChargesAreTakenAfterTheSum) {
+	auto &ringAbilities = Item::items.getItemType(ringId).getAbilities();
+	auto &helmetAbilities = Item::items.getItemType(helmetId).getAbilities();
+	const auto setBonuses = [](Abilities &abilities, int32_t bonus) {
+		abilities.cleavePercent = bonus;
+		abilities.perfectShotDamage = bonus;
+		abilities.perfectShotRange = 3;
+	};
+	const auto helmet = wearWithCharges(helmetId, CONST_SLOT_HEAD, 5);
+	wear(ringId, CONST_SLOT_RING);
+
+	// The helmet comes before the ring. Its script runs when it loses a charge, and takes the bonus of the ring.
+	MoveEventFunctions::init(g_luaEnvironment().getLuaState());
+	run(fmt::format("local event = MoveEvent() event:type('deequip') event:id({}) event:onDeEquip(function() act() return true end) event:register()", helmetId));
+	setAction([&ringAbilities, &setBonuses] {
+		setBonuses(ringAbilities, 0);
+	});
+
+	setBonuses(helmetAbilities, 5);
+	setBonuses(ringAbilities, 10);
+	EXPECT_EQ(15, player()->getCleavePercent(true));
+	EXPECT_EQ(5, player()->getCleavePercent());
+	setBonuses(ringAbilities, 10);
+	EXPECT_EQ(15, player()->getPerfectShotDamage(3, true));
+	EXPECT_EQ(5, player()->getPerfectShotDamage(3));
+	EXPECT_EQ(3, helmet->getCharges());
+	g_moveEvents().clearScripts();
+}
+
 TEST_F(WeaponScriptsTest, ThePerfectShotOfAllTheItems) {
 	auto &ringAbilities = Item::items.getItemType(ringId).getAbilities();
 	ringAbilities.perfectShotDamage = 20;
@@ -648,7 +692,9 @@ TEST_F(WeaponScriptsTest, TheElementTakesItsShare) {
 	for (int i = 0; i < 8; ++i) {
 		EXPECT_TRUE(attack(sword));
 	}
-	for (const auto &text : takeTexts()) {
+	const auto damages = takeTexts();
+	EXPECT_FALSE(damages.empty());
+	for (const auto &text : damages) {
 		EXPECT_TRUE(std::ranges::find(possible, text) != possible.end()) << text;
 	}
 }

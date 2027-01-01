@@ -598,12 +598,11 @@ namespace {
 			} else if (word == "magic") {
 				setMagic(line);
 			} else if (word == "version") {
-				version.clear();
-				appendNumber(version, parseNumber<uint32_t>(line));
+				setVersion(line);
 			} else if (word == "size") {
 				setPair<uint16_t>(size, line);
 			} else if (word == "items") {
-				setPair<uint32_t>(items, line);
+				setItems(line);
 			} else {
 				throw Error(fmt::format("unknown word '{}'", word.substr(0, MAX_QUOTED_LENGTH)));
 			}
@@ -663,6 +662,26 @@ namespace {
 				}
 				magic += static_cast<char>(byte);
 			}
+		}
+
+		// A map that IOMap::loadMap refuses must not take the place of one that it opens.
+		void setVersion(std::string_view line) {
+			constexpr uint32_t NEWEST_VERSION = 5;
+			const auto number = parseNumber<uint32_t>(line);
+			if (number > NEWEST_VERSION) {
+				throw Error(fmt::format("the server does not open version {}, only up to {}", number, NEWEST_VERSION));
+			}
+			version.clear();
+			appendNumber(version, number);
+		}
+
+		void setItems(std::string_view line) {
+			constexpr uint32_t OLDEST_ITEMS = 3;
+			auto rest = line;
+			if (const auto major = parseNumber<uint32_t>(takeUntil(rest, ',')); major < OLDEST_ITEMS) {
+				throw Error(fmt::format("the server does not open items {}, only from {}", major, OLDEST_ITEMS));
+			}
+			setPair<uint32_t>(items, line);
 		}
 
 		template <typename Number>

@@ -367,23 +367,27 @@ namespace {
 
 		std::vector<TextFile> files;
 		std::set<std::string, std::less<>> places;
-		for (const auto &place : fs::directory_iterator(world / "map")) {
-			if (!place.is_directory()) {
+		// At every depth, because a block that was moved to another folder would be missing in the map without a word.
+		for (const auto &block : fs::recursive_directory_iterator(world / "map", fs::directory_options::follow_directory_symlink)) {
+			if (block.is_directory()) {
 				continue;
 			}
-			const auto name = place.path().filename().string();
-			for (const auto &block : fs::directory_iterator(place.path())) {
-				if (block.path().extension() != BLOCK_EXTENSION) {
-					continue;
+			// Not generic_string(), which throws on Windows when the code page does not have a letter of the name.
+			const auto name = block.path().lexically_relative(world).generic_u8string();
+			std::string path(name.begin(), name.end());
+			if (block.path().extension() != BLOCK_EXTENSION) {
+				if (path != WORLD_TEXT && path != AREAS_TEXT) {
+					// Only said, because the copy that a text editor leaves must not stop the build.
+					g_logger().warn("{} is not a file of the world text, so the map does not have what is in it", path);
 				}
-				auto path = fmt::format("map/{}/{}", name, block.path().filename().string());
-				const auto origin = WorldMapText::blockOrigin(path);
-				if (!origin) {
-					throw Error(fmt::format("{} is not a file of the world text; delete it or keep it somewhere else", path));
-				}
-				files.emplace_back(*origin, std::move(path), Stamp { block.file_size(), unixNanoseconds(block.last_write_time()) });
-				places.insert(name);
+				continue;
 			}
+			const auto origin = WorldMapText::blockOrigin(path);
+			if (!origin) {
+				throw Error(fmt::format("{} is not a file of the world text; delete it or keep it somewhere else", path));
+			}
+			places.insert(block.path().parent_path().filename().string());
+			files.emplace_back(*origin, std::move(path), Stamp { block.file_size(), unixNanoseconds(block.last_write_time()) });
 		}
 
 		// A sparse checkout hides places. Their names stay in areas.txt.

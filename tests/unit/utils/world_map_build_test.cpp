@@ -118,6 +118,10 @@ protected:
 		return root / "appearances.dat";
 	}
 
+	[[nodiscard]] InMemoryLogger &log() {
+		return dynamic_cast<InMemoryLogger &>(injector.create<Logger &>());
+	}
+
 private:
 	di::extension::injector<> injector {};
 	di::extension::injector<>* previousContainer = nullptr;
@@ -140,9 +144,12 @@ TEST_F(WorldMapBuildTest, DoesNotBuildAgainWithoutAChange) {
 
 TEST_F(WorldMapBuildTest, DoesNotBuildAgainWhenOnlyTheLineBreaksOrTheDatesChange) {
 	ASSERT_EQ(Result::Built, prepare());
-	auto windows = TEMPLE;
-	for (auto at = windows.find('\n'); at != std::string::npos; at = windows.find('\n', at + 2)) {
-		windows.replace(at, 1, "\r\n");
+	std::string windows;
+	for (const char letter : std::string_view(TEMPLE)) {
+		if (letter == '\n') {
+			windows += '\r';
+		}
+		windows += letter;
 	}
 	write(THAIS, windows);
 
@@ -214,6 +221,38 @@ TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenTheTextHasAMistake) {
 	EXPECT_EQ(Result::Ready, prepare());
 }
 
+TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenTheServerDoesNotOpenTheNewOne) {
+	ASSERT_EQ(Result::Built, prepare());
+	for (const auto &[good, bad] : { std::pair { "version 4", "version 6" }, std::pair { "items 4,4", "items 2,4" } }) {
+		SCOPED_TRACE(bad);
+		auto world = WORLD;
+		write("map/world.txt", world.replace(world.find(good), std::string_view(good).size(), bad));
+		EXPECT_EQ(Result::Failed, prepare());
+		EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
+	}
+}
+
+TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenABlockIsInAnotherFolder) {
+	write("map/33152-31744/06.map", "");
+	ASSERT_EQ(Result::Built, prepare());
+	for (const auto* const wrong : { "map/07.map", "map/33152-31744/old/07.map" }) {
+		SCOPED_TRACE(wrong);
+		write(wrong, CASTLE);
+		std::filesystem::remove(folder() / EDRON);
+		EXPECT_EQ(Result::Failed, prepare());
+		EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
+		std::filesystem::remove(folder() / wrong);
+	}
+}
+
+TEST_F(WorldMapBuildTest, SaysWhenItLeavesAFileOut) {
+	write("map/33152-31744/07.map.bak", CASTLE);
+
+	EXPECT_EQ(Result::Built, prepare());
+	EXPECT_TRUE(log().hasLogEntry("warning", "map/33152-31744/07.map.bak is not a file of the world text, so the map does not have what is in it"));
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
+}
+
 TEST_F(WorldMapBuildTest, SaysWhereTheNamesOfThePlacesHaveAConflict) {
 	write("map/areas.txt", "<<<<<<< HEAD\n" + AREAS);
 
@@ -282,7 +321,9 @@ TEST_F(WorldMapBuildTest, RemovesWhatStoppedBuildsLeft) {
 	write("otservbr.otbm.0123abcd.tmp", "old");
 	write("otservbr.otbm.4567abcd.tmp", "another server builds now");
 	write("otservbr.otbm.personal.tmp", "not of a build");
-	std::ofstream(folder() / std::filesystem::path(u8"\u5730\u56fe \u0105.txt")) << "a name that no code page has whole";
+	for (const auto &place : { folder(), folder() / "map" }) {
+		std::ofstream(place / std::filesystem::path(u8"\u5730\u56fe \u0105.txt")) << "a name that no code page has whole";
+	}
 	for (const auto* const name : { "otservbr.otbm.0123abcd.tmp", "otservbr.otbm.personal.tmp" }) {
 		std::filesystem::last_write_time(folder() / name, std::filesystem::file_time_type::clock::now() - std::chrono::hours(2));
 	}

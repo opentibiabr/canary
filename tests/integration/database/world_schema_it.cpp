@@ -159,6 +159,12 @@ TEST_F(WorldSchemaDBTest, RefusesWhatWouldMixWorlds) {
 
 	run(fmt::format("DROP TABLE `{}`.`players`", SECOND));
 
+	// A view counts too: the setup would replace this one.
+	run(fmt::format("CREATE VIEW `{}`.`accounts` AS SELECT 1 AS `own`", SECOND));
+	EXPECT_THROW(world_schema::prepare(second, mainVersion()), world_schema::SetupError);
+	EXPECT_EQ(1, number(fmt::format("SELECT `own` FROM `{}`.`accounts`", SECOND)));
+	run(fmt::format("DROP VIEW `{}`.`accounts`", SECOND));
+
 	// An imported character of the main world has an id of this world, or the next one would have it.
 	for (const auto id : { FIRST_ID, FIRST_ID + 1 }) {
 		run(fmt::format("INSERT INTO `{}`.`players` (`id`, `name`, `account_id`, `conditions`) VALUES ({}, 'Imported', 1, '')", MAIN, id));

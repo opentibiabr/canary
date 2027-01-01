@@ -113,6 +113,11 @@ namespace {
 		return tables;
 	}
 
+	// Also without views, because the setup would replace one that has the name of a shared table.
+	bool isEmptyDatabase(const std::string &database) {
+		return readRows(fmt::format("SELECT `TABLE_NAME` AS `name` FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = {} LIMIT 1", literal(database)), { "name" }).empty();
+	}
+
 	// The worlds that the main one knows, as the pairs of its server_config.
 	std::vector<std::vector<std::string>> registeredWorlds(const world_schema::World &world) {
 		return readRows(fmt::format("SELECT `config`, `value` FROM `{}`.`server_config` WHERE `config` LIKE 'world\\_schema:%'", world.accountsDatabase), { "config", "value" });
@@ -369,7 +374,7 @@ namespace world_schema {
 			return;
 		}
 
-		if (!ownTables(world.database).empty()) {
+		if (!isEmptyDatabase(world.database)) {
 			throw world_schema::SetupError(fmt::format("The database '{}' is not empty and is not a world of '{}'. Create an empty database for the additional world, without schema.sql. If a first start of this world failed, delete its database and create it again.", world.database, world.accountsDatabase));
 		}
 		requireFreeIds(world);

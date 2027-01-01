@@ -104,7 +104,10 @@ def build(repo, discard=False):
     same = text == state["files"] and state.get("recipe") == recipe and MAP in state["outputs"] and (repo.world / MAP).exists()
     if discard or not same or saved_since(repo, state, MAP):
         make_room(repo, state, MAP, discard)
-        build_map(repo, text, state, recipe)
+        target = repo.world / MAP
+        # What the lines above accepted, and not the disk again: an editor may save while they look at the file.
+        before = (stamp(target) if discard else state["outputs"][MAP][:2]) if target.exists() else None
+        build_map(repo, text, state, recipe, before)
         state.update(recipe=recipe, conflicts=[], files=text)
         print(f"{MAP}: {state['outputs'][MAP][0]:,} bytes, SHA-256 {state['outputs'][MAP][2]}")
     else:
@@ -115,9 +118,8 @@ def build(repo, discard=False):
     repo.prune()
 
 
-def build_map(repo, files, state, recipe):
+def build_map(repo, files, state, recipe, before):
     target = repo.world / MAP
-    before = stamp(target) if target.exists() else None
     if HEADER not in files:
         raise MapError(f"{HEADER} is missing")
     header, trailer = otbm.world_bytes(repo.texts({HEADER: files[HEADER]})[HEADER])

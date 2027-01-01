@@ -463,6 +463,20 @@ class Commands(unittest.TestCase):
         self.assertIn("32369,32242,7", self.tool("import"))
         self.assertIn("32369,32242 300 ", self.read(THAIS))
 
+    def test_a_save_while_the_build_looks_at_the_map_is_not_lost(self):
+        spec = importlib.util.spec_from_file_location("worldmap_tool", self.root / "tools/worldmap/__main__.py")
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        self.tool("build")
+        target = self.root / WORLD / "otservbr.otbm"
+        os.utime(target, (1, 1))  # only the date changed, so the build reads the whole file
+        self.write(f"{WORLD}/{EDRON}", CASTLE + "33172,31800 100\n")
+        read = tool.file_digest
+        tool.file_digest = lambda path: (read(path), self.editor(THAIS, "32369,32242 100 ", "32369,32242 300 "))[0]
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(otbm.MapError, "was not replaced"):
+            tool.build(tool.Repository(self.root))
+        self.assertIn("32369,32242,7", self.tool("import"))
+
     def test_a_stopped_build_leaves_the_state_of_another_program(self):
         repo = Repository(self.root)
         state = self.root / WORLD / "otservbr.otbm.state"

@@ -19,7 +19,6 @@ namespace pugi {
 	struct xml_parse_result;
 }
 
-
 enum skills_t : int8_t;
 enum CombatType_t : uint8_t;
 enum MagicEffectClasses : uint16_t;

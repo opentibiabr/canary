@@ -142,6 +142,31 @@ TEST_F(SpellScriptsTest, TheLongestWordsWinAndARefusedRestIsChat) {
 	EXPECT_EQ(std::pair(TALKACTION_BREAK, std::string("utevo lux")), say("  Utevo Lux "));
 }
 
+TEST_F(SpellScriptsTest, FearStopsTheSpellsAndNotTheChat) {
+	addInstant("exura");
+	addInstant("exura sio")->setHasParam(true);
+	ASSERT_TRUE(player()->addCondition(Condition::create(CONDITION_FEARED, { .source = CONDITIONID_COMBAT, .duration = 5000 })));
+
+	EXPECT_EQ(std::pair(TALKACTION_CONTINUE, std::string("help me")), say("help me"));
+	EXPECT_EQ(TALKACTION_CONTINUE, say("exura sio two words").first);
+	EXPECT_EQ(TALKACTION_FAILED, say("exura").first);
+	EXPECT_EQ(TALKACTION_FAILED, say("exura sio Friend").first);
+	EXPECT_TRUE(takeTexts().empty());
+}
+
+TEST_F(SpellScriptsTest, TooManyCharactersOutsideStopTheSpellsAndNotTheChat) {
+	addInstant("exura");
+	std::ofstream(g_configManager().getConfigFileLua(), std::ios::app) << "maxPlayersOnlinePerAccount = 2\nmaxPlayersOutsidePZPerAccount = 0\n";
+	ASSERT_TRUE(g_configManager().reload());
+	// The account is not in the repository, so it has no other characters, and the limit of none is already reached.
+	(void)player()->setAccount(1);
+	ASSERT_NE(nullptr, player()->getAccount());
+
+	EXPECT_EQ(TALKACTION_CONTINUE, say("help").first);
+	EXPECT_EQ(TALKACTION_FAILED, say("exura").first);
+	EXPECT_TRUE(takeTexts().empty());
+}
+
 TEST_F(SpellScriptsTest, TheParameterGoesToTheScriptAndToTheWords) {
 	addInstant("exani hur")->setHasParam(true);
 

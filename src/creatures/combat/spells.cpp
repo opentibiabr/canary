@@ -509,15 +509,6 @@ std::shared_ptr<InstantSpell> Spells::getInstantSpellById(uint16_t spellId) cons
 }
 
 TalkActionResult_t Spells::playerSaySpell(const std::shared_ptr<Player> &player, std::string &words, const Position* optionalTarget) {
-	// These two consume any message, also one that is not a spell.
-	if (!checkCharactersOutsideProtectionZone(player)) {
-		return TALKACTION_FAILED;
-	}
-	if (player->hasCondition(CONDITION_FEARED)) {
-		player->sendTextMessage(MESSAGE_FAILURE, "You are feared.");
-		return TALKACTION_FAILED;
-	}
-
 	const auto text = withoutOuterSpacesOfChat(words);
 	const auto* entry = findByChatText(text);
 	if (!entry) {
@@ -534,6 +525,15 @@ TalkActionResult_t Spells::playerSaySpell(const std::shared_ptr<Player> &player,
 			return TALKACTION_CONTINUE;
 		}
 		parameter = *parsed;
+	}
+
+	// Only now it is known that the text is a spell. Anything else is chat, which these two do not stop.
+	if (!checkCharactersOutsideProtectionZone(player)) {
+		return TALKACTION_FAILED;
+	}
+	if (player->hasCondition(CONDITION_FEARED)) {
+		player->sendTextMessage(MESSAGE_FAILURE, "You are feared.");
+		return TALKACTION_FAILED;
 	}
 
 	if (instant->getName() == "Find Person" && !player->canExiva(parameter)) {

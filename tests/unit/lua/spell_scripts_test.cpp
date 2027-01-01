@@ -221,6 +221,7 @@ TEST_F(SpellScriptsTest, BelowAnotherPlayerWithoutPvpOnlySpellsOnTheCasterWork) 
 	// The first to arrive is the first on the stack.
 	const auto first = createPlayer("First");
 	first->setGroup(std::make_shared<Group>());
+	ASSERT_TRUE(first->setVocation(1));
 	// Without cooldowns only the place on the stack can refuse the casts below.
 	player()->setFlag(PlayerFlags_t::HasNoExhaustion);
 	tileAt(0)->removeCreature(player());

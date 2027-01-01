@@ -183,12 +183,14 @@ namespace {
 		const auto &utf8 = json.get_ref<const std::string &>();
 		std::string latin;
 		latin.reserve(utf8.size());
-		for (size_t i = 0; i < utf8.size(); ++i) {
-			const auto byte = static_cast<uint8_t>(utf8[i]);
+		for (std::string_view rest = utf8; !rest.empty();) {
+			const auto byte = static_cast<uint8_t>(rest[0]);
 			if (byte < 0x80) {
-				latin += utf8[i];
-			} else if ((byte == 0xC2 || byte == 0xC3) && i + 1 < utf8.size()) {
-				latin += static_cast<char>((byte & 0x03) << 6 | (static_cast<uint8_t>(utf8[++i]) & 0x3F));
+				latin += rest[0];
+				rest.remove_prefix(1);
+			} else if ((byte == 0xC2 || byte == 0xC3) && rest.size() > 1) {
+				latin += static_cast<char>((byte & 0x03) << 6 | (static_cast<uint8_t>(rest[1]) & 0x3F));
+				rest.remove_prefix(2);
 			} else {
 				throw Error(fmt::format("{} has a letter that the map cannot keep", quoted.substr(0, MAX_QUOTED_LENGTH)));
 			}
@@ -452,7 +454,7 @@ namespace {
 	class Column {
 	public:
 		explicit Column(std::span<const uint32_t> sortedGroundItems) :
-			groundItems(sortedGroundItems), cells(size_t { GROUPS } * GROUP_SQUARES), usedGroups(GROUPS) { }
+			groundItems(sortedGroundItems) { }
 
 		void add(const Block &block) {
 			if (block.text.empty()) {
@@ -469,7 +471,9 @@ namespace {
 				throw Error(fmt::format("{}: the last line needs a line break", block.path));
 			}
 
-			for (size_t number = 2; !rest.empty(); ++number) {
+			size_t number = 1;
+			while (!rest.empty()) {
+				++number;
 				try {
 					add(origin, parseRun(takeUntil(rest, '\n')));
 				} catch (const Error &error) {
@@ -519,7 +523,7 @@ namespace {
 			auto known = squares.find(run.content);
 			if (known == squares.end()) {
 				auto square = run.content == "empty" ? Square { Node::Tile, std::string(1, NODE_END) } : SquareParser(run.content, groundItems).parse();
-				known = squares.emplace(run.content, std::move(square)).first;
+				known = squares.try_emplace(run.content, std::move(square)).first;
 			}
 
 			for (auto x = run.firstX; x <= run.lastX; ++x) {
@@ -575,8 +579,107 @@ namespace {
 
 		std::span<const uint32_t> groundItems;
 		std::unordered_map<std::string_view, Square> squares;
-		std::vector<const Square*> cells;
-		std::vector<bool> usedGroups;
+		std::vector<const Square*> cells = std::vector<const Square*>(GROUPS * GROUP_SQUARES);
+		std::vector<bool> usedGroups = std::vector<bool>(GROUPS);
+	};
+
+	/// The lines of world.txt: what the map has before and after its squares.
+	class WorldParser {
+	public:
+		void add(std::string_view line) {
+			const auto word = takeUntil(line, ' ');
+			if (const auto attribute = std::ranges::find(MAP_ATTRIBUTES, word, &std::pair<std::string_view, char>::first); attribute != MAP_ATTRIBUTES.end()) {
+				attributes += attribute->second;
+				appendText(attributes, line);
+			} else if (word == "town") {
+				addTown(line);
+			} else if (word == "waypoint") {
+				addWaypoint(line);
+			} else if (word == "magic") {
+				setMagic(line);
+			} else if (word == "version") {
+				version.clear();
+				appendNumber(version, parseNumber<uint32_t>(line));
+			} else if (word == "size") {
+				setPair<uint16_t>(size, line);
+			} else if (word == "items") {
+				setPair<uint32_t>(items, line);
+			} else {
+				throw Error(fmt::format("unknown word '{}'", word.substr(0, MAX_QUOTED_LENGTH)));
+			}
+		}
+
+		[[nodiscard]] WorldMapText::World pack() const {
+			if (magic.empty() || version.empty() || size.empty() || items.empty()) {
+				throw Error("map/world.txt: magic, version, size or items is missing");
+			}
+
+			WorldMapText::World world;
+			world.header = magic;
+			openNode(world.header, Node::Root);
+			appendEscaped(world.header, version + size + items);
+			openNode(world.header, Node::MapData);
+			appendEscaped(world.header, attributes);
+
+			openNode(world.trailer, Node::Towns);
+			world.trailer += towns + NODE_END;
+			openNode(world.trailer, Node::Waypoints);
+			world.trailer += waypoints + NODE_END;
+			world.trailer += NODE_END; // map data
+			world.trailer += NODE_END; // root
+			return world;
+		}
+
+	private:
+		void addTown(std::string_view line) {
+			const auto id = takeUntil(line, ' ');
+			const auto place = takeUntil(line, ' ');
+			std::string town;
+			appendNumber(town, parseNumber<uint32_t>(id));
+			appendText(town, line);
+			appendPlace(town, place);
+			appendNode(towns, Node::Town, town);
+		}
+
+		void addWaypoint(std::string_view line) {
+			const auto place = takeUntil(line, ' ');
+			std::string waypoint;
+			appendText(waypoint, line);
+			appendPlace(waypoint, place);
+			appendNode(waypoints, Node::Waypoint, waypoint);
+		}
+
+		void setMagic(std::string_view line) {
+			constexpr size_t MAGIC_DIGITS = 8;
+			if (line.size() != MAGIC_DIGITS) {
+				throw Error("magic must have 8 digits");
+			}
+			magic.clear();
+			for (size_t digit = 0; digit < MAGIC_DIGITS; digit += 2) {
+				uint8_t byte = 0;
+				const auto* end = line.data() + digit + 2;
+				if (const auto [last, error] = std::from_chars(line.data() + digit, end, byte, 16); error != std::errc {} || last != end) {
+					throw Error("magic must be hexadecimal");
+				}
+				magic += static_cast<char>(byte);
+			}
+		}
+
+		template <typename Number>
+		static void setPair(std::string &out, std::string_view line) {
+			const auto first = takeUntil(line, ',');
+			out.clear();
+			appendNumber(out, parseNumber<Number>(first));
+			appendNumber(out, parseNumber<Number>(line));
+		}
+
+		std::string magic;
+		std::string version;
+		std::string size;
+		std::string items;
+		std::string attributes;
+		std::string towns;
+		std::string waypoints;
 	};
 
 } // namespace
@@ -627,94 +730,18 @@ std::string WorldMapText::packColumn(std::span<const Block> blocks, std::span<co
 }
 
 WorldMapText::World WorldMapText::packWorld(std::string_view text) {
-	constexpr size_t MAGIC_DIGITS = 8;
-	std::string magic;
-	std::string version;
-	std::string size;
-	std::string items;
-	std::string attributes;
-	std::string towns;
-	std::string waypoints;
-
-	const auto parseLine = [&](std::string_view line) {
-		const auto word = takeUntil(line, ' ');
-		if (const auto attribute = std::ranges::find(MAP_ATTRIBUTES, word, &std::pair<std::string_view, char>::first); attribute != MAP_ATTRIBUTES.end()) {
-			attributes += attribute->second;
-			appendText(attributes, line);
-		} else if (word == "town") {
-			const auto id = takeUntil(line, ' ');
-			const auto place = takeUntil(line, ' ');
-			std::string town;
-			appendNumber(town, parseNumber<uint32_t>(id));
-			appendText(town, line);
-			appendPlace(town, place);
-			appendNode(towns, Node::Town, town);
-		} else if (word == "waypoint") {
-			const auto place = takeUntil(line, ' ');
-			std::string waypoint;
-			appendText(waypoint, line);
-			appendPlace(waypoint, place);
-			appendNode(waypoints, Node::Waypoint, waypoint);
-		} else if (word == "magic") {
-			if (line.size() != MAGIC_DIGITS) {
-				throw Error("magic must have 8 digits");
-			}
-			magic.clear();
-			for (size_t digit = 0; digit < MAGIC_DIGITS; digit += 2) {
-				uint8_t byte = 0;
-				const auto* end = line.data() + digit + 2;
-				if (const auto [last, error] = std::from_chars(line.data() + digit, end, byte, 16); error != std::errc {} || last != end) {
-					throw Error("magic must be hexadecimal");
-				}
-				magic += static_cast<char>(byte);
-			}
-		} else if (word == "version") {
-			version.clear();
-			appendNumber(version, parseNumber<uint32_t>(line));
-		} else if (word == "size") {
-			const auto width = takeUntil(line, ',');
-			size.clear();
-			appendNumber(size, parseNumber<uint16_t>(width));
-			appendNumber(size, parseNumber<uint16_t>(line));
-		} else if (word == "items") {
-			const auto major = takeUntil(line, ',');
-			items.clear();
-			appendNumber(items, parseNumber<uint32_t>(major));
-			appendNumber(items, parseNumber<uint32_t>(line));
-		} else {
-			throw Error(fmt::format("unknown word '{}'", word.substr(0, MAX_QUOTED_LENGTH)));
-		}
-	};
-
 	while (text.ends_with('\n')) {
 		text.remove_suffix(1);
 	}
+	WorldParser parser;
 	size_t number = 1;
 	do {
 		try {
-			parseLine(takeUntil(text, '\n'));
+			parser.add(takeUntil(text, '\n'));
 		} catch (const Error &error) {
 			throw Error(fmt::format("map/world.txt:{}: {}", number, error.what()));
 		}
 		++number;
 	} while (!text.empty());
-
-	if (magic.empty() || version.empty() || size.empty() || items.empty()) {
-		throw Error("map/world.txt: magic, version, size or items is missing");
-	}
-
-	World world;
-	world.header = magic;
-	openNode(world.header, Node::Root);
-	appendEscaped(world.header, version + size + items);
-	openNode(world.header, Node::MapData);
-	appendEscaped(world.header, attributes);
-
-	openNode(world.trailer, Node::Towns);
-	world.trailer += towns + NODE_END;
-	openNode(world.trailer, Node::Waypoints);
-	world.trailer += waypoints + NODE_END;
-	world.trailer += NODE_END; // map data
-	world.trailer += NODE_END; // root
-	return world;
+	return parser.pack();
 }

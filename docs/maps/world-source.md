@@ -33,7 +33,8 @@ At every start the server looks at the sizes and dates of the text files:
 | The text changed, or there is no `otservbr.otbm` | Builds the map and opens it. It takes seconds, needs no Python and gives the same file as `build` |
 | `otservbr.otbm` has changes of the editor that were not imported | Opens it as it is and says so in the log. Nothing is overwritten |
 | `otservbr.otbm` did not come from this text, such as one that was downloaded | The same. Move the file to another folder to get the map of the text |
-| The text has a mistake or a conflict | Says where in the log and opens the last map |
+| The text has a mistake, or a merge of Git left conflict markers in it | Says the file and the line in the log and opens the last map. If there is none, the server does not start until the text is fixed, or starts without a map when `worldConfiguration` is `"legacy"`. It does not download one |
+| The last `import` ended in a conflict | Opens the map that you saved and says so in the log. The list that `import` printed and the markers in the text show the squares. Choose, then run `build` |
 | The text is not there, or places of it are hidden | Opens the map that is there. If there is none, says so in the log, or downloads the one of `mapDownloadUrl` when `toggleDownloadMap` is on in `config.lua` |
 
 Only the map named `otservbr` has a text. The server and the tool keep what they built in `otservbr.otbm.state`, next to the map, so each one knows what the other did. Git ignores that file too.
@@ -53,7 +54,7 @@ Import compares the saved map with the last build, not with the newest text. If 
 
 Small changes need no editor: edit the text and build.
 
-The [Docker quickstart](../../docker/DOCKER.md) has no text in its image: it downloads the map of a release. Each release builds its map from the text.
+The [Docker quickstart](../../docker/DOCKER.md) has the text in its image, and the server builds the map at the first start of each new container. Each release builds its map from the text.
 
 ## Let the editor do it
 

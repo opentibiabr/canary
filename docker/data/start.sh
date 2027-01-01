@@ -256,6 +256,14 @@ set_lua_number "statusProtocolPort" "$CANARY_STATUS_PORT"
 set_lua_number "statusTimeout" "$CANARY_STATUS_TIMEOUT"
 set_lua_string "dataPackDirectory" "$CANARY_DATA_PACK"
 set_lua_string "mapDownloadUrl" "$CANARY_MAP_URL"
+if [ -n "$CANARY_MAP_URL" ]; then
+	set_lua_number "toggleDownloadMap" true
+else
+	set_lua_number "toggleDownloadMap" false
+	if [ "$CANARY_DATA_PACK" = "data-canary" ] && grep -q '^mapName = "otservbr"' config.lua; then
+		set_lua_string "mapName" "canary"
+	fi
+fi
 
 echo "config.lua updated"
 

@@ -101,6 +101,9 @@ while IFS='=' read -r key value; do
         ;;
       CANARY_MAP_URL)
         substitute_lua_variable "mapDownloadUrl" "$value"
+        if [ -n "$value" ]; then
+          substitute_lua_variable "toggleDownloadMap" "true"
+        fi
         ;;
       MYSQL_HOST)
         substitute_lua_variable "mysqlHost" "$value"

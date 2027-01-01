@@ -250,6 +250,9 @@ file. The entrypoint downloads it at the first start, and the server says in the
 log that this map did not come from the text. An address of a Canary release,
 which older `.env` files have, is ignored: the text in the image is newer.
 
+The copy of the data pack in `/data/server`, when that folder exists, is made
+before the server builds the map, so it has the text and not the `.otbm` file.
+
 When `CANARY_TEST_ACCOUNTS=true`, the container imports:
 
 - `docker/data/01-test_account.sql`

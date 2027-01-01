@@ -194,24 +194,27 @@ namespace {
 		return Stamp { fs::file_size(file), unixNanoseconds(fs::last_write_time(file)) };
 	}
 
+	/// The name of a file that is removed in the end, when it still has that name.
+	struct TemporaryName {
+		explicit TemporaryName(fs::path name) :
+			path(std::move(name)) { }
+
+		~TemporaryName() {
+			std::error_code ignored;
+			fs::remove(path, ignored);
+		}
+
+		TemporaryName(const TemporaryName &) = delete;
+		TemporaryName &operator=(const TemporaryName &) = delete;
+
+		const fs::path path;
+	};
+
 	/// Writes a whole file or nothing.
 	class ReplacementFile {
 	public:
 		explicit ReplacementFile(const fs::path &file) :
-			target(file), temporary(file) {
-			std::random_device random;
-			temporary += fmt::format(".{:08x}.tmp", random());
-			out.open(temporary, std::ios::binary);
-		}
-
-		~ReplacementFile() {
-			out.close();
-			std::error_code ignored;
-			fs::remove(temporary, ignored);
-		}
-
-		ReplacementFile(const ReplacementFile &) = delete;
-		ReplacementFile &operator=(const ReplacementFile &) = delete;
+			target(file), temporary(temporaryName(file)), out(temporary.path, std::ios::binary) { }
 
 		void write(std::string_view data) {
 			out.write(data.data(), static_cast<std::streamsize>(data.size()));
@@ -220,23 +223,29 @@ namespace {
 		void close() {
 			out.close();
 			if (!out) {
-				throw Error(fmt::format("cannot write {}; is the disk full?", temporary.string()));
+				throw Error(fmt::format("cannot write {}; is the disk full?", temporary.path.string()));
 			}
 		}
 
 		/// The size and date of the new file, which it keeps when it takes its place.
 		[[nodiscard]] Stamp stamp() const {
-			return { fs::file_size(temporary), unixNanoseconds(fs::last_write_time(temporary)) };
+			return { fs::file_size(temporary.path), unixNanoseconds(fs::last_write_time(temporary.path)) };
 		}
 
 		void replace() const {
-			fs::rename(temporary, target);
+			fs::rename(temporary.path, target);
 		}
 
 	private:
+		[[nodiscard]] static fs::path temporaryName(fs::path file) {
+			std::random_device random;
+			file += fmt::format(".{:08x}.tmp", random());
+			return file;
+		}
+
 		fs::path target;
-		fs::path temporary;
-		std::ofstream out;
+		TemporaryName temporary;
+		std::ofstream out; // after the name, so it is closed before the file is removed
 	};
 
 	void removeAbandonedFiles(const fs::path &mapFile) {
@@ -307,6 +316,13 @@ namespace {
 		file.write(state.dump());
 		file.close();
 		file.replace();
+	}
+
+	/// Takes `tried` back, unless another program has saved its own state since.
+	void undoState(const fs::path &mapFile, const nlohmann::json &tried, const nlohmann::json &old) {
+		if (readFile(stateFile(mapFile)) == tried.dump()) {
+			saveState(mapFile, old);
+		}
 	}
 
 	[[nodiscard]] std::optional<State> loadState(const fs::path &mapFile, const std::optional<Stamp> &stamp) {
@@ -442,8 +458,9 @@ namespace {
 			for (auto left = std::clamp(std::thread::hardware_concurrency(), 1U, MAX_WORKERS); left > 1; --left) {
 				workers.emplace_back(std::async(std::launch::async, worker));
 			}
-		} catch (const std::system_error &) {
-			// The system has no more threads to give. Those that started and this one do the work.
+		} catch (const std::system_error &error) {
+			// Those that started and this one do the work.
+			g_logger().debug("The map is built with {} threads, because the system gives no more: {}", workers.size() + 1, error.what());
 		}
 		worker();
 		for (auto &running : workers) {
@@ -453,15 +470,15 @@ namespace {
 
 	[[nodiscard]] TextIds identify(const fs::path &world, const std::vector<TextFile> &files) {
 		std::vector<std::string> ids(files.size());
-		forEachIndex(files.size(), [&](size_t index) {
+		forEachIndex(files.size(), [&ids, &world, &files](size_t index) {
 			ids[index] = textId(readText(world / files[index].path));
 		});
 
 		TextIds texts;
 		for (size_t i = 0; i < files.size(); ++i) {
-			texts.emplace(files[i].path, std::move(ids[i]));
+			texts.try_emplace(files[i].path, std::move(ids[i]));
 		}
-		texts.emplace(WORLD_TEXT, textId(readText(world / WORLD_TEXT)));
+		texts.try_emplace(std::string(WORLD_TEXT), textId(readText(world / WORLD_TEXT)));
 		return texts;
 	}
 
@@ -506,26 +523,30 @@ namespace {
 		column.digest = sha256(column.bytes);
 	}
 
-	[[nodiscard]] Result build(const fs::path &mapFile, const std::vector<TextFile> &files, std::span<const uint32_t> groundItems, const std::string &recipe, const std::string &fingerprint, const nlohmann::json &oldState) {
+	/// `before` is the map that the caller found safe to replace, if there was one.
+	[[nodiscard]] Result build(const fs::path &mapFile, const std::vector<TextFile> &files, std::span<const uint32_t> groundItems, const std::string &recipe, const std::string &fingerprint, const std::optional<Stamp> &before, const nlohmann::json &oldState) {
 		const auto started = std::chrono::steady_clock::now();
 		const auto world = mapFile.parent_path();
-		const auto before = stampOf(mapFile);
 		g_logger().info("Building {} from its text, which takes a few seconds and only happens when the text changed", mapFile.string());
 
 		removeAbandonedFiles(mapFile);
 		const auto worldText = readText(world / WORLD_TEXT);
 		const auto [header, trailer] = WorldMapText::packWorld(worldText);
 		auto columns = splitColumns(files);
-		std::vector<std::promise<void>> packed(columns.size());
+		std::vector<std::packaged_task<void()>> tasks;
+		std::vector<std::future<void>> packed; // they bring what goes wrong in a thread to this one
+		tasks.reserve(columns.size());
+		packed.reserve(columns.size());
+		for (auto &column : columns) {
+			tasks.emplace_back([&column, &world, groundItems] {
+				packColumn(column, world, groundItems);
+			});
+			packed.emplace_back(tasks.back().get_future());
+		}
 		// Declared after what it uses: it waits for its threads when the function is left, also by an exception.
-		const auto packing = std::async(std::launch::async, [&] {
-			forEachIndex(columns.size(), [&](size_t index) {
-				try {
-					packColumn(columns[index], world, groundItems);
-					packed[index].set_value();
-				} catch (...) {
-					packed[index].set_exception(std::current_exception()); // thrown again below
-				}
+		const auto packing = std::async(std::launch::async, [&tasks] {
+			forEachIndex(tasks.size(), [&tasks](size_t index) {
+				tasks[index]();
 			});
 		});
 
@@ -539,12 +560,12 @@ namespace {
 		};
 		write(header);
 		for (size_t index = 0; index < columns.size(); ++index) {
-			packed[index].get_future().get();
+			packed[index].get();
 			auto &column = columns[index];
 			write(std::exchange(column.bytes, {}));
 			columnDigests[fmt::format("{},{}", column.x, column.y)] = column.digest;
 			for (size_t i = 0; i < column.files.size(); ++i) {
-				texts.emplace(column.files[i].path, column.ids[i]);
+				texts.try_emplace(column.files[i].path, column.ids[i]);
 			}
 		}
 		write(trailer);
@@ -570,23 +591,22 @@ namespace {
 				try {
 					file.replace();
 				} catch (const fs::filesystem_error &) {
-					saveState(mapFile, oldState); // the old map stays, such as on Windows when a program has it open
+					undoState(mapFile, both, oldState); // the old map stays, such as on Windows when a program has it open
 					throw;
 				}
 			} else {
-				saveState(mapFile, oldState);
+				undoState(mapFile, both, oldState);
 			}
 		}
-		if (!replaced && (!fs::exists(mapFile) || fileSha256(mapFile) != mapSha256)) {
-			g_logger().warn("{} was saved by another program while the server built it, and was not replaced", mapFile.string());
-			return Result::Kept;
-		} // else another server that shares this folder has just built the same map
-
-		const auto stamp = stampOf(mapFile);
-		if (!stamp) {
-			throw Error(fmt::format("{} is gone", mapFile.string()));
+		if (!replaced) {
+			// Another server that shares this folder may have built the same map. The stamp comes first, so a later save does not pass for it.
+			const auto found = stampOf(mapFile);
+			if (!found || fileSha256(mapFile) != mapSha256) {
+				g_logger().warn("{} was saved by another program while the server built it, and was not replaced", mapFile.string());
+				return Result::Kept;
+			}
+			state["outputs"] = outputState(*found, mapSha256);
 		}
-		state["outputs"] = outputState(*stamp, mapSha256);
 		saveState(mapFile, state);
 
 		const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
@@ -644,7 +664,7 @@ namespace {
 			saveState(mapFile, state->json);
 			return Result::Ready;
 		}
-		return build(mapFile, *files, groundItems, recipe, fingerprint, state ? state->json : nlohmann::json::object());
+		return build(mapFile, *files, groundItems, recipe, fingerprint, stamp, state ? state->json : nlohmann::json::object());
 	}
 
 } // namespace

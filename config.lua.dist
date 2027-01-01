@@ -425,7 +425,7 @@ pushWhenAttacking = false
 
 -- Map
 -- Note: Set mapName without .otbm at the end.
--- Note: The server builds the map "otservbr" from the text in data-otservbr-global/world/map, and builds it again only when the text changes. Nothing is downloaded. See docs/maps/world-source.md.
+-- Note: The server builds the map "otservbr" from the text in data-otservbr-global/world/map, and builds it again only when the text changes. Nothing is downloaded. An otservbr.otbm that was already there and did not come from the text, such as one of a release, is kept: move it to another folder to use the text. See docs/maps/world-source.md.
 -- Note: toggleDownloadMap and mapDownloadUrl are only for a map without that text, such as your own. The server downloads it when the world folder does not have a map with the name of mapName.
 toggleDownloadMap = false
 mapDownloadUrl = ""

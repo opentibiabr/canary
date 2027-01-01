@@ -199,6 +199,11 @@ class Repository:
         replace(self.state_file, json.dumps(state).encode())
         self.old_state_file.unlink(missing_ok=True)
 
+    def undo_state(self, tried, old):
+        """Take `tried` back, unless another program has saved its own state since."""
+        if self.state_file.read_bytes() == json.dumps(tried).encode():
+            self.save_state(old)
+
     # ---- what the game data says about items ----
 
     def items(self):

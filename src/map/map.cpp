@@ -157,7 +157,7 @@ void Map::load(const std::string &identifier, const Position &pos) {
 	}
 }
 
-void Map::ensureMainMapAvailable(const std::string &identifier) {
+void Map::ensureMainMapAvailable(const std::filesystem::path &identifier) {
 	// A map that has its text here comes from the text. A download would only hide what is wrong with it.
 	if (WorldMapBuild::prepare(identifier, g_configManager().getString(CORE_DIRECTORY) + "/items/appearances.dat") != WorldMapBuild::Result::NoText) {
 		return;
@@ -167,9 +167,10 @@ void Map::ensureMainMapAvailable(const std::string &identifier) {
 		return;
 	}
 
+	const auto mapName = identifier.string();
 	const auto mapDownloadUrl = g_configManager().getBoolean(TOGGLE_DOWNLOAD_MAP) ? g_configManager().getString(MAP_DOWNLOAD_URL) : std::string();
 	if (mapDownloadUrl.empty()) {
-		g_logger().error("There is no map {}, and no text to build it from. Put the map there, get the complete source of the server, or set toggleDownloadMap and mapDownloadUrl in config.lua", identifier);
+		g_logger().error("There is no map {}, and no text to build it from. Put the map there, get the complete source of the server, or set toggleDownloadMap and mapDownloadUrl in config.lua", mapName);
 		return;
 	}
 
@@ -179,33 +180,41 @@ void Map::ensureMainMapAvailable(const std::string &identifier) {
 
 	CURL* curl = curl_easy_init();
 	if (!curl) {
-		g_logger().error("Cannot start the download of the map {}", identifier);
+		g_logger().error("Cannot start the download of the map {}", mapName);
 		return;
 	}
 
-	FILE* otbm = fopen(identifier.c_str(), "wb");
-	if (!otbm) {
-		g_logger().error("Cannot write the map {}", identifier);
+	// A download that stops halfway must not look like a map at the next start.
+	const auto partName = mapName + ".tmp";
+	FILE* part = fopen(partName.c_str(), "wb");
+	if (!part) {
+		g_logger().error("Cannot write the map {}", partName);
 		curl_easy_cleanup(curl);
 		return;
 	}
 
-	g_logger().info("Downloading {}", identifier);
+	g_logger().info("Downloading {}", mapName);
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 	curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 30L);
 	curl_easy_setopt(curl, CURLOPT_URL, mapDownloadUrl.c_str());
 	curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
-	curl_easy_setopt(curl, CURLOPT_WRITEDATA, otbm);
+	curl_easy_setopt(curl, CURLOPT_WRITEDATA, part);
 	const CURLcode result = curl_easy_perform(curl);
 	curl_easy_cleanup(curl);
-	const bool written = fclose(otbm) == 0;
+	const bool written = fclose(part) == 0;
 
-	if (result != CURLE_OK || !written) {
-		// A partial file would look like a map at the next start.
-		std::error_code ignored;
-		std::filesystem::remove(identifier, ignored);
+	std::error_code error;
+	if (result == CURLE_OK && written) {
+		std::filesystem::rename(partName, identifier, error);
+		if (!error) {
+			return;
+		}
+		g_logger().error("Cannot write the map {}: {}", mapName, error.message());
+	} else {
 		g_logger().error("Cannot download the map from {}: {}", mapDownloadUrl, result != CURLE_OK ? curl_easy_strerror(result) : "the file could not be written");
 	}
+	std::filesystem::remove(partName, error);
 }
 
 void Map::loadMap(const std::string &identifier, bool mainMap /*= false*/, bool loadHouses /*= false*/, bool loadMonsters /*= false*/, bool loadNpcs /*= false*/, bool loadZones /*= false*/, const Position &pos /*= Position()*/) {

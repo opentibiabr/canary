@@ -147,7 +147,7 @@ TEST_F(SpellScriptsTest, TheParameterGoesToTheScriptAndToTheWords) {
 	EXPECT_TRUE(takeTexts().empty());
 }
 
-TEST_F(SpellScriptsTest, TheChecksStopInOrderWithTheirMessage) {
+TEST_F(SpellScriptsTest, ARefusedCastCostsNothingAndTheFlagsComeFirst) {
 	const auto spell = addInstant("exura");
 	spell->setLevel(100);
 	spell->setMana(1000);
@@ -164,6 +164,47 @@ TEST_F(SpellScriptsTest, TheChecksStopInOrderWithTheirMessage) {
 	player()->setFlag(PlayerFlags_t::CannotUseSpells);
 	EXPECT_EQ(TALKACTION_FAILED, say("exura").first);
 	EXPECT_TRUE(takeTexts().empty());
+}
+
+TEST_F(SpellScriptsTest, AVocationOrALearnedSpellIsAskedFor) {
+	const auto spell = addInstant("exori");
+	spell->addVocMap(2, true);
+	EXPECT_EQ(TALKACTION_FAILED, say("exori").first);
+	// The flag only says if the vocation is shown.
+	spell->addVocMap(1, false);
+	EXPECT_EQ(TALKACTION_BREAK, say("exori").first);
+
+	const auto learned = addInstant("exori gran");
+	learned->setNeedLearn(true);
+	learned->setSpellId(5);
+	learned->setGroup(SPELLGROUP_HEALING);
+	EXPECT_EQ(TALKACTION_FAILED, say("exori gran").first);
+	player()->learnInstantSpell("Spell Exori Gran");
+	EXPECT_EQ(TALKACTION_BREAK, say("exori gran").first);
+}
+
+TEST_F(SpellScriptsTest, TheSpellOfAPairStartsTheCooldownOfTheOther) {
+	const auto terra = addInstant("terra");
+	terra->setName("Terra Burst");
+	terra->setSpellId(901);
+	const auto ice = addInstant("ice");
+	ice->setName("Ice Burst");
+	ice->setSpellId(902);
+
+	EXPECT_EQ(TALKACTION_BREAK, say("terra").first);
+	EXPECT_TRUE(player()->hasCondition(CONDITION_SPELLCOOLDOWN, 901));
+	EXPECT_TRUE(player()->hasCondition(CONDITION_SPELLCOOLDOWN, 902));
+}
+
+TEST_F(SpellScriptsTest, ACastWithoutChecksHasNoCosts) {
+	const auto spell = addInstant("monster");
+	spell->setLevel(100);
+	spell->setMana(40);
+
+	EXPECT_TRUE(spell->castSpell(player()));
+	EXPECT_EQ(std::vector<std::string> { received(VARIANT_POSITION, std::to_string(at(0).x)) }, takeTexts());
+	EXPECT_EQ(500U, player()->getMana());
+	EXPECT_FALSE(player()->hasCondition(CONDITION_SPELLCOOLDOWN, 0));
 }
 
 TEST_F(SpellScriptsTest, EachAimGivesItsVariant) {

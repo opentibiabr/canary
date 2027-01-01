@@ -24,6 +24,11 @@
 #include "lib/logging/logger.hpp"
 #include "utils/tools.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <utility>
+#endif
+
 namespace {
 	bool isGone(const std::shared_ptr<Creature> &creature) {
 		return !creature || creature->isRemoved() || creature->getHealth() <= 0;

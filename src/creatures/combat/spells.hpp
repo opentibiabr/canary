@@ -246,7 +246,7 @@ public:
 	[[nodiscard]] const VocSpellMap &getVocMap() const {
 		return m_requirements.vocations;
 	}
-	/// The id of a vocation that does not exist is refused.
+	/// The largest id is not a vocation, and it is refused.
 	void addVocMap(uint16_t vocationId, bool shown);
 
 	[[nodiscard]] uint32_t getMana() const {
@@ -344,7 +344,7 @@ protected:
 	[[nodiscard]] const ScriptFunction &getScript() const {
 		return m_script;
 	}
-	/// If the script still has to be told about a change that the indexes of the registry use.
+	/// Builds the indexes of the registry again after a change of what they use.
 	void updateRegistry() const;
 
 private:

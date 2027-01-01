@@ -470,8 +470,8 @@ What `variant` has depends on the spell. The first line that fits wins:
 | Any other | The place of the player, or the one ahead with `needDirection(true)` |
 | A rune | The id of the creature with `needTarget(true)`, else the place |
 
-- **Only `true` pays.** When the function answers something else, or has an error, the spell has no cooldown and takes no mana and no
-  soul. The player does not say the words, and sees only the messages that the script sends.
+- **Answer `true` when the spell did something.** When the function answers `false`, nothing or `nil`, or has an error, the spell has no
+  cooldown and takes no mana and no soul. Any other value counts as `true`. The player does not say the words, and sees only the messages that the script sends.
 - The cost is counted after the cooldowns start and after the script, so what the script changes counts.
 - The longest words that fit the text win, in small or capital letters. When they refuse the rest of the text, no shorter spell takes it:
   with `exura` and `exura gran`, the text `exura gran x` is only chat.

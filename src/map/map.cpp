@@ -156,7 +156,7 @@ void Map::load(const std::string &identifier, const Position &pos) {
 	}
 }
 
-void Map::ensureMainMapAvailable(const std::string &identifier) {
+void Map::ensureMainMapAvailable(const std::filesystem::path &identifier) {
 	// A map that has its text here comes from the text. A download would only hide what is wrong with it.
 	if (WorldMapBuild::prepare(identifier, g_configManager().getString(CORE_DIRECTORY) + "/items/appearances.dat") != WorldMapBuild::Result::NoText) {
 		return;
@@ -174,7 +174,7 @@ void Map::ensureMainMapAvailable(const std::string &identifier) {
 
 		if (CURL* curl = curl_easy_init(); curl && !mapDownloadUrl.empty()) {
 			g_logger().info("Downloading " + g_configManager().getString(MAP_NAME) + ".otbm to world folder");
-			FILE* otbm = fopen(identifier.c_str(), "wb");
+			FILE* otbm = fopen(identifier.string().c_str(), "wb");
 			curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 			curl_easy_setopt(curl, CURLOPT_URL, mapDownloadUrl.c_str());
 			curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);

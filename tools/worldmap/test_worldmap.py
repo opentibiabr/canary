@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import otbm
 from merge import merge
+from repository import Repository
 
 WORLD = "data-otservbr-global/world"
 THAIS, EDRON = "map/32256-32128/07.map", "map/33152-31744/07.map"
@@ -461,6 +462,16 @@ class Commands(unittest.TestCase):
             tool.build(repo)
         self.assertIn("32369,32242,7", self.tool("import"))
         self.assertIn("32369,32242 300 ", self.read(THAIS))
+
+    def test_a_stopped_build_leaves_the_state_of_another_program(self):
+        repo = Repository(self.root)
+        state = self.root / WORLD / "otservbr.otbm.state"
+        repo.save_state({"next": 1})
+        repo.undo_state({"next": 1}, {"old": 1})
+        self.assertEqual(json.loads(state.read_text()), {"old": 1})
+        state.write_text('{"of": "the server"}')
+        repo.undo_state({"next": 1}, {"old": 1})
+        self.assertEqual(json.loads(state.read_text()), {"of": "the server"})
 
     def test_the_file_of_a_conflicting_import_survives_the_next_build(self):
         self.tool("build")

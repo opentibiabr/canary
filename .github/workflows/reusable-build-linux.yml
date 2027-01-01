@@ -192,6 +192,7 @@ jobs:
           fi
 
           python3 .github/scripts/test_server_self_tests.py
+          python3 .github/scripts/test_smoke_test_canary.py
           python3 .github/scripts/smoke_test_canary.py \
             --binary-path "${binary_path}" \
             --data-pack data-canary \

@@ -142,20 +142,21 @@ def build_map(repo, files, state, recipe):
         if (stamp(target) if target.exists() else None) != before:
             raise MapError(f"{MAP} was saved while the build was running, and was not replaced; run the build again")
         new = {"files": files, "columns": hashes, "outputs": {MAP: [*stamp(temporary), whole.hexdigest()]}, "recipe": recipe, "conflicts": []}
-        repo.save_state({**state, "next": new})  # in case this is stopped before the state below is saved
+        both = {**state, "next": new}
+        repo.save_state(both)  # in case this is stopped before the state below is saved
         if (stamp(target) if target.exists() else None) != before:  # looked at again, because an editor may have saved it in the meantime
-            repo.save_state(state)
+            repo.undo_state(both, state)
             raise MapError(f"{MAP} was saved while the build was running, and was not replaced; run the build again")
         try:
             os.replace(temporary, target)
         except OSError:  # the old map stays, such as on Windows when a program has it open
-            repo.save_state(state)
+            repo.undo_state(both, state)
             raise
     finally:
         temporary.unlink(missing_ok=True)
     state.pop("next", None)
     state["columns"] = hashes
-    state["outputs"][MAP] = [*stamp(target), whole.hexdigest()]
+    state["outputs"][MAP] = new["outputs"][MAP]  # not read again from the disk, where an editor may have saved the map since
 
 
 # ---- from the editor back to text ----

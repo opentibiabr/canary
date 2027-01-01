@@ -65,17 +65,14 @@ protected:
 		DI::setTestContainer(&injector);
 
 		static std::atomic_uint32_t number = 0;
-		folder = std::filesystem::temp_directory_path() / fmt::format("canary-world-map-{}-{}", std::chrono::steady_clock::now().time_since_epoch().count(), ++number);
-		mapFile = folder / "otservbr.otbm";
-		stateFile = folder / "otservbr.otbm.state";
-		appearances = folder / "appearances.dat";
+		root = std::filesystem::path(::testing::TempDir()) / fmt::format("canary-world-map-{}-{}", std::chrono::steady_clock::now().time_since_epoch().count(), ++number);
 
 		std::string objects;
 		for (uint32_t id = 100; id <= 400; ++id) {
 			objects += objectEntry(id, id == 100);
 		}
-		std::filesystem::create_directories(folder);
-		std::ofstream(appearances, std::ios::binary) << objects;
+		std::filesystem::create_directories(folder());
+		std::ofstream(appearances(), std::ios::binary) << objects;
 
 		write(THAIS, TEMPLE);
 		write(EDRON, CASTLE);
@@ -86,51 +83,65 @@ protected:
 	void TearDown() override {
 		DI::setTestContainer(previousContainer);
 		std::error_code ignored;
-		std::filesystem::remove_all(folder, ignored);
+		std::filesystem::remove_all(folder(), ignored);
 	}
 
 	void write(const std::string &path, std::string_view text) const {
-		const auto target = folder / path;
+		const auto target = folder() / path;
 		std::filesystem::create_directories(target.parent_path());
 		std::ofstream(target, std::ios::binary) << text;
 	}
 
 	[[nodiscard]] Result prepare() const {
-		return WorldMapBuild::prepare(mapFile, appearances);
+		return WorldMapBuild::prepare(mapFile(), appearances());
 	}
 
 	[[nodiscard]] size_t temporaryFiles() const {
-		return std::ranges::count_if(std::filesystem::directory_iterator(folder), [](const auto &entry) {
+		return std::ranges::count_if(std::filesystem::directory_iterator(folder()), [](const auto &entry) {
 			return entry.path().extension() == ".tmp";
 		});
 	}
 
+	[[nodiscard]] const std::filesystem::path &folder() const {
+		return root;
+	}
+
+	[[nodiscard]] std::filesystem::path mapFile() const {
+		return root / "otservbr.otbm";
+	}
+
+	[[nodiscard]] std::filesystem::path stateFile() const {
+		return root / "otservbr.otbm.state";
+	}
+
+	[[nodiscard]] std::filesystem::path appearances() const {
+		return root / "appearances.dat";
+	}
+
+private:
 	di::extension::injector<> injector {};
 	di::extension::injector<>* previousContainer = nullptr;
-	std::filesystem::path folder;
-	std::filesystem::path mapFile;
-	std::filesystem::path stateFile;
-	std::filesystem::path appearances;
+	std::filesystem::path root;
 };
 
 TEST_F(WorldMapBuildTest, BuildsTheSameBytesAsTheMapTool) {
 	EXPECT_EQ(Result::Built, prepare());
-	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 	EXPECT_EQ(0U, temporaryFiles());
 }
 
 TEST_F(WorldMapBuildTest, DoesNotBuildAgainWithoutAChange) {
 	ASSERT_EQ(Result::Built, prepare());
-	const auto built = std::filesystem::last_write_time(mapFile);
+	const auto built = std::filesystem::last_write_time(mapFile());
 
 	EXPECT_EQ(Result::Ready, prepare());
-	EXPECT_TRUE(built == std::filesystem::last_write_time(mapFile));
+	EXPECT_TRUE(built == std::filesystem::last_write_time(mapFile()));
 }
 
 TEST_F(WorldMapBuildTest, DoesNotBuildAgainWhenOnlyTheLineBreaksOrTheDatesChange) {
 	ASSERT_EQ(Result::Built, prepare());
 	auto windows = TEMPLE;
-	for (size_t at = 0; (at = windows.find('\n', at)) != std::string::npos; at += 2) {
+	for (auto at = windows.find('\n'); at != std::string::npos; at = windows.find('\n', at + 2)) {
 		windows.replace(at, 1, "\r\n");
 	}
 	write(THAIS, windows);
@@ -143,19 +154,19 @@ TEST_F(WorldMapBuildTest, BuildsAgainWhenTheTextChanges) {
 	write(EDRON, CASTLE + "33172,31800 100\n");
 
 	EXPECT_EQ(Result::Built, prepare());
-	EXPECT_NE(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+	EXPECT_NE(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 
 	write(EDRON, CASTLE);
 	EXPECT_EQ(Result::Built, prepare());
-	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 }
 
 TEST_F(WorldMapBuildTest, BuildsAgainWhenTheMapIsGone) {
 	ASSERT_EQ(Result::Built, prepare());
-	std::filesystem::remove(mapFile);
+	std::filesystem::remove(mapFile());
 
 	EXPECT_EQ(Result::Built, prepare());
-	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 }
 
 TEST_F(WorldMapBuildTest, KeepsAMapThatTheEditorSaved) {
@@ -165,28 +176,28 @@ TEST_F(WorldMapBuildTest, KeepsAMapThatTheEditorSaved) {
 
 	write(EDRON, CASTLE + "33172,31800 100\n");
 	EXPECT_EQ(Result::Kept, prepare());
-	EXPECT_EQ("work of a person", readBytes(mapFile));
+	EXPECT_EQ("work of a person", readBytes(mapFile()));
 }
 
 TEST_F(WorldMapBuildTest, KeepsAMapThatItDidNotBuild) {
 	write("otservbr.otbm", "map of a release");
 
 	EXPECT_EQ(Result::Kept, prepare());
-	EXPECT_EQ("map of a release", readBytes(mapFile));
+	EXPECT_EQ("map of a release", readBytes(mapFile()));
 }
 
 TEST_F(WorldMapBuildTest, LeavesAFolderWithoutTheWholeTextAlone) {
-	std::filesystem::remove_all(folder / "map/33152-31744");
+	std::filesystem::remove_all(folder() / "map/33152-31744");
 	EXPECT_EQ(Result::NoText, prepare());
 
-	std::filesystem::remove_all(folder / "map");
+	std::filesystem::remove_all(folder() / "map");
 	EXPECT_EQ(Result::NoText, prepare());
-	EXPECT_FALSE(std::filesystem::exists(mapFile));
+	EXPECT_FALSE(std::filesystem::exists(mapFile()));
 }
 
 TEST_F(WorldMapBuildTest, LeavesOtherMapsAlone) {
-	EXPECT_EQ(Result::NoText, WorldMapBuild::prepare(folder / "another.otbm", appearances));
-	EXPECT_FALSE(std::filesystem::exists(folder / "another.otbm"));
+	EXPECT_EQ(Result::NoText, WorldMapBuild::prepare(folder() / "another.otbm", appearances()));
+	EXPECT_FALSE(std::filesystem::exists(folder() / "another.otbm"));
 }
 
 TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenTheTextHasAMistake) {
@@ -195,7 +206,7 @@ TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenTheTextHasAMistake) {
 		SCOPED_TRACE(mistake);
 		write(EDRON, CASTLE + mistake);
 		EXPECT_EQ(Result::Failed, prepare());
-		EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+		EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 		EXPECT_EQ(0U, temporaryFiles());
 	}
 
@@ -207,59 +218,59 @@ TEST_F(WorldMapBuildTest, SaysWhereTheNamesOfThePlacesHaveAConflict) {
 	write("map/areas.txt", "<<<<<<< HEAD\n" + AREAS);
 
 	EXPECT_EQ(Result::Failed, prepare());
-	EXPECT_FALSE(std::filesystem::exists(mapFile));
+	EXPECT_FALSE(std::filesystem::exists(mapFile()));
 }
 
 TEST_F(WorldMapBuildTest, KeepsAnEditorMapOfTheSameSize) {
 	ASSERT_EQ(Result::Built, prepare());
-	auto edited = readBytes(mapFile);
+	auto edited = readBytes(mapFile());
 	edited.back() = '\0';
 	write("otservbr.otbm", edited);
-	std::filesystem::last_write_time(mapFile, std::filesystem::last_write_time(mapFile) + std::chrono::seconds(5));
+	std::filesystem::last_write_time(mapFile(), std::filesystem::last_write_time(mapFile()) + std::chrono::seconds(5));
 
 	EXPECT_EQ(Result::Kept, prepare());
-	EXPECT_TRUE(edited == readBytes(mapFile));
+	EXPECT_TRUE(edited == readBytes(mapFile()));
 }
 
 TEST_F(WorldMapBuildTest, KnowsItsMapAfterOnlyTheDateChanged) {
 	ASSERT_EQ(Result::Built, prepare());
-	std::filesystem::last_write_time(mapFile, std::filesystem::last_write_time(mapFile) + std::chrono::seconds(5));
-	const auto before = readBytes(stateFile);
+	std::filesystem::last_write_time(mapFile(), std::filesystem::last_write_time(mapFile()) + std::chrono::seconds(5));
+	const auto before = readBytes(stateFile());
 
 	EXPECT_EQ(Result::Ready, prepare());
-	EXPECT_NE(before, readBytes(stateFile));
+	EXPECT_NE(before, readBytes(stateFile()));
 }
 
 TEST_F(WorldMapBuildTest, KeepsAMapWithConflictsOfAnImport) {
 	ASSERT_EQ(Result::Built, prepare());
-	auto state = nlohmann::json::parse(readBytes(stateFile));
+	auto state = nlohmann::json::parse(readBytes(stateFile()));
 	state["conflicts"] = { "otservbr.otbm" };
 	write("otservbr.otbm.state", state.dump());
 	write(EDRON, CASTLE + "33172,31800 100\n");
 
 	EXPECT_EQ(Result::Kept, prepare());
-	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 }
 
 TEST_F(WorldMapBuildTest, GoesOnAfterABuildThatWasStopped) {
 	ASSERT_EQ(Result::Built, prepare());
-	const auto oldMap = readBytes(mapFile);
-	auto stopped = nlohmann::json::parse(readBytes(stateFile));
+	const auto oldMap = readBytes(mapFile());
+	auto stopped = nlohmann::json::parse(readBytes(stateFile()));
 	write(EDRON, CASTLE + "33172,31800 100\n");
 	ASSERT_EQ(Result::Built, prepare());
-	const auto newMap = readBytes(mapFile);
-	stopped["next"] = nlohmann::json::parse(readBytes(stateFile));
+	const auto newMap = readBytes(mapFile());
+	stopped["next"] = nlohmann::json::parse(readBytes(stateFile()));
 
 	// Stopped after the new map replaced the old one.
 	write("otservbr.otbm.state", stopped.dump());
 	EXPECT_EQ(Result::Ready, prepare());
-	EXPECT_FALSE(nlohmann::json::parse(readBytes(stateFile)).contains("next")); // an editor may save the map from now on
+	EXPECT_FALSE(nlohmann::json::parse(readBytes(stateFile())).contains("next")); // an editor may save the map from now on
 
 	// Stopped before that.
 	write("otservbr.otbm.state", stopped.dump());
 	write("otservbr.otbm", oldMap);
 	EXPECT_EQ(Result::Built, prepare());
-	EXPECT_TRUE(newMap == readBytes(mapFile));
+	EXPECT_TRUE(newMap == readBytes(mapFile()));
 
 	// Neither of the two maps: somebody edited it.
 	write("otservbr.otbm.state", stopped.dump());
@@ -271,13 +282,13 @@ TEST_F(WorldMapBuildTest, RemovesWhatStoppedBuildsLeft) {
 	write("otservbr.otbm.0123abcd.tmp", "old");
 	write("otservbr.otbm.4567abcd.tmp", "another server builds now");
 	write("otservbr.otbm.personal.tmp", "not of a build");
-	std::ofstream(folder / std::filesystem::path(u8"\u5730\u56fe \u0105.txt")) << "a name that no code page has whole";
+	std::ofstream(folder() / std::filesystem::path(u8"\u5730\u56fe \u0105.txt")) << "a name that no code page has whole";
 	for (const auto* const name : { "otservbr.otbm.0123abcd.tmp", "otservbr.otbm.personal.tmp" }) {
-		std::filesystem::last_write_time(folder / name, std::filesystem::file_time_type::clock::now() - std::chrono::hours(2));
+		std::filesystem::last_write_time(folder() / name, std::filesystem::file_time_type::clock::now() - std::chrono::hours(2));
 	}
 
 	EXPECT_EQ(Result::Built, prepare());
-	EXPECT_FALSE(std::filesystem::exists(folder / "otservbr.otbm.0123abcd.tmp"));
+	EXPECT_FALSE(std::filesystem::exists(folder() / "otservbr.otbm.0123abcd.tmp"));
 	EXPECT_EQ(2U, temporaryFiles());
 }
 
@@ -285,5 +296,5 @@ TEST_F(WorldMapBuildTest, AnEmptyFileAddsNothingToTheMap) {
 	write("map/32512-32128/07.map", "");
 
 	EXPECT_EQ(Result::Built, prepare());
-	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 }

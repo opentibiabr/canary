@@ -369,10 +369,17 @@ namespace {
 		std::set<std::string, std::less<>> places;
 		// At every depth, because a block that was moved to another folder would be missing in the map without a word.
 		for (const auto &block : fs::recursive_directory_iterator(world / "map", fs::directory_options::follow_directory_symlink)) {
-			if (block.path().extension() != BLOCK_EXTENSION) {
+			if (block.is_directory()) {
 				continue;
 			}
 			auto path = block.path().lexically_relative(world).generic_string();
+			if (block.path().extension() != BLOCK_EXTENSION) {
+				if (path != WORLD_TEXT && path != AREAS_TEXT) {
+					// Only said, because the copy that a text editor leaves must not stop the build.
+					g_logger().warn("{} is not a file of the world text, so the map does not have what is in it", path);
+				}
+				continue;
+			}
 			const auto origin = WorldMapText::blockOrigin(path);
 			if (!origin) {
 				throw Error(fmt::format("{} is not a file of the world text; delete it or keep it somewhere else", path));

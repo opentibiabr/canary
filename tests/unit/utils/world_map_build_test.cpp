@@ -118,6 +118,10 @@ protected:
 		return root / "appearances.dat";
 	}
 
+	[[nodiscard]] InMemoryLogger &log() {
+		return dynamic_cast<InMemoryLogger &>(injector.create<Logger &>());
+	}
+
 private:
 	di::extension::injector<> injector {};
 	di::extension::injector<>* previousContainer = nullptr;
@@ -236,6 +240,14 @@ TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenABlockIsInAnotherFolder) {
 		EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 		std::filesystem::remove(folder() / wrong);
 	}
+}
+
+TEST_F(WorldMapBuildTest, SaysWhenItLeavesAFileOut) {
+	write("map/33152-31744/07.map.bak", CASTLE);
+
+	EXPECT_EQ(Result::Built, prepare());
+	EXPECT_TRUE(log().hasLogEntry("warning", "map/33152-31744/07.map.bak is not a file of the world text, so the map does not have what is in it"));
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
 }
 
 TEST_F(WorldMapBuildTest, SaysWhereTheNamesOfThePlacesHaveAConflict) {

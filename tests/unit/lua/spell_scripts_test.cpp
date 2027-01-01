@@ -258,6 +258,23 @@ TEST_F(SpellScriptsTest, BelowAnotherPlayerWithoutPvpOnlySpellsOnTheCasterWork) 
 	g_game().setWorldType(previousType);
 }
 
+TEST_F(SpellScriptsTest, ACooldownDoesNotChangeThePlaceOnTheStack) {
+	const auto previousType = g_game().getWorldType();
+	g_game().setWorldType(WORLD_TYPE_NO_PVP);
+	// The spells that make runes have no id, so their cooldown has the id 0.
+	addInstant("adori mas frigo")->setGroup(SPELLGROUP_SUPPORT);
+	const auto attack = addInstant("exevo frigo hur");
+	attack->setGroup(SPELLGROUP_ATTACK);
+	attack->setSpellId(121);
+	attack->setAggressive(true);
+
+	EXPECT_EQ(TALKACTION_BREAK, say("adori mas frigo").first);
+	ASSERT_TRUE(player()->hasCondition(CONDITION_SPELLCOOLDOWN));
+	EXPECT_TRUE(player()->isFirstOnStack());
+	EXPECT_EQ(TALKACTION_BREAK, say("exevo frigo hur").first);
+	g_game().setWorldType(previousType);
+}
+
 TEST_F(SpellScriptsTest, TheSpellOfAPairStartsTheCooldownOfTheOther) {
 	const auto terra = addInstant("terra");
 	terra->setName("Terra Burst");

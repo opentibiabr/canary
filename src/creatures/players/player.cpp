@@ -13058,10 +13058,6 @@ bool Player::isFirstOnStack() const {
 		return true;
 	}
 
-	if (hasCondition(CONDITION_SPELLCOOLDOWN)) {
-		return false;
-	}
-
 	return this == bottomPlayer.get();
 }
 

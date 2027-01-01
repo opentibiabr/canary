@@ -612,7 +612,7 @@ int32_t Player::getWeaponSkill(const std::shared_ptr<Item> &item) const {
 }
 
 uint16_t Player::getDistanceAttackSkill(const int32_t attackSkill, const int32_t weaponAttack) const {
-	// Correct calculation of getWeaponSkill function (getMaxWeaponDamage) for Paladins
+	// Correct calculation of getWeaponSkill function (WeaponFormulas) for Paladins
 	const double skillFactor = (attackSkill + 4) / 28.;
 	return weaponAttack * skillFactor - weaponAttack;
 }
@@ -657,7 +657,7 @@ uint16_t Player::getAttackSkill(const std::shared_ptr<Item> &item) const {
 		}
 	}
 
-	// Correct calculation of getWeaponSkill function (getMaxWeaponDamage)
+	// Correct calculation of getWeaponSkill function (WeaponFormulas)
 	const double skillFactor = (attackSkill + 4) / 28.;
 	const auto weaponAttack = item->getAttack();
 	return weaponAttack * skillFactor - weaponAttack;

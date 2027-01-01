@@ -403,10 +403,10 @@ function `onUseWeapon` makes a weapon scripted, and then it takes the place of t
   the current id, and `/reload items` reads these values from `items.xml` again. Only the type, the level, the magic level and the text of
   the vocations of the weapon come back.
 - One item has one weapon, and **the last one that registers wins, without a warning**. When the server starts, the order is
-  `items.xml`, the scripts of `data`, and the scripts of the data pack. After `/reload scripts` it is the opposite. So change the
-  original script of an item, and do not register a second one.
+  `items.xml`, the scripts of `data`, and the scripts of the data pack. After `/reload scripts` it is the opposite, and after
+  `/reload items` the weapon of `items.xml` wins. So change the original script of an item, and do not register a second one.
 - With a bow or a crossbow the weapon is the one of the ammunition. The bow gives its range, its level and vocation, its attack and its
-  hit chance, but never its costs.
+  hit chance. Its costs are never paid, but without enough mana, health or soul for them the player cannot shoot.
 - `breakChance` comes before `action`. A weapon that breaks is not moved to the floor.
 
 | File | Contents |
@@ -421,7 +421,7 @@ function `onUseWeapon` makes a weapon scripted, and then it takes the place of t
 | The attack looks for the costs again after the script | The script can change the mana, the item and the player. | The cost is counted twice, once to check and once to pay. | If no script ran in an attack. |
 | The formulas are functions of numbers | The numbers are tested by hand, without a player. | The caller collects the numbers. | |
 | `items.xml` and the scripts have one way to register | Both give the same item. | | |
-| The creatures of a side are copied before the first hit | A script can remove or move a creature while it is hit. The ones that left are not hit. | One allocation for each side with creatures, and only with a cleave. | |
+| The creatures of a side are copied before the first hit on it | A script can remove or move a creature while it is hit. The ones that left are not hit. | One allocation for each side with creatures, and only with a cleave. | |
 | The worn items are visited without a list of them | Each shot asks twice for the perfect shot, and each melee attack asks for the cleave. | A list only when an item loses a charge. | |
 
 ## Adding a kind of creature event

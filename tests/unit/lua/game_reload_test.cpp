@@ -36,7 +36,7 @@ protected:
 		SpellFunctions::init(g_luaEnvironment().getLuaState());
 		lua_settop(g_luaEnvironment().getLuaState(), 0);
 
-		m_folder = std::filesystem::temp_directory_path() / fmt::format("canary_reload_test_{:08x}", std::random_device {}());
+		m_folder = m_previousFolder / fmt::format("canary_reload_test_{:08x}", std::random_device {}());
 		const auto scripts = m_folder / "pack" / "scripts";
 		std::filesystem::create_directories(scripts);
 		std::filesystem::create_directories(m_folder / "core" / "scripts" / "lib");

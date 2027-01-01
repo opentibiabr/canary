@@ -10,6 +10,7 @@
 #include "script_events_test_fixture.hpp"
 
 #include "config/configmanager.hpp"
+#include "creatures/combat/combat.hpp"
 #include "creatures/combat/spells.hpp"
 #include "creatures/conditions/condition.hpp"
 #include "creatures/players/grouping/groups.hpp"
@@ -212,6 +213,44 @@ TEST_F(SpellScriptsTest, AVocationOrALearnedSpellIsAskedFor) {
 	EXPECT_EQ(TALKACTION_FAILED, say("exori gran").first);
 	player()->learnInstantSpell("Spell Exori Gran");
 	EXPECT_EQ(TALKACTION_BREAK, say("exori gran").first);
+}
+
+TEST_F(SpellScriptsTest, BelowAnotherPlayerWithoutPvpOnlySpellsOnTheCasterWork) {
+	const auto previousType = g_game().getWorldType();
+	g_game().setWorldType(WORLD_TYPE_NO_PVP);
+	// The first to arrive is the first on the stack.
+	const auto first = createPlayer("First");
+	tileAt(0)->removeCreature(player());
+	tileAt(0)->internalAddThing(first);
+	tileAt(0)->internalAddThing(player());
+	ASSERT_FALSE(player()->isFirstOnStack());
+
+	const auto healing = addInstant("exura");
+	healing->setSelfTarget(true);
+	healing->setMana(40);
+	EXPECT_EQ(TALKACTION_BREAK, say("exura").first);
+	EXPECT_EQ(460U, player()->getMana());
+
+	const auto aggressive = addInstant("exevo mas san");
+	aggressive->setSelfTarget(true);
+	aggressive->setAggressive(true);
+	EXPECT_EQ(TALKACTION_FAILED, say("exevo mas san").first);
+	addInstant("exura gran mas res");
+	EXPECT_EQ(TALKACTION_FAILED, say("exura gran mas res").first);
+
+	// An area is refused during the cast, and the script is told.
+	auto area = std::make_unique<AreaCombat>();
+	area->setupArea(1);
+	Combat combat;
+	combat.setArea(area);
+	combat.setInstantSpellName("Heal Party");
+	EXPECT_FALSE(combat.doCombat(player(), player()->getPosition()));
+	EXPECT_TRUE(combat.doCombat(first, first->getPosition()));
+
+	tileAt(0)->removeCreature(first);
+	EXPECT_TRUE(player()->isFirstOnStack());
+	EXPECT_TRUE(combat.doCombat(player(), player()->getPosition()));
+	g_game().setWorldType(previousType);
 }
 
 TEST_F(SpellScriptsTest, TheSpellOfAPairStartsTheCooldownOfTheOther) {

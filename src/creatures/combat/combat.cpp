@@ -1582,6 +1582,13 @@ bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared
 }
 
 bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const Position &position, ElementalSpellCastSnapshot elementalSpellCast, uint32_t instantSpellCastToken) const {
+	// An area spell around a player who is not the first on the stack is refused here, so that its script answers false and it is not paid.
+	if (const auto &player = caster ? caster->getPlayer() : nullptr; player && area && !instantSpellName.empty() && g_game().getWorldType() == WORLD_TYPE_NO_PVP && position == player->getPosition() && !player->isFirstOnStack()) {
+		player->sendCancelMessage(RETURNVALUE_NOTPOSSIBLE);
+		player->sendMagicEffect(position, CONST_ME_POFF);
+		return false;
+	}
+
 	bool result = true;
 	if (caster != nullptr && params.chainCallback) {
 		result = doCombatChain(caster, caster, params.aggressive, elementalSpellCast);

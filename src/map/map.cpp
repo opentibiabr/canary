@@ -212,7 +212,8 @@ void Map::ensureMainMapAvailable(const std::filesystem::path &identifier) {
 		}
 		g_logger().error("Cannot write the map {}: {}", mapName, error.message());
 	} else {
-		g_logger().error("Cannot download the map from {}: {}", mapDownloadUrl, result != CURLE_OK ? curl_easy_strerror(result) : "the file could not be written");
+		// The address is not written, because it may have a password or a token.
+		g_logger().error("Cannot download the map {}: {}", mapName, result != CURLE_OK ? curl_easy_strerror(result) : "the file could not be written");
 	}
 	std::filesystem::remove(partName, error);
 }

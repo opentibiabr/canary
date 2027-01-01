@@ -129,7 +129,7 @@ git push origin v3.7.0
 Pushing the tag is the only action that starts the release. The workflow then:
 
 - materializes `SERVER_RELEASE_VERSION` from the tag;
-- on a commit older than the text of the map, updates the map URLs to the new tag;
+- on a commit that still names a release map, updates the map URLs to the new tag;
 - updates Docker and MyAAC defaults from the current `CLIENT_VERSION` in
   `src/core.hpp`;
 - creates a materialized release commit and moves the tag to it when tracked
@@ -227,7 +227,7 @@ The helper updates:
 - `docker/DOCKER.md`
 - `docker/quickstart/myaac/bootstrap.php`
 
-In a commit older than the text of the map, it also updates the map URLs of
+In a commit that still names a release map, it also updates the map URLs of
 `config.lua.dist` and `docker/data/start.sh`.
 
 If you also need to update a local ignored runtime config, pass

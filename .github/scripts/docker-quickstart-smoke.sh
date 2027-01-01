@@ -158,3 +158,15 @@ wait_for_server
 	test -s data-otservbr-global/world/otservbr.otbm &&
 	test -s data-otservbr-global/world/otservbr.otbm.state
 '
+
+# The small data pack, with settings of an older release that name the map of that release.
+export CANARY_DATA_PACK=data-canary
+export CANARY_MAP_URL=https://github.com/opentibiabr/canary/releases/download/v3.7.1/otservbr.otbm
+"${COMPOSE[@]}" up -d --no-deps --force-recreate server
+
+wait_for_server
+
+"${COMPOSE[@]}" exec -T server sh -c '
+	grep -q "^mapName = \"canary\"" config.lua &&
+	test ! -e data-canary/world/otservbr.otbm
+'

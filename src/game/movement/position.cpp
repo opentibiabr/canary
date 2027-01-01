@@ -14,7 +14,6 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <array>
 	#include <cmath>
-	#include <string_view>
 	#include <utility>
 #endif
 
@@ -29,7 +28,7 @@ Direction Position::getRandomDirection() {
 	return static_cast<Direction>(uniform_random(DIRECTION_NORTH, DIRECTION_WEST));
 }
 
-Direction getDirection(const std::string &string) {
+Direction getDirection(std::string_view string) {
 	Direction direction = DIRECTION_NORTH;
 
 	if (string == "north" || string == "n" || string == "0") {

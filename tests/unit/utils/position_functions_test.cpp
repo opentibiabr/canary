@@ -142,3 +142,13 @@ TEST(PositionTest, WritesTheNameOfEachDirection) {
 	EXPECT_EQ("North-East", name(DIRECTION_NORTHEAST));
 	EXPECT_EQ("", name(DIRECTION_NONE));
 }
+
+TEST(GetDirectionTest, ReadsNamesShortNamesAndNumbers) {
+	EXPECT_EQ(DIRECTION_EAST, getDirection("east"));
+	EXPECT_EQ(DIRECTION_EAST, getDirection("e"));
+	EXPECT_EQ(DIRECTION_EAST, getDirection("1"));
+	EXPECT_EQ(DIRECTION_SOUTHWEST, getDirection("south-west"));
+	EXPECT_EQ(DIRECTION_NORTHEAST, getDirection(std::string("north east")));
+	EXPECT_EQ(DIRECTION_NORTH, getDirection("unknown"));
+	EXPECT_EQ(DIRECTION_NORTH, getDirection(""));
+}

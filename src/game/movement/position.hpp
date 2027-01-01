@@ -16,6 +16,7 @@
 	#include <functional>
 	#include <ostream>
 	#include <string>
+	#include <string_view>
 	#include <fmt/format.h>
 #endif
 
@@ -126,7 +127,7 @@ struct Position {
 	}
 };
 
-Direction getDirection(const std::string &string);
+Direction getDirection(std::string_view string);
 Position getNextPosition(Direction direction, Position pos);
 
 /**

@@ -2001,7 +2001,7 @@ bool Monster::hasExtraSwing() {
 bool Monster::canUseAttack(const Position &pos, const std::shared_ptr<Creature> &target) const {
 	if (isHostile()) {
 		const Position &targetPos = target->getPosition();
-		uint32_t distance = static_cast<uint32_t>(Position::getDiagonalDistance(pos, targetPos));
+		auto distance = static_cast<uint32_t>(Position::getDiagonalDistance(pos, targetPos));
 		for (const spellBlock_t &spellBlock : attackSpells) {
 			if (spellBlock.range != 0 && distance <= spellBlock.range) {
 				return g_game().isSightClear(pos, targetPos, true);

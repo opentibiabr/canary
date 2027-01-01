@@ -8,8 +8,10 @@ local instants = {
 	{ file = "healing/intense_wound_cleansing", name = "Intense Wound Cleansing", words = "exura gran ico" },
 }
 local runes = {
-	{ file = "sudden_death", name = "sudden death rune", item = 3155 },
-	{ file = "fire_bomb", name = "firebomb rune", item = 3192 },
+	{ file = "sudden_death", name = "sudden death rune", item = 3155, id = 21 },
+	{ file = "fire_bomb", name = "firebomb rune", item = 3192, id = 17 },
+	{ file = "antidote_rune", name = "antidote rune", item = 3153, id = 31 },
+	{ file = "soul_fire", name = "soulfire rune", item = 3195, id = 50 },
 }
 
 -- The number that a script gives to a method, so a change of balance does not break the test.
@@ -46,6 +48,8 @@ SelfTest.suite("spells", { description = "the spells and the runes of the script
 			t:truthy(rune, expected.name)
 			t:equal(rune:name(), expected.name)
 			t:equal(rune:runeId(), expected.item)
+			-- The spells that make runes have no id. A rune without one would share their cooldown.
+			t:equal(rune:id(), expected.id, expected.name)
 			t:equal(rune:level(), numberInScript("runes/" .. expected.file, "level"), expected.name)
 			t:equal(rune:magicLevel(), numberInScript("runes/" .. expected.file, "magicLevel"), expected.name)
 		end

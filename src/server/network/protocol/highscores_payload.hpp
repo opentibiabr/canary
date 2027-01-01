@@ -57,7 +57,7 @@ namespace HighscoresPayload {
 	}
 
 	[[nodiscard]] constexpr bool isValidBattlEyeType(uint8_t value) {
-		return value <= static_cast<uint8_t>(HighscoreBattlEyeType_t::Unspecified);
+		return value <= static_cast<uint8_t>(HighscoreBattlEyeType_t::Unprotected) || value == static_cast<uint8_t>(HighscoreBattlEyeType_t::Unspecified);
 	}
 
 	[[nodiscard]] constexpr uint16_t normalizePage(uint16_t page) {

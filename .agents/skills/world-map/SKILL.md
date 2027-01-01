@@ -13,7 +13,7 @@ The person may be new to all of this. Use short sentences, run the commands for 
 
 1. Run `git status`. Stay off `main`: create a branch.
 2. Run `python tools/worldmap build` (`python3` on Linux and macOS). If it refuses because the map was saved and not imported, ask the person whether they saved that file in the map editor. If they did, run `import`: that is their work. If they did not, the file is another map, such as one that the server downloaded, and an import would undo newer work of other people: ask before you run `build --discard`, which throws the file away.
-3. Run `python tools/worldmap diff`. A list that is not empty is work of the person without a commit. Propose to commit it first, or keep the list: you need it to tell their squares from yours.
+3. Run `python tools/worldmap diff --all`; without `--all` it stops after 40 lines. Send a long list to a file outside the repository. A list that is not empty is work of the person without a commit. Propose to commit it first, or keep the list: you need it to tell their squares from yours.
 4. Ask the person to close the map in the editor. What they save later from the old map still counts as their edit.
 
 ## Find and read
@@ -49,13 +49,13 @@ A position such as 32369,32241,7 is in the folder whose name is the largest mult
 ## Check and hand over
 
 1. `python tools/worldmap check --fix`, then `python tools/worldmap check`: no errors. Read the notes too.
-2. `python tools/worldmap diff`: every square in the list must be one that was asked for or one from the list that you kept before you started. Undo only squares that you changed yourself. Ask about the rest.
+2. `python tools/worldmap diff --all`: every square in the list must be one that was asked for or one from the list that you kept before you started. Undo only squares that you changed yourself. Ask about the rest.
 3. `python tools/worldmap build`, and ask the person to look at the place in the editor. `python tools/worldmap picture out.png` draws before and after; do not commit the picture.
 4. Report the positions, what left and what came, the evidence, and what is a guess or was not tested.
 5. Commit as `fix(map): ...` or `feat(map): ...`, without an `.otbm` file. In the pull request, fill in the "AI assistance" section and add the self-review report (`docs/development/self-review.md`).
 
 ## Review a map change
 
-Compare with the commit where the branch started, not with the tip of `main`: squares that others changed on `main` since then would appear as if the branch undid them. Fetch `main` of `opentibiabr/canary` (the remote is `upstream` in a fork and `origin` in a clone of the project), run `git merge-base HEAD upstream/main`, and give the result to `python tools/worldmap diff <commit>`.
+Compare with the commit where the branch started, not with the tip of `main`: squares that others changed on `main` since then would appear as if the branch undid them. Fetch `main` of `opentibiabr/canary` (the remote is `upstream` in a fork and `origin` in a clone of the project), run `git merge-base HEAD upstream/main`, and give the result to `python tools/worldmap diff <commit> --all`.
 
 Look for: squares far from the stated place, lost attributes or container contents, lost house numbers or `pz` flags, a changed teleport target, holes in a floor, blocked paths, XML changes that the description does not mention, and no evidence for what the real place looks like.

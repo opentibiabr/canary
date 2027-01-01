@@ -50,7 +50,7 @@ namespace {
 	using WorldMapBuild::Result;
 	using WorldMapText::Error;
 
-	constexpr std::string_view MAP_NAME = "otservbr.otbm";
+	constexpr std::string_view BUILT_MAP = "otservbr.otbm";
 	constexpr std::string_view WORLD_TEXT = "map/world.txt";
 	constexpr std::string_view AREAS_TEXT = "map/areas.txt";
 	constexpr std::string_view BLOCK_EXTENSION = ".map";
@@ -286,7 +286,7 @@ namespace {
 	[[nodiscard]] State readState(nlohmann::json json) {
 		State state;
 		state.json = std::move(json);
-		const auto &output = state.json.at("outputs").at(MAP_NAME);
+		const auto &output = state.json.at("outputs").at(BUILT_MAP);
 		output.at(0).get_to(state.stamp.size);
 		output.at(1).get_to(state.stamp.time);
 		output.at(2).get_to(state.mapSha256);
@@ -334,7 +334,7 @@ namespace {
 	}
 
 	[[nodiscard]] nlohmann::json outputState(const Stamp &stamp, const std::string &digest) {
-		return { { std::string(MAP_NAME), nlohmann::json::array({ stamp.size, stamp.time, digest }) } };
+		return { { std::string(BUILT_MAP), nlohmann::json::array({ stamp.size, stamp.time, digest }) } };
 	}
 
 	struct TextFile {
@@ -617,7 +617,7 @@ namespace {
 	}
 
 	[[nodiscard]] Result prepareFromText(const fs::path &mapFile, const fs::path &appearancesFile) {
-		if (mapFile.filename() != MAP_NAME) {
+		if (mapFile.filename() != BUILT_MAP) {
 			return Result::NoText;
 		}
 		const auto world = mapFile.parent_path();

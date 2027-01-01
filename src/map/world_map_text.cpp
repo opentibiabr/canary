@@ -34,7 +34,7 @@ namespace {
 	constexpr uint16_t BLOCK_SIZE = 128;
 	constexpr uint16_t COLUMN_MASK = 0xFF00;
 	constexpr uint8_t LAST_FLOOR = 15;
-	constexpr int MAX_CONTAINER_DEPTH = 100;
+	constexpr int CONTAINER_DEPTH_LIMIT = 100;
 	constexpr size_t MAX_QUOTED_LENGTH = 80;
 
 	constexpr char ESCAPE = '\xFD';
@@ -317,7 +317,7 @@ namespace {
 		}
 
 		[[nodiscard]] Item parseItem(int depth) {
-			if (depth > MAX_CONTAINER_DEPTH) {
+			if (depth > CONTAINER_DEPTH_LIMIT) {
 				throw Error("too many containers inside containers");
 			}
 

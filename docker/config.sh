@@ -13,6 +13,8 @@ substitute_lua_variable() {
   elif [[ $( echo "$new_value" | grep -E "^[0-9]+$") ]]; then
     sed "s|$variable_name =.*|$variable_name = $new_value|" "$lua_file" > "$lua_file.tmp"
   else
+    # First for the Lua string, then for the replacement text of sed
+    new_value=$(printf '%s' "$new_value" | sed 's/["\\]/\\&/g' | sed 's/[\\&|]/\\&/g')
     sed "s|$variable_name =.*|$variable_name = \"$new_value\"|" "$lua_file" > "$lua_file.tmp"
   fi
 

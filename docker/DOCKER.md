@@ -255,10 +255,16 @@ The name of the file does not make a map compatible. The world project of the
 data pack (`otservbr.world.json`) still applies, and the server does not start
 when the map lacks an item that the project expects in a position. Use
 `CANARY_MAP_URL` alone only for a changed copy of the map of this data pack that
-keeps those items. For another map, also build an image with [your own
-`config.lua`](#custom-configlua) and set `worldConfiguration = "legacy"` in it.
-The server then opens the map without the world project. See [the migration
-guide](../docs/systems/world-migration.md) for the modes.
+keeps those items and the ground around them. For another map, also build an
+image with [your own `config.lua`](#custom-configlua) and set
+`worldConfiguration = "legacy"` in it. The server then opens the map without the
+world project. See [the migration guide](../docs/systems/world-migration.md) for
+the modes. Scripts of the data pack that use fixed positions still run, so they
+can write errors in the log or change items of your map.
+
+The entrypoint downloads only the `.otbm` file. The creatures, NPCs, houses and
+zones come from the files of the data pack. For your own, copy them into the
+folder `world` of the data pack in the image you build.
 
 With `CANARY_DATA_PACK=data-canary`, leave `CANARY_MAP_URL` empty. The server
 then opens the map `canary` of that data pack. It has no world project, so the

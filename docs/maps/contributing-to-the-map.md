@@ -18,9 +18,9 @@ The whole reference, with every command, is in [The world map as text](world-sou
 | [GitHub account](https://github.com/signup) | Your changes are sent in your name |
 | [GitHub Desktop](https://desktop.github.com) | Downloads the project and sends your changes, with buttons |
 | [Git](https://git-scm.com/downloads) | The map tool needs it. Accept the options that the installer suggests |
-| [Python](https://www.python.org/downloads) 3.10 or newer | Runs the map tool. On Windows, tick **Add python.exe to PATH** on the first screen of the installer |
+| [Python](https://www.python.org/downloads) 3.10 or newer | Runs the map tool. On Windows, download the **standalone installer** (the **Windows installer (64-bit)** of the newest version in [this list](https://www.python.org/downloads/windows/)) and tick **Add python.exe to PATH** on its first screen |
 | [Canary Map Editor](https://github.com/opentibiabr/remeres-map-editor/releases/latest) | Opens the map |
-| [Client files](https://github.com/dudantas/tibia-client/releases/latest) | The editor shows the items with them |
+| [Client files](https://github.com/dudantas/tibia-client/releases/latest) | The editor shows the items with them. Download the file whose name starts with `tibia-client` and extract it |
 
 Close and open GitHub Desktop again after installing Git and Python.
 
@@ -41,10 +41,9 @@ On Linux and macOS, type `python3` instead of `python` in every command of this 
 
 ### 1. Start from the newest map
 
-In GitHub Desktop:
-
-1. Choose the branch `main` and press **Fetch origin**. Press **Pull origin** if the button appears.
-2. **Branch > New branch**. Give it a short name that says what you will do, such as `fix-thais-bridge`. Choose **upstream/main** if it asks where to start.
+1. Open your fork on GitHub, in the browser. Press **Sync fork**, then **Update branch** if the button appears. Without this, your copy stays old.
+2. In GitHub Desktop, choose the branch `main` and press **Fetch origin**. Press **Pull origin** if the button appears.
+3. **Branch > New branch**. Give it a short name that says what you will do, such as `fix-thais-bridge`. Choose **upstream/main** if it asks where to start.
 
 One branch is one change. For another change, make another branch.
 
@@ -90,9 +89,9 @@ Changes: 1 squares in 1 files.
 In GitHub Desktop, the **Changes** tab shows the changed files:
 
 - `.map` files in `world/map`: your change. Keep them ticked.
-- `otservbr-monster.xml`, `otservbr-npc.xml`, `otservbr-house.xml`, `otservbr-zones.xml`: keep them ticked only if you changed creatures, NPCs, houses or zones.
+- `otservbr-monster.xml`, `otservbr-npc.xml`, `otservbr-house.xml`, `otservbr-zones.xml`: keep them ticked only if you changed creatures, NPCs, houses or zones. The editor writes these files again every time, even with no change.
 
-Below, write what you did in the first box, such as `fix(map): repair the bridge north of Thais`, and press **Commit**.
+Below, write what you did in the first box, such as `fix(map): repair the bridge north of Thais`, and press **Commit**. If you left files without a tick, right-click them after the commit and choose **Discard changes**.
 
 ### 6. Send it
 
@@ -101,9 +100,9 @@ Below, write what you did in the first box, such as `fix(map): repair the bridge
 3. Say what you changed, the position (`x,y,z`), and how you know that it is right. Add a picture of the map before and after, and a picture of the real game when you have one.
 4. Press **Create pull request**.
 
-GitHub then checks the map and starts a server with it. Green is good. If it is red, open the check and read the last lines, or ask in the pull request.
+GitHub then checks the map and starts a server with it. In your first pull request, the checks may wait until a maintainer allows them. That is normal. Green is good. If it is red, open the check and read the last lines, or ask in the pull request.
 
-Someone will review it. To change something they ask for, edit again on the same branch and repeat steps 3, 4, 5 and **Push origin**. The pull request updates by itself.
+Someone will review it. To change something they ask for, choose the same branch in GitHub Desktop, repeat steps 2, 3, 4 and 5 and press **Push origin**. The pull request updates by itself.
 
 ## Which changes are welcome
 
@@ -114,7 +113,7 @@ Send only your own work. Do not copy from the map of another server or from a ma
 
 ## Try it in the game
 
-It is not required, but it is the best test. With your own [server](../README.md), start it in this folder after step 2 or 4 and go to the place with `/pos x,y,z`. The [Docker quickstart](../docker/quickstart-for-beginners.md) does not help here: it uses the map of the last release.
+It is not required, but it is the best test. With your own [server](../README.md), start it in this folder after step 2 or 4 and go to the place with `/pos x,y,z`. The command needs a character of the game master group. The [Docker quickstart](../docker/quickstart-for-beginners.md) does not help here: it uses the map of the last release.
 
 ## With an AI assistant
 
@@ -134,9 +133,9 @@ Always open the result in the editor before you send it. Close the map in the ed
 
 | What happened | What to do |
 | --- | --- |
-| `python` is not recognized, or the Microsoft Store opens | Install Python again with **Add python.exe to PATH** ticked, then open a new black window |
+| `python` is not recognized, or the Microsoft Store opens | Install Python again with the standalone installer and **Add python.exe to PATH** ticked, then open a new black window |
 | `can't open file ... tools/worldmap` | The black window is in another folder. Open it from GitHub Desktop: **Repository > Open in Command Prompt** |
-| `build` says that the map was saved and not imported | Your edit is still only in the `.otbm`. Run `python tools/worldmap import` to keep it |
+| `build` says that the map was saved and not imported | If you saved an edit in the editor, it is still only in the `.otbm`: run `python tools/worldmap import` to keep it. If you did not edit it, the file is another map, such as one that the server downloaded: run `python tools/worldmap build --discard`. Do not import that one, it can undo the work of other people |
 | The list shows places you did not touch, or you want to start again | In GitHub Desktop, right-click the changed files and choose **Discard changes**. Then run `python tools/worldmap build --discard`. This throws away everything that has no commit |
 | The editor shows unknown items | The client files are older than the map. Download the [latest](https://github.com/dudantas/tibia-client/releases/latest) |
 | GitHub says that the branch has conflicts | Someone changed the same squares. Say so in the pull request and ask for help |

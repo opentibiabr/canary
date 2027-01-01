@@ -86,6 +86,10 @@ SelfTest.suite("spells", { description = "the spells and the runes of the script
 		first, second = spell:group()
 		t:equal(first, 3)
 		t:equal(second, 7)
+		t:equal(spell:group(1, 0), true)
+		first, second = spell:group()
+		t:equal(first, 1)
+		t:equal(second, 0)
 	end)
 
 	suite:test("a registration refuses a spell without a function, without words or with used words", function(t)

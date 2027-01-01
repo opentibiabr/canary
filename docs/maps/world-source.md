@@ -6,6 +6,8 @@ Creatures, NPCs, houses and zones stay in the XML files that the editor saves ne
 
 You do not need any of this to run a server. The map of the last release is still downloaded at the first start, as set by `toggleDownloadMap` and `mapDownloadUrl` in `config.lua`. Build the map from the text when you want the map of the branch you are on, or when you want to change it.
 
+New to Git? Follow [Change the map and send it: step by step](contributing-to-the-map.md). This page is the full reference.
+
 [`tools/worldmap`](../../tools/worldmap/__main__.py) goes both ways. It needs Git and Python 3.10 or newer, and nothing else.
 
 ## First time in a clone

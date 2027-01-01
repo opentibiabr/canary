@@ -127,6 +127,7 @@ Contributions are welcome. You can help in several ways:
 
 - Report bugs through the [Issue Tracker](https://github.com/opentibiabr/canary/issues/new/choose).
 - Submit improvements through [Pull Requests](https://github.com/opentibiabr/canary/pulls).
+- Fix the map, with the map editor and no programming: [step by step](docs/maps/contributing-to-the-map.md).
 - Improve tests, documentation, scripts, datapacks, or C++ code.
 - Validate releases, nightly builds and recent changes.
 

@@ -371,6 +371,32 @@ TEST_F(SpellScriptsTest, EachHarmonyTakesTwoSecondsFromTheBuilders) {
 	EXPECT_EQ(34000, cooldown->getDuration());
 }
 
+TEST_F(SpellScriptsTest, WithoutHarmonyASpenderTakesNothingFromTheBuilders) {
+	const auto builder = addInstant("builder");
+	builder->setSpellId(5);
+	builder->setCooldown(40000);
+	builder->setMonkSpellType(MonkSpell_t::Builder);
+	builder->setGroup(SPELLGROUP_HEALING);
+	const auto spender = addInstant("spender");
+	spender->setSpellId(6);
+	spender->setMonkSpellType(MonkSpell_t::Spender);
+
+	EXPECT_EQ(TALKACTION_BREAK, say("builder").first);
+	// The virtue is the stance of this spell.
+	const auto virtue = addInstant("virtue");
+	virtue->setSpellId(274);
+	virtue->setStanceSlot(StanceSlot_t::Standard);
+	player()->setVirtue(Virtue_t::Harmony);
+	ASSERT_EQ(Virtue_t::Harmony, player()->getVirtue());
+	player()->setHarmony(0);
+	EXPECT_EQ(TALKACTION_BREAK, say("spender").first);
+	// The virtue still gives its point.
+	EXPECT_EQ(1, player()->getHarmony());
+	const auto cooldown = player()->getCondition(CONDITION_SPELLCOOLDOWN, CONDITIONID_DEFAULT, 5);
+	ASSERT_NE(nullptr, cooldown);
+	EXPECT_EQ(40000, cooldown->getDuration());
+}
+
 TEST_F(SpellScriptsTest, AScriptCanLoadTheSpellsAgainDuringItsCast) {
 	addInstant("reload")->setMana(25);
 	setAction([] { g_spells().clear(); });

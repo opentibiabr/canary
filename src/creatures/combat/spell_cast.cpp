@@ -44,10 +44,9 @@ namespace {
 		return std::nullopt;
 	}
 
-	LuaVariant makeNumberVariant(LuaVariant variant, uint32_t number) {
+	void setNumber(LuaVariant &variant, uint32_t number) {
 		variant.type = VARIANT_NUMBER;
 		variant.number = number;
-		return variant;
 	}
 }
 
@@ -114,7 +113,7 @@ bool SpellCast::useRune(const RuneUse &use) {
 				target = tile->getBottomVisibleCreature(m_player);
 			}
 		}
-		variant = makeNumberVariant(std::move(variant), target ? target->getID() : 0);
+		setNumber(variant, target ? target->getID() : 0);
 	} else {
 		variant.type = VARIANT_POSITION;
 		variant.pos = use.toPosition;
@@ -272,7 +271,7 @@ std::optional<SpellCast::Refusal> SpellCast::aimInstant(Aim &aim, std::string &p
 	}
 	if (m_spell->getSelfTarget()) {
 		aim.originalTargetId = m_player->getID();
-		aim.variant = makeNumberVariant(std::move(aim.variant), m_player->getID());
+		setNumber(aim.variant, m_player->getID());
 		return std::nullopt;
 	}
 	if (m_spell->getNeedTarget() || m_instant->getNeedCasterTargetOrDirection()) {
@@ -333,7 +332,7 @@ std::optional<SpellCast::Refusal> SpellCast::aimAtCreature(Aim &aim, std::string
 	}
 
 	aim.originalTargetId = target->getID();
-	aim.variant = makeNumberVariant(std::move(aim.variant), target->getID());
+	setNumber(aim.variant, target->getID());
 	aim.lockTarget = std::move(target);
 	return std::nullopt;
 }

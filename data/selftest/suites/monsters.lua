@@ -1,9 +1,9 @@
--- The functions that the script of a monster gives to the server. What a player says and an attack of a player need a client.
+-- The functions that the script of a monster gives to the server. An attack of a player needs a client.
 
-local names = { "onSpawn", "onAppear", "onMove", "onDisappear" }
+local names = { "onSpawn", "onAppear", "onMove", "onSay", "onDisappear" }
 
 SelfTest.suite("monsters", { description = "the functions of the script of a monster" }, function(suite)
-	suite:test("a monster sees a creature that appears, walks and disappears", function(t)
+	suite:test("a monster sees a creature that appears, walks, speaks and disappears", function(t)
 		local position = t:place()
 		local calls = {}
 		local watcher
@@ -66,6 +66,11 @@ SelfTest.suite("monsters", { description = "the functions of the script of a mon
 		local move = check("onMove", otherId)
 		t:equal(move.from, from)
 		t:equal(move.to, other:getPosition())
+
+		other:say("self test", TALKTYPE_MONSTER_SAY)
+		local speech = check("onSay", otherId)
+		t:equal(speech.from, TALKTYPE_MONSTER_SAY)
+		t:equal(speech.to, "self test")
 
 		other:remove()
 		check("onDisappear", otherId)

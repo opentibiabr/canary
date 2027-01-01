@@ -6029,7 +6029,7 @@
       {
         "name": "canCast",
         "params": [
-          "spell: any"
+          "spell: Spell"
         ],
         "return": "boolean|nil",
         "source": "src/lua/functions/creatures/player/player_functions.cpp"

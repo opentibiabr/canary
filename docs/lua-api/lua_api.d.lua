@@ -3221,7 +3221,7 @@ function Player:avatarTimer(value) end
 ---@return number
 function Player:calculateFlatDamageHealing() end
 
----@param spell any
+---@param spell Spell
 ---@return boolean|nil
 function Player:canCast(spell) end
 

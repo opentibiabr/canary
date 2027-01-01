@@ -58,6 +58,40 @@ SelfTest.suite("spells", { description = "the spells and the runes of the script
 		t:equal((Spell("sudden death rune"):words()), "adori gran mort")
 	end)
 
+	suite:test("a character is asked if it can cast a spell", function(t)
+		local player = t:player()
+		local known = {}
+		for _, spell in ipairs(player:getInstantSpells()) do
+			known[spell.name] = true
+		end
+		local refused = 0
+		for _, expected in ipairs(instants) do
+			local answer = player:canCast(Spell(expected.words))
+			t:equal(answer, known[expected.name] or false, expected.name)
+			refused = refused + (answer and 0 or 1)
+		end
+		-- No vocation has all of these spells.
+		t:truthy(refused > 0, "a spell of another vocation")
+		t:equal(player:canCast(Spell(3155)), nil, "a rune")
+	end)
+
+	suite:test("a spell takes its two groups by number and by name", function(t)
+		-- Attack is 1, healing 2, support 3 and focus 7.
+		local spell = Spell("instant")
+		t:equal(spell:group(1, 2), true)
+		local first, second = spell:group()
+		t:equal(first, 1)
+		t:equal(second, 2)
+		t:equal(spell:group("support", "focus"), true)
+		first, second = spell:group()
+		t:equal(first, 3)
+		t:equal(second, 7)
+		t:equal(spell:group(1, 0), true)
+		first, second = spell:group()
+		t:equal(first, 1)
+		t:equal(second, 0)
+	end)
+
 	suite:test("a registration refuses a spell without a function, without words or with used words", function(t)
 		t:expectLog("Missing register word for spell with name Self Test")
 		t:expectLog("Duplicate registered instant spell with words: exura,")

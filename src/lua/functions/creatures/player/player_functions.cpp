@@ -3866,7 +3866,8 @@ int PlayerFunctions::luaPlayerGetInstantSpells(lua_State* L) {
 int PlayerFunctions::luaPlayerCanCast(lua_State* L) {
 	// player:canCast(spell)
 	const auto &player = Lua::getUserdataShared<Player>(L, 1, "Player");
-	const auto &spell = Lua::getUserdataShared<InstantSpell>(L, 2, "InstantSpell");
+	// The scripts have one class for all the spells.
+	const auto &spell = std::dynamic_pointer_cast<InstantSpell>(Lua::getUserdataShared<Spell>(L, 2, "Spell"));
 	if (player && spell) {
 		Lua::pushBoolean(L, spell->canCast(player));
 	} else {

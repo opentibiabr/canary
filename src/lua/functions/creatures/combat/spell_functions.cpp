@@ -358,7 +358,7 @@ int SpellFunctions::luaSpellGroup(lua_State* L) {
 			}
 		} else {
 			auto primaryGroup = Lua::getNumber<SpellGroup_t>(L, 2);
-			auto secondaryGroup = Lua::getNumber<SpellGroup_t>(L, 2);
+			auto secondaryGroup = Lua::getNumber<SpellGroup_t>(L, 3);
 			if (primaryGroup && secondaryGroup) {
 				spell->setGroup(primaryGroup);
 				spell->setSecondaryGroup(secondaryGroup);

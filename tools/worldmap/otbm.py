@@ -440,6 +440,8 @@ def world_bytes(text):
                 place, name = rest.split(" ", 1)
                 waypoints += b"\xfe\x10" + escape(unquote(name) + position(place)) + b"\xff"
             elif word in ("magic", "version", "size", "items"):
+                if word == "version" and int(rest) > 5 or word == "items" and int(rest.split(",")[0]) < 3:
+                    raise MapError(f"map/world.txt:{number}: the server does not open a map with {line[:80]!r}")
                 facts[word] = rest
             else:
                 raise ValueError(word)

@@ -367,23 +367,18 @@ namespace {
 
 		std::vector<TextFile> files;
 		std::set<std::string, std::less<>> places;
-		for (const auto &place : fs::directory_iterator(world / "map")) {
-			if (!place.is_directory()) {
+		// At every depth, because a block that was moved to another folder would be missing in the map without a word.
+		for (const auto &block : fs::recursive_directory_iterator(world / "map", fs::directory_options::follow_directory_symlink)) {
+			if (block.path().extension() != BLOCK_EXTENSION) {
 				continue;
 			}
-			const auto name = place.path().filename().string();
-			for (const auto &block : fs::directory_iterator(place.path())) {
-				if (block.path().extension() != BLOCK_EXTENSION) {
-					continue;
-				}
-				auto path = fmt::format("map/{}/{}", name, block.path().filename().string());
-				const auto origin = WorldMapText::blockOrigin(path);
-				if (!origin) {
-					throw Error(fmt::format("{} is not a file of the world text; delete it or keep it somewhere else", path));
-				}
-				files.emplace_back(*origin, std::move(path), Stamp { block.file_size(), unixNanoseconds(block.last_write_time()) });
-				places.insert(name);
+			auto path = block.path().lexically_relative(world).generic_string();
+			const auto origin = WorldMapText::blockOrigin(path);
+			if (!origin) {
+				throw Error(fmt::format("{} is not a file of the world text; delete it or keep it somewhere else", path));
 			}
+			places.insert(block.path().parent_path().filename().string());
+			files.emplace_back(*origin, std::move(path), Stamp { block.file_size(), unixNanoseconds(block.last_write_time()) });
 		}
 
 		// A sparse checkout hides places. Their names stay in areas.txt.

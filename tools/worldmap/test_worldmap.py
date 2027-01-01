@@ -86,6 +86,11 @@ class Formats(unittest.TestCase):
         for header in (HEADER, HEADER.replace("temple", "temple\x85")):  # Python calls it a line break, the text does not
             self.assertEqual(otbm.world_text(*otbm.world_bytes(header)), header)
 
+    def test_a_header_that_the_server_does_not_open_is_refused(self):
+        for good, bad in (("version 4", "version 6"), ("items 4,4", "items 2,4")):
+            with self.subTest(bad), self.assertRaisesRegex(otbm.MapError, "the server does not open"):
+                otbm.world_bytes(HEADER.replace(good, bad))
+
 
 class Merges(unittest.TestCase):
     def test_different_squares_of_one_line(self):

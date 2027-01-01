@@ -214,6 +214,30 @@ TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenTheTextHasAMistake) {
 	EXPECT_EQ(Result::Ready, prepare());
 }
 
+TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenTheServerDoesNotOpenTheNewOne) {
+	ASSERT_EQ(Result::Built, prepare());
+	for (const auto &[good, bad] : { std::pair { "version 4", "version 6" }, std::pair { "items 4,4", "items 2,4" } }) {
+		SCOPED_TRACE(bad);
+		auto world = WORLD;
+		write("map/world.txt", world.replace(world.find(good), std::string_view(good).size(), bad));
+		EXPECT_EQ(Result::Failed, prepare());
+		EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
+	}
+}
+
+TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenABlockIsInAnotherFolder) {
+	write("map/33152-31744/06.map", "");
+	ASSERT_EQ(Result::Built, prepare());
+	for (const auto* const wrong : { "map/07.map", "map/33152-31744/old/07.map" }) {
+		SCOPED_TRACE(wrong);
+		write(wrong, CASTLE);
+		std::filesystem::remove(folder() / EDRON);
+		EXPECT_EQ(Result::Failed, prepare());
+		EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile())));
+		std::filesystem::remove(folder() / wrong);
+	}
+}
+
 TEST_F(WorldMapBuildTest, SaysWhereTheNamesOfThePlacesHaveAConflict) {
 	write("map/areas.txt", "<<<<<<< HEAD\n" + AREAS);
 

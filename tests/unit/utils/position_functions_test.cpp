@@ -9,6 +9,14 @@
 
 #include "game/movement/position.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <set>
+	#include <sstream>
+	#include <string>
+	#include <vector>
+	#include <gtest/gtest.h>
+#endif
+
 struct GetDirectionToTestCase {
 	Position from;
 	Position to;

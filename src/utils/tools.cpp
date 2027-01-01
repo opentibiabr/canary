@@ -15,7 +15,6 @@
 #include "lua/lua_definitions.hpp"
 #include "utils/const.hpp"
 #include "config/configmanager.hpp"
-#include "game/movement/position.hpp"
 
 #include "absl/debugging/stacktrace.h"
 #include "absl/debugging/symbolize.h"

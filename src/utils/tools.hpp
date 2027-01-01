@@ -19,11 +19,9 @@ namespace pugi {
 	struct xml_parse_result;
 }
 
-struct Position;
 
 enum skills_t : int8_t;
 enum CombatType_t : uint8_t;
-enum Direction : uint8_t;
 enum MagicEffectClasses : uint16_t;
 enum ShootType_t : uint8_t;
 enum Ammo_t : uint8_t;

@@ -567,7 +567,12 @@ namespace {
 			// Looked at again, because an editor may have saved the map in the meantime.
 			replaced = stampOf(mapFile) == before;
 			if (replaced) {
-				file.replace();
+				try {
+					file.replace();
+				} catch (const fs::filesystem_error &) {
+					saveState(mapFile, oldState); // the old map stays, such as on Windows when a program has it open
+					throw;
+				}
 			} else {
 				saveState(mapFile, oldState);
 			}

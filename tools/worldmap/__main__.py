@@ -146,7 +146,11 @@ def build_map(repo, files, state, recipe):
         if (stamp(target) if target.exists() else None) != before:  # looked at again, because an editor may have saved it in the meantime
             repo.save_state(state)
             raise MapError(f"{MAP} was saved while the build was running, and was not replaced; run the build again")
-        os.replace(temporary, target)
+        try:
+            os.replace(temporary, target)
+        except OSError:  # the old map stays, such as on Windows when a program has it open
+            repo.save_state(state)
+            raise
     finally:
         temporary.unlink(missing_ok=True)
     state.pop("next", None)

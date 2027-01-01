@@ -11,6 +11,7 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/combat/spells.hpp"
+#include "creatures/conditions/condition.hpp"
 #include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "game/game.hpp"
@@ -299,6 +300,47 @@ TEST_F(SpellScriptsTest, ARuneTargetsTheUsedCreatureAndIsPaid) {
 	EXPECT_TRUE(g_actions().useItemEx(player(), at(0), at(0), 0, item, false, player()));
 	EXPECT_EQ(std::vector<std::string> { received(VARIANT_NUMBER, std::to_string(player()->getID())) }, takeTexts());
 	EXPECT_EQ(490U, player()->getMana());
+}
+
+TEST_F(SpellScriptsTest, ARuneForAFreePlaceCanBeUsedOnACreatureThatIsThere) {
+	const auto rune = std::make_shared<RuneSpell>();
+	rune->setRuneItemId(runeId);
+	rune->setName("test rune");
+	rune->setAggressive(false);
+	rune->setBlockingSolid(true);
+	giveScript(rune);
+	ASSERT_TRUE(g_spells().registerRuneLuaEvent(rune));
+	const auto item = std::make_shared<Item>(runeId);
+	player()->setFlag(PlayerFlags_t::HasNoExhaustion);
+	tileAt(0)->setFlag(TILESTATE_BLOCKSOLID);
+	tileAt(1)->setFlag(TILESTATE_BLOCKSOLID);
+
+	EXPECT_TRUE(g_actions().useItemEx(player(), at(0), at(0), 0, item, false, player()));
+	EXPECT_EQ(1U, takeTexts().size());
+	EXPECT_TRUE(rune->executeUse(player(), item, at(0), player(), at(0), false));
+	EXPECT_EQ(1U, takeTexts().size());
+	EXPECT_FALSE(rune->executeUse(player(), item, at(0), nullptr, at(1), false));
+	EXPECT_TRUE(takeTexts().empty());
+}
+
+TEST_F(SpellScriptsTest, EachHarmonyTakesTwoSecondsFromTheBuilders) {
+	const auto builder = addInstant("builder");
+	builder->setSpellId(5);
+	builder->setCooldown(40000);
+	builder->setMonkSpellType(MonkSpell_t::Builder);
+	builder->setGroup(SPELLGROUP_HEALING);
+	const auto spender = addInstant("spender");
+	spender->setSpellId(6);
+	spender->setMonkSpellType(MonkSpell_t::Spender);
+
+	EXPECT_EQ(TALKACTION_BREAK, say("builder").first);
+	EXPECT_EQ(1, player()->getHarmony());
+	player()->setHarmony(3);
+	EXPECT_EQ(TALKACTION_BREAK, say("spender").first);
+	EXPECT_EQ(0, player()->getHarmony());
+	const auto cooldown = player()->getCondition(CONDITION_SPELLCOOLDOWN, CONDITIONID_DEFAULT, 5);
+	ASSERT_NE(nullptr, cooldown);
+	EXPECT_EQ(34000, cooldown->getDuration());
 }
 
 TEST_F(SpellScriptsTest, AScriptCanLoadTheSpellsAgainDuringItsCast) {

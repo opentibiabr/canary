@@ -245,13 +245,22 @@ the `.otbm` file from it at the first start of each new container, which takes
 seconds and downloads nothing. See [the world map as
 text](../docs/maps/world-source.md).
 
-To use a map of your own, set `CANARY_MAP_URL` to the address of its `.otbm`
-file. The entrypoint downloads it at the first start, and the server says in the
-log that this map did not come from the text. An address of a Canary release,
-which older `.env` files have, is ignored: the text in the image is newer.
+To use a map of your own with `CANARY_DATA_PACK=data-otservbr-global`, set
+`CANARY_MAP_URL` to the address of its `.otbm` file. The entrypoint downloads it
+at the first start as `otservbr.otbm`, so the world project of the data pack
+(`otservbr.world.json`) still applies, and the server says in the log that this
+map did not come from the text. An address of a Canary release, which older
+`.env` files have, is ignored: the text in the image is newer.
 
-The copy of the data pack in `/data/server`, when that folder exists, is made
-before the server builds the map, so it has the text and not the `.otbm` file.
+With `CANARY_DATA_PACK=data-canary`, leave `CANARY_MAP_URL` empty. The server
+then opens the map `canary` of that data pack. It has no world project, so the
+entrypoint sets `worldConfiguration = "legacy"`.
+
+When the folder `/data/server` exists, the entrypoint copies the data pack to it
+before the server starts. At the first start of a container this copy has the
+text and not the `.otbm` file, because the server did not build it yet. It has
+the `.otbm` file after a restart of the same container, or when the entrypoint
+downloaded a map of your own.
 
 When `CANARY_TEST_ACCOUNTS=true`, the container imports:
 

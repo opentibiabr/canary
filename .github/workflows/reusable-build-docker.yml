@@ -170,7 +170,13 @@ jobs:
           trap 'docker rm -f "${container_id}" >/dev/null 2>&1 || true' EXIT
           docker cp "${container_id}:/bin/canary" artifacts/docker-rootfs/bin/canary
 
-          docker run --rm --entrypoint /bin/sh "${image}" -lc '
+          # A release can be built again from an older commit, whose image downloads the map and has no text of it.
+          map_source="world/map/world.txt"
+          if [ ! -f "data-otservbr-global/${map_source}" ] || grep -qE '^data-otservbr-global/world/map/?[[:space:]]*$' .dockerignore; then
+            map_source="world"
+          fi
+
+          docker run --rm --env MAP_SOURCE="${map_source}" --entrypoint /bin/sh "${image}" -lc '
             test -x /bin/canary &&
             test -x /canary/start.sh &&
             test -f /canary/schema.sql &&
@@ -179,7 +185,7 @@ jobs:
             test -f /canary/02-test_account_players.sql &&
             test -d /canary/data &&
             test -d /canary/data-canary &&
-            test -f /canary/data-otservbr-global/world/map/world.txt
+            test -e "/canary/data-otservbr-global/${MAP_SOURCE}"
           '
 
           if docker run --rm --entrypoint /bin/sh "${image}" -lc 'test -f /canary/data-otservbr-global/world/otservbr.otbm'; then

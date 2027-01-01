@@ -6,6 +6,8 @@ Creatures, NPCs, houses and zones stay in the XML files that the editor saves ne
 
 You do not need any of this to run a server. The map of the last release is still downloaded at the first start, as set by `toggleDownloadMap` and `mapDownloadUrl` in `config.lua`. Build the map from the text when you want the map of the branch you are on, or when you want to change it.
 
+New to Git? Follow [Change the map and send it: step by step](contributing-to-the-map.md). This page is the full reference.
+
 [`tools/worldmap`](../../tools/worldmap/__main__.py) goes both ways. It needs Git and Python 3.10 or newer, and nothing else.
 
 ## First time in a clone
@@ -63,7 +65,7 @@ Changes: 6 squares in 1 files.
 ```
 
 - `python tools/worldmap history thais` lists every commit that changed an area: who, when and what. `history 32369,32241,7 --radius 5` does it for a few squares, `history` alone for the whole world, and `--since "2 weeks ago"` limits it. What has no commit yet comes first.
-- `python tools/worldmap diff` is what has no commit yet, and `diff main` is everything on this branch.
+- `python tools/worldmap diff` is what has no commit yet. `diff <commit>`, with the commit that `git merge-base HEAD main` prints, is everything on this branch. `diff main` also shows, in reverse, what others changed on `main` since the branch started.
 - `data-otservbr-global/world/otservbr-changes.log` is the diary of your computer: every import with its time, your name and the branch, also those you later threw away. It is not in Git.
 
 Long lists stop at 40 lines; `--all` shows the rest.
@@ -101,7 +103,7 @@ The editor counts the size of every house again on each save, and its versions d
 | --- | --- |
 | `open thais`, `open 32369,32241,7` | The folders of an area or of a position |
 | `show 32369,32241,7 5` | Squares around a position, with item names |
-| `diff`, `diff main`, `diff A B` | What changed since the last commit, since a branch, or between two revisions |
+| `diff`, `diff A`, `diff A B` | What changed since the last commit, against a commit or branch, or between two revisions |
 | `history thais`, `history 32369,32241,7` | Who changed an area or a square, when, and what |
 | `picture out.png` | Before, after and what changed on this branch, one row per map file |
 | `check` | Unknown items, houses that do not exist, repeated unique ids and teleports that lead nowhere, in what this branch changed |

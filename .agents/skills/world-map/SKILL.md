@@ -56,6 +56,6 @@ A position such as 32369,32241,7 is in the folder whose name is the largest mult
 
 ## Review a map change
 
-Compare with the commit where the branch started, not with the tip of `main`: squares that others changed on `main` since then would appear as if the branch undid them. Fetch `main` of `opentibiabr/canary`. Its remote is `upstream` in a fork and `origin` in a clone of the project. Run `git merge-base HEAD upstream/main` (or `origin/main`), and give the result to `python tools/worldmap diff <commit> HEAD --all`. With `HEAD`, edits without a commit stay out of the list.
+Compare with the commit where the branch started, not with the tip of `main`: squares that others changed on `main` since then would appear as if the branch undid them. Fetch `main` of `opentibiabr/canary`. Its remote is `upstream` in a fork and `origin` in a clone of the project. If a fork has no `upstream`, add it first: `git remote add upstream https://github.com/opentibiabr/canary.git`, then `git fetch upstream main`. Run `git merge-base HEAD upstream/main` (or `origin/main`), and give the result to `python tools/worldmap diff <commit> HEAD --all`. With `HEAD`, edits without a commit stay out of the list.
 
 Look for: squares far from the stated place, lost attributes or container contents, lost house numbers or `pz` flags, a changed teleport target, holes in a floor, blocked paths, XML changes that the description does not mention, and no evidence for what the real place looks like.

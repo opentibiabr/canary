@@ -80,6 +80,8 @@ Items: +1 platinum coin (3035)
 Changes: 1 squares in 1 files.
 ```
 
+If it says `No changes`, the editor has already written your change to the text. Run `python tools/worldmap diff --all` to see the same list.
+
 `+` is what came to the square and `-` is what left it. **Read this list.** If it has places that you did not touch, do not send it: see [Something went wrong](#something-went-wrong).
 
 `check` looks for mistakes, such as an item that does not exist. Fix the lines that start with `error`.

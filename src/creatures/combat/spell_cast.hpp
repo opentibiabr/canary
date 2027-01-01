@@ -51,10 +51,10 @@ private:
 	/// Why a cast stops, and what the player gets for it.
 	struct Refusal {
 		/// Nothing to send without a value.
-		std::optional<ReturnValue> message;
+		std::optional<ReturnValue> message {};
 		bool puff = false;
 		bool startsCooldowns = false;
-		std::string_view failureText;
+		std::string_view failureText {};
 	};
 
 	struct Aim {

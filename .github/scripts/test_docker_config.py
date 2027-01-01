@@ -34,6 +34,14 @@ class DockerConfigTest(unittest.TestCase):
         lines = self.configure("CANARY_DB_PORT=3307\n", "serverName", "Fire & Ice")
         self.assertIn('serverName = "Fire & Ice"', lines)
 
+    def test_reads_a_file_saved_on_windows(self) -> None:
+        lines = self.configure("CANARY_DB_PORT=3307\r\n\r\nCANARY_DB_PASSWORD=secret\r\n")
+        self.assertIn("mysqlPort = 3307", lines)
+        self.assertIn('mysqlPass = "secret"', lines)
+
+    def test_reads_a_last_line_without_a_line_break(self) -> None:
+        self.assertIn('mysqlPass = "secret"', self.configure("CANARY_DB_PASSWORD=secret"))
+
     def test_writes_numbers_and_booleans_without_quotes(self) -> None:
         lines = self.configure("CANARY_DB_PORT=3307\ntoggleDownloadMap=true\n")
         self.assertIn("mysqlPort = 3307", lines)

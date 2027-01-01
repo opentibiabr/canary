@@ -56,7 +56,10 @@ verify_file "$env_file" "env"
 verify_file "$lua_file" "lua"
 
 # Reads the env file
-while IFS='=' read -r key value; do
+while IFS='=' read -r key value || [ -n "$key" ]; do
+  # Files saved on Windows end each line with a carriage return
+  key="${key%$'\r'}"
+  value="${value%$'\r'}"
   if [[ "$key" != "#"* && "$key" != "" ]]; then
     case $key in
       CANARY_DB_HOST)

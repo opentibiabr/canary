@@ -263,8 +263,10 @@ the modes. Scripts of the data pack that use fixed positions still run, so they
 can write errors in the log or change items of your map.
 
 The entrypoint downloads only the `.otbm` file. The creatures, NPCs, houses and
-zones come from the files of the data pack. For your own, copy them into the
-folder `world` of the data pack in the image you build.
+zones are in other files, and the server looks for them in the folder `world` of
+the data pack, with the names that the map has inside. When these names are not
+the ones of the data pack, copy your files into that folder, with the same names,
+in the image you build.
 
 With `CANARY_DATA_PACK=data-canary`, leave `CANARY_MAP_URL` empty. The server
 then opens the map `canary` of that data pack. It has no world project, so the

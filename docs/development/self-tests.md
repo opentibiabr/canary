@@ -139,6 +139,7 @@ limit can end it.
 | `t:removeCorpseLater(position, corpseId)` | For a monster that the test did not create with `t:monster`: removes its corpse at the end. Call it before the monster dies |
 | `t:player()` | A new copy of a sample character of `schema.sql`, which is not in the game. What a test changes in it is not saved. |
 | `t:place()` | A free position that no other test uses |
+| `t:tileNextTo(position, except)` | A free tile next to a position, other than `except` |
 | `t:caller()` | The player who used `/selftest`. Without one, as in the CI, the test is skipped. It is the only skip that the CI accepts. |
 | `t:hurt(monster, damage, attacker)` | Fire damage at once. Without the attacker, the damage has no owner. It returns the damage that arrives, before the server cuts the decimals. |
 | `t:waitForDeath(monster)` | Waits until the monster is removed, which happens a little after its last damage |
@@ -216,6 +217,7 @@ found")`. One announcement allows one line, and the CI also fails when that line
 | `spells` | The spells of the scripts by name and by words, the runes by item and by name, which words win, what a registration refuses | To cast a spell or to use a rune, which needs a client. The unit tests cover the checks, the target, the script and the costs |
 | `talkactions` | The talkactions of the scripts with their names and groups, what a registration refuses, what `!commands` shows | To say a command, which needs a client. The unit tests cover the search and the call |
 | `scripts` | Real scripts of the data packs: the reward of a boss, an encounter, the familiar at level 200, the events that a login gives. Only with `data-otservbr-global`: an invulnerable monster, the white deer, White Pale | The other bosses and quests. The CI runs only `data-canary`, so run the others in a local server |
+| `monsters` | `onSpawn`, `onAppear`, `onMove`, `onSay` and `onDisappear` of a monster | `onThink` and `onPlayerAttack`, which need a player near the monster. The unit tests cover their calls |
 | `npcs` | `onAppear`, `onMove` and `onDisappear` of an NPC | `onThink`, `onSay`, `onCloseChannel` and the shop, which need a player near the NPC. The unit tests cover their calls, except the shop |
 | `timers` | `addEvent` and `stopEvent`: arguments, their order, a call from a coroutine, a creature that becomes its id, a missing time or function | The conversion of items, how late a busy server runs them |
 | `raids` (on demand) | Results of `Game.startRaid`, the monsters of one real raid, two raids at once, a reload in the middle | Raids that start by themselves, areas, scripts of raids, loot, what the players read |

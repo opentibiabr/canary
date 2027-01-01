@@ -14,6 +14,11 @@ server calls them in the same way, with `ScriptFunction`. In `onThink`, `onMove`
 `true` skips what the server still has to do after the function, such as to walk and to talk in `onThink`, or to end the conversation
 in `onCloseChannel`. The other functions run last, so their answer does nothing: in `onSellItem` the item is already sold.
 
+The functions of a monster, such as `mType.onThink`, belong to its type too (`MonsterType` in `src/creatures/monsters/monsters.hpp`).
+In `onThink`, `onAppear`, `onDisappear` and `onMove`, an answer of `true` skips what the server still has to do after the function, such
+as to look for targets, or to let the spawn create the monster again when the one that disappears is the monster itself. The answers
+of `onSay`, `onPlayerAttack` and `onSpawn` do nothing. The server also skips it when too many scripts are calling each other.
+
 The actions of the items are explained in [Item actions](#item-actions), the commands of the chat in [Talkactions](#talkactions), what
 happens when a creature steps on a tile or a player wears an item in [Movement events](#movement-events), the attacks with an item in
 [Weapons](#weapons), and the spells in [Spells and runes](#spells-and-runes).
@@ -161,7 +166,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 
 | File | Contents |
 | --- | --- |
-| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks, for the item actions, for the movement events, for the talkactions, for the weapons and for the spells. |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the monsters and the NPCs, for the event callbacks, for the item actions, for the movement events, for the talkactions, for the weapons and for the spells. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
 | `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |

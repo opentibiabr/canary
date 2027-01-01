@@ -12,7 +12,12 @@
 #include "creatures/creatures_definitions.hpp"
 #include "game/game_definitions.hpp"
 #include "io/io_bosstiary.hpp"
+#include "lua/scripts/script_function.hpp"
 #include "utils/utils_definitions.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <array>
+#endif
 
 class LuaScriptInterface;
 class Condition;
@@ -49,7 +54,6 @@ struct spellBlock_t {
 
 class MonsterType {
 	struct MonsterInfo {
-		LuaScriptInterface* scriptInterface {};
 
 		std::map<CombatType_t, int32_t> elementMap;
 		std::map<CombatType_t, int32_t> reflectMap;
@@ -110,13 +114,9 @@ class MonsterType {
 		std::vector<SoundEffect_t> soundVector;
 		SoundEffect_t deathSound = SoundEffect_t::SILENCE;
 
-		int32_t creatureAppearEvent = -1;
-		int32_t creatureDisappearEvent = -1;
-		int32_t creatureMoveEvent = -1;
-		int32_t creatureSayEvent = -1;
-		int32_t monsterAttackedByPlayerEvent = -1;
-		int32_t thinkEvent = -1;
-		int32_t spawnEvent = -1;
+		/// The functions of the script of the monster, by MonstersEvent_t.
+		std::array<ScriptFunction, MONSTERS_EVENT_ON_SPAWN + 1> functions;
+
 		int32_t targetDistance = 1;
 		int32_t runAwayHealth = 0;
 		int32_t health = 100;
@@ -166,7 +166,8 @@ public:
 	MonsterType(const MonsterType &) = delete;
 	MonsterType &operator=(const MonsterType &) = delete;
 
-	bool loadCallback(LuaScriptInterface* scriptInterface);
+	/// Takes the function on the top of the Lua stack for the event of info.eventType.
+	bool loadCallback();
 
 	std::string name;
 	std::string typeName;

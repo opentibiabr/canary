@@ -23,6 +23,7 @@ local suiteFiles = {
 	"spells",
 	"talkactions",
 	"scripts",
+	"monsters",
 	"npcs",
 	"timers",
 	"raids",

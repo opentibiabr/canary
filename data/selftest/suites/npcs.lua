@@ -45,11 +45,11 @@ SelfTest.suite("npcs", { description = "the functions of the script of an NPC" }
 		calls = {}
 
 		local from = monster:getPosition()
-		local to = Position(from.x + 1, from.y, from.z)
-		monster:teleportTo(to, true)
+		local to = t:tileNextTo(position, from)
+		t:equal(monster:teleportTo(to, true), true)
 		local move = check(monsterId, "onMove")
 		t:equal(move.from, from)
-		t:equal(move.to, monster:getPosition())
+		t:equal(move.to, to)
 
 		monster:remove()
 		check(monsterId, "onDisappear")

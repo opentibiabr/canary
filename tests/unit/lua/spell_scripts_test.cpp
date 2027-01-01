@@ -65,11 +65,14 @@ protected:
 	void TearDown() override {
 		setAction(nullptr);
 		g_spells().clear();
-		if (const auto &tile = m_player->getTile()) {
-			tile->removeCreature(m_player);
+		// SetUp stops before the player when it cannot load the configuration.
+		if (m_player) {
+			if (const auto &tile = m_player->getTile()) {
+				tile->removeCreature(m_player);
+			}
+			m_player.reset();
+			Item::items.getItems() = std::move(m_otherTypes);
 		}
-		m_player.reset();
-		Item::items.getItems() = std::move(m_otherTypes);
 		(void)g_configManager().setConfigFileLua(m_previousConfig);
 		std::filesystem::remove(m_config);
 		ScriptEventsTest::TearDown();

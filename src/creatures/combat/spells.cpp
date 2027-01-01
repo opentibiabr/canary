@@ -440,7 +440,7 @@ bool RuneSpell::castSpell(const std::shared_ptr<Creature> &creature, const std::
 }
 
 bool RuneSpell::executeCastSpell(const std::shared_ptr<Creature> &creature, const LuaVariant &variant, bool isHotkey) const {
-	// onCastSpell(creature, variant, isHotkey)
+	// The function of a rune also receives if a hotkey used it.
 	const auto describeCaller = [this, &creature] {
 		return fmt::format("[RuneSpell::executeCastSpell - Creature {} runeId {}] ", creature->getName(), m_runeItemId);
 	};
@@ -625,7 +625,7 @@ bool Spells::registerRuneLuaEvent(const std::shared_ptr<RuneSpell> &rune) {
 	return true;
 }
 
-bool Spells::isMonkShrineSpell(const std::string &spellName) const {
+bool Spells::isMonkShrineSpell(std::string_view spellName) const {
 	return spellName == "Mystic Repulse" || spellName == "Forceful Uppercut" || spellName == "Focus Harmony";
 }
 

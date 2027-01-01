@@ -434,6 +434,7 @@ function `onUseWeapon` makes a weapon scripted, and then it takes the place of t
 ```lua
 local combat = Combat()
 combat:setParameter(COMBAT_PARAM_TYPE, COMBAT_HEALING)
+combat:setParameter(COMBAT_PARAM_AGGRESSIVE, false) -- an aggressive combat does nothing to its own caster
 combat:setFormula(COMBAT_FORMULA_LEVELMAGIC, 0, 20, 0, 30)
 
 local spell = Spell("instant")
@@ -459,16 +460,16 @@ A player casts an **instant spell** by its words, and a **rune** by using its it
 `runeId(item)` in the place of the words. The function receives the creature, the `variant` and, only for a rune, if a hotkey used it.
 Monsters cast the same spells, by their name in the file of the monster, without checks, costs and cooldowns.
 
-What `variant` has depends on the spell. The first line that fits wins:
+For a rune, `variant` has the id of the creature that the item was used on with `needTarget(true)`, else the place. For an instant
+spell, the first line that fits wins:
 
-| Spell | What `variant` has |
+| Instant spell | What `variant` has |
 | --- | --- |
 | `optionalTarget(true)` | The place that the client sent, or the place of the attacked creature, or of the player |
 | `isSelfTarget(true)` | The id of the player |
 | `needTarget(true)` or `needCasterTargetOrDirection(true)` | The id of the creature: the player named in the parameter with `hasParams(true)`, else the attacked one. Without a creature, the second one gives the place ahead |
 | `hasParams(true)` | The parameter, as a text |
 | Any other | The place of the player, or the one ahead with `needDirection(true)` |
-| A rune | The id of the creature with `needTarget(true)`, else the place |
 
 - **Answer `true` when the spell did something.** When the function answers `false`, nothing or `nil`, or has an error, the spell has no
   cooldown and takes no mana and no soul. Any other value counts as `true`. The player does not say the words, and sees only the messages that the script sends.
@@ -479,7 +480,8 @@ What `variant` has depends on the spell. The first line that fits wins:
 - Give an `id` to each spell. The cooldown of a spell belongs to its id, so the spells without one share the same cooldown.
 - Two spells cannot have the same words, and two runes cannot have the same item. The first one stays, and the second one writes a warning.
 - With `toggleLearnSpells` on, the vocations of an instant spell are not checked, because the player has to learn it.
-- A player who is not found by the name in the parameter still starts the cooldowns.
+- With `needTarget(true)` and `hasParams(true)`, a player who is not found by the name still starts the cooldowns. With
+  `needCasterTargetOrDirection(true)` the spell is cast at the place ahead.
 - A vocation that does not exist in `vocation(...)` counts as the player without a vocation.
 
 | File | Contents |

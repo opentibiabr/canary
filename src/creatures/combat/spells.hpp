@@ -523,7 +523,7 @@ public:
 
 	[[nodiscard]] std::list<uint16_t> getSpellsByVocation(uint16_t vocationId) const;
 	/// By the order of the words.
-	[[nodiscard]] const std::map<std::string, std::shared_ptr<InstantSpell>> &getInstantSpells() const {
+	[[nodiscard]] const std::map<std::string, std::shared_ptr<InstantSpell>, std::less<>> &getInstantSpells() const {
 		return m_instants;
 	}
 	[[nodiscard]] bool hasInstantSpell(const std::string &words) const {
@@ -536,12 +536,12 @@ public:
 	bool registerInstantLuaEvent(const std::shared_ptr<InstantSpell> &instant);
 	bool registerRuneLuaEvent(const std::shared_ptr<RuneSpell> &rune);
 
-	[[nodiscard]] bool isMonkShrineSpell(const std::string &spellName) const;
+	[[nodiscard]] bool isMonkShrineSpell(std::string_view spellName) const;
 
 private:
 	friend class Spell;
 
-	using Instants = std::map<std::string, std::shared_ptr<InstantSpell>>;
+	using Instants = std::map<std::string, std::shared_ptr<InstantSpell>, std::less<>>;
 	using Runes = std::map<uint16_t, std::shared_ptr<RuneSpell>>;
 
 	struct NameHasher {

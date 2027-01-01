@@ -1310,7 +1310,11 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 
 	player = foundPlayer;
 	if (ExpertPvp::isEnabled() && startsOnDove(protocolProfile)) {
+		const auto previousMode = player->getPvpMode();
 		player->setPvpMode(PVP_MODE_DOVE);
+		if (previousMode != PVP_MODE_DOVE) {
+			g_game().updateCreatureWalkthrough(player);
+		}
 	}
 
 	g_chat().removeUserFromAllChannels(player);

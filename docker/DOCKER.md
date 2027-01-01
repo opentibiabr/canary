@@ -247,10 +247,18 @@ text](../docs/maps/world-source.md).
 
 To use a map of your own with `CANARY_DATA_PACK=data-otservbr-global`, set
 `CANARY_MAP_URL` to the address of its `.otbm` file. The entrypoint downloads it
-at the first start as `otservbr.otbm`, so the world project of the data pack
-(`otservbr.world.json`) still applies, and the server says in the log that this
+at the first start as `otservbr.otbm`, and the server says in the log that this
 map did not come from the text. An address of a Canary release, which older
 `.env` files have, is ignored: the text in the image is newer.
+
+The name of the file does not make a map compatible. The world project of the
+data pack (`otservbr.world.json`) still applies, and the server does not start
+when the map lacks an item that the project expects in a position. Use
+`CANARY_MAP_URL` alone only for a changed copy of the map of this data pack that
+keeps those items. For another map, also build an image with [your own
+`config.lua`](#custom-configlua) and set `worldConfiguration = "legacy"` in it.
+The server then opens the map without the world project. See [the migration
+guide](../docs/systems/world-migration.md) for the modes.
 
 With `CANARY_DATA_PACK=data-canary`, leave `CANARY_MAP_URL` empty. The server
 then opens the map `canary` of that data pack. It has no world project, so the

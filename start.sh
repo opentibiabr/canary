@@ -10,7 +10,7 @@ fi
 
 if [ ! -f "config.lua" ]; then
 	echo -e "\e[01;33m config.lua file not found, new file will be created \e[0m"
-	cp config.lua.dist config.lua && ./docker/config.sh --env docker/.env
+	cp config.lua.dist config.lua && bash ./docker/config.sh --env docker/.env
 fi
 
 ulimit -c unlimited

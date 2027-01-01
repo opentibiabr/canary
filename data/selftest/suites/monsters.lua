@@ -62,10 +62,11 @@ SelfTest.suite("monsters", { description = "the functions of the script of a mon
 		check("onAppear", otherId)
 
 		local from = other:getPosition()
-		other:teleportTo(Position(from.x + 1, from.y, from.z), true)
+		local to = t:tileNextTo(position, from)
+		t:equal(other:teleportTo(to, true), true)
 		local move = check("onMove", otherId)
 		t:equal(move.from, from)
-		t:equal(move.to, other:getPosition())
+		t:equal(move.to, to)
 
 		other:say("self test", TALKTYPE_MONSTER_SAY)
 		local speech = check("onSay", otherId)

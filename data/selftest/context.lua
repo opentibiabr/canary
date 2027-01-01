@@ -342,6 +342,20 @@ local function findPlaces(temple)
 	return found
 end
 
+-- A free tile next to a position, other than `except`.
+function Context:tileNextTo(center, except)
+	for x = -1, 1 do
+		for y = -1, 1 do
+			local position = Position(center.x + x, center.y + y, center.z)
+			local tile = Tile(position)
+			if position ~= center and position ~= except and tile and isFree(tile) then
+				return position
+			end
+		end
+	end
+	error("There is no free tile next to this position.", 2)
+end
+
 -- A free place of the map that no other test uses until this one ends.
 function Context:place()
 	if not places then

@@ -139,6 +139,7 @@ limit can end it.
 | `t:removeCorpseLater(position, corpseId)` | For a monster that the test did not create with `t:monster`: removes its corpse at the end. Call it before the monster dies |
 | `t:player()` | A new copy of a sample character of `schema.sql`, which is not in the game. What a test changes in it is not saved. |
 | `t:place()` | A free position that no other test uses |
+| `t:tileNextTo(position, except)` | A free tile next to a position, other than `except` |
 | `t:caller()` | The player who used `/selftest`. Without one, as in the CI, the test is skipped. It is the only skip that the CI accepts. |
 | `t:hurt(monster, damage, attacker)` | Fire damage at once. Without the attacker, the damage has no owner. It returns the damage that arrives, before the server cuts the decimals. |
 | `t:waitForDeath(monster)` | Waits until the monster is removed, which happens a little after its last damage |

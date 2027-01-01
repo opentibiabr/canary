@@ -296,7 +296,7 @@ namespace world_schema {
 	bool mixesSharedTables(std::string_view statement) {
 		const auto first = firstWords(statement, 1);
 		const auto verb = first.empty() ? std::string {} : lowered(first.front());
-		if (verb != "update" && verb != "delete" && verb != "with") {
+		if (verb != "update" && verb != "delete" && verb != "drop" && verb != "rename" && verb != "with") {
 			return false;
 		}
 
@@ -310,7 +310,7 @@ namespace world_schema {
 		if (std::ranges::none_of(tables, isSharedTable)) {
 			return false;
 		}
-		return verb == "with" || std::ranges::any_of(tables, [](const auto &word) {
+		return verb == "with" || verb == "rename" || std::ranges::any_of(tables, [](const auto &word) {
 				   const auto name = lowered(word);
 				   return name == "," || name == "join" || name == "straight_join" || name == "using";
 			   });

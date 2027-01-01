@@ -41,7 +41,7 @@ namespace world_schema {
 	// Name of the table that the statement changes, without its database. Empty when it changes no table.
 	[[nodiscard]] std::string changedTable(std::string_view statement);
 
-	// If an UPDATE, DELETE or WITH uses a shared table together with others. Its text does not always tell which one it changes.
+	// If an UPDATE, DELETE, DROP, RENAME or WITH uses a shared table together with others. Its text does not always tell which one it changes.
 	[[nodiscard]] bool mixesSharedTables(std::string_view statement);
 
 	// What is wrong with the configuration of the additional world. Empty when it is valid.

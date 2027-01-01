@@ -30,6 +30,11 @@ namespace InternalDBManager {
 	// changes a table of the accounts must not run a second time.
 	int queryOwnTables(lua_State* L) {
 		const auto statement = Lua::getString(L, -1);
+		if (world_schema::mixesSharedTables(statement)) {
+			g_logger().error("[{}] This statement was not run in this world, because it uses a table of the accounts together with others. Change one table in each statement and read the others in a subquery: {}", __FUNCTION__, statement);
+			Lua::pushBoolean(L, false);
+			return 1;
+		}
 		if (const auto table = world_schema::changedTable(statement); world_schema::isSharedTable(table)) {
 			g_logger().debug("[{}] The change of the table {} belongs to the main world", __FUNCTION__, table);
 			Lua::pushBoolean(L, true);

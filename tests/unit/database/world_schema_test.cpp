@@ -41,6 +41,27 @@ TEST(WorldSchemaTest, FindsTheTableThatAStatementChanges) {
 	}
 }
 
+TEST(WorldSchemaTest, FindsTheStatementsThatMixSharedTablesWithOthers) {
+	const std::vector<std::pair<std::string, bool>> statements {
+		{ "UPDATE `players` p JOIN `accounts` a ON a.`id` = p.`account_id` SET a.`premdays` = a.`premdays` + 1", true },
+		{ "update players, canary.accounts set accounts.coins = 1", true },
+		{ "DELETE p, a FROM `players` p INNER JOIN `accounts` a ON a.`id` = p.`account_id` WHERE p.`id` = 1", true },
+		{ "DELETE FROM `players`, `accounts` USING `players` JOIN `accounts`", true },
+		{ "WITH old AS (SELECT `id` FROM `players`) UPDATE `accounts` SET `coins` = 1 WHERE `id` IN (SELECT `id` FROM old)", true },
+		{ "WITH old AS (SELECT `id` FROM `players`) DELETE FROM `guilds` WHERE `ownerid` IN (SELECT `id` FROM old)", false },
+		{ "UPDATE `accounts` SET `coins` = 1, `premdays` = 2", false },
+		{ "DELETE FROM `account_bans` WHERE `account_id` IN (1, 2)", false },
+		{ "UPDATE `players` p JOIN `guilds` g ON g.`ownerid` = p.`id` SET p.`level` = 1", false },
+		{ "UPDATE `players` SET `level` = (SELECT MAX(`type`) FROM `accounts`), `cap` = 1", false },
+		{ "DELETE FROM `players` WHERE `account_id` NOT IN (SELECT `id` FROM `accounts`)", false },
+		{ "INSERT INTO `players` (`name`, `account_id`) SELECT `name`, `id` FROM `accounts`", false },
+		{ "", false },
+	};
+	for (const auto &[statement, mixes] : statements) {
+		EXPECT_EQ(mixes, mixesSharedTables(statement)) << statement;
+	}
+}
+
 TEST(WorldSchemaTest, OnlyTheTablesOfTheAccountAreShared) {
 	EXPECT_TRUE(isSharedTable("accounts"));
 	EXPECT_TRUE(isSharedTable("Account_Bans"));

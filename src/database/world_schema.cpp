@@ -68,8 +68,8 @@ namespace {
 				words.emplace_back(rest.substr(0, length));
 				position += length;
 			} else {
-				if (rest.front() == '.') {
-					words.emplace_back(".");
+				if (rest.front() == '.' || rest.front() == ',') {
+					words.emplace_back(rest.substr(0, 1));
 				}
 				++position;
 			}
@@ -286,6 +286,29 @@ namespace world_schema {
 			position += 2;
 		}
 		return position < words.size() ? words[position] : std::string {};
+	}
+
+	bool mixesSharedTables(std::string_view statement) {
+		const auto first = firstWords(statement, 1);
+		const auto verb = first.empty() ? std::string {} : lowered(first.front());
+		if (verb != "update" && verb != "delete" && verb != "with") {
+			return false;
+		}
+
+		// The tables come before the new values or the condition, which can read any table.
+		const auto words = firstWords(statement, statement.size());
+		const auto end = std::ranges::find_if(words, [&](const auto &word) {
+			const auto name = lowered(word);
+			return (verb == "update" && name == "set") || (verb == "delete" && (name == "where" || name == "order"));
+		});
+		const auto tables = std::ranges::subrange(words.begin(), end);
+		if (std::ranges::none_of(tables, isSharedTable)) {
+			return false;
+		}
+		return verb == "with" || std::ranges::any_of(tables, [](const auto &word) {
+				   const auto name = lowered(word);
+				   return name == "," || name == "join" || name == "straight_join" || name == "using";
+			   });
 	}
 
 	std::string configurationError(const World &world) {

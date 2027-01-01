@@ -81,7 +81,8 @@ A website that adds columns or tables of characters after the world exists must 
 
 For who writes a migration:
 
-- Change the database only with `db.query`, one table in each statement.
+- Change the database only with `db.query`, one table in each statement. An additional world refuses an `UPDATE`,
+  `DELETE` or `WITH` that joins a shared table with others, and logs an error. Read the other table in a subquery.
 - A new table with data of the account, and not of a character, must be added to `SHARED_TABLES`.
 - A shared table must not have a foreign key to a table of a world.
 - A foreign key of a new table of a world to `accounts` fails in an additional world, where `accounts` is a view. Leave it out,

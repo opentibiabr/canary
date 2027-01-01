@@ -185,7 +185,7 @@ public:
 	void setWieldUnproperly(bool unproperly) {
 		m_requirements.allowsLowLevel = unproperly;
 	}
-	/// A name that no vocation has is ignored.
+	/// A name that no vocation has counts as VOCATION_NONE, so a weapon with only wrong names refuses every other vocation.
 	void addVocWeaponMap(const std::string &vocationName);
 
 	/// Adds the flags to the ones that are there.
@@ -265,6 +265,9 @@ public:
 protected:
 	/// For the families whose element comes from the item.
 	void loadElement(const ItemType &itemType);
+	[[nodiscard]] const WeaponElement &getElement() const {
+		return m_element;
+	}
 
 	CombatParams m_params;
 

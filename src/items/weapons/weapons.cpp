@@ -26,6 +26,7 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <optional>
+	#include <utility>
 
 	#include <fmt/format.h>
 #endif
@@ -55,6 +56,19 @@ namespace {
 
 	WeaponFormulas::AttackerPower getDistancePower(const Player &player) {
 		return { .level = player.getLevel(), .skill = player.getSkillLevel(SKILL_DISTANCE), .attackFactor = player.getAttackFactor() };
+	}
+
+	/// For a shot of ammunition. The bow gives the range, and its own requirements count too.
+	int32_t getPercentWithBow(const Weapon &ammunition, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::shared_ptr<Creature> &target, const std::shared_ptr<Item> &bow) {
+		const int32_t range = (bow ? bow : item)->getShootRange();
+		int32_t bowPercent = 100;
+		if (const auto bowWeapon = g_weapons().getWeapon(bow)) {
+			bowPercent = bowWeapon->getDamagePercent(player, target, range);
+			if (bowPercent == 0) {
+				return 0;
+			}
+		}
+		return bowPercent * ammunition.getDamagePercent(player, target, range) / 100;
 	}
 
 	WeaponFormulas::ShotTarget classifyTarget(const std::shared_ptr<Creature> &target) {
@@ -156,18 +170,15 @@ void Weapon::loadElement(const ItemType &itemType) {
 }
 
 void Weapon::addVocWeaponMap(const std::string &vocationName) {
-	const auto vocationId = g_vocations().getVocationId(vocationName);
-	if (vocationId != VOCATION_NONE) {
-		m_requirements.vocations.push_back(vocationId);
-	}
+	m_requirements.vocations.push_back(g_vocations().getVocationId(vocationName));
 }
 
 bool Weapon::useWeapon(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::shared_ptr<Creature> &target) const {
-	WeaponAttack attack(*this, player, item, target);
-	if (!attack.check()) {
+	const int32_t percent = getDamagePercent(player, target, item->getShootRange());
+	if (percent == 0) {
 		return false;
 	}
-	attack.hit();
+	WeaponAttack(*this, player, item, target, percent).hit();
 	return true;
 }
 
@@ -318,10 +329,11 @@ void WeaponMelee::configureWeapon(ItemType &itemType) {
 }
 
 bool WeaponMelee::useWeapon(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::shared_ptr<Creature> &target) const {
-	WeaponAttack attack(*this, player, item, target);
-	if (!attack.check()) {
+	const int32_t percent = getDamagePercent(player, target, item->getShootRange());
+	if (percent == 0) {
 		return false;
 	}
+	const WeaponAttack attack(*this, player, item, target, percent);
 	attack.cleave();
 	attack.hit();
 	return true;
@@ -338,7 +350,7 @@ int32_t WeaponMelee::getElementDamage(const std::shared_ptr<Player> &player, con
 	if (getElementType() == COMBAT_NONE) {
 		return 0;
 	}
-	return drawDamage(WeaponFormulas::getMeleeElementLimits(getMeleePower(*player, item), getElementDamageValue(), player->getVocation()->getFactors().meleeDamage));
+	return drawDamage(WeaponFormulas::getMeleeElementLimits(getMeleePower(*player, item), getElement().damage, player->getVocation()->getFactors().meleeDamage));
 }
 
 std::optional<WeaponSkillAdvance> WeaponMelee::getSkillAdvance(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item) const {
@@ -377,10 +389,14 @@ void WeaponDistance::configureWeapon(ItemType &itemType) {
 }
 
 bool WeaponDistance::useWeapon(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::shared_ptr<Creature> &target) const {
-	WeaponAttack attack(*this, player, item, target);
-	if (!attack.checkWithBow()) {
+	const bool isAmmunition = Item::items[getID()].weaponType == WEAPON_AMMO;
+	auto bow = isAmmunition || item->getWeaponType() == WEAPON_AMMO ? player->getWeapon(true) : nullptr;
+	const int32_t percent = isAmmunition ? getPercentWithBow(*this, player, item, target, bow) : getDamagePercent(player, target, item->getShootRange());
+	if (percent == 0) {
 		return false;
 	}
+
+	const WeaponAttack attack(*this, player, item, target, percent, std::move(bow));
 	if (attack.drawHit()) {
 		attack.hit();
 	} else {
@@ -414,7 +430,7 @@ int32_t WeaponDistance::getElementDamage(const std::shared_ptr<Player> &player, 
 		return 0;
 	}
 
-	int32_t attack = getElementDamageValue();
+	int32_t attack = getElement().damage;
 	if (const auto bow = findBow(*player, item)) {
 		attack += item->getAttack() + bow->getAttack();
 	}

@@ -336,6 +336,8 @@ function `onUseWeapon` makes a weapon scripted, and then it takes the place of t
   and has its costs.
 - A level that is too low with `wieldUnproperly(true)` takes half of the damage, and so does a magic level. The server does not tell it
   to the script, and `combat:execute` does the whole damage.
+- `vocation(name)` with a name that does not exist gives no error, and it counts as the player without a vocation. When all the names of a
+  weapon are wrong, no other vocation can attack with it.
 - The cleave of a melee weapon hits the creatures at both sides before the target. It never calls the script, and with a script the ones
   at the sides are not hit.
 - Call `id()` before the methods that change the item, such as `attack`, `range`, `hitChance` and `shootType`. They write in the item of
@@ -351,7 +353,7 @@ function `onUseWeapon` makes a weapon scripted, and then it takes the place of t
 | File | Contents |
 | --- | --- |
 | `src/items/weapons/weapons.*` | `Weapons`: the weapon of each item. `Weapon`, with `WeaponMelee`, `WeaponDistance` and `WeaponWand`: what an item asks for, costs and does. |
-| `src/items/weapons/weapon_attack.*` | `WeaponAttack`: one attack, with its steps: the check, the hit or the miss, the costs |
+| `src/items/weapons/weapon_attack.*` | `WeaponAttack`: one attack that passed its check, with its steps: the hit or the miss, the costs |
 | `src/items/weapons/weapon_formulas.*` | `WeaponFormulas`: the numbers, such as the limits of the damage and the hit chance, without a player |
 
 | Choice | Reason | Cost | When another one is better |

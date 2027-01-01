@@ -424,6 +424,23 @@ TEST_F(WeaponScriptsTest, ATargetTooFarIsNotAttacked) {
 	EXPECT_EQ(1U, takeTexts().size());
 }
 
+TEST_F(WeaponScriptsTest, OnlyTheVocationsOfTheWeaponUseIt) {
+	VocationData knight;
+	knight.name = "Knight";
+	g_vocations().replaceAll({ { 1, knight } });
+	ASSERT_TRUE(player()->setVocation(1));
+	const auto star = wear(starId);
+	for (const auto &[vocations, answer] : std::initializer_list<std::pair<std::string, bool>> {
+			 { "", true },
+			 { "weapon:vocation('knight')", true },
+			 { "weapon:vocation('Nobody') weapon:vocation('Knight')", true },
+			 { "weapon:vocation('Nobody')", false },
+		 }) {
+		registerStar(true, onUse("") + vocations);
+		EXPECT_EQ(answer, attack(star)) << vocations;
+	}
+}
+
 TEST_F(WeaponScriptsTest, ALevelThatIsTooLowTakesHalfOfTheDamage) {
 	watchDamage(target());
 	const auto wand = wear(wandId);

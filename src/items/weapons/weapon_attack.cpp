@@ -57,34 +57,8 @@ namespace {
 	}
 }
 
-WeaponAttack::WeaponAttack(const Weapon &weapon, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::shared_ptr<Creature> &target) :
-	m_weapon(weapon), m_player(player), m_item(item), m_target(target) { }
-
-bool WeaponAttack::check() {
-	m_damagePercent = m_weapon.getDamagePercent(m_player, m_target, m_item->getShootRange());
-	return m_damagePercent != 0;
-}
-
-bool WeaponAttack::checkWithBow() {
-	const bool isAmmunition = Item::items[m_weapon.getID()].weaponType == WEAPON_AMMO;
-	if (isAmmunition || m_item->getWeaponType() == WEAPON_AMMO) {
-		m_bow = m_player->getWeapon(true);
-	}
-	if (!isAmmunition) {
-		return check();
-	}
-
-	const int32_t range = (m_bow ? m_bow : m_item)->getShootRange();
-	int32_t bowPercent = 100;
-	if (const auto bowWeapon = g_weapons().getWeapon(m_bow)) {
-		bowPercent = bowWeapon->getDamagePercent(m_player, m_target, range);
-		if (bowPercent == 0) {
-			return false;
-		}
-	}
-	m_damagePercent = bowPercent * m_weapon.getDamagePercent(m_player, m_target, range) / 100;
-	return m_damagePercent != 0;
-}
+WeaponAttack::WeaponAttack(const Weapon &weapon, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::shared_ptr<Creature> &target, int32_t damagePercent, std::shared_ptr<Item> bow /* = nullptr */) :
+	m_weapon(weapon), m_player(player), m_item(item), m_target(target), m_bow(std::move(bow)), m_damagePercent(damagePercent) { }
 
 bool WeaponAttack::drawHit() const {
 	const int32_t chance = getHitChance();

@@ -124,4 +124,6 @@ TEST(WeaponFormulasTest, TheElementTakesItsShareOfTheDamage) {
 	// Each part loses its own decimals.
 	EXPECT_EQ((std::array { -33, -66 }), split(-100, 10, 20));
 	EXPECT_EQ((std::array { 0, -100 }), split(-100, 0, 20));
+	// 110 * 32 / 55 is 64, but the share is rounded before it multiplies.
+	EXPECT_EQ((std::array { -46, -63 }), split(-110, 23, 32));
 }

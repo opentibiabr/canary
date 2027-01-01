@@ -151,10 +151,11 @@ namespace WeaponFormulas {
 		if (elementAttack <= 0) {
 			return { .physical = total, .element = 0 };
 		}
+		// The division is first. The other order rounds some damages to another point.
 		const auto wholeAttack = static_cast<float>(attack + elementAttack);
 		return {
-			.physical = static_cast<int32_t>(static_cast<float>(total) * static_cast<float>(attack) / wholeAttack),
-			.element = static_cast<int32_t>(static_cast<float>(total) * static_cast<float>(elementAttack) / wholeAttack),
+			.physical = static_cast<int32_t>(static_cast<float>(total) * (static_cast<float>(attack) / wholeAttack)),
+			.element = static_cast<int32_t>(static_cast<float>(total) * (static_cast<float>(elementAttack) / wholeAttack)),
 		};
 	}
 }

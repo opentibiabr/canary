@@ -22,18 +22,14 @@ class Weapon;
 
 struct CombatDamage;
 
-/// One attack of a player with a weapon: a check, then a hit or a miss, and each one pays the costs at its end.
+/// One attack of a player with a weapon, after its check: a hit or a miss, and each one pays the costs at its end.
 ///
 /// It lives only inside the call that attacks, so it keeps references to the objects of the caller. A script or a hit can change the
 /// player, so the costs are always read again when they are paid.
 class WeaponAttack {
 public:
-	WeaponAttack(const Weapon &weapon, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::shared_ptr<Creature> &target);
-
-	/// False when the player cannot attack from here or cannot pay, and then the attack must not go on.
-	[[nodiscard]] bool check();
-	/// The same for a shot. With ammunition the bow gives the range, and its own requirements count too.
-	[[nodiscard]] bool checkWithBow();
+	/// The percent is the answer of the check, and never zero: an attack that is refused is not created. The bow is only for ammunition.
+	WeaponAttack(const Weapon &weapon, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, const std::shared_ptr<Creature> &target, int32_t damagePercent, std::shared_ptr<Item> bow = nullptr);
 
 	/// If the shot reaches the target. It always takes one random number, also for a shot that cannot miss.
 	[[nodiscard]] bool drawHit() const;
@@ -65,7 +61,6 @@ private:
 	const std::shared_ptr<Player> &m_player;
 	const std::shared_ptr<Item> &m_item;
 	const std::shared_ptr<Creature> &m_target;
-	/// Only for a shot of ammunition.
-	std::shared_ptr<Item> m_bow;
-	int32_t m_damagePercent = 0;
+	const std::shared_ptr<Item> m_bow;
+	const int32_t m_damagePercent;
 };

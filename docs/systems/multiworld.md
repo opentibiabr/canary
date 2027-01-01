@@ -88,7 +88,8 @@ For who writes a migration:
 - A shared table must not have a foreign key to a table of a world.
 - A foreign key of a new table of a world to `accounts` fails in an additional world, where `accounts` is a view. Leave it out,
   or create it only when `accountsDatabase` is empty.
-- `TRUNCATE` and `ALTER TABLE` do not work in a view, so scripts use `DELETE`.
+- A migration can use `ALTER TABLE` in a shared table: the main world runs it and the others skip it.
+- The scripts of the game run in every world, and `TRUNCATE` does not work in a view. To empty a shared table, they use `DELETE`.
 
 ## Remove a world
 

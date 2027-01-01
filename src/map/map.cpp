@@ -185,10 +185,10 @@ void Map::ensureMainMapAvailable(const std::filesystem::path &identifier) {
 	}
 
 	// A download that stops halfway must not look like a map at the next start.
-	const auto partName = mapName + ".tmp";
-	FILE* part = fopen(partName.c_str(), "wb");
+	const std::filesystem::path partName = mapName + ".tmp";
+	FILE* part = fopen(partName.string().c_str(), "wb");
 	if (!part) {
-		g_logger().error("Cannot write the map {}", partName);
+		g_logger().error("Cannot write the map {}", partName.string());
 		curl_easy_cleanup(curl);
 		return;
 	}

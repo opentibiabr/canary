@@ -115,7 +115,7 @@ Send only your own work. Do not copy from the map of another server or from a ma
 
 ## Try it in the game
 
-It is not required, but it is the best test. With your own [server](../README.md), start it in this folder after step 4 and go to the place with `/pos x,y,z`. The command needs a character of the game master group. The [Docker quickstart](../docker/quickstart-for-beginners.md) does not help here: it uses the map of the last release.
+It is not required, but it is the best test. With your own [server](../README.md), start it in this folder after step 4 and go to the place with `/pos x,y,z`. The command needs a character of the game master group. The [Docker quickstart](../docker/quickstart-for-beginners.md) does not help here: its image has the map of the version it was made from.
 
 ## With an AI assistant
 

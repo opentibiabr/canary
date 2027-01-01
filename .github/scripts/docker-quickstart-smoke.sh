@@ -105,6 +105,25 @@ wait_for_login_server() {
 	return 1
 }
 
+wait_for_server() {
+	local logs
+
+	for attempt in $(seq 1 120); do
+		logs="$("${COMPOSE[@]}" logs --no-color server 2>/dev/null || true)"
+
+		if [[ "${logs}" == *"server online!"* ]]; then
+			echo "The server is online"
+			return 0
+		fi
+
+		echo "Waiting for the server to be online (attempt ${attempt}/120)"
+		sleep 5
+	done
+
+	echo "The server did not get online" >&2
+	return 1
+}
+
 trap on_exit EXIT
 
 cleanup
@@ -131,3 +150,23 @@ wait_for_http_status "MyAAC login.php" "http://localhost:8080/login.php" "404"
 '
 
 wait_for_login_server
+
+wait_for_server
+
+# The image has no map file and downloads none: the server built it from the text.
+"${COMPOSE[@]}" exec -T server sh -c '
+	test -s data-otservbr-global/world/otservbr.otbm &&
+	test -s data-otservbr-global/world/otservbr.otbm.state
+'
+
+# The small data pack, with settings of an older release that name the map of that release.
+export CANARY_DATA_PACK=data-canary
+export CANARY_MAP_URL=https://github.com/opentibiabr/canary/releases/download/v3.7.1/otservbr.otbm
+"${COMPOSE[@]}" up -d --no-deps --force-recreate server
+
+wait_for_server
+
+"${COMPOSE[@]}" exec -T server sh -c '
+	grep -q "^mapName = \"canary\"" config.lua &&
+	test ! -e data-canary/world/otservbr.otbm
+'

@@ -14,6 +14,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TAG_RE = re.compile(r"^v(?P<version>\d+\.\d+\.\d+)$")
 MAP_URL_RE = re.compile(r"https://github\.com/opentibiabr/canary/releases/download/v\d+\.\d+\.\d+/otservbr\.otbm")
 
+MAP_TEXT = "data-otservbr-global/world/map/world.txt"
+
+# Since the map is built from its text, these files name no release map. An older commit that is
+# released still does, and the address has to be the one of its own tag.
 MAP_URL_FILES = [
     "config.lua.dist",
     "docker/data/start.sh",
@@ -192,9 +196,8 @@ def check_release_metadata(tag: str, include_local_config: bool, strict: bool) -
     for path in map_files:
         text = read_text(path)
         urls = sorted(set(MAP_URL_RE.findall(text)))
-        if not urls:
-            errors.append(f"{path} does not contain a Canary otservbr.otbm release URL")
-            continue
+        if not urls and not repo_path(MAP_TEXT).exists():
+            errors.append(f"{path} names no Canary otservbr.otbm release, and there is no map text to build the map from")
         stale_urls = [url for url in urls if url != expected_map_url]
         if strict and stale_urls:
             errors.append(f"{path} has stale map URL(s): {', '.join(stale_urls)}; expected {expected_map_url}")

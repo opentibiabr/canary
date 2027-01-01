@@ -8,6 +8,7 @@ target_sources(
             event_type_functions_test.cpp
             event_registration_test.cpp
             expired_equipment_test.cpp
+            game_reload_test.cpp
             global_event_scheduler_test.cpp
             global_events_test.cpp
             monster_set_type_test.cpp

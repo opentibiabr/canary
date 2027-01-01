@@ -20,6 +20,7 @@
 #include "world/world_runtime.hpp"
 #include "world/world_behaviors.hpp"
 #include "game/zones/zone.hpp"
+#include "io/io_wheel.hpp"
 #include "lib/di/container.hpp"
 #include "lua/modules/modules.hpp"
 #include "lua/scripts/lua_environment.hpp"
@@ -207,6 +208,9 @@ bool GameReload::reloadScripts() {
 	const bool coreLibrariesLoaded = g_scripts().loadScripts(coreFolder + "/scripts/lib", true, false);
 	const bool datapackScriptsLoaded = g_scripts().loadScripts(datapackFolder + "/scripts", false, true);
 	const bool coreScriptsLoaded = g_scripts().loadScripts(coreFolder + "/scripts", false, true);
+
+	// The spells are new objects, without what the wheel gives to them. It comes before the items, which send the costs to the players.
+	g_game().getIOWheel()->initializeGlobalData(true);
 
 	// It should come last, after everything else has been cleaned up.
 	// The core libraries were just loaded, and loading them again would register their events twice.

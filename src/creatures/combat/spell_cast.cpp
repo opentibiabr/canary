@@ -246,6 +246,10 @@ std::optional<SpellCast::Refusal> SpellCast::checkStacked() const {
 	if (g_game().getWorldType() != WORLD_TYPE_NO_PVP || m_player->isFirstOnStack()) {
 		return std::nullopt;
 	}
+	// A player below the others can still use spells on their own character. The combat refuses such a spell when it has an area.
+	if (m_instant && m_spell->getSelfTarget() && !m_spell->getAggressive()) {
+		return std::nullopt;
+	}
 
 	const auto &namesake = g_spells().getInstantSpell(m_spell->getName());
 	if ((namesake && !namesake->getNeedCasterTargetOrDirection()) || !m_spell->getNeedTarget()) {

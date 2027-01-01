@@ -480,7 +480,10 @@ void SpellCast::pay() const {
 void SpellCast::spendHarmony() const {
 	const uint8_t harmony = m_player->getHarmony();
 	m_player->spendHarmony();
-	m_player->clearCooldowns(false, true, 2000 * harmony);
+	// A time of 0 would end the cooldowns.
+	if (harmony > 0) {
+		m_player->clearCooldowns(false, true, 2000 * harmony);
+	}
 
 	constexpr auto sanctuarySubId = static_cast<uint32_t>(AttrSubId_t::Sanctuary);
 	if (harmony == 0 || !m_player->wheel().getInstant(WheelInstant_t::SANCTUARY) || m_player->hasCondition(CONDITION_ATTRIBUTES, sanctuarySubId)) {

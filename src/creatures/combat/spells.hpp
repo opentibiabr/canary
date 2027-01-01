@@ -246,9 +246,8 @@ public:
 	[[nodiscard]] const VocSpellMap &getVocMap() const {
 		return m_requirements.vocations;
 	}
-	void addVocMap(uint16_t vocationId, bool shown) {
-		m_requirements.vocations[vocationId] = shown;
-	}
+	/// The id of a vocation that does not exist is refused.
+	void addVocMap(uint16_t vocationId, bool shown);
 
 	[[nodiscard]] uint32_t getMana() const {
 		return m_costs.mana;
@@ -397,6 +396,7 @@ public:
 	}
 	void setWords(std::string_view words) {
 		m_words = words;
+		updateRegistry();
 	}
 	[[nodiscard]] const std::string &getSeparator() const {
 		return m_separator;
@@ -473,10 +473,6 @@ public:
 
 	/// Calls the function of the script.
 	[[nodiscard]] bool executeCastSpell(const std::shared_ptr<Creature> &creature, const LuaVariant &variant, bool isHotkey) const;
-	[[nodiscard]] bool hasRuneScript() const {
-		return getScript().isBound();
-	}
-
 	[[nodiscard]] uint16_t getRuneItemId() const {
 		return m_runeItemId;
 	}

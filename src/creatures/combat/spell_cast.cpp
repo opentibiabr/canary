@@ -94,7 +94,8 @@ bool SpellCast::useRune(const RuneUse &use) {
 			return refuse(*refusal);
 		}
 	}
-	if (!m_rune->hasRuneScript() || (m_player->hasCondition(CONDITION_POWERLESS) && m_spell->getGroup() == SPELLGROUP_ATTACK)) {
+	// A rune whose function was refused still gets here, and the call reports it.
+	if (!m_rune->isLoadedScriptId() || (m_player->hasCondition(CONDITION_POWERLESS) && m_spell->getGroup() == SPELLGROUP_ATTACK)) {
 		return false;
 	}
 

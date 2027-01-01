@@ -25,11 +25,13 @@
 #include "lib/logging/logger.hpp"
 #include "lua/functions/lua_functions_loader.hpp"
 #include "lua/global/lua_variant.hpp"
+#include "lua/scripts/scripts.hpp"
 #include "utils/tools.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <algorithm>
 	#include <cctype>
+	#include <limits>
 #endif
 
 namespace {
@@ -55,7 +57,7 @@ namespace {
 		if (name != first && name != second) {
 			return;
 		}
-		const auto &other = g_spells().getInstantSpellByName(std::string(name == first ? second : first));
+		const auto &other = g_spells().getSpellByName(std::string(name == first ? second : first));
 		if (other) {
 			addCooldown(player, CONDITION_SPELLCOOLDOWN, other->getSpellId(), SpellFormulas::pairedCooldown(cooldown, getCooldownRate()));
 		}
@@ -154,6 +156,15 @@ void Spell::updateRegistry() const {
 	if (m_registry) {
 		m_registry->rebuildIndexes();
 	}
+}
+
+void Spell::addVocMap(uint16_t vocationId, bool shown) {
+	if (vocationId == std::numeric_limits<uint16_t>::max()) {
+		g_logger().error("Vocation overflow for spell: {}", m_name);
+		return;
+	}
+	g_logger().trace("Adding spell: {} to voc id: {}", m_name, vocationId);
+	m_requirements.vocations[vocationId] = shown;
 }
 
 bool Spell::loadScriptId() {
@@ -268,7 +279,8 @@ int32_t Spell::getUpgradeBoost(const std::shared_ptr<Player> &player, WheelSpell
 
 int64_t Spell::getAugmentCooldownReduction(const std::shared_ptr<Player> &player) const {
 	int64_t reduction = 0;
-	for (const auto &item : player->getEquippedAugmentItems()) {
+	// An item is listed once for each cooldown augment that it has, and so counts that many times.
+	for (const auto &item : player->getEquippedAugmentItemsByType(Augment_t::Cooldown)) {
 		for (const auto &augment : item->getAugmentsBySpellNameAndType(m_name, Augment_t::Cooldown)) {
 			reduction += augment->value;
 		}
@@ -375,6 +387,7 @@ bool InstantSpell::castWithoutCosts(const std::shared_ptr<Creature> &creature, L
 	const auto &player = creature->getPlayer();
 	if (player) {
 		variant.elementalSpellCast = player->createElementalSpellCastSnapshot(getElement());
+		variant.instantSpellCastToken = player->beginInstantSpellCast(variant.type == VARIANT_NUMBER ? variant.number : 0);
 	}
 	if (!executeCastSpell(creature, variant)) {
 		return false;
@@ -511,13 +524,12 @@ TalkActionResult_t Spells::playerSaySpell(const std::shared_ptr<Player> &player,
 		return TALKACTION_CONTINUE;
 	}
 
-	// Copies, because the script can load all the spells again.
+	// A copy, because the script can load all the spells again.
 	const std::shared_ptr<InstantSpell> instant = entry->second;
-	const std::string spellWords = entry->first;
 
 	std::string parameter;
 	if (instant->getHasParam()) {
-		const auto parsed = SpellFormulas::parseParameter(text.substr(spellWords.size()));
+		const auto parsed = SpellFormulas::parseParameter(text.substr(instant->getWords().size()));
 		if (!parsed) {
 			return TALKACTION_CONTINUE;
 		}
@@ -534,7 +546,8 @@ TalkActionResult_t Spells::playerSaySpell(const std::shared_ptr<Player> &player,
 		return TALKACTION_FAILED;
 	}
 
-	words = spellWords;
+	// The words that the spell has after the cast, which its script can change.
+	words = instant->getWords();
 	if (instant->getHasParam() && !parameter.empty()) {
 		words += " \"" + parameter + "\"";
 	}
@@ -603,7 +616,7 @@ bool Spells::registerRuneLuaEvent(const std::shared_ptr<RuneSpell> &rune) {
 
 	const auto [it, inserted] = m_runes.try_emplace(rune->getRuneItemId(), rune);
 	if (!inserted) {
-		g_logger().warn("[{}] duplicate registered rune with id: {}, for script: {}", __FUNCTION__, rune->getRuneItemId(), rune->getScript().getFile());
+		g_logger().warn("[{}] duplicate registered rune with id: {}, for script: {}", __FUNCTION__, rune->getRuneItemId(), g_scripts().getScriptInterface().getLoadingScriptName());
 		return false;
 	}
 
@@ -621,7 +634,7 @@ const Spells::Instants::value_type* Spells::findByChatText(std::string_view text
 		return nullptr;
 	}
 	for (const auto* entry : m_instantsByFirstCharacter[lowerByte(text.front())]) {
-		const std::string_view words = entry->first;
+		const std::string_view words = entry->second->getWords();
 		// The first match is the longest one. When it refuses the rest of the text, no shorter spell takes it.
 		if (SpellFormulas::startsWithWords(text, words)) {
 			return SpellFormulas::acceptsTextAfterWords(text.substr(words.size()), entry->second->getHasParam()) ? entry : nullptr;
@@ -641,12 +654,16 @@ void Spells::addToIndexes(const Instants::value_type &entry) {
 	keepFirst(m_instantsByName, entry.second->getName());
 	keepFirst(m_instantsById, entry.second->getSpellId());
 
-	if (entry.first.empty()) {
+	// The chat is matched against the words that the spell has now, and a script can change them after the registration.
+	const std::string &words = entry.second->getWords();
+	if (words.empty()) {
 		return;
 	}
-	auto &candidates = m_instantsByFirstCharacter[lowerByte(entry.first.front())];
+	auto &candidates = m_instantsByFirstCharacter[lowerByte(words.front())];
 	const auto place = std::ranges::upper_bound(candidates, &entry, [](const auto* left, const auto* right) {
-		return left->first.size() != right->first.size() ? left->first.size() > right->first.size() : left->first < right->first;
+		const auto leftSize = left->second->getWords().size();
+		const auto rightSize = right->second->getWords().size();
+		return leftSize != rightSize ? leftSize > rightSize : left->first < right->first;
 	});
 	candidates.insert(place, &entry);
 }

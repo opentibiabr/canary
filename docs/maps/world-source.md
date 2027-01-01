@@ -33,9 +33,11 @@ At every start the server looks at the sizes and dates of the text files:
 | The text changed, or there is no `otservbr.otbm` | Builds the map and opens it. It takes seconds, needs no Python and gives the same file as `build` |
 | `otservbr.otbm` has changes of the editor that were not imported | Opens it as it is and says so in the log. Nothing is overwritten |
 | `otservbr.otbm` did not come from this text, such as one that was downloaded | The same. Move the file to another folder to get the map of the text |
-| The text has a mistake, or a merge of Git left conflict markers in it | Says the file and the line in the log and opens the last map. If there is none, the server does not start until the text is fixed, or starts without a map when `worldConfiguration` is `"legacy"`. It does not download one |
+| The text has a mistake, or a merge of Git left conflict markers in it | Says in the log which file is wrong, with the line when the mistake is in one, and opens the last map. If there is none, the server does not start until the text is fixed, or starts without a map when `worldConfiguration` is `"legacy"`. It does not download one |
 | The last `import` ended in a conflict | Opens the map that you saved and says so in the log. The list that `import` printed and the markers in the text show the squares. Choose, then run `build` |
 | The text is not there, or places of it are hidden | Opens the map that is there. If there is none, downloads the one of a release, as set by `toggleDownloadMap` and `mapDownloadUrl` in `config.lua` |
+
+The server reads the text only when it has to build. A map that it opens as it is, such as one with changes of the editor, hides a mistake in the text until the next build. `python tools/worldmap check` can find it earlier.
 
 Only the map named `otservbr` has a text. The server and the tool keep what they built in `otservbr.otbm.state`, next to the map, so each one knows what the other did. Git ignores that file too.
 

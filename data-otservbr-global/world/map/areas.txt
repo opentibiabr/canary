@@ -1,0 +1,262 @@
+# Names of the areas in each folder of this map: the largest area first, then what is only underground.
+# People search them and the tools print them; the server does not read them.
+# To name a place or rename it, edit its line.
+31872-31104 Formorgar Glacier, Hrodmir
+31872-31232 Bittermor, Formorgar Glacier
+31872-31360 Krimhorn
+31872-31488 Folda
+31872-31616 Vega
+31872-31744 Targuna
+31872-31872 Targuna, Temple of Light, Dawnport Underground Dungeons
+31872-32000 Temple of Light
+31872-32128 Rookgaard
+31872-32256 Rookgaard
+31872-32384 Mintwallin
+31872-32512 Ramoa, Talahu
+31872-32640 Talahu, Malada, Calassa
+31872-32768 Nargor
+31872-32896 Nargor
+32000-30976 Chyllfroest Chakoya Caves, Hrodmir, Formorgar Glacier, Chyllfroest Icefire Caves, Svargrond Surroundings
+32000-31104 Formorgar Glacier, Hrodmir, Bittermor
+32000-31232 Krimhorn, Ragnir, Formorgar Glacier, Hrodmir, Bittermor
+32000-31360 Krimhorn, Ragnir, Grotto of the Lost
+32000-31488 Folda, Ice Islands
+32000-31616 Folda, Vega, Ice Islands, Senja
+32000-31744 Dawnport Centre
+32000-31872 Dawnport Tutorial, Dawnport Centre, Isle of Destiny, Temple of Light
+32000-32000 Island of Destiny, Rookgaard, Isle of Destiny, Temple of Light
+32000-32128 Rookgaard
+32000-32256 Rookgaard, Travora
+32000-32384 Meluna
+32000-32512 Goroma, Hellgorge
+32000-32640 Malada, Kharos, Goroma
+32000-32768 Nargor
+32000-32896 Treasure Island, Nargor
+32128-30976 Hrodmir, Svargrond City, Svargrond Surroundings, Formorgar Glacier
+32128-31104 Hrodmir, Svargrond City, Svargrond Surroundings, Formorgar Glacier
+32128-31232 Hrodmir, Ragnir, Okolnir
+32128-31360 Okolnir, Ragnir, The Dark Void
+32128-31488 Ice Islands
+32128-31616 Senja, Carlin Surroundings, Carlin City
+32128-31744 Ghostlands, Carlin Surroundings
+32128-31872 Isle of the Kings
+32128-32000 Greenshore, Thais Surroundings, Rookgaard, Dream Labyrinth
+32128-32128 Rookgaard, Thais Surroundings, Ratlantis
+32128-32256 Adventurers' Guild, Fibula, Thais Surroundings, Thais Underground
+32128-32384 Fibula, Great Expedition Wharf, Thais City
+32128-32512 Goroma, Great Expedition Wharf, Lower Spike, Upper Spike, Middle Spike
+32128-32640 Liberty Bay Surroundings, Kharos, Lower Spike
+32128-32768 Liberty Bay Surroundings, Liberty Bay City, Vandura Quara Caves
+32128-32896 Treasure Island, Nargor
+32256-30976 Nibelor, Svargrond Surroundings, Hrodmir, Svargrond City, Formorgar Mines
+32256-31104 Svargrond City, Tyrsung, Hrodmir
+32256-31232 Tyrsung, Okolnir
+32256-31360 Okolnir, Tyrsung
+32256-31488 Boss Lairs
+32256-31616 Carlin Surroundings, Fields of Glory, Carlin City
+32256-31744 Carlin City, Carlin Surroundings, Carlin Underground, Ghostlands
+32256-32000 Thais Surroundings, Greenshore, Thais City
+32256-32128 Thais City, Thais Surroundings
+32256-32256 Thais Surroundings, Thais City, Rattica Outskirts
+32256-32384 Thais Surroundings, Bounac, Lower Spike
+32256-32512 Meriana, Lower Spike
+32256-32640 Liberty Bay Surroundings, Liberty Bay City, Meriana, Lower Spike
+32256-32768 Liberty Bay City, Liberty Bay Surroundings, Corym Black Market
+32256-32896 Laguna Islands, Liberty Bay City
+32384-30976 Grimlund, Nibelor, Inukaya
+32384-31104 Helheim, Tyrsung, Inukaya, Dwelling of the Forgotten, Grotto of the Lost
+32384-31232 Tyrsung
+32384-31488 Fields of Glory, Carlin City
+32384-31616 Fields of Glory, Ab'Dendriel Surroundings
+32384-31744 Carlin Surroundings, Femor Hills, Fields of Glory, Carlin City, Kazordoon Surroundings, Temple of Light
+32384-31872 Kazordoon Surroundings, Horned Fox Lair, Kazordoon Dwarf Mines
+32384-32000 Thais Surroundings, Kazordoon Surroundings, Mount Sternum, Mintwallin, Thais Northern Dungeon
+32384-32128 Thais Surroundings, Thais City, Thais Trolls' Cave, Mintwallin, Greed Dimension
+32384-32256 Thais Surroundings, Thais Peninsula, Thais Trolls' Cave, Thais City, Rattica Warrens
+32384-32384 Bounac, Thais Surroundings
+32384-32512 Bounac, Meriana
+32384-32640 Liberty Bay Surroundings, Vandura Cultist Hideout, Crimson Court
+32384-32768 Liberty Bay Surroundings, Laguna Islands, Vandura Cultist Hideout, Liberty Bay Fortress
+32384-32896 Laguna Islands
+32512-30976 Dwelling of the Forgotten
+32512-31104 Yalahar Alchemist Quarter, Yalahar Arena Quarter, Dwelling of the Forgotten
+32512-31232 Fenrock, Yalahar Arena Quarter, Yalahar Foreigner Quarter
+32512-31360 Yalahar, Mistrock, Beregar, Beregar Mines
+32512-31488 Ab'Dendriel City, Yalahar, Beregar Mines, Ab'Dendriel Underground, Fields of Glory
+32512-31616 Ab'Dendriel Surroundings, Ab'Dendriel City, Elvenbane, Fields of Glory
+32512-31744 Femor Hills, Kazordoon Surroundings, Ab'Dendriel Surroundings, Kazordoon City
+32512-31872 Kazordoon Surroundings, Green Claw Swamp, Kazordoon City, Kazordoon Dwarf Mines
+32512-32000 Kazordoon Surroundings, Jakundaf Desert, Thais Surroundings, Mount Sternum, Underground Isle, Kazordoon Dwarf Mines
+32512-32128 Outlaw Camp, Jakundaf Desert, Thais Surroundings
+32512-32256 Outlaw Camp, Dark Cathedral, Plains of Havoc, Thais Peninsula, Greed Dimension
+32512-32384 Newhaven, Boss Lairs, Dark Cathedral
+32512-32512 Port Hope Surroundings, Newhaven, Book World
+32512-32640 Port Hope Surroundings, Port Hope City
+32512-32768 Port Hope Surroundings, Port Hope City
+32512-32896 Laguna Islands, Port Hope Surroundings, Boss Lairs
+32640-30976 Yalahar Cemetery Quarter, Yalahar Alchemist Quarter
+32640-31104 Yalahar Alchemist Quarter, Yalahar Arena Quarter, Yalahar Centre, Yalahar Cemetery Quarter
+32640-31232 Yalahar Foreigner Quarter, Yalahar Arena Quarter, Yalahar Centre, Beregar Mines
+32640-31360 Yalahar, Isle of Evil, Yalahar Foreigner Quarter, Beregar Mines
+32640-31488 Ab'Dendriel City, Isle of Evil, Hellgate
+32640-31616 Ab'Dendriel City, Ab'Dendriel Surroundings, Rorc Plains, Antrum of the Fallen, Hellgate
+32640-31744 Kazordoon Surroundings, Ab'Dendriel Surroundings, Rorc Plains, Antrum of the Fallen, Too Hot To Handle
+32640-31872 Kazordoon Surroundings, Green Claw Swamp, Gloom Caverns, Kazordoon Troll Den, Kazordoon City, Kazordoon Underground
+32640-32000 Green Claw Swamp, Jakundaf Desert, Kazordoon Surroundings
+32640-32128 Plains of Havoc, Outlaw Camp, Jakundaf Desert, Green Claw Swamp, Haunted Nexus
+32640-32256 Plains of Havoc, Dark Cathedral, Outlaw Camp, Pits of Inferno
+32640-32384 Plains of Havoc
+32640-32512 Port Hope Surroundings, Banuta, Book World
+32640-32640 Port Hope Surroundings, Port Hope City, Boss Lairs
+32640-32768 Port Hope Surroundings, Port Hope City
+32640-32896 Port Hope Surroundings
+32768-30976 Yalahar Magician Quarter, Yalahar Cemetery Quarter
+32768-31104 Yalahar Centre, Yalahar Magician Quarter, Yalahar Sunken Quarter, Yalahar Cemetery Quarter, Yalahar Factory Quarter
+32768-31232 Yalahar Trade Quarter, Yalahar Factory Quarter, Yalahar Centre, Yalahar Foreigner Quarter
+32768-31360 Yalahar Trade Quarter, Norcferatu Dungeons
+32768-31488 Draconia, Vengoth, Hellgate, RotG - Events, The Dark Void
+32768-31616 Orc Lands, Rorc Plains, Hellgate
+32768-31744 Rorc Plains, Orc Lands, Kazordoon Surroundings, Ulderek's Rock, Kazordoon City
+32768-31872 Green Claw Swamp, Kazordoon Surroundings, Amazon Camp, Black Knight Villa
+32768-32000 Green Claw Swamp, Venore City, Venore Southern Swamp
+32768-32128 Venore Southern Swamp, Plains of Havoc, Venore City, Venore Dragon Lair, Pits of Inferno
+32768-32256 Plains of Havoc, Pits of Inferno
+32768-32384 Port Hope Surroundings, Banuta, Drefia Spirit Grounds
+32768-32512 Port Hope Surroundings, Banuta
+32768-32640 Port Hope Surroundings, Banuta
+32768-32768 Port Hope Surroundings, Medusa Tower
+32768-32896 Port Hope Surroundings
+32896-30976 Yalahar Magician Quarter
+32896-31104 Yalahar Magician Quarter, Razachai, Yalahar Sunken Quarter
+32896-31232 Yalahar Factory Quarter, Yalahar Sunken Quarter
+32896-31360 Vengoth, Norcferatu Fortress, Zao Steppe, Vengoth Mountain Caves, Norcferatu Dungeons, Bloody Tusks
+32896-31488 Vengoth, Farmine City, Vengoth Mountain Caves, Norcferatu Dungeons
+32896-31616 Orc Lands, Ulderek's Rock
+32896-31744 Ulderek's Rock, Orc Lands, Gnomegate
+32896-31872 Gnomegate, Gnomegate Golem Workshop
+32896-32000 Venore City, Venore Surroundings, Venore Corym Dungeons
+32896-32128 Venore Southern Swamp, Venore City, Venore Surroundings
+32896-32256 Northern Darama Desert, Venore Southern Swamp, Deeper Drefia
+32896-32384 Drefia, Forbidden Lands of Tiquanda, Northern Darama Desert, Port Hope Surroundings, Deeper Drefia
+32896-32512 Port Hope Surroundings, Forbidden Lands of Tiquanda, Kha'zeel Mountains, Kha'zeel Dragon Lairs
+32896-32640 Port Hope Surroundings, Kha'zeel Mountains, Asura Palace, Kha'zeel Dragon Lairs
+32896-32768 Chor, Port Hope Surroundings, Kha'zeel Mountains, Kha'zeel Dragon Lairs
+32896-32896 Oskayaat
+33024-30976 Chazorai, Razachai, Corrupted Gardens, Spirittrails, Emperor's Castle
+33024-31104 Razachai, Corrupted Gardens, Emperor's Castle
+33024-31232 Razachai, Zao Orc Fortress, Dragonblaze Peaks, Zao Steppe
+33024-31360 Zao Steppe, Zao Orc Fortress
+33024-31488 Zao Steppe, Vengoth, Farmine City
+33024-31616 Edron Surroundings, Edron Dragon Lair
+33024-31744 Edron Surroundings, Edron Castle, Edron Goblin Den, Edron Orc Lands, Edron Troll Den
+33024-31872 Edron Orc Lands
+33024-32000 Venore Surroundings, Venore Corym Dungeons
+33024-32128 Shadowthorn, Venore Surroundings, Venore Southern Swamp
+33024-32256 Northern Darama Desert, Lion's Rock, Lion Sanctum
+33024-32384 Northern Darama Desert, Kha'zeel Mountains, Drefia, Deeper Drefia
+33024-32512 Kha'zeel Mountains, Southern Darama Desert, Kha'zeel Dragon Lairs, Ashta'daramai, Mal'ouquah
+33024-32640 Southern Darama Desert, Kha'zeel Mountains, Kha'zeel Dragon Lairs, Ankrahmun Pharaoh Tombs, Southern Terramite Tunnels
+33024-32768 Ankrahmun City, Southern Darama Desert, Kha'zeel Mountains, Kha'zeel Dragon Lairs
+33024-32896 Oskayaat, Oskayaat Undercity
+33152-30976 Spirittrails, Corrupted Gardens, Muggy Plains
+33152-31104 Muggy Plains, Corrupted Gardens, Spirittrails, Dragonblaze Peaks
+33152-31232 Dragonblaze Peaks, Muggy Plains, Zao Steppe
+33152-31360 Zao Steppe
+33152-31488 Zao Steppe, Zzaion
+33152-31616 Edron Surroundings, Edron Hero Fortress, Cyclopolis
+33152-31744 Edron Castle, Edron Surroundings, Edron Orc Lands, Stonehome
+33152-31872 Edron Castle, Edron Orc Lands, Cormaya, Edron Surroundings, Demonwar Dungeon
+33152-32000 Cormaya
+33152-32128 Thais Surroundings
+33152-32256 Northern Darama Desert
+33152-32384 Darashia City, Northern Darama Desert, Hyaena Lairs
+33152-32512 Southern Darama Desert, Kha'zeel Mountains, Northern Darama Desert, Kha'zeel Dragon Lairs, Ankrahmun Pharaoh Tombs, Hyaena Lairs
+33152-32640 Southern Darama Desert
+33152-32768 Ankrahmun City, Southern Darama Desert
+33152-32896 Ankrahmun City
+33280-30976 Spirittrails, Muggy Plains, Temporal Tides
+33280-31104 Muggy Plains
+33280-31232 Dragonblaze Peaks, Falcon Bastion, Muggy Plains
+33280-31360 Zao Steppe, Dragonblaze Peaks, Falcon Bastion, Halls of Ascension, Boss Lairs
+33280-31488 Zzaion, Zao Steppe
+33280-31616 Edron Surroundings, Grimvale, Zzaion
+33280-31744 Stonehome, Edron Surroundings, Edron Castle, Fury Hell
+33280-31872 Cormaya, Edron Castle, Edron Surroundings
+33280-32000 Cormaya, Cake Keep Isle, Candia, Edron Castle, Chocolate Mines
+33280-32128 Candia, Feyrist Meadows, Chocolate Mines, Thais Surroundings
+33280-32256 Northern Darama Desert, Daramian Minotaur Pyramid, Caverna Exanima
+33280-32384 Northern Darama Desert, Darashia City
+33280-32512 Southern Darama Desert, Cobra Bastion
+33280-32640 Southern Darama Desert, Cobra Bastion
+33280-32768 Southern Darama Desert, Ankrahmun Pharaoh Tombs
+33408-31104 Hive Secondary Structure, Hive Pools, Muggy Plains
+33408-31232 Gray Beach, Hive Pyramids, Hive Pools, Hive Secondary Structure
+33408-31360 Blue Valley
+33408-31488 Krailos Steppe, Boss Lairs
+33408-31616 Krailos Steppe
+33408-31744 Edron Castle
+33408-31872 Rathleton Slum, Oramond Marshes
+33408-32000 Candia, Oramond Marshes
+33408-32128 Feyrist Meadows, Fae Village, Candia, Dessert Dungeons
+33408-32256 Feyrist Meadows, Roshamuul Mountains
+33408-32384 Lower Roshamuul
+33408-32512 Lower Roshamuul
+33408-32640 Aragonia, Cobra Bastion
+33408-32768 Gnomprona, Primal Gnome Hub
+33408-32896 Primal Gnome Hub
+33536-30976 Boss Lairs, The First Dragon's Lair
+33536-31104 Hive Secondary Structure
+33536-31232 Hive Pyramids, Hive Secondary Structure, Boss Lairs
+33536-31360 Blue Valley, Rascacoon, Gray Beach, Zarganash
+33536-31488 Krailos Steppe, Blue Valley, Krailos Ruins
+33536-31616 Krailos Steppe, Ogre Village, Krailos Mines, Rathleton City, Seacrest Grounds
+33536-31744 Oramond Mountain Hideout, Oramond, Krailos Steppe, Krailos, Rathleton Slum, Krailos Mines
+33536-31872 Rathleton Slum, Rathleton City, Rathleton Workshops, Oramond Marshes, Lower Glooth Factory East, Rathleton Ancient Sewers, Glooth Factory
+33536-32000 Oramond Marshes
+33536-32128 Feyrist Meadows
+33536-32256 Upper Roshamuul, Roshamuul Mountains, Feyrist Meadows
+33536-32384 Upper Roshamuul, Lower Roshamuul, Roshamuul Mountains
+33536-32512 Lower Roshamuul
+33536-32640 Fading Isles, Aragonia
+33536-32768 Fading Isles, Boss Lairs, Primal Gnome Hub
+33536-32896 Boss Lairs
+33664-30976 Secluded Island
+33664-31104 Boss Lairs
+33664-31232 Rascacoon
+33664-31360 Rascacoon, Nykri Delta, Blue Valley
+33664-31488 Nykri Delta, Central Steppe, Krailos Steppe
+33664-31616 Krailos Steppe, Central Steppe, Southern Steppe, Krailos Spider Lair
+33664-31744 Oramond, Oramond Mountain Hideout, Krailos Steppe, Krailos, Oramond Minotaur Camp, Krailos Mines
+33664-31872 Oramond Minotaur Camp, Oramond, Rathleton City, Oramond Mountain Hideout, Glooth Factory
+33664-32000 Oramond Marshes, Dream Labyrinth
+33664-32128 Isle of Ada, Gnome Deep Hub, Dream Labyrinth
+33664-32256 Upper Roshamuul
+33664-32384 Lower Roshamuul, Upper Roshamuul, Ingol
+33664-32512 Ingol, Lower Roshamuul, Deeper Ingol
+33664-32640 Stardance Mountains, Murmuring Wilderness, Silent Waters, Fading Isles, Moonfall
+33664-32768 Stardance Mountains, Silvertides, Fading Isles, Moonfall, Boss Lairs
+33664-32896 Boss Lairs, Sparkling Pools
+33792-30976 Great Expedition Island
+33792-31104 The Wreckoning
+33792-31232 The Wreckoning, Rascacoon, Trail to Rascacoon
+33792-31360 Nykri Delta, Issavi, Rascacoon
+33792-31488 Central Steppe, Issavi, Green Belt, Nykri Delta, Kilmaresh Mountains
+33792-31616 Southern Steppe, Kilmaresh Mountains, Green Belt, Central Steppe
+33792-31744 Furious Crater, Southern Steppe
+33792-31872 Furious Crater, Podzilla Maw, Podzilla Stalk
+33792-32000 Isle of Ada, Podzilla Maw, Isle of Ada - Adaean Mines, Isle of Ada - Bastion, Gnome Deep Hub
+33792-32128 Isle of Ada, Isle of Ada - Adaean Mines, Isle of Ada - Landing, Isle of Ada - Warlock Tower, Isle of Ada - Outskirts, Isle of Ada - Bastion
+33792-32256 Azzilon Castle, Isle of Ada, Isle of Ada - Landing
+33792-32384 Azzilon Castle
+33792-32512 Ingol, Deeper Ingol, The Cube
+33792-32640 Emerald Gardens, Stardance Mountains, Murmuring Wilderness, Asura Citadel, Moonfall
+33792-32768 Marapur, Sparkling Lagoon, Stardance Mountains, Silvertides, Emerald Gardens, Moonfall
+33920-30976 Great Expedition Island
+33920-31104 The Wreckoning
+33920-31360 Issavi, Rascacoon
+33920-31488 Issavi, Green Belt
+33920-31616 Green Belt, Iksupan
+33920-32128 Isle of Ada
+33920-32768 Darkfire Gorge, Onyx Massif, Red Gullet
+34048-31872 Blood Vestibule
+34048-32000 Blood Vestibule

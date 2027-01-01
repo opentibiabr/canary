@@ -3,8 +3,8 @@
 Canary releases are published from stable SemVer tags such as `v3.6.0`. Pushing
 a release tag starts `.github/workflows/release.yml`, materializes release
 metadata from the tag, moves the tag to that materialized commit when needed,
-builds the release artifacts, copies `otservbr.otbm` from the latest published
-release, publishes the GitHub release after all assets are uploaded, and opens a
+builds the release artifacts and the map from its
+[text](maps/world-source.md), publishes the GitHub release after all assets are uploaded, and opens a
 pull request that syncs tracked release metadata back to `main`.
 
 ## Publish
@@ -136,7 +136,7 @@ Pushing the tag is the only action that starts the release. The workflow then:
   metadata was stale;
 - runs checks and release builds;
 - downloads the GitHub Actions artifact zips and uploads them as release assets;
-- copies `otservbr.otbm` from the latest published release;
+- builds `otservbr.otbm` from the text in `data-otservbr-global/world/map`;
 - publishes the GitHub release;
 - announces the release in Discord, when the webhook is configured;
 - opens `release-vX.Y.Z-metadata` so the same metadata can be merged into
@@ -245,7 +245,8 @@ branch such as `release/15.25`:
 2. Cherry-pick the fixes you want and keep the `(#N)` at the end of each commit
    title.
 3. Bring the whole `.github` folder from `main`. A tag runs the workflows of its
-   own commit.
+   own commit. A commit without the text of the map takes the map of the
+   previous release.
 4. Commit, push the branch and run the `CI` workflow manually on it.
 5. When it passes, push the tag from the branch.
 
@@ -275,7 +276,7 @@ workflow manually with:
 - `dry_run`: `true`
 
 Dry runs validate metadata, build artifacts, download the Action artifact zips,
-copy the map from the latest release, and prepare release notes. They skip tag
+build the map from its text, and prepare release notes. They skip tag
 updates, release creation, asset upload, publishing, and the metadata pull
 request.
 
@@ -319,6 +320,6 @@ release assets:
 - `canary-docker.zip`
 - `otservbr.otbm`
 
-`otservbr.otbm` is copied from the latest published GitHub release. If the map
-needs a new file, replace the map asset on the release after the automated
-publish step.
+`otservbr.otbm` is built from the text of the tagged commit, so a map change goes
+through a pull request like any other. See [the world map as
+text](maps/world-source.md).

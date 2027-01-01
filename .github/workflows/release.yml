@@ -396,29 +396,20 @@ jobs:
           download_artifact_zip "canary-macos-release" "canary-macos-release.zip"
           download_artifact_zip "canary-docker" "canary-docker.zip"
 
-      - name: Copy map from latest published release
-        id: map
-        shell: bash
+      - name: Prepare the map
         run: |
           set -euo pipefail
           mkdir -p dist
-
-          source_tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
-          if [[ "${source_tag}" == "${RELEASE_TAG}" && -n "${PREVIOUS_TAG}" ]]; then
-            source_tag="${PREVIOUS_TAG}"
+          if [[ -d data-otservbr-global/world/map ]]; then
+            python3 tools/worldmap build
+            cp data-otservbr-global/world/otservbr.otbm dist/
+          else  # a release from a commit older than the text
+            with_map="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+              --jq '.[] | select(.draft | not) | select(any(.assets[]; .name == "otservbr.otbm")) | .tag_name')"
+            source_tag="$(printf '%s\n' "${with_map}" "${RELEASE_TAG}" | sort -uV | grep -Fx -B1 "${RELEASE_TAG}" | head -n1)"
+            gh release download "${source_tag}" --repo "${GITHUB_REPOSITORY}" --pattern otservbr.otbm --dir dist
           fi
-          if [[ -z "${source_tag}" ]]; then
-            echo "Could not determine a source release for otservbr.otbm." >&2
-            exit 1
-          fi
-
-          gh release download "${source_tag}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --pattern "otservbr.otbm" \
-            --dir dist
-
           test -s dist/otservbr.otbm
-          echo "source_tag=${source_tag}" >> "$GITHUB_OUTPUT"
 
       - name: Create or update draft release
         if: env.DRY_RUN != 'true'
@@ -459,8 +450,6 @@ jobs:
       - name: Publish release
         if: env.DRY_RUN != 'true'
         shell: bash
-        env:
-          MAP_SOURCE_TAG: ${{ steps.map.outputs.source_tag }}
         run: |
           set -euo pipefail
           gh release edit "${RELEASE_TAG}" \
@@ -468,10 +457,7 @@ jobs:
             --draft=false \
             --latest
 
-          {
-            echo "Published ${RELEASE_TAG}"
-            echo "Copied otservbr.otbm from ${MAP_SOURCE_TAG}"
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Published ${RELEASE_TAG}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summarize dry run
         if: env.DRY_RUN == 'true'

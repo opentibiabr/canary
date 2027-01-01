@@ -1088,8 +1088,8 @@ bool Map::getPathMatching(const std::shared_ptr<Creature> &creature, const Posit
 	const auto &startPos = pos;
 	const auto &targetPos = withoutCreature ? pathCondition.getTargetPos() : _targetPos;
 
-	const int_fast32_t sX = std::abs(targetPos.getX() - pos.getX());
-	const int_fast32_t sY = std::abs(targetPos.getY() - pos.getY());
+	const int_fast32_t sX = Position::getDistanceX(targetPos, pos);
+	const int_fast32_t sY = Position::getDistanceY(targetPos, pos);
 
 	uint_fast16_t cntDirs = 0;
 
@@ -1181,8 +1181,8 @@ bool Map::getPathMatching(const std::shared_ptr<Creature> &creature, const Posit
 				nodes.openNode(neighborNode);
 			} else {
 				// Does not exist in the open/closed list, create a new node
-				const int_fast32_t dX = std::abs(targetPos.getX() - pos.getX());
-				const int_fast32_t dY = std::abs(targetPos.getY() - pos.getY());
+				const int_fast32_t dX = Position::getDistanceX(targetPos, pos);
+				const int_fast32_t dY = Position::getDistanceY(targetPos, pos);
 				if (!nodes.createOpenNode(n, pos.x, pos.y, newf, ((dX - sX) << 3) + ((dY - sY) << 3) + (std::max(dX, dY) << 3), extraCost)) {
 					if (found) {
 						break;
@@ -1275,8 +1275,8 @@ bool Map::getPathMatchingCond(const std::shared_ptr<Creature> &creature, const P
 
 	const Position startPos = pos;
 
-	const int_fast32_t sX = std::abs(targetPos.getX() - pos.getX());
-	const int_fast32_t sY = std::abs(targetPos.getY() - pos.getY());
+	const int_fast32_t sX = Position::getDistanceX(targetPos, pos);
+	const int_fast32_t sY = Position::getDistanceY(targetPos, pos);
 
 	uint_fast16_t cntDirs = 0;
 
@@ -1375,8 +1375,8 @@ bool Map::getPathMatchingCond(const std::shared_ptr<Creature> &creature, const P
 				nodes.openNode(neighborNode);
 			} else {
 				// Does not exist in the open/closed list, create a new node
-				const int_fast32_t dX = std::abs(targetPos.getX() - pos.getX());
-				const int_fast32_t dY = std::abs(targetPos.getY() - pos.getY());
+				const int_fast32_t dX = Position::getDistanceX(targetPos, pos);
+				const int_fast32_t dY = Position::getDistanceY(targetPos, pos);
 				if (!nodes.createOpenNode(n, pos.x, pos.y, newf, ((dX - sX) << 3) + ((dY - sY) << 3) + (std::max(dX, dY) << 3), extraCost)) {
 					if (found) {
 						break;

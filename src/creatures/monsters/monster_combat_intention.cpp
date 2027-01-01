@@ -23,7 +23,7 @@ MonsterCombatIntentionResult MonsterCombatIntentionEvaluator::evaluate(const Mon
 		return result;
 	}
 
-	const auto distance = std::max<uint32_t>(Position::getDistanceX(request.origin, request.target), Position::getDistanceY(request.origin, request.target));
+	const auto distance = static_cast<uint32_t>(Position::getDiagonalDistance(request.origin, request.target));
 	result.geometricallyEligibleSpellIndices.reserve(request.spells.size());
 	for (const auto &spell : request.spells) {
 		if (stopToken.stop_requested()) {

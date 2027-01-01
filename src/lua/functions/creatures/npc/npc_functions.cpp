@@ -706,7 +706,7 @@ int NpcFunctions::luaNpcGetDistanceTo(lua_State* L) {
 	if (npcPos.z != thingPos.z) {
 		lua_pushnumber(L, -1);
 	} else {
-		const int32_t dist = std::max<int32_t>(Position::getDistanceX(npcPos, thingPos), Position::getDistanceY(npcPos, thingPos));
+		const int32_t dist = Position::getDiagonalDistance(npcPos, thingPos);
 		lua_pushnumber(L, dist);
 	}
 	return 1;

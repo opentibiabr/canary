@@ -28,13 +28,13 @@ MonsterTargetRankingResult MonsterTargetRanker::rank(const MonsterTargetRankingR
 	const MonsterTargetCandidate* selected = &request.candidates.front();
 	switch (request.mode) {
 		case MonsterTargetRankMode::Nearest: {
-			int32_t minimumRange = std::max(Position::getDistanceX(request.origin, selected->position), Position::getDistanceY(request.origin, selected->position)) + selected->faction * 100;
+			int32_t minimumRange = Position::getDiagonalDistance(request.origin, selected->position) + selected->faction * 100;
 			for (auto it = std::next(request.candidates.begin()); it != request.candidates.end(); ++it) {
 				if (stopToken.stop_requested()) {
 					result.canceled = true;
 					return result;
 				}
-				const int32_t distance = std::max(Position::getDistanceX(request.origin, it->position), Position::getDistanceY(request.origin, it->position)) + it->faction * 100;
+				const int32_t distance = Position::getDiagonalDistance(request.origin, it->position) + it->faction * 100;
 				if (distance < minimumRange) {
 					selected = &*it;
 					minimumRange = distance;

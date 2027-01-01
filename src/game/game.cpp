@@ -6677,7 +6677,7 @@ void Game::playerLookAt(uint32_t playerId, uint16_t itemId, const Position &pos,
 
 	int32_t lookDistance;
 	if (thing != player) {
-		lookDistance = std::max<int32_t>(Position::getDistanceX(playerPos, thingPos), Position::getDistanceY(playerPos, thingPos));
+		lookDistance = Position::getDiagonalDistance(playerPos, thingPos);
 		if (playerPos.z != thingPos.z) {
 			lookDistance += 15;
 		}
@@ -6712,7 +6712,7 @@ void Game::playerLookInBattleList(uint32_t playerId, uint32_t creatureId) {
 	int32_t lookDistance;
 	if (creature != player) {
 		const Position &playerPos = player->getPosition();
-		lookDistance = std::max<int32_t>(Position::getDistanceX(playerPos, creaturePos), Position::getDistanceY(playerPos, creaturePos));
+		lookDistance = Position::getDiagonalDistance(playerPos, creaturePos);
 		if (playerPos.z != creaturePos.z) {
 			lookDistance += 15;
 		}

@@ -339,6 +339,16 @@ protected:
 	void onExecuteAsyncTasks() override;
 
 private:
+	/// Calls the function that the script of this monster has for the event. The answer is true when the server must not go on: the
+	/// script says so, or too many scripts are calling each other. Without a function and after an error it is false.
+	template <typename... Args>
+	bool callScript(MonstersEvent_t event, const Args &... args);
+	/// The same for an event whose answer does nothing.
+	template <typename... Args>
+	void tellScript(MonstersEvent_t event, const Args &... args);
+	/// The beginning of the message for when too many scripts are calling each other.
+	[[nodiscard]] std::string describeScript(MonstersEvent_t event) const;
+
 	bool onThink_async();
 	void queuePostThinkAfterAsync();
 	void promotePostThinkToPlayerVisibleQueue();

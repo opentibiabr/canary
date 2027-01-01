@@ -1257,7 +1257,7 @@ int MonsterTypeFunctions::luaMonsterTypeEventOnCallback(lua_State* L) {
 	// monsterType:onSpawn(callback)
 	const auto &monsterType = Lua::getUserdataShared<MonsterType>(L, 1, "MonsterType");
 	if (monsterType) {
-		if (monsterType->loadCallback(&g_scripts().getScriptInterface())) {
+		if (monsterType->loadCallback()) {
 			Lua::pushBoolean(L, true);
 			return 1;
 		}

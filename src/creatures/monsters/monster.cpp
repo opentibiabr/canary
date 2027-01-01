@@ -360,34 +360,40 @@ void Monster::onAttackedCreatureDisappear(bool) {
 	extraMeleeAttack = true;
 }
 
+std::string Monster::describeScript(MonstersEvent_t event) const {
+	return fmt::format("[Monster::callScript] - Monster {}, event {}. ", getName(), static_cast<int>(event));
+}
+
+template <typename... Args>
+void Monster::tellScript(MonstersEvent_t event, const Args &... args) {
+	if (const auto &function = m_monsterType->info.functions[event]; function.isBound()) {
+		const auto describeCaller = [this, event] { return describeScript(event); };
+		function.call(describeCaller, getMonster(), args...);
+	}
+}
+
+template <typename... Args>
+bool Monster::callScript(MonstersEvent_t event, const Args &... args) {
+	const auto &function = m_monsterType->info.functions[event];
+	if (!function.isBound()) {
+		return false;
+	}
+
+	bool tooManyCalls = false;
+	const auto describeCaller = [this, event, &tooManyCalls] {
+		tooManyCalls = true;
+		return describeScript(event);
+	};
+	const bool answer = function.callForAnswer(describeCaller, getMonster(), args...);
+	return answer || tooManyCalls;
+}
+
 void Monster::onCreatureAppear(const std::shared_ptr<Creature> &creature, bool isLogin) {
 	Creature::onCreatureAppear(creature, isLogin);
 
-	if (m_monsterType->info.creatureAppearEvent != -1) {
-		// onCreatureAppear(self, creature)
-		LuaScriptInterface* scriptInterface = m_monsterType->info.scriptInterface;
-		if (!LuaScriptInterface::reserveScriptEnv()) {
-			g_logger().error("[Monster::onCreatureAppear - Monster {} creature {}] "
-			                 "Call stack overflow. Too many lua script calls being nested.",
-			                 getName(), creature->getName());
-			return;
-		}
-
-		ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-		env->setScriptId(m_monsterType->info.creatureAppearEvent, scriptInterface);
-
-		lua_State* L = scriptInterface->getLuaState();
-		scriptInterface->pushFunction(m_monsterType->info.creatureAppearEvent);
-
-		LuaScriptInterface::pushUserdata<Monster>(L, getMonster());
-		LuaScriptInterface::setMetatable(L, -1, "Monster");
-
-		LuaScriptInterface::pushUserdata<Creature>(L, creature);
-		LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-
-		if (scriptInterface->callFunction(2)) {
-			return;
-		}
+	// onCreatureAppear(self, creature)
+	if (callScript(MONSTERS_EVENT_APPEAR, creature)) {
+		return;
 	}
 
 	if (creature.get() == this) {
@@ -406,31 +412,9 @@ void Monster::onCreatureAppear(const std::shared_ptr<Creature> &creature, bool i
 void Monster::onRemoveCreature(const std::shared_ptr<Creature> &creature, bool isLogout) {
 	Creature::onRemoveCreature(creature, isLogout);
 
-	if (m_monsterType->info.creatureDisappearEvent != -1) {
-		// onCreatureDisappear(self, creature)
-		LuaScriptInterface* scriptInterface = m_monsterType->info.scriptInterface;
-		if (!LuaScriptInterface::reserveScriptEnv()) {
-			g_logger().error("[Monster::onCreatureDisappear - Monster {} creature {}] "
-			                 "Call stack overflow. Too many lua script calls being nested.",
-			                 getName(), creature->getName());
-			return;
-		}
-
-		ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-		env->setScriptId(m_monsterType->info.creatureDisappearEvent, scriptInterface);
-
-		lua_State* L = scriptInterface->getLuaState();
-		scriptInterface->pushFunction(m_monsterType->info.creatureDisappearEvent);
-
-		LuaScriptInterface::pushUserdata<Monster>(L, getMonster());
-		LuaScriptInterface::setMetatable(L, -1, "Monster");
-
-		LuaScriptInterface::pushUserdata<Creature>(L, creature);
-		LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-
-		if (scriptInterface->callFunction(2)) {
-			return;
-		}
+	// onCreatureDisappear(self, creature)
+	if (callScript(MONSTERS_EVENT_DISAPPEAR, creature)) {
+		return;
 	}
 
 	if (creature.get() == this) {
@@ -450,34 +434,9 @@ void Monster::onRemoveCreature(const std::shared_ptr<Creature> &creature, bool i
 void Monster::onCreatureMove(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Tile> &newTile, const Position &newPos, const std::shared_ptr<Tile> &oldTile, const Position &oldPos, bool teleport) {
 	Creature::onCreatureMove(creature, newTile, newPos, oldTile, oldPos, teleport);
 
-	if (m_monsterType->info.creatureMoveEvent != -1) {
-		// onCreatureMove(self, creature, oldPosition, newPosition)
-		LuaScriptInterface* scriptInterface = m_monsterType->info.scriptInterface;
-		if (!LuaScriptInterface::reserveScriptEnv()) {
-			g_logger().error("[Monster::onCreatureMove - Monster {} creature {}] "
-			                 "Call stack overflow. Too many lua script calls being nested.",
-			                 getName(), creature->getName());
-			return;
-		}
-
-		ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-		env->setScriptId(m_monsterType->info.creatureMoveEvent, scriptInterface);
-
-		lua_State* L = scriptInterface->getLuaState();
-		scriptInterface->pushFunction(m_monsterType->info.creatureMoveEvent);
-
-		LuaScriptInterface::pushUserdata<Monster>(L, getMonster());
-		LuaScriptInterface::setMetatable(L, -1, "Monster");
-
-		LuaScriptInterface::pushUserdata<Creature>(L, creature);
-		LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-
-		LuaScriptInterface::pushPosition(L, oldPos);
-		LuaScriptInterface::pushPosition(L, newPos);
-
-		if (scriptInterface->callFunction(4)) {
-			return;
-		}
+	// onCreatureMove(self, creature, oldPosition, newPosition)
+	if (callScript(MONSTERS_EVENT_MOVE, creature, oldPos, newPos)) {
+		return;
 	}
 
 	if (creature.get() == this) {
@@ -584,85 +543,18 @@ void Monster::processMovementAiRefresh(const std::shared_ptr<Creature> &creature
 void Monster::onCreatureSay(const std::shared_ptr<Creature> &creature, SpeakClasses type, const std::string &text) {
 	Creature::onCreatureSay(creature, type, text);
 
-	if (m_monsterType->info.creatureSayEvent != -1) {
-		// onCreatureSay(self, creature, type, message)
-		LuaScriptInterface* scriptInterface = m_monsterType->info.scriptInterface;
-		if (!LuaScriptInterface::reserveScriptEnv()) {
-			g_logger().error("Monster {} creature {}] Call stack overflow. Too many lua "
-			                 "script calls being nested.",
-			                 getName(), creature->getName());
-			return;
-		}
-
-		ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-		env->setScriptId(m_monsterType->info.creatureSayEvent, scriptInterface);
-
-		lua_State* L = scriptInterface->getLuaState();
-		scriptInterface->pushFunction(m_monsterType->info.creatureSayEvent);
-
-		LuaScriptInterface::pushUserdata<Monster>(L, getMonster());
-		LuaScriptInterface::setMetatable(L, -1, "Monster");
-
-		LuaScriptInterface::pushUserdata<Creature>(L, creature);
-		LuaScriptInterface::setCreatureMetatable(L, -1, creature);
-
-		lua_pushnumber(L, type);
-		LuaScriptInterface::pushString(L, text);
-
-		scriptInterface->callVoidFunction(4);
-	}
+	// onCreatureSay(self, creature, type, message)
+	tellScript(MONSTERS_EVENT_SAY, creature, type, text);
 }
 
 void Monster::onAttackedByPlayer(const std::shared_ptr<Player> &attackerPlayer) {
-	if (m_monsterType->info.monsterAttackedByPlayerEvent != -1) {
-		// onPlayerAttack(self, attackerPlayer)
-		LuaScriptInterface* scriptInterface = m_monsterType->info.scriptInterface;
-		if (!scriptInterface->reserveScriptEnv()) {
-			g_logger().error("Monster {} creature {}] Call stack overflow. Too many lua "
-			                 "script calls being nested.",
-			                 getName(), this->getName());
-			return;
-		}
-
-		ScriptEnvironment* env = scriptInterface->getScriptEnv();
-		env->setScriptId(m_monsterType->info.monsterAttackedByPlayerEvent, scriptInterface);
-
-		lua_State* L = scriptInterface->getLuaState();
-		scriptInterface->pushFunction(m_monsterType->info.monsterAttackedByPlayerEvent);
-
-		LuaScriptInterface::pushUserdata<Monster>(L, getMonster());
-		LuaScriptInterface::setMetatable(L, -1, "Monster");
-
-		LuaScriptInterface::pushUserdata<Player>(L, attackerPlayer);
-		LuaScriptInterface::setMetatable(L, -1, "Player");
-
-		scriptInterface->callVoidFunction(2);
-	}
+	// onPlayerAttack(self, attackerPlayer)
+	tellScript(MONSTERS_EVENT_ATTACKED_BY_PLAYER, attackerPlayer);
 }
 
 void Monster::onSpawn(const Position &position) {
-	if (m_monsterType->info.spawnEvent != -1) {
-		// onSpawn(self, spawnPosition)
-		LuaScriptInterface* scriptInterface = m_monsterType->info.scriptInterface;
-		if (!scriptInterface->reserveScriptEnv()) {
-			g_logger().error("Monster {} creature {}] Call stack overflow. Too many lua "
-			                 "script calls being nested.",
-			                 getName(), this->getName());
-			return;
-		}
-
-		ScriptEnvironment* env = scriptInterface->getScriptEnv();
-		env->setScriptId(m_monsterType->info.spawnEvent, scriptInterface);
-
-		lua_State* L = scriptInterface->getLuaState();
-		scriptInterface->pushFunction(m_monsterType->info.spawnEvent);
-
-		LuaScriptInterface::pushUserdata<Monster>(L, getMonster());
-		LuaScriptInterface::setMetatable(L, -1, "Monster");
-		LuaScriptInterface::pushPosition(L, position);
-
-		scriptInterface->callVoidFunction(2);
-	}
+	// onSpawn(self, spawnPosition)
+	tellScript(MONSTERS_EVENT_ON_SPAWN, position);
 }
 
 bool Monster::addFriend(const std::shared_ptr<Creature> &creature) {
@@ -1616,30 +1508,9 @@ void Monster::onEndCondition(ConditionType_t type) {
 void Monster::onThink(uint32_t interval) {
 	Creature::onThink(interval);
 
-	if (m_monsterType->info.thinkEvent != -1) {
-		// onThink(self, interval)
-		LuaScriptInterface* scriptInterface = m_monsterType->info.scriptInterface;
-		if (!LuaScriptInterface::reserveScriptEnv()) {
-			g_logger().error("Monster {} Call stack overflow. Too many lua script calls "
-			                 "being nested.",
-			                 getName());
-			return;
-		}
-
-		ScriptEnvironment* env = LuaScriptInterface::getScriptEnv();
-		env->setScriptId(m_monsterType->info.thinkEvent, scriptInterface);
-
-		lua_State* L = scriptInterface->getLuaState();
-		scriptInterface->pushFunction(m_monsterType->info.thinkEvent);
-
-		LuaScriptInterface::pushUserdata<Monster>(L, getMonster());
-		LuaScriptInterface::setMetatable(L, -1, "Monster");
-
-		lua_pushnumber(L, interval);
-
-		if (scriptInterface->callFunction(2)) {
-			return;
-		}
+	// onThink(self, interval)
+	if (callScript(MONSTERS_EVENT_THINK, interval)) {
+		return;
 	}
 
 	if (challengeMeleeDuration != 0) {

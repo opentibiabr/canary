@@ -237,11 +237,11 @@ std::shared_ptr<Tile> WeaponAttack::drawLandingTile() const {
 		return m_target->getTile();
 	}
 
-	// Each miss shuffles the order that the miss before it left.
-	static std::array<std::pair<int8_t, int8_t>, 9> offsets { { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } };
-	std::shuffle(offsets.begin(), offsets.end(), getRandomGenerator());
-	for (const auto &[offsetX, offsetY] : offsets) {
-		const auto tile = g_game().map.getTile(targetPosition.x + offsetX, targetPosition.y + offsetY, targetPosition.z);
+	// The 9 tiles of the square around the target, row by row. Each miss shuffles the order that the miss before it left.
+	static std::array<uint8_t, 9> places { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+	std::shuffle(places.begin(), places.end(), getRandomGenerator());
+	for (const auto place : places) {
+		const auto tile = g_game().map.getTile(targetPosition.x - 1 + place % 3, targetPosition.y - 1 + place / 3, targetPosition.z);
 		if (tile && !tile->hasFlag(TILESTATE_IMMOVABLEBLOCKSOLID) && tile->getGround()) {
 			return tile;
 		}

@@ -183,7 +183,7 @@ bool Weapon::useWeapon(const std::shared_ptr<Player> &player, const std::shared_
 }
 
 bool Weapon::useFist(const std::shared_ptr<Player> &player, const std::shared_ptr<Creature> &target) {
-	if (!Position::areInRange<1, 1>(player->getPosition(), target->getPosition())) {
+	if (Position::getDiagonalDistance(player->getPosition(), target->getPosition()) > 1) {
 		return false;
 	}
 

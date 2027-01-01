@@ -22,7 +22,7 @@ from repository import AREAS, HEADER, TEXT, WORLD, Repository, file_digest, in_p
 
 MAP = "otservbr.otbm"
 HOUSES, ZONES = "otservbr-house.xml", "otservbr-zones.xml"  # the editor saves these two as well, and Git keeps them as they are
-RECIPE = "1"  # change it when the same text must give other bytes
+RECIPE = "2"  # change it when the same text must give other bytes
 ASIDE = ".before-build"
 LOG = "otservbr-changes.log"
 CONFLICT = ".conflict"

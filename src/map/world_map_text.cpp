@@ -383,7 +383,7 @@ namespace {
 		[[nodiscard]] static uint32_t parseFlags(std::string_view names) {
 			uint32_t flags = 0;
 			for (bool more = true; more;) {
-				more = names.contains(',');
+				more = names.find(',') != std::string_view::npos;
 				const auto name = takeUntil(names, ',');
 				const auto flag = std::ranges::find(TILE_FLAG_VALUES, name, &std::pair<std::string_view, uint32_t>::first);
 				if (flag == TILE_FLAG_VALUES.end()) {
@@ -397,7 +397,7 @@ namespace {
 		static void appendZones(std::string &out, std::string_view numbers) {
 			std::string ids;
 			for (bool more = true; more;) {
-				more = numbers.contains(',');
+				more = numbers.find(',') != std::string_view::npos;
 				appendNumber(ids, parseNumber<uint16_t>(takeUntil(numbers, ',')));
 			}
 
@@ -438,7 +438,7 @@ namespace {
 			throw Error(fmt::format("cannot read '{}'", line.substr(0, MAX_QUOTED_LENGTH)));
 		}
 
-		const auto isRange = columns.contains('-');
+		const auto isRange = columns.find('-') != std::string_view::npos;
 		const auto first = takeUntil(columns, '-');
 		Run run;
 		run.firstX = parseNumber<uint32_t>(first);

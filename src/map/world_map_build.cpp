@@ -50,7 +50,7 @@ namespace {
 	using WorldMapBuild::Result;
 	using WorldMapText::Error;
 
-	constexpr std::string_view MAP_FILE = "otservbr.otbm";
+	constexpr std::string_view MAP_NAME = "otservbr.otbm";
 	constexpr std::string_view WORLD_TEXT = "map/world.txt";
 	constexpr std::string_view AREAS_TEXT = "map/areas.txt";
 	constexpr std::string_view BLOCK_EXTENSION = ".map";
@@ -60,9 +60,9 @@ namespace {
 	constexpr const char* NEXT = "next";
 
 	/// Goes up, together with RECIPE in tools/worldmap, when the same text starts to give other bytes.
-	constexpr int RECIPE_VERSION = 1;
+	constexpr int RECIPE_VERSION = 2;
 	constexpr unsigned MAX_WORKERS = 8;
-	constexpr uint16_t COLUMN_MASK = 0xFF00;
+	constexpr uint16_t COLUMN_START = 0xFF00;
 	/// A temporary file of this age belongs to a server that was stopped while it built.
 	constexpr std::chrono::hours ABANDONED { 1 };
 	constexpr size_t TEMPORARY_DIGITS = 8;
@@ -136,7 +136,7 @@ namespace {
 	/// A text with the line breaks that Git keeps, also when Git for Windows wrote others to the disk.
 	[[nodiscard]] std::string readText(const fs::path &file) {
 		auto text = readFile(file);
-		if (text.contains('\r')) {
+		if (text.find('\r') != std::string::npos) {
 			size_t kept = 0;
 			for (size_t i = 0; i < text.size(); ++i) {
 				if (text[i] != '\r' || i + 1 == text.size() || text[i + 1] != '\n') {
@@ -286,7 +286,7 @@ namespace {
 	[[nodiscard]] State readState(nlohmann::json json) {
 		State state;
 		state.json = std::move(json);
-		const auto &output = state.json.at("outputs").at(MAP_FILE);
+		const auto &output = state.json.at("outputs").at(MAP_NAME);
 		output.at(0).get_to(state.stamp.size);
 		output.at(1).get_to(state.stamp.time);
 		output.at(2).get_to(state.mapSha256);
@@ -334,7 +334,7 @@ namespace {
 	}
 
 	[[nodiscard]] nlohmann::json outputState(const Stamp &stamp, const std::string &digest) {
-		return { { std::string(MAP_FILE), nlohmann::json::array({ stamp.size, stamp.time, digest }) } };
+		return { { std::string(MAP_NAME), nlohmann::json::array({ stamp.size, stamp.time, digest }) } };
 	}
 
 	struct TextFile {
@@ -465,7 +465,7 @@ namespace {
 		return texts;
 	}
 
-	struct Column {
+	struct ColumnFiles {
 		uint16_t x = 0;
 		uint16_t y = 0;
 		std::vector<TextFile> files;
@@ -474,18 +474,18 @@ namespace {
 		std::string digest;
 	};
 
-	[[nodiscard]] std::vector<Column> splitColumns(const std::vector<TextFile> &files) {
-		std::map<uint32_t, Column> columns;
+	[[nodiscard]] std::vector<ColumnFiles> splitColumns(const std::vector<TextFile> &files) {
+		std::map<uint32_t, ColumnFiles> columns;
 		for (const auto &file : files) {
-			const uint16_t x = file.origin.x & COLUMN_MASK;
-			const uint16_t y = file.origin.y & COLUMN_MASK;
+			const uint16_t x = file.origin.x & COLUMN_START;
+			const uint16_t y = file.origin.y & COLUMN_START;
 			auto &column = columns[WorldMapText::treeOrder(x, y)];
 			column.x = x;
 			column.y = y;
 			column.files.emplace_back(file);
 		}
 
-		std::vector<Column> sorted;
+		std::vector<ColumnFiles> sorted;
 		sorted.reserve(columns.size());
 		for (auto &column : columns | std::views::values) {
 			sorted.emplace_back(std::move(column));
@@ -493,7 +493,7 @@ namespace {
 		return sorted;
 	}
 
-	void packColumn(Column &column, const fs::path &world, std::span<const uint32_t> groundItems) {
+	void packColumn(ColumnFiles &column, const fs::path &world, std::span<const uint32_t> groundItems) {
 		std::vector<WorldMapText::Block> blocks;
 		blocks.reserve(column.files.size());
 		for (const auto &file : column.files) {
@@ -617,7 +617,7 @@ namespace {
 	}
 
 	[[nodiscard]] Result prepareFromText(const fs::path &mapFile, const fs::path &appearancesFile) {
-		if (mapFile.filename() != MAP_FILE) {
+		if (mapFile.filename() != MAP_NAME) {
 			return Result::NoText;
 		}
 		const auto world = mapFile.parent_path();

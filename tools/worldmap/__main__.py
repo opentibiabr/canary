@@ -106,7 +106,9 @@ def build(repo, discard=False):
         make_room(repo, state, MAP, discard)
         target = repo.world / MAP
         # What the lines above accepted, and not the disk again: an editor may save while they look at the file.
-        before = (stamp(target) if discard else state["outputs"][MAP][:2]) if target.exists() else None
+        before = None
+        if target.exists():
+            before = stamp(target) if discard else state["outputs"][MAP][:2]
         build_map(repo, text, state, recipe, before)
         state.update(recipe=recipe, conflicts=[], files=text)
         print(f"{MAP}: {state['outputs'][MAP][0]:,} bytes, SHA-256 {state['outputs'][MAP][2]}")

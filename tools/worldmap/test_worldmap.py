@@ -88,8 +88,14 @@ class Formats(unittest.TestCase):
 
     def test_a_header_that_the_server_does_not_open_is_refused(self):
         for good, bad in (("version 4", "version 6"), ("items 4,4", "items 2,4")):
+            header = HEADER.replace(good, bad)
             with self.subTest(bad), self.assertRaisesRegex(otbm.MapError, "the server does not open"):
-                otbm.world_bytes(HEADER.replace(good, bad))
+                otbm.world_bytes(header)
+
+    def test_a_wrong_town_is_reported_with_its_line(self):
+        header = HEADER.rstrip("\n") + '\ntown 77 nowhere "Thais"\n'
+        with self.assertRaisesRegex(otbm.MapError, f"world.txt:{header.count(chr(10))}: cannot read"):
+            otbm.world_bytes(header)
 
 
 class Merges(unittest.TestCase):
@@ -478,8 +484,9 @@ class Commands(unittest.TestCase):
         self.write(f"{WORLD}/{EDRON}", CASTLE + "33172,31800 100\n")
         read = tool.file_digest
         tool.file_digest = lambda path: (read(path), self.editor(THAIS, "32369,32242 100 ", "32369,32242 300 "))[0]
+        repo = tool.Repository(self.root)
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(otbm.MapError, "was not replaced"):
-            tool.build(tool.Repository(self.root))
+            tool.build(repo)
         self.assertIn("32369,32242,7", self.tool("import"))
 
     def test_a_stopped_build_leaves_the_state_of_another_program(self):

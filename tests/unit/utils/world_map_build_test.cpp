@@ -144,9 +144,12 @@ TEST_F(WorldMapBuildTest, DoesNotBuildAgainWithoutAChange) {
 
 TEST_F(WorldMapBuildTest, DoesNotBuildAgainWhenOnlyTheLineBreaksOrTheDatesChange) {
 	ASSERT_EQ(Result::Built, prepare());
-	auto windows = TEMPLE;
-	for (auto at = windows.find('\n'); at != std::string::npos; at = windows.find('\n', at + 2)) {
-		windows.replace(at, 1, "\r\n");
+	std::string windows;
+	for (const char letter : std::string_view(TEMPLE)) {
+		if (letter == '\n') {
+			windows += '\r';
+		}
+		windows += letter;
 	}
 	write(THAIS, windows);
 
@@ -318,7 +321,9 @@ TEST_F(WorldMapBuildTest, RemovesWhatStoppedBuildsLeft) {
 	write("otservbr.otbm.0123abcd.tmp", "old");
 	write("otservbr.otbm.4567abcd.tmp", "another server builds now");
 	write("otservbr.otbm.personal.tmp", "not of a build");
-	std::ofstream(folder() / std::filesystem::path(u8"\u5730\u56fe \u0105.txt")) << "a name that no code page has whole";
+	for (const auto &place : { folder(), folder() / "map" }) {
+		std::ofstream(place / std::filesystem::path(u8"\u5730\u56fe \u0105.txt")) << "a name that no code page has whole";
+	}
 	for (const auto* const name : { "otservbr.otbm.0123abcd.tmp", "otservbr.otbm.personal.tmp" }) {
 		std::filesystem::last_write_time(folder() / name, std::filesystem::file_time_type::clock::now() - std::chrono::hours(2));
 	}

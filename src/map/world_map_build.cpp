@@ -372,7 +372,9 @@ namespace {
 			if (block.is_directory()) {
 				continue;
 			}
-			auto path = block.path().lexically_relative(world).generic_string();
+			// Not generic_string(), which throws on Windows when the code page does not have a letter of the name.
+			const auto name = block.path().lexically_relative(world).generic_u8string();
+			std::string path(name.begin(), name.end());
 			if (block.path().extension() != BLOCK_EXTENSION) {
 				if (path != WORLD_TEXT && path != AREAS_TEXT) {
 					// Only said, because the copy that a text editor leaves must not stop the build.

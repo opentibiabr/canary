@@ -220,6 +220,9 @@ TEST_F(SpellScriptsTest, BelowAnotherPlayerWithoutPvpOnlySpellsOnTheCasterWork) 
 	g_game().setWorldType(WORLD_TYPE_NO_PVP);
 	// The first to arrive is the first on the stack.
 	const auto first = createPlayer("First");
+	first->setGroup(std::make_shared<Group>());
+	// Without cooldowns only the place on the stack can refuse the casts below.
+	player()->setFlag(PlayerFlags_t::HasNoExhaustion);
 	tileAt(0)->removeCreature(player());
 	tileAt(0)->internalAddThing(first);
 	tileAt(0)->internalAddThing(player());
@@ -243,6 +246,7 @@ TEST_F(SpellScriptsTest, BelowAnotherPlayerWithoutPvpOnlySpellsOnTheCasterWork) 
 	area->setupArea(1);
 	Combat combat;
 	combat.setArea(area);
+	combat.setParam(COMBAT_PARAM_AGGRESSIVE, 0);
 	combat.setInstantSpellName("Heal Party");
 	EXPECT_FALSE(combat.doCombat(player(), player()->getPosition()));
 	EXPECT_TRUE(combat.doCombat(first, first->getPosition()));

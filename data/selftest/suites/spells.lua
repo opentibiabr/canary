@@ -9,7 +9,7 @@ local instants = {
 }
 local runes = {
 	{ file = "sudden_death", name = "sudden death rune", item = 3155 },
-	{ file = "animate_dead_rune", name = "animate dead rune", item = 3203 },
+	{ file = "fire_bomb", name = "firebomb rune", item = 3192 },
 }
 
 -- The number that a script gives to a method, so a change of balance does not break the test.
@@ -46,10 +46,12 @@ SelfTest.suite("spells", { description = "the spells and the runes of the script
 			t:truthy(rune, expected.name)
 			t:equal(rune:name(), expected.name)
 			t:equal(rune:runeId(), expected.item)
-			t:truthy(rune == Spell(expected.name), expected.name .. " by its name")
 			t:equal(rune:level(), numberInScript("runes/" .. expected.file, "level"), expected.name)
 			t:equal(rune:magicLevel(), numberInScript("runes/" .. expected.file, "magicLevel"), expected.name)
 		end
+		t:truthy(Spell(3192) == Spell("FIREBOMB rune"), "a rune by its name")
+		-- The spell that makes a rune often has the same name, and the spells come first.
+		t:equal((Spell("sudden death rune"):words()), "adori gran mort")
 	end)
 
 	suite:test("a registration refuses a spell without a function, without words or with used words", function(t)

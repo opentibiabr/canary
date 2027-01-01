@@ -382,8 +382,13 @@ TEST_F(SpellScriptsTest, WithoutHarmonyASpenderTakesNothingFromTheBuilders) {
 	spender->setMonkSpellType(MonkSpell_t::Spender);
 
 	EXPECT_EQ(TALKACTION_BREAK, say("builder").first);
-	player()->setHarmony(0);
+	// The virtue is the stance of this spell.
+	const auto virtue = addInstant("virtue");
+	virtue->setSpellId(274);
+	virtue->setStanceSlot(StanceSlot_t::Standard);
 	player()->setVirtue(Virtue_t::Harmony);
+	ASSERT_EQ(Virtue_t::Harmony, player()->getVirtue());
+	player()->setHarmony(0);
 	EXPECT_EQ(TALKACTION_BREAK, say("spender").first);
 	// The virtue still gives its point.
 	EXPECT_EQ(1, player()->getHarmony());

@@ -19,6 +19,7 @@ local suiteFiles = {
 	"actions",
 	"move-events",
 	"equipment",
+	"weapons",
 	"talkactions",
 	"scripts",
 	"npcs",

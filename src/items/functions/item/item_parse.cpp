@@ -1000,9 +1000,8 @@ void ItemParse::createAndRegisterScript(ItemType &itemType, pugi::xml_node attri
 			weapon = std::make_shared<WeaponMelee>();
 		}
 
-		weapon->weaponType = weaponType;
-		itemType.weaponType = weapon->weaponType;
-		weapon->configureWeapon(itemType);
+		weapon->setWeaponType(weaponType);
+		weapon->setID(itemType.id);
 		g_logger().trace("Created weapon with type '{}'", getWeaponName(weaponType));
 	}
 	uint32_t fromDamage = 0;
@@ -1127,11 +1126,11 @@ void ItemParse::createAndRegisterScript(ItemType &itemType, pugi::xml_node attri
 		} else if (stringKey == "action" && weapon) {
 			auto action = asLowerCaseString(subValueAttribute.as_string());
 			if (action == "removecharge") {
-				weapon->action = WEAPONACTION_REMOVECHARGE;
+				weapon->setAction(WEAPONACTION_REMOVECHARGE);
 			} else if (action == "removecount") {
-				weapon->action = WEAPONACTION_REMOVECOUNT;
+				weapon->setAction(WEAPONACTION_REMOVECOUNT);
 			} else if (action == "move") {
-				weapon->action = WEAPONACTION_MOVE;
+				weapon->setAction(WEAPONACTION_MOVE);
 			}
 		} else if (stringKey == "breakchance" && weapon) {
 			weapon->setBreakChance(subValueAttribute.as_uint());
@@ -1146,17 +1145,17 @@ void ItemParse::createAndRegisterScript(ItemType &itemType, pugi::xml_node attri
 		} else if (stringKey == "wandtype" && weapon) {
 			std::string elementName = asLowerCaseString(subValueAttribute.as_string());
 			if (elementName == "earth") {
-				weapon->params.combatType = COMBAT_EARTHDAMAGE;
+				weapon->setCombatType(COMBAT_EARTHDAMAGE);
 			} else if (elementName == "ice") {
-				weapon->params.combatType = COMBAT_ICEDAMAGE;
+				weapon->setCombatType(COMBAT_ICEDAMAGE);
 			} else if (elementName == "energy") {
-				weapon->params.combatType = COMBAT_ENERGYDAMAGE;
+				weapon->setCombatType(COMBAT_ENERGYDAMAGE);
 			} else if (elementName == "fire") {
-				weapon->params.combatType = COMBAT_FIREDAMAGE;
+				weapon->setCombatType(COMBAT_FIREDAMAGE);
 			} else if (elementName == "death") {
-				weapon->params.combatType = COMBAT_DEATHDAMAGE;
+				weapon->setCombatType(COMBAT_DEATHDAMAGE);
 			} else if (elementName == "holy") {
-				weapon->params.combatType = COMBAT_HOLYDAMAGE;
+				weapon->setCombatType(COMBAT_HOLYDAMAGE);
 			} else {
 				g_logger().warn("[{}] - wandtype '{}' does not exist", __FUNCTION__, elementName);
 			}
@@ -1179,19 +1178,11 @@ void ItemParse::createAndRegisterScript(ItemType &itemType, pugi::xml_node attri
 			g_logger().trace("Added weapon damage from '{}', to '{}'", fromDamage, toDamage);
 			weaponWand->setMinChange(fromDamage);
 			weaponWand->setMaxChange(toDamage);
-			weaponWand->configureWeapon(itemType);
 		}
 
 		const auto &combat = weapon->getCombat();
 		if (combat) {
 			combat->setupChain(weapon);
-		}
-
-		if (weapon->getWieldInfo() != 0) {
-			itemType.wieldInfo = weapon->getWieldInfo();
-			itemType.vocationString = weapon->getVocationString();
-			itemType.minReqLevel = weapon->getReqLevel();
-			itemType.minReqMagicLevel = weapon->getReqMagLv();
 		}
 
 		if (!g_weapons().registerLuaEvent(weapon, true)) {

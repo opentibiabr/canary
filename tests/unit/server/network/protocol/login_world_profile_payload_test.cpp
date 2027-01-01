@@ -103,8 +103,7 @@ TEST(LoginWorldProfilePayloadTest, WritesEveryCurrentWorldTypeAtTheExactLoginBou
 		context.expertPvpEnabled = fixture.expertPvpEnabled;
 
 		const auto serialized = serialize(context);
-		// The current profile does not expose the Expert PvP controls.
-		auto expected = currentPrefix(false);
+		auto expected = currentPrefix(fixture.expertPvpEnabled);
 		expected.insert(expected.end(), { 0x7A, 0x00, fixture.clientWorldType, SENTINEL });
 
 		EXPECT_EQ(serialized.bytes, expected);

@@ -217,6 +217,7 @@ namespace {
 			| ProtocolFeature::OfficialSoulSealsPackets
 			| ProtocolFeature::OfficialSkillWheelPayload
 			| ProtocolFeature::TacticsWithoutFightMode
+			| ProtocolFeature::ExpertPvpModeByte
 			| ProtocolFeature::WeaponProficiencyShapingPayload
 			| ProtocolFeature::CompactExaltationBaseData
 			| ProtocolFeature::ExtendedCreatureIconPayload

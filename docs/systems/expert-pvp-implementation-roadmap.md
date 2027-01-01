@@ -14,9 +14,9 @@ regression validation.
   viewer visuals, situations, marks, and persistence are present.
 - White/Yellow/Red relation matrices, pure combat validation, summon ownership,
   field pathfinding, and bounded mark refreshes have dedicated fixes.
-- Tibia 11.00 carries the verified hand-mode byte. Current 15.25 has a verified
-  three-byte Set Tactics packet, so it defaults to Dove and does not expose the
-  hand selector.
+- Tibia 11.00 carries the hand mode as the fourth byte of Set Tactics. The
+  current 15.32 client has the same hand selector and sends three bytes: chase,
+  secure, and hand mode.
 - Frag sharing and caster-only wild-growth cutting were added after the initial
   phases. See [Frag Weights](#frag-weights).
 - Debug commands and the top-stack product decision remain out of scope.

@@ -7349,7 +7349,12 @@ void Game::playerSetFightModes(uint32_t playerId, FightMode_t fightMode, bool ch
 	player->setChaseMode(chaseMode);
 	player->setSecureMode(secureMode);
 	if (ExpertPvp::isEnabled()) {
+		const auto previousMode = player->getPvpMode();
 		player->setPvpMode(pvpMode);
+		if (player->getPvpMode() != previousMode) {
+			// Other players can walk through this player or not, depending on the mode.
+			updateCreatureWalkthrough(player);
+		}
 	}
 }
 

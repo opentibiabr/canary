@@ -405,7 +405,7 @@ TEST(ProtocolProfileRegistryTest, CurrentAnd1100UseDifferentInitialWireBehavior)
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ReworkedMonsterCyclopediaPayload));
 	EXPECT_NE(current.id, tibia1100->id);
 	EXPECT_FALSE(current.initialBehavior.hasSameWireBehavior(tibia1100->initialBehavior));
-	EXPECT_FALSE(current.hasFeature(ProtocolFeature::ExpertPvpModeByte));
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExpertPvpModeByte));
 	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ExpertPvpModeByte));
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::TacticsWithoutFightMode));
 	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::OldProtocolCompat));
@@ -480,7 +480,7 @@ TEST(ProtocolProfileRegistryTest, TacticsLayoutsStayProfileSpecific) {
 	ASSERT_NE(tibia860, nullptr);
 
 	EXPECT_TRUE(current.hasFeature(ProtocolFeature::TacticsWithoutFightMode));
-	EXPECT_FALSE(current.hasFeature(ProtocolFeature::ExpertPvpModeByte));
+	EXPECT_TRUE(current.hasFeature(ProtocolFeature::ExpertPvpModeByte));
 	EXPECT_FALSE(tibia1100->hasFeature(ProtocolFeature::TacticsWithoutFightMode));
 	EXPECT_TRUE(tibia1100->hasFeature(ProtocolFeature::ExpertPvpModeByte));
 	EXPECT_FALSE(tibia860->hasFeature(ProtocolFeature::TacticsWithoutFightMode));

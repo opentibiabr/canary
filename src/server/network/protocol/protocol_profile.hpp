@@ -81,7 +81,8 @@ enum class ProtocolFeature : uint64_t {
 	OfficialSkillWheelPayload = 1ULL << 21, // 15.25 confirmed: 0x5F includes the current quest-bonus and gem-list layout.
 	// 15.25 confirmed: 0xA0 and 0xA7 carry chase, secure, and PvP modes without a fight-mode byte.
 	TacticsWithoutFightMode = 1ULL << 22,
-	// Tibia 11.00 confirmed: 0xA0 and 0xA7 include a fourth Expert PvP mode byte.
+	// The client has the Expert PvP controls and sends the PvP mode as the last byte of 0xA0: the fourth byte in
+	// 11.00, the third one with TacticsWithoutFightMode (confirmed with the 15.32 client).
 	ExpertPvpModeByte = 1ULL << 23,
 	// 15.30 confirmed: 0xB3 actions 4-9 and the required improved-perk list in 0xC4.
 	WeaponProficiencyShapingPayload = 1ULL << 24,

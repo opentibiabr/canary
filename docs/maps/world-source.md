@@ -4,7 +4,7 @@ The world map is text files in Git. The server and the map editor still open the
 
 Creatures, NPCs, houses and zones stay in the XML files that the editor saves next to the map: `otservbr-monster.xml`, `otservbr-npc.xml`, `otservbr-house.xml` and `otservbr-zones.xml`.
 
-You do not need any of this to run a server. The map of the last release is still downloaded at the first start, as set by `toggleDownloadMap` and `mapDownloadUrl` in `config.lua`. Build the map from the text when you want the map of the branch you are on, or when you want to change it.
+You do not need any of this to run a server: [it builds the map by itself](#the-server-builds-it-too). The tool below is for changing the map.
 
 New to Git? Follow [Change the map and send it: step by step](contributing-to-the-map.md). This page is the full reference.
 
@@ -21,7 +21,25 @@ python tools/worldmap build
 
 If `otservbr.otbm` was already there, for example from a release, the first build keeps it as `otservbr.otbm.before-build`. Delete it when you no longer need it.
 
-Run `build` again after every pull or branch change. When nothing changed it takes a second and says so.
+Run `build` again after every pull or branch change, before you open the editor. When nothing changed it takes a second and says so.
+
+## The server builds it too
+
+At every start the server looks at the sizes and dates of the text files:
+
+| What it finds | What it does |
+| --- | --- |
+| Nothing changed | Opens `otservbr.otbm` at once. The look takes a fraction of a second |
+| The text changed, or there is no `otservbr.otbm` | Builds the map and opens it. It takes seconds, needs no Python and gives the same file as `build` |
+| `otservbr.otbm` has changes of the editor that were not imported | Opens it as it is and says so in the log. Nothing is overwritten |
+| `otservbr.otbm` did not come from this text, such as one that was downloaded | The same. Move the file to another folder to get the map of the text |
+| The text has a mistake, or a merge of Git left conflict markers in it | Says in the log which file is wrong, with the line when the mistake is in one, and opens the last map. If there is none, the server does not start until the text is fixed, or starts without a map when `worldConfiguration` is `"legacy"`. It does not download one |
+| The last `import` ended in a conflict | Opens the map that you saved and says so in the log. The list that `import` printed and the markers in the text show the squares. Choose, then run `build` |
+| The text is not there, or places of it are hidden | Opens the map that is there. If there is none, downloads the one of a release, as set by `toggleDownloadMap` and `mapDownloadUrl` in `config.lua` |
+
+The server reads the text only when it has to build. A map that it opens as it is, such as one with changes of the editor, hides a mistake in the text until the next build. `python tools/worldmap check` can find it earlier.
+
+Only the map named `otservbr` has a text. The server and the tool keep what they built in `otservbr.otbm.state`, next to the map, so each one knows what the other did. Git ignores that file too.
 
 ## Change the map
 
@@ -30,13 +48,15 @@ Run `build` again after every pull or branch change. When nothing changed it tak
 3. `python tools/worldmap import` writes what you changed to the text and lists it, see [What changed](#what-changed).
 4. `python tools/worldmap check`, then commit the changed files together with your scripts and the XML files that the editor saved.
 
+Import before you edit the text of the same place by hand. If the server built the map from text that was never in Git, and that text changes again before the import, the tool has nothing left to compare with.
+
 Import compares the saved map with the last build, not with the newest text. If you pulled other changes while the editor was open, both stay. If the same square changed on both sides, the file gets conflict markers, the command names the square, and nothing builds until someone chooses. The next build then keeps the saved map as `otservbr.otbm.conflict`, in case the choice was wrong.
 
 `build` refuses to replace a map that was saved and not imported. `build --discard` builds again and replaces it anyway.
 
 Small changes need no editor: edit the text and build.
 
-The [Docker quickstart](../../docker/DOCKER.md) does not use the text: it downloads the map of a release. Each release builds its map from the text.
+The [Docker quickstart](../../docker/DOCKER.md) has no text in its image: it downloads the map of a release. Each release builds its map from the text.
 
 ## Let the editor do it
 
@@ -133,4 +153,6 @@ python tools/worldmap/test_worldmap.py
 
 The tests use small maps in temporary repositories. A change of the OTBM writer must also keep the real map identical: after a build, open it in the editor, save without editing, and `import` has to report no changes.
 
-In a pull request, the World Map workflow runs these tests and `check` on the changed squares, and writes what changed in its summary. The Linux build then starts the server with the map built from the text.
+The server has its own writer in `src/map/world_map_text.cpp` and `src/map/world_map_build.cpp`. A change of the text format or of the OTBM writer goes in both, with the same bytes. When the same text gives another map than before, also raise the recipe version in both, so that existing maps are built again. `WorldMapBuildTest` compares a small map with the bytes of the tool.
+
+In a pull request, the World Map workflow runs these tests and `check` on the changed squares, and writes what changed in its summary. The Linux build then lets the server build the whole map, starts it, and compares the file with the one of the tool.

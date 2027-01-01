@@ -178,6 +178,17 @@ def write_smoke_config(args: argparse.Namespace) -> None:
     (REPO_ROOT / "config.lua").write_text(config, encoding="utf-8", newline="\n")
 
 
+def has_whole_map_text(world: Path) -> bool:
+    """As the server sees it: a sparse checkout hides places, and then the map is not built from the text."""
+    if not (world / "map" / "world.txt").exists():
+        return False
+    areas = world / "map" / "areas.txt"
+    if not areas.exists():
+        return True
+    places = [line.split(" ", 1)[0] for line in areas.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+    return all(any((world / "map" / place).glob("*.map")) for place in places)
+
+
 def prepare_map(args: argparse.Namespace) -> None:
     map_path = REPO_ROOT / args.data_pack / "world" / f"{args.map_name}.otbm"
     map_path.parent.mkdir(parents=True, exist_ok=True)
@@ -185,6 +196,10 @@ def prepare_map(args: argparse.Namespace) -> None:
     if map_path.exists():
         if map_path.stat().st_size <= 0:
             raise RuntimeError(f"Map file '{map_path}' exists but is empty")
+        return
+
+    if args.map_name == "otservbr" and has_whole_map_text(map_path.parent):
+        print(f"The server builds '{map_path}' from its text")
         return
 
     if args.map_cache_path:

@@ -23,17 +23,18 @@ class Repository:
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.world = self.root / WORLD
-        common = own = self.root / "build"
+        common = old = self.root / "build"
         self.git = False
         try:
             folders = self.run("rev-parse", "--show-toplevel", "--git-common-dir", "--git-dir").decode().splitlines()
             self.git = Path(folders[0]).resolve() == self.root
             if self.git:
-                common, own = ((self.root / folder).resolve() for folder in folders[1:])
+                common, old = ((self.root / folder).resolve() for folder in folders[1:])
         except (OSError, subprocess.CalledProcessError):
             pass  # an unpacked copy without Git, such as the source archive of a release
         self.cache = common / "worldmap"
-        self.state_file = own / "worldmap.json"
+        self.state_file = self.world / "otservbr.otbm.state"  # next to the map, because the server reads and writes it too
+        self.old_state_file = old / "worldmap.json"
 
     def run(self, *arguments, data=None):
         return subprocess.run(["git", "-C", str(self.root), *arguments], input=data, stdout=subprocess.PIPE,
@@ -168,14 +169,40 @@ class Repository:
                 path.unlink(missing_ok=True)
 
     def state(self):
-        try:
-            return json.loads(self.state_file.read_text(encoding="utf-8"))
-        except (FileNotFoundError, ValueError):
-            return None
+        for file in (self.state_file, self.old_state_file):
+            try:
+                state = json.loads(file.read_text(encoding="utf-8"))
+            except (FileNotFoundError, ValueError):
+                continue
+            new = state.pop("next", None)  # a build that was stopped near its end; only the map tells if it had replaced the old one
+            if new and self.holds(new):
+                self.save_state(new)  # before an editor changes the map, when nothing could tell this any more
+                return new
+            if new and state.get("outputs") and not self.holds(state):
+                state["next"] = new  # somebody saved the map since, and nobody knows over which of the two
+            return state if "outputs" in state else None
+        return None
+
+    def holds(self, state):
+        """Whether the files on disk are the ones that a state describes."""
+        for name, (size, date, sha256) in state["outputs"].items():
+            path = self.world / name
+            facts = path.stat() if path.exists() else None
+            if not facts or facts.st_size != size:
+                return False
+            if facts.st_mtime_ns != date and file_digest(path) != sha256:
+                return False
+        return True
 
     def save_state(self, state):
-        self.state_file.parent.mkdir(parents=True, exist_ok=True)
+        state.pop("fingerprint", None)  # sizes and dates of the files that the server built from; it writes them again
         replace(self.state_file, json.dumps(state).encode())
+        self.old_state_file.unlink(missing_ok=True)
+
+    def undo_state(self, tried, old):
+        """Take `tried` back, unless another program has saved its own state since."""
+        if self.state_file.read_bytes() == json.dumps(tried).encode():
+            self.save_state(old)
 
     # ---- what the game data says about items ----
 
@@ -217,6 +244,14 @@ def place_names(text):
             else:
                 wrong.append(f"{AREAS}:{number}: expected the folder of a place, once, and the names of its areas: {line[:80]!r}")
     return names, wrong
+
+
+def file_digest(path):
+    total = hashlib.sha256()
+    with open(path, "rb") as stream:
+        while block := stream.read(1 << 20):
+            total.update(block)
+    return total.hexdigest()
 
 
 def replace(path, data):

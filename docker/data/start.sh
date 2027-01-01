@@ -15,7 +15,8 @@ CANARY_STATUS_PORT="${CANARY_STATUS_PORT:-7173}"
 CANARY_STATUS_TIMEOUT="${CANARY_STATUS_TIMEOUT:-5000}"
 CANARY_TEST_ACCOUNTS="${CANARY_TEST_ACCOUNTS:-false}"
 CANARY_DATA_PACK="${CANARY_DATA_PACK:-data-otservbr-global}"
-CANARY_MAP_URL="${CANARY_MAP_URL:-https://github.com/opentibiabr/canary/releases/download/v3.7.1/otservbr.otbm}"
+# Only for a map of your own. The server builds the map of data-otservbr-global from its text.
+CANARY_MAP_URL="${CANARY_MAP_URL:-}"
 
 validate_identifier() {
 	local name="$1"
@@ -130,8 +131,14 @@ echo ""
 echo "===== OTBR Global Data Pack ====="
 echo ""
 
-if [ "$CANARY_DATA_PACK" = "data-otservbr-global" ] && [ ! -f data-otservbr-global/world/otservbr.otbm ]; then
-	echo "Downloading OTBR map..."
+# Settings copied from an older release name the map of that release. The text in this image is newer.
+if [[ "$CANARY_MAP_URL" == https://github.com/opentibiabr/canary/releases/* ]] && [ -f data-otservbr-global/world/map/world.txt ]; then
+	echo "CANARY_MAP_URL names the map of a Canary release, which this image does not need. You can remove it from your settings."
+	CANARY_MAP_URL=""
+fi
+
+if [ "$CANARY_DATA_PACK" = "data-otservbr-global" ] && [ -n "$CANARY_MAP_URL" ] && [ ! -f data-otservbr-global/world/otservbr.otbm ]; then
+	echo "Downloading the map of CANARY_MAP_URL..."
 	tmp_map="data-otservbr-global/world/otservbr.otbm.tmp"
 	rm -f "$tmp_map"
 	if ! curl --fail --show-error --location \
@@ -143,7 +150,7 @@ if [ "$CANARY_DATA_PACK" = "data-otservbr-global" ] && [ ! -f data-otservbr-glob
 	mv "$tmp_map" data-otservbr-global/world/otservbr.otbm
 	echo "Done"
 else
-	echo "Map download skipped"
+	echo "No map to download"
 fi
 
 echo ""

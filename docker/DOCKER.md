@@ -237,12 +237,18 @@ the Docker service name.
 ```env
 CANARY_TEST_ACCOUNTS=true
 CANARY_DATA_PACK=data-otservbr-global
-CANARY_MAP_URL=https://github.com/opentibiabr/canary/releases/download/v3.7.1/otservbr.otbm
+CANARY_MAP_URL=
 ```
 
-The Docker image intentionally does not embed the large `.otbm` map file. On the
-first run with `CANARY_DATA_PACK=data-otservbr-global`, the entrypoint downloads
-the map from `CANARY_MAP_URL` if it is missing.
+The Docker image has the map of `data-otservbr-global` as text. The server builds
+the `.otbm` file from it at the first start of each new container, which takes
+seconds and downloads nothing. See [the world map as
+text](../docs/maps/world-source.md).
+
+To use a map of your own, set `CANARY_MAP_URL` to the address of its `.otbm`
+file. The entrypoint downloads it at the first start, and the server says in the
+log that this map did not come from the text. An address of a Canary release,
+which older `.env` files have, is ignored: the text in the image is newer.
 
 When `CANARY_TEST_ACCOUNTS=true`, the container imports:
 

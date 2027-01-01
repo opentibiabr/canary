@@ -179,11 +179,11 @@ jobs:
             test -f /canary/02-test_account_players.sql &&
             test -d /canary/data &&
             test -d /canary/data-canary &&
-            test -d /canary/data-otservbr-global/world
+            test -f /canary/data-otservbr-global/world/map/world.txt
           '
 
           if docker run --rm --entrypoint /bin/sh "${image}" -lc 'test -f /canary/data-otservbr-global/world/otservbr.otbm'; then
-            echo "The runtime image must not embed data-otservbr-global/world/otservbr.otbm. It is downloaded at first start through CANARY_MAP_URL." >&2
+            echo "The runtime image must not embed data-otservbr-global/world/otservbr.otbm. The server builds it from the text in world/map at the first start." >&2
             exit 1
           fi
 

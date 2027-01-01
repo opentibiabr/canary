@@ -21,8 +21,8 @@ https://docs.docker.com/get-started/get-docker/
 After installing Docker, start Docker Desktop or the Docker service before
 running any commands below.
 
-You also need internet access on the first start. Docker must download images,
-MyAAC source files, and the OTServBR global map.
+You also need internet access on the first start. Docker must download images
+and MyAAC source files.
 
 ## Local Use Only
 
@@ -173,5 +173,6 @@ host machine. The quickstart uses these TCP ports:
 - `8080`
 - `8088`
 
-If the first start is slow, wait for the map download and MyAAC build to finish.
+If the first start is slow, wait for the image downloads and the MyAAC build to
+finish. The server also builds its map at the first start, which takes seconds.
 Later starts are faster because Docker reuses downloaded data and images.

@@ -9,6 +9,7 @@
 
 #include "map/map.hpp"
 
+#include "core.hpp"
 #include "creatures/combat/combat.hpp"
 #include "creatures/conditions/condition.hpp"
 #include "creatures/monsters/monster.hpp"
@@ -162,27 +163,48 @@ void Map::ensureMainMapAvailable(const std::string &identifier) {
 		return;
 	}
 
-	if (g_configManager().getBoolean(TOGGLE_DOWNLOAD_MAP) && !std::filesystem::exists(identifier)) {
-		const auto mapDownloadUrl = g_configManager().getString(MAP_DOWNLOAD_URL);
-		if (mapDownloadUrl.empty()) {
-			g_logger().warn("Map download URL in config.lua is empty, download disabled");
-		}
+	if (std::filesystem::exists(identifier)) {
+		return;
+	}
 
-		if (!mapDownloadUrl.empty()) {
-			MapDownload::warnIfOutdatedMapDownloadUrl(mapDownloadUrl);
-		}
+	const auto mapDownloadUrl = g_configManager().getBoolean(TOGGLE_DOWNLOAD_MAP) ? g_configManager().getString(MAP_DOWNLOAD_URL) : std::string();
+	if (mapDownloadUrl.empty()) {
+		g_logger().error("There is no map {}, and no text to build it from. Put the map there, get the complete source of the server, or set toggleDownloadMap and mapDownloadUrl in config.lua", identifier);
+		return;
+	}
 
-		if (CURL* curl = curl_easy_init(); curl && !mapDownloadUrl.empty()) {
-			g_logger().info("Downloading " + g_configManager().getString(MAP_NAME) + ".otbm to world folder");
-			FILE* otbm = fopen(identifier.c_str(), "wb");
-			curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-			curl_easy_setopt(curl, CURLOPT_URL, mapDownloadUrl.c_str());
-			curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
-			curl_easy_setopt(curl, CURLOPT_WRITEDATA, otbm);
-			curl_easy_perform(curl);
-			curl_easy_cleanup(curl);
-			fclose(otbm);
-		}
+	if (const auto otherTag = MapDownload::findOtherReleaseTag(mapDownloadUrl, SERVER_RELEASE_VERSION)) {
+		g_logger().warn("mapDownloadUrl in config.lua names the map of Canary {}, but this server is {}", *otherTag, SERVER_RELEASE_VERSION);
+	}
+
+	CURL* curl = curl_easy_init();
+	if (!curl) {
+		g_logger().error("Cannot start the download of the map {}", identifier);
+		return;
+	}
+
+	FILE* otbm = fopen(identifier.c_str(), "wb");
+	if (!otbm) {
+		g_logger().error("Cannot write the map {}", identifier);
+		curl_easy_cleanup(curl);
+		return;
+	}
+
+	g_logger().info("Downloading {}", identifier);
+	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+	curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+	curl_easy_setopt(curl, CURLOPT_URL, mapDownloadUrl.c_str());
+	curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+	curl_easy_setopt(curl, CURLOPT_WRITEDATA, otbm);
+	const CURLcode result = curl_easy_perform(curl);
+	curl_easy_cleanup(curl);
+	const bool written = fclose(otbm) == 0;
+
+	if (result != CURLE_OK || !written) {
+		// A partial file would look like a map at the next start.
+		std::error_code ignored;
+		std::filesystem::remove(identifier, ignored);
+		g_logger().error("Cannot download the map from {}: {}", mapDownloadUrl, result != CURLE_OK ? curl_easy_strerror(result) : "the file could not be written");
 	}
 }
 

@@ -34,7 +34,7 @@ At every start the server looks at the sizes and dates of the text files:
 | `otservbr.otbm` has changes of the editor that were not imported | Opens it as it is and says so in the log. Nothing is overwritten |
 | `otservbr.otbm` did not come from this text, such as one that was downloaded | The same. Move the file to another folder to get the map of the text |
 | The text has a mistake or a conflict | Says where in the log and opens the last map |
-| The text is not there, or places of it are hidden | Opens the map that is there. If there is none, downloads the one of a release, as set by `toggleDownloadMap` and `mapDownloadUrl` in `config.lua` |
+| The text is not there, or places of it are hidden | Opens the map that is there. If there is none, says so in the log, or downloads the one of `mapDownloadUrl` when `toggleDownloadMap` is on in `config.lua` |
 
 Only the map named `otservbr` has a text. The server and the tool keep what they built in `otservbr.otbm.state`, next to the map, so each one knows what the other did. Git ignores that file too.
 

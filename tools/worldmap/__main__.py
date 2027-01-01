@@ -261,6 +261,7 @@ def import_saved(repo, limit=40):
     state = repo.state()
     if not state:
         raise MapError(f"nothing was built here yet. Run `{COMMAND} build`, edit that map, then import")
+    repo.files()  # the server may have built the map from text that Git does not have yet
     saved = {name: now for name in state["outputs"] if (now := saved_since(repo, state, name))}
     changes = {}
     if MAP in saved:

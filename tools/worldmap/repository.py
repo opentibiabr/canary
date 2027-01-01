@@ -23,17 +23,18 @@ class Repository:
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.world = self.root / WORLD
-        common = own = self.root / "build"
+        common = old = self.root / "build"
         self.git = False
         try:
             folders = self.run("rev-parse", "--show-toplevel", "--git-common-dir", "--git-dir").decode().splitlines()
             self.git = Path(folders[0]).resolve() == self.root
             if self.git:
-                common, own = ((self.root / folder).resolve() for folder in folders[1:])
+                common, old = ((self.root / folder).resolve() for folder in folders[1:])
         except (OSError, subprocess.CalledProcessError):
             pass  # an unpacked copy without Git, such as the source archive of a release
         self.cache = common / "worldmap"
-        self.state_file = own / "worldmap.json"
+        self.state_file = self.world / "otservbr.otbm.state"  # next to the map, because the server reads and writes it too
+        self.old_state_file = old / "worldmap.json"
 
     def run(self, *arguments, data=None):
         return subprocess.run(["git", "-C", str(self.root), *arguments], input=data, stdout=subprocess.PIPE,
@@ -168,14 +169,17 @@ class Repository:
                 path.unlink(missing_ok=True)
 
     def state(self):
-        try:
-            return json.loads(self.state_file.read_text(encoding="utf-8"))
-        except (FileNotFoundError, ValueError):
-            return None
+        for file in (self.state_file, self.old_state_file):
+            try:
+                return json.loads(file.read_text(encoding="utf-8"))
+            except (FileNotFoundError, ValueError):
+                pass
+        return None
 
     def save_state(self, state):
-        self.state_file.parent.mkdir(parents=True, exist_ok=True)
+        state.pop("fingerprint", None)  # sizes and dates of the files that the server built from; it writes them again
         replace(self.state_file, json.dumps(state).encode())
+        self.old_state_file.unlink(missing_ok=True)
 
     # ---- what the game data says about items ----
 

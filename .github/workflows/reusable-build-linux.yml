@@ -231,6 +231,8 @@ jobs:
           set -euo pipefail
           if [[ -d data-otservbr-global/world/map ]]; then
             python3 tools/worldmap build
+            # Move it away, so that the server has to build its own. Both are compared after the smoke tests.
+            mv data-otservbr-global/world/otservbr.otbm{,.state} "${RUNNER_TEMP}/"
           else  # a release from a commit older than the text
             map_url="$(grep -E '^mapDownloadUrl[[:space:]]*=' config.lua.dist | sed -E 's/.*"([^"]+)".*/\1/')"
             curl --fail --location --retry 3 --output data-otservbr-global/world/otservbr.otbm "${map_url}"
@@ -258,6 +260,22 @@ jobs:
               --startup-timeout-seconds 900 \
               --fail-on-warnings
           done
+
+      - name: Compare the map of the server with the map of the tool
+        if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke
+        run: |
+          set -euo pipefail
+          tool_map="${RUNNER_TEMP}/otservbr.otbm"
+          server_map=data-otservbr-global/world/otservbr.otbm
+          if [[ ! -f "${tool_map}" ]]; then
+            echo "This commit has no map text."
+            exit 0
+          fi
+          cmp "${tool_map}" "${server_map}"
+          what_was_built='{files, columns, recipe}'
+          diff <(jq --sort-keys "${what_was_built}" "${tool_map}.state") <(jq --sort-keys "${what_was_built}" "${server_map}.state")
+          python3 tools/worldmap build | tee "${RUNNER_TEMP}/worldmap-build.txt"
+          grep --fixed-strings --quiet "The built map already matches the text." "${RUNNER_TEMP}/worldmap-build.txt"
 
       - name: Save world map cache
         if: matrix.buildtype == 'linux-release' && inputs.run_global_smoke && steps.restore-global-map.outputs.cache-hit != 'true'

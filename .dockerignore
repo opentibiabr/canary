@@ -36,5 +36,5 @@ apply.patch
 # through CANARY_MAP_URL when data-otservbr-global is selected.
 data-otservbr-global/world/otservbr.otbm*
 
-# The text that this map is built from. The server does not read it.
+# The text that this map is built from. Without it the server uses the downloaded map.
 data-otservbr-global/world/map

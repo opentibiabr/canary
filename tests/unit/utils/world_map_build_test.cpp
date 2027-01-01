@@ -1,0 +1,209 @@
+/**
+ * Canary - A free and open-source MMORPG server emulator
+ * Copyright (©) 2019–present OpenTibiaBR <opentibiabr@outlook.com>
+ * Repository: https://github.com/opentibiabr/canary
+ * License: https://github.com/opentibiabr/canary/blob/main/LICENSE
+ * Contributors: https://github.com/opentibiabr/canary/graphs/contributors
+ * Website: https://docs.opentibiabr.com/
+ */
+
+#include "map/world_map_build.hpp"
+
+#include "lib/logging/in_memory_logger.hpp"
+
+using WorldMapBuild::Result;
+
+namespace {
+	constexpr auto THAIS = "map/32256-32128/07.map";
+	constexpr auto EDRON = "map/33152-31744/07.map";
+
+	const std::string TEMPLE = "# area 32256,32128,7 size 128\n"
+							   "32368-32370,32241 flags=pz 100\n"
+							   "32369,32242 100 200(aid=5 text=\"a \\\"sign\\\"\\n(1)\")[201(count=3) 202[203]]\n";
+	const std::string CASTLE = "# area 33152,31744,7 size 128\n"
+							   "33170,31800 house=7 100\n"
+							   "33171,31800 empty\n";
+	const std::string WORLD = "magic 00000000\nversion 4\nsize 35143,34812\nitems 4,4\ndescription \"first editor\"\n"
+							  "monsters \"otservbr-monster.xml\"\nnpcs \"otservbr-npc.xml\"\nhouses \"otservbr-house.xml\"\nzones \"otservbr-zones.xml\"\n"
+							  "town 8 32369,32241,7 \"Thais\"\nwaypoint 32369,32241,7 \"temple\"\n";
+	const std::string AREAS = "# names\n32256-32128 Thais City, Fibula\n33152-31744 Edron Castle\n";
+
+	// What tools/worldmap builds from the same text, which tools/worldmap/test_worldmap.py uses too.
+	constexpr std::string_view MAP_OF_THE_TOOL = "00000000fe00040000004789fc870400000004000000fe02010c00666972737420656469746f720b14006f7473657276"
+												 "62722d6d6f6e737465722e786d6c1710006f747365727662722d6e70632e786d6c0d12006f747365727662722d686f75"
+												 "73652e786d6c1812006f747365727662722d7a6f6e65732e786d6cfe04007e007d07fe0570f10301000000096400fffe"
+												 "0571f10301000000096400fffe0571f2096400fe06c800040500060c006120227369676e220a283129fe06c9000f03ff"
+												 "fe06ca00fe06cb00fffffffffe0572f10301000000096400fffffe040081007c07fe0e923807000000096400fffe0593"
+												 "38fffffe0cfe0d0800000005005468616973717ef17d07fffffe0ffe10060074656d706c65717ef17d07ffffffff";
+
+	std::string readBytes(const std::filesystem::path &path) {
+		std::ifstream file(path, std::ios::binary);
+		return { std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+	}
+
+	std::string hexOf(std::string_view bytes) {
+		std::string hex;
+		for (const auto byte : bytes) {
+			hex += fmt::format("{:02x}", static_cast<uint8_t>(byte));
+		}
+		return hex;
+	}
+
+	/// An object of appearances.dat: its id and, for ground items, the ground flag.
+	std::string objectEntry(uint32_t id, bool ground) {
+		std::string body { '\x08', static_cast<char>((id & 127) | 128), static_cast<char>(id >> 7), '\x1a' };
+		body += ground ? std::string("\x04\x0a\x02\x08\x01", 5) : std::string(1, '\0');
+		return std::string { '\x0a', static_cast<char>(body.size()) } + body;
+	}
+}
+
+class WorldMapBuildTest : public ::testing::Test {
+protected:
+	void SetUp() override {
+		InMemoryLogger::install(injector);
+		previousContainer = DI::getTestContainer();
+		DI::setTestContainer(&injector);
+
+		static std::atomic_uint32_t number = 0;
+		folder = std::filesystem::temp_directory_path() / fmt::format("canary-world-map-{}-{}", std::chrono::steady_clock::now().time_since_epoch().count(), ++number);
+		mapFile = folder / "otservbr.otbm";
+		appearances = folder / "appearances.dat";
+
+		std::string objects;
+		for (uint32_t id = 100; id <= 400; ++id) {
+			objects += objectEntry(id, id == 100);
+		}
+		std::filesystem::create_directories(folder);
+		std::ofstream(appearances, std::ios::binary) << objects;
+
+		write(THAIS, TEMPLE);
+		write(EDRON, CASTLE);
+		write("map/world.txt", WORLD);
+		write("map/areas.txt", AREAS);
+	}
+
+	void TearDown() override {
+		DI::setTestContainer(previousContainer);
+		std::error_code ignored;
+		std::filesystem::remove_all(folder, ignored);
+	}
+
+	void write(const std::string &path, std::string_view text) const {
+		const auto target = folder / path;
+		std::filesystem::create_directories(target.parent_path());
+		std::ofstream(target, std::ios::binary) << text;
+	}
+
+	[[nodiscard]] Result prepare() const {
+		return WorldMapBuild::prepare(mapFile, appearances);
+	}
+
+	[[nodiscard]] size_t temporaryFiles() const {
+		return std::ranges::count_if(std::filesystem::directory_iterator(folder), [](const auto &entry) {
+			return entry.path().extension() == ".tmp";
+		});
+	}
+
+	di::extension::injector<> injector {};
+	di::extension::injector<>* previousContainer = nullptr;
+	std::filesystem::path folder;
+	std::filesystem::path mapFile;
+	std::filesystem::path appearances;
+};
+
+TEST_F(WorldMapBuildTest, BuildsTheSameBytesAsTheMapTool) {
+	EXPECT_EQ(Result::Built, prepare());
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+	EXPECT_EQ(0U, temporaryFiles());
+}
+
+TEST_F(WorldMapBuildTest, DoesNotBuildAgainWithoutAChange) {
+	ASSERT_EQ(Result::Built, prepare());
+	const auto built = std::filesystem::last_write_time(mapFile);
+
+	EXPECT_EQ(Result::Ready, prepare());
+	EXPECT_TRUE(built == std::filesystem::last_write_time(mapFile));
+}
+
+TEST_F(WorldMapBuildTest, DoesNotBuildAgainWhenOnlyTheLineBreaksOrTheDatesChange) {
+	ASSERT_EQ(Result::Built, prepare());
+	auto windows = TEMPLE;
+	for (size_t at = 0; (at = windows.find('\n', at)) != std::string::npos; at += 2) {
+		windows.replace(at, 1, "\r\n");
+	}
+	write(THAIS, windows);
+
+	EXPECT_EQ(Result::Ready, prepare());
+}
+
+TEST_F(WorldMapBuildTest, BuildsAgainWhenTheTextChanges) {
+	ASSERT_EQ(Result::Built, prepare());
+	write(EDRON, CASTLE + "33172,31800 100\n");
+
+	EXPECT_EQ(Result::Built, prepare());
+	EXPECT_NE(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+
+	write(EDRON, CASTLE);
+	EXPECT_EQ(Result::Built, prepare());
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+}
+
+TEST_F(WorldMapBuildTest, BuildsAgainWhenTheMapIsGone) {
+	ASSERT_EQ(Result::Built, prepare());
+	std::filesystem::remove(mapFile);
+
+	EXPECT_EQ(Result::Built, prepare());
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+}
+
+TEST_F(WorldMapBuildTest, KeepsAMapThatTheEditorSaved) {
+	ASSERT_EQ(Result::Built, prepare());
+	write("otservbr.otbm", "work of a person");
+	EXPECT_EQ(Result::Kept, prepare());
+
+	write(EDRON, CASTLE + "33172,31800 100\n");
+	EXPECT_EQ(Result::Kept, prepare());
+	EXPECT_EQ("work of a person", readBytes(mapFile));
+}
+
+TEST_F(WorldMapBuildTest, KeepsAMapThatItDidNotBuild) {
+	write("otservbr.otbm", "map of a release");
+
+	EXPECT_EQ(Result::Kept, prepare());
+	EXPECT_EQ("map of a release", readBytes(mapFile));
+}
+
+TEST_F(WorldMapBuildTest, LeavesAFolderWithoutTheWholeTextAlone) {
+	std::filesystem::remove_all(folder / "map/33152-31744");
+	EXPECT_EQ(Result::NoText, prepare());
+
+	std::filesystem::remove_all(folder / "map");
+	EXPECT_EQ(Result::NoText, prepare());
+	EXPECT_FALSE(std::filesystem::exists(mapFile));
+}
+
+TEST_F(WorldMapBuildTest, LeavesOtherMapsAlone) {
+	EXPECT_EQ(Result::NoText, WorldMapBuild::prepare(folder / "another.otbm", appearances));
+	EXPECT_FALSE(std::filesystem::exists(folder / "another.otbm"));
+}
+
+TEST_F(WorldMapBuildTest, KeepsTheLastMapWhenTheTextHasAMistake) {
+	ASSERT_EQ(Result::Built, prepare());
+	for (const auto* const mistake : { "33172,31800 banana\n", "33170,31800 100\n", "40000,31800 100\n", "<<<<<<< ours\n", "33172,31800 100" }) {
+		SCOPED_TRACE(mistake);
+		write(EDRON, CASTLE + mistake);
+		EXPECT_EQ(Result::Failed, prepare());
+		EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+		EXPECT_EQ(0U, temporaryFiles());
+	}
+
+	write(EDRON, CASTLE);
+	EXPECT_EQ(Result::Ready, prepare());
+}
+
+TEST_F(WorldMapBuildTest, AnEmptyFileAddsNothingToTheMap) {
+	write("map/32512-32128/07.map", "");
+
+	EXPECT_EQ(Result::Built, prepare());
+	EXPECT_EQ(MAP_OF_THE_TOOL, hexOf(readBytes(mapFile)));
+}

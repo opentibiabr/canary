@@ -297,6 +297,8 @@ def pack_column(column, blocks, ground):
                     raise MapError(f"{path}: {first + p - row - (first & 255)},{y} appears twice")
                 cells[slot] = kind + _XY[p] + body
                 groups.add(slot // 17)
+    if not groups:  # every block is empty, so there is no tile area to close
+        return b""
     floor = -1
     for group in sorted(groups):
         if group % 16 != floor:

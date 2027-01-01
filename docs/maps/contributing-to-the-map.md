@@ -115,7 +115,7 @@ Send only your own work. Do not copy from the map of another server or from a ma
 
 ## Try it in the game
 
-It is not required, but it is the best test. With your own [server](../README.md), start it in this folder after step 2 or 4 and go to the place with `/pos x,y,z`. The command needs a character of the game master group. The [Docker quickstart](../docker/quickstart-for-beginners.md) does not help here: it uses the map of the last release.
+It is not required, but it is the best test. With your own [server](../README.md), start it in this folder after step 4 and go to the place with `/pos x,y,z`. The command needs a character of the game master group. The [Docker quickstart](../docker/quickstart-for-beginners.md) does not help here: it uses the map of the last release.
 
 ## With an AI assistant
 
@@ -137,7 +137,7 @@ Always open the result in the editor before you send it. Close the map in the ed
 | --- | --- |
 | `python` is not recognized, or the Microsoft Store opens | Install Python again with the standalone installer and **Add python.exe to PATH** ticked, then open a new black window |
 | `can't open file ... tools/worldmap` | The black window is in another folder. Open it from GitHub Desktop: **Repository > Open in Command Prompt** |
-| `build` says that the map was saved and not imported | If you saved an edit in the editor, it is still only in the `.otbm`: run `python tools/worldmap import` to keep it. If you did not edit it, the file is another map, such as one that the server downloaded: run `python tools/worldmap build --discard`. Do not import that one, it can undo the work of other people |
+| `build` says that the map was saved and not imported | If you saved an edit in the editor, it is still only in the `.otbm`: run `python tools/worldmap import` to keep it. If you did not edit it, the file is another map, such as one that an older server downloaded: run `python tools/worldmap build --discard`. Do not import that one, it can undo the work of other people |
 | The list shows places you did not touch, or you want to start again | In GitHub Desktop, right-click the changed files and choose **Discard changes**. Then run `python tools/worldmap build --discard`. This throws away everything that has no commit |
 | The editor shows unknown items | The client files are older than the map. Download the [latest](https://github.com/dudantas/tibia-client/releases/latest) |
 | GitHub says that the branch has conflicts | Someone changed the same squares. Say so in the pull request and ask for help |

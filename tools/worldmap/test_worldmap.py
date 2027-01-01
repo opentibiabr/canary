@@ -2,6 +2,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import re
@@ -76,6 +77,9 @@ class Formats(unittest.TestCase):
     def test_a_column_survives(self):
         data = otbm.pack_column((32256, 32000), {THAIS: TEMPLE}, {100})
         self.assertEqual(otbm.unpack_column((32256, 32000), data), {THAIS: TEMPLE})
+
+    def test_a_column_with_only_empty_blocks_adds_nothing(self):
+        self.assertEqual(otbm.pack_column((32256, 32000), {THAIS: ""}, {100}), b"")
 
     def test_header_survives(self):
         for header in (HEADER, HEADER.replace("temple", "temple\x85")):  # Python calls it a line break, the text does not
@@ -231,6 +235,29 @@ class Commands(unittest.TestCase):
         self.assertIn("32256-32128 (Thais City, Fibula)\n  32369,32242,7  + 300:thing\nItems: +1 thing (300)\n", log)
         self.assertNotIn(".log", self.git("status", "--short"))
 
+    def test_a_map_that_the_server_built(self):
+        state = self.root / WORLD / "otservbr.otbm.state"
+        self.write(f"{WORLD}/{THAIS}", TEMPLE.replace("32369,32242 100 ", "32369,32242 100 250 "))  # built from a text that Git never saw
+        self.tool("build")
+        facts = json.loads(state.read_text())
+        number = facts["files"][THAIS]
+        stored = self.root / ".git/objects" / number[:2] / number[2:]
+        stored.chmod(0o600)  # Git writes it read-only, and Windows does not delete such a file
+        stored.unlink()
+        del facts["lists"]
+        state.write_text(json.dumps({**facts, "fingerprint": "sizes and dates"}))  # as the server writes it
+        self.editor(THAIS, "32369,32242 100 250 ", "32369,32242 100 250 300 ")
+        self.assertIn("Changes: 1 squares in 1 files.", self.tool("import"))
+        self.assertIn("32369,32242 100 250 300 ", self.read(THAIS))
+        self.assertNotIn("fingerprint", json.loads(state.read_text()))
+
+    def test_the_state_of_an_older_version_of_the_tool(self):
+        self.tool("build")
+        state, old = self.root / WORLD / "otservbr.otbm.state", self.root / ".git/worldmap.json"
+        os.replace(state, old)
+        self.assertIn("already matches", self.tool("build"))
+        self.assertEqual((state.exists(), old.exists()), (True, False))
+
     def test_houses_saved_by_the_editor(self):
         house = '\t<house name="{}" houseid="{}" entryx="{}" entryy="31801" entryz="7" rent="{}" townid="8" size="{}" />\n'
         saved = lambda *facts: "<houses>\n" + "".join(house.format(*fact) for fact in facts) + "</houses>\n"
@@ -245,7 +272,7 @@ class Commands(unittest.TestCase):
         self.write(path, saved((*castle[:4], 41), (*tower[:4], 12), (*attic[:4], 6)))  # nobody changed anything, the editor only counted again
         self.assertIn("3 houses without changed squares keep the size they had; the editor had counted them again.\nNo changes.\n", self.tool("import"))
         self.assertEqual(self.git("status", "--short"), "")
-        state = self.root / ".git/worldmap.json"
+        state = self.root / WORLD / "otservbr.otbm.state"
         state.write_text(re.sub(r'(otservbr-(?:house|zones).xml": ")[0-9a-f]{40}', r"\g<1>" + "1" * 40, state.read_text()))  # what Git cleaned up
         self.editor(EDRON, "house=7 100\n", "house=7 100\n33170,31801 house=7 100\n")
         self.write(path, saved((*castle[:4], 42), (*tower[:3], 250, 12), (*attic[:4], 6)))

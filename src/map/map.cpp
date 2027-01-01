@@ -21,6 +21,7 @@
 #include "lua/callbacks/events_callbacks.hpp"
 #include "map/map_download.hpp"
 #include "map/spectators.hpp"
+#include "map/world_map_build.hpp"
 #include "utils/astarnodes.hpp"
 #include "world/world_runtime.hpp"
 
@@ -156,6 +157,11 @@ void Map::load(const std::string &identifier, const Position &pos) {
 }
 
 void Map::ensureMainMapAvailable(const std::string &identifier) {
+	// A map that has its text here comes from the text. A download would only hide what is wrong with it.
+	if (WorldMapBuild::prepare(identifier, g_configManager().getString(CORE_DIRECTORY) + "/items/appearances.dat") != WorldMapBuild::Result::NoText) {
+		return;
+	}
+
 	if (g_configManager().getBoolean(TOGGLE_DOWNLOAD_MAP) && !std::filesystem::exists(identifier)) {
 		const auto mapDownloadUrl = g_configManager().getString(MAP_DOWNLOAD_URL);
 		if (mapDownloadUrl.empty()) {
@@ -181,10 +187,6 @@ void Map::ensureMainMapAvailable(const std::string &identifier) {
 }
 
 void Map::loadMap(const std::string &identifier, bool mainMap /*= false*/, bool loadHouses /*= false*/, bool loadMonsters /*= false*/, bool loadNpcs /*= false*/, bool loadZones /*= false*/, const Position &pos /*= Position()*/) {
-	if (mainMap) {
-		ensureMainMapAvailable(identifier);
-	}
-
 	// Load the map
 	load(identifier, pos);
 	if (mainMap && !g_game().worldLayers().captureBaseMap()) {

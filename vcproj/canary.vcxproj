@@ -274,6 +274,8 @@
     <ClInclude Include="..\src\map\mapcache.hpp" />
     <ClInclude Include="..\src\map\map_const.hpp" />
     <ClInclude Include="..\src\map\map_definitions.hpp" />
+    <ClInclude Include="..\src\map\world_map_build.hpp" />
+    <ClInclude Include="..\src\map\world_map_text.hpp" />
     <ClInclude Include="..\src\map\navigation_snapshot.hpp" />
     <ClInclude Include="..\src\map\spectators.hpp" />
     <ClInclude Include="..\src\map\town.hpp" />
@@ -548,6 +550,8 @@
     <ClCompile Include="..\src\map\navigation_snapshot.cpp" />
     <ClCompile Include="..\src\map\map_download.cpp" />
     <ClCompile Include="..\src\map\mapcache.cpp" />
+    <ClCompile Include="..\src\map\world_map_build.cpp" />
+    <ClCompile Include="..\src\map\world_map_text.cpp" />
     <ClCompile Include="..\src\extensions\extensions.cpp" />
     <ClCompile Include="..\src\main.cpp" />
     <ClCompile Include="..\src\canary_server.cpp" />

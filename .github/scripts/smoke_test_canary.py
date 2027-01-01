@@ -187,6 +187,10 @@ def prepare_map(args: argparse.Namespace) -> None:
             raise RuntimeError(f"Map file '{map_path}' exists but is empty")
         return
 
+    if args.map_name == "otservbr" and (map_path.parent / "map" / "world.txt").exists():
+        print(f"The server builds '{map_path}' from its text")
+        return
+
     if args.map_cache_path:
         cache_path = repo_path(args.map_cache_path)
         if cache_path.exists():

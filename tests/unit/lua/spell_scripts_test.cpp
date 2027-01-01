@@ -1,0 +1,278 @@
+/**
+ * Canary - A free and open-source MMORPG server emulator
+ * Copyright (©) 2019–present OpenTibiaBR <opentibiabr@outlook.com>
+ * Repository: https://github.com/opentibiabr/canary
+ * License: https://github.com/opentibiabr/canary/blob/main/LICENSE
+ * Contributors: https://github.com/opentibiabr/canary/graphs/contributors
+ * Website: https://docs.opentibiabr.com/
+ */
+
+#include "script_events_test_fixture.hpp"
+
+#include "config/configmanager.hpp"
+#include "creatures/combat/spells.hpp"
+#include "creatures/players/grouping/groups.hpp"
+#include "creatures/players/vocations/vocation.hpp"
+#include "game/game.hpp"
+#include "items/item.hpp"
+#include "items/tile.hpp"
+#include "lua/creature/actions.hpp"
+#include "lua/global/lua_variant.hpp"
+
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <filesystem>
+	#include <fstream>
+	#include <random>
+#endif
+
+/// Casts real spells with scripts. The player has no client, so the tests see what a cast does and costs, but not its effects.
+class SpellScriptsTest : public ScriptEventsTest {
+protected:
+	static constexpr uint16_t groundId = 1;
+	static constexpr uint16_t runeId = 2;
+
+	void SetUp() override {
+		ScriptEventsTest::SetUp();
+		UPDATE_OTSYS_TIME();
+		m_previousConfig = g_configManager().getConfigFileLua();
+		m_config = std::filesystem::current_path() / fmt::format("canary_spell_test_{:08x}.lua", std::random_device {}());
+		std::ofstream(m_config) << "toggleLearnSpells = false\n";
+		(void)g_configManager().setConfigFileLua(m_config.string());
+		ASSERT_TRUE(g_configManager().reload());
+
+		std::vector<ItemType> types(runeId + 1);
+		for (uint16_t id = 0; id <= runeId; ++id) {
+			types[id].id = id;
+			types[id].movable = true;
+		}
+		types[groundId].group = ITEM_GROUP_GROUND;
+		types[runeId].name = "rune";
+		m_otherTypes = std::exchange(Item::items.getItems(), std::move(types));
+
+		g_spells().clear();
+		g_vocations().replaceAll({ { 1, VocationData {} } });
+		++s_row;
+		m_player = createPlayer("Hero");
+		m_player->setGroup(std::make_shared<Group>());
+		ASSERT_TRUE(m_player->setVocation(1));
+		tileAt(0)->internalAddThing(m_player);
+		m_player->setVarStats(STAT_MAXMANAPOINTS, 500);
+		m_player->changeMana(500);
+		m_player->changeSoul(50);
+	}
+
+	void TearDown() override {
+		setAction(nullptr);
+		g_spells().clear();
+		if (const auto &tile = m_player->getTile()) {
+			tile->removeCreature(m_player);
+		}
+		m_player.reset();
+		Item::items.getItems() = std::move(m_otherTypes);
+		(void)g_configManager().setConfigFileLua(m_previousConfig);
+		std::filesystem::remove(m_config);
+		ScriptEventsTest::TearDown();
+	}
+
+	static Position at(int32_t x) {
+		return Position(static_cast<uint16_t>(5000 + x), static_cast<uint16_t>(5000 + s_row * 20), 7);
+	}
+	static std::shared_ptr<Tile> tileAt(int32_t x) {
+		const auto tile = g_game().map.getOrCreateTile(at(x), true);
+		if (!tile->getGround()) {
+			tile->setGround(std::make_shared<Item>(groundId));
+		}
+		return tile;
+	}
+
+	/// The script writes what it received in the variant and answers.
+	template <typename T>
+	void giveScript(const std::shared_ptr<T> &spell, bool answer = true) const {
+		pushFunction(fmt::format("local creature, var = ... act() write(var.type, var.number or var.string or var.pos.x) return {}", answer));
+		EXPECT_TRUE(spell->loadScriptId());
+		lua_settop(g_luaEnvironment().getLuaState(), 0);
+	}
+
+	std::shared_ptr<InstantSpell> addInstant(const std::string &words, bool answer = true) const {
+		const auto spell = std::make_shared<InstantSpell>();
+		spell->setWords(words);
+		spell->setName("spell " + words);
+		spell->setAggressive(false);
+		giveScript(spell, answer);
+		EXPECT_TRUE(g_spells().registerInstantLuaEvent(spell));
+		return spell;
+	}
+
+	/// Returns what the player says, or an empty text when nothing is said.
+	std::pair<TalkActionResult_t, std::string> say(std::string text) const {
+		const auto result = g_spells().playerSaySpell(m_player, text, nullptr);
+		return { result, text };
+	}
+
+	/// The values of a variant, as the script writes them.
+	static std::string received(LuaVariantType_t type, const std::string &value) {
+		return fmt::format("{} {}", static_cast<int>(type), value);
+	}
+
+	[[nodiscard]] const std::shared_ptr<Player> &player() const {
+		return m_player;
+	}
+
+private:
+	inline static uint16_t s_row = 0;
+	std::shared_ptr<Player> m_player;
+	std::vector<ItemType> m_otherTypes;
+	std::filesystem::path m_config;
+	std::string m_previousConfig;
+};
+
+TEST_F(SpellScriptsTest, TheLongestWordsWinAndARefusedRestIsChat) {
+	const auto shortSpell = addInstant("utevo");
+	const auto longSpell = addInstant("utevo lux");
+
+	EXPECT_EQ(longSpell, g_spells().getInstantSpell("UTEVO LUX"));
+	EXPECT_EQ(shortSpell, g_spells().getInstantSpell("utevo"));
+	EXPECT_EQ(nullptr, g_spells().getInstantSpell("utevo lux x"));
+	EXPECT_EQ(nullptr, g_spells().getInstantSpell("utevox"));
+	EXPECT_EQ(std::pair(TALKACTION_CONTINUE, std::string(" hello ")), say(" hello "));
+	EXPECT_EQ(std::pair(TALKACTION_BREAK, std::string("utevo lux")), say("  Utevo Lux "));
+}
+
+TEST_F(SpellScriptsTest, TheParameterGoesToTheScriptAndToTheWords) {
+	addInstant("exani hur")->setHasParam(true);
+
+	EXPECT_EQ(std::pair(TALKACTION_BREAK, std::string("exani hur \"up\"")), say("exani hur up"));
+	EXPECT_EQ(std::vector<std::string> { received(VARIANT_STRING, "up") }, takeTexts());
+	EXPECT_EQ(TALKACTION_CONTINUE, say("exani hur up now").first);
+	EXPECT_TRUE(takeTexts().empty());
+}
+
+TEST_F(SpellScriptsTest, TheChecksStopInOrderWithTheirMessage) {
+	const auto spell = addInstant("exura");
+	spell->setLevel(100);
+	spell->setMana(1000);
+
+	EXPECT_EQ(TALKACTION_FAILED, say("exura").first);
+	EXPECT_TRUE(takeTexts().empty());
+	EXPECT_EQ(500U, player()->getMana());
+
+	player()->setFlag(PlayerFlags_t::IgnoreSpellCheck);
+	player()->setFlag(PlayerFlags_t::HasInfiniteMana);
+	EXPECT_EQ(TALKACTION_BREAK, say("exura").first);
+	EXPECT_EQ(1U, takeTexts().size());
+
+	player()->setFlag(PlayerFlags_t::CannotUseSpells);
+	EXPECT_EQ(TALKACTION_FAILED, say("exura").first);
+	EXPECT_TRUE(takeTexts().empty());
+}
+
+TEST_F(SpellScriptsTest, EachAimGivesItsVariant) {
+	const auto self = addInstant("self");
+	self->setSelfTarget(true);
+	const auto ahead = addInstant("ahead");
+	const auto creature = addInstant("creature");
+	creature->setNeedTarget(true);
+	const auto direction = addInstant("direction");
+	direction->setNeedCasterTargetOrDirection(true);
+	direction->setNeedDirection(true);
+	const auto optional = addInstant("optional");
+	optional->setOptionalTarget(true);
+	player()->setFlag(PlayerFlags_t::HasNoExhaustion);
+	const auto facing = getNextPosition(player()->getDirection(), at(0));
+	(void)g_game().map.getOrCreateTile(facing, true);
+
+	EXPECT_EQ(TALKACTION_BREAK, say("self").first);
+	EXPECT_EQ(TALKACTION_BREAK, say("ahead").first);
+	EXPECT_EQ(TALKACTION_BREAK, say("direction").first);
+	EXPECT_EQ(TALKACTION_BREAK, say("optional").first);
+	EXPECT_EQ(TALKACTION_FAILED, say("creature").first);
+	const std::vector<std::string> expected {
+		received(VARIANT_NUMBER, std::to_string(player()->getID())),
+		received(VARIANT_POSITION, std::to_string(at(0).x)),
+		received(VARIANT_POSITION, std::to_string(facing.x)),
+		received(VARIANT_POSITION, std::to_string(at(0).x)),
+	};
+	EXPECT_EQ(expected, takeTexts());
+}
+
+TEST_F(SpellScriptsTest, OnlyASuccessfulScriptIsPaid) {
+	const auto refused = addInstant("refused", false);
+	refused->setMana(40);
+	const auto cast = addInstant("cast");
+	cast->setMana(40);
+	cast->setSoulCost(3);
+	cast->setSpellId(900);
+	cast->setGroup(SPELLGROUP_HEALING);
+
+	EXPECT_EQ(TALKACTION_FAILED, say("refused").first);
+	EXPECT_EQ(500U, player()->getMana());
+	EXPECT_FALSE(player()->hasCondition(CONDITION_SPELLCOOLDOWN, 0));
+
+	EXPECT_EQ(TALKACTION_BREAK, say("cast").first);
+	EXPECT_EQ(460U, player()->getMana());
+	EXPECT_EQ(47, player()->getSoul());
+	EXPECT_TRUE(player()->hasCondition(CONDITION_SPELLCOOLDOWN, 900));
+	EXPECT_TRUE(player()->hasCondition(CONDITION_SPELLGROUPCOOLDOWN, SPELLGROUP_HEALING));
+	EXPECT_EQ(TALKACTION_FAILED, say("cast").first);
+	EXPECT_EQ(460U, player()->getMana());
+}
+
+TEST_F(SpellScriptsTest, ARuneTargetsTheUsedCreatureAndIsPaid) {
+	const auto rune = std::make_shared<RuneSpell>();
+	rune->setRuneItemId(runeId);
+	rune->setName("test rune");
+	rune->setAggressive(false);
+	rune->setNeedTarget(true);
+	rune->setMana(10);
+	giveScript(rune);
+	ASSERT_TRUE(g_spells().registerRuneLuaEvent(rune));
+	const auto item = std::make_shared<Item>(runeId);
+
+	EXPECT_TRUE(g_actions().useItemEx(player(), at(0), at(0), 0, item, false, player()));
+	EXPECT_EQ(std::vector<std::string> { received(VARIANT_NUMBER, std::to_string(player()->getID())) }, takeTexts());
+	EXPECT_EQ(490U, player()->getMana());
+}
+
+TEST_F(SpellScriptsTest, AScriptCanLoadTheSpellsAgainDuringItsCast) {
+	addInstant("reload")->setMana(25);
+	setAction([] { g_spells().clear(); });
+
+	EXPECT_EQ(std::pair(TALKACTION_BREAK, std::string("reload")), say("reload"));
+	EXPECT_EQ(475U, player()->getMana());
+	EXPECT_EQ(nullptr, g_spells().getInstantSpell("reload"));
+}
+
+TEST_F(SpellScriptsTest, TheFirstByWordsWinsAndSettersReindex) {
+	const auto second = addInstant("bbb");
+	second->setName("Same");
+	second->setSpellId(7);
+	const auto first = addInstant("aaa");
+	first->setName("sAmE");
+	first->setSpellId(7);
+
+	EXPECT_EQ(first, g_spells().getInstantSpellByName("same"));
+	EXPECT_EQ(first, g_spells().getInstantSpellById(7));
+
+	first->setName("Other");
+	first->setSpellId(8);
+	EXPECT_EQ(second, g_spells().getInstantSpellByName("same"));
+	EXPECT_EQ(second, g_spells().getInstantSpellById(7));
+	EXPECT_EQ(first, g_spells().getInstantSpellByName("OTHER"));
+	EXPECT_EQ(first, g_spells().getInstantSpellById(8));
+
+	EXPECT_FALSE(g_spells().registerInstantLuaEvent(first));
+	EXPECT_EQ(1U, countLogs("warning", "Duplicate registered instant spell with words: aaa"));
+}
+
+TEST_F(SpellScriptsTest, RunesAreFoundByTheirCurrentId) {
+	const auto rune = std::make_shared<RuneSpell>();
+	rune->setRuneItemId(100);
+	rune->setName("Fire Rune");
+	ASSERT_TRUE(g_spells().registerRuneLuaEvent(rune));
+
+	rune->setRuneItemId(200);
+	EXPECT_EQ(rune, g_spells().getRuneSpell(100));
+	EXPECT_EQ(rune, g_spells().getRuneSpell(200));
+	EXPECT_EQ(rune, g_spells().getRuneSpellByName("fire rune"));
+	EXPECT_EQ(rune, g_spells().getSpellByName("FIRE RUNE"));
+}

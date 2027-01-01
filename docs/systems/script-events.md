@@ -14,8 +14,9 @@ server calls them in the same way, with `ScriptFunction`. In `onThink`, `onMove`
 `true` skips what the server still has to do after the function, such as to walk and to talk in `onThink`, or to end the conversation
 in `onCloseChannel`. The other functions run last, so their answer does nothing: in `onSellItem` the item is already sold.
 
-The actions of the items are explained in [Item actions](#item-actions), the commands of the chat in [Talkactions](#talkactions), and what
-happens when a creature steps on a tile or a player wears an item in [Movement events](#movement-events).
+The actions of the items are explained in [Item actions](#item-actions), the commands of the chat in [Talkactions](#talkactions), what
+happens when a creature steps on a tile or a player wears an item in [Movement events](#movement-events), and the attacks with an item
+in [Weapons](#weapons).
 
 ## Creature events
 
@@ -160,7 +161,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 
 | File | Contents |
 | --- | --- |
-| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks, for the item actions, for the movement events and for the talkactions. |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks, for the item actions, for the movement events, for the talkactions and for the weapons. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
 | `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |
@@ -362,6 +363,71 @@ also when the player is muted. `words` is the whole text, `param` is what comes 
 | --- | --- | --- | --- |
 | The talkactions are found by the first word of the text | Every text of every player asks for them, and almost none is a command. | One more table, with an entry for each word. | For commands without a space after them, such as `/x10`, another search. |
 | The list of a word never changes, and a registration makes a new one | A script can register or remove all of them while the server reads the list. | A copy for each registration, which happens only while the scripts load. | |
+
+## Weapons
+
+```lua
+local combat = Combat()
+combat:setParameter(COMBAT_PARAM_TYPE, COMBAT_PHYSICALDAMAGE)
+combat:setParameter(COMBAT_PARAM_BLOCKARMOR, true)
+combat:setFormula(COMBAT_FORMULA_SKILL, 0, 0, 1, 0)
+
+local arrow = Weapon(WEAPON_AMMO)
+
+function arrow.onUseWeapon(player, variant)
+	return combat:execute(player, variant)
+end
+
+arrow:id(3449)
+arrow:attack(27)
+arrow:action("removecount")
+arrow:ammoType("arrow")
+arrow:maxHitChance(100)
+arrow:register()
+```
+
+A weapon (`src/items/weapons/`) says how a player attacks with an item. Most of them come from `items.xml` and have no script. Only the
+function `onUseWeapon` makes a weapon scripted, and then it takes the place of the damage and of its effects.
+
+| Attack | What `variant` has |
+| --- | --- |
+| Hit | The id of the creature: `variant:getNumber()` |
+| A shot that misses | The place where it lands: `variant:getPosition()` |
+
+- **The answer of the function does nothing.** After it, also after an error, the attack gives its skill and takes the mana, the health,
+  the soul and the item. The server does no other damage.
+- With `onUseWeapon(value)`, when the value is not a function, the weapon is still scripted: each attack writes an error, does no damage
+  and has its costs.
+- A level that is too low with `wieldUnproperly(true)` takes half of the damage, and so does a magic level. The server does not tell it
+  to the script, and `combat:execute` does the whole damage.
+- `vocation(name)` with a name that does not exist gives no error, and it counts as the player without a vocation. When all the names of a
+  weapon are wrong, no other vocation can attack with it.
+- The cleave of a melee weapon hits the creatures at both sides before the target. It never calls the script, and with a script the ones
+  at the sides are not hit.
+- Call `id()` before the methods that change the item, such as `attack`, `range`, `hitChance` and `shootType`. They write in the item of
+  the current id, and `/reload items` reads these values from `items.xml` again. Only the type, the level, the magic level and the text of
+  the vocations of the weapon come back.
+- One item has one weapon, and **the last one that registers wins, without a warning**. When the server starts, the order is
+  `items.xml`, the scripts of `data`, and the scripts of the data pack. After `/reload scripts` it is the opposite, and after
+  `/reload items` the weapon of `items.xml` wins. So change the original script of an item, and do not register a second one.
+- With a bow or a crossbow the weapon is the one of the ammunition. The bow gives its range, its level and vocation, its attack and its
+  hit chance. Its costs are never paid, but without enough mana, health or soul for them the player cannot shoot.
+- `breakChance` comes before `action`. A weapon that breaks is not moved to the floor.
+
+| File | Contents |
+| --- | --- |
+| `src/items/weapons/weapons.*` | `Weapons`: the weapon of each item. `Weapon`, with `WeaponMelee`, `WeaponDistance` and `WeaponWand`: what an item asks for, costs and does. |
+| `src/items/weapons/weapon_attack.*` | `WeaponAttack`: one attack that passed its check, with its steps: the hit or the miss, the costs |
+| `src/items/weapons/weapon_formulas.*` | `WeaponFormulas`: the numbers, such as the limits of the damage and the hit chance, without a player |
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| An attack is an object that lives only while the attack runs | The steps share the item, the bow and the percent of the damage, and the weapon itself does not change. | | |
+| The attack looks for the costs again after the script | The script can change the mana, the item and the player. | The cost is counted twice, once to check and once to pay. | If no script ran in an attack. |
+| The formulas are functions of numbers | The numbers are tested by hand, without a player. | The caller collects the numbers. | |
+| `items.xml` and the scripts have one way to register | Both give the same item. | | |
+| The creatures of a side are copied before the first hit on it | A script can remove or move a creature while it is hit. The ones that left are not hit. | One allocation for each side with creatures, and only with a cleave. | |
+| The worn items are visited without a list of them | Each shot asks twice for the perfect shot, and each melee attack asks for the cleave. | A list only when an item loses a charge. | |
 
 ## Adding a kind of creature event
 

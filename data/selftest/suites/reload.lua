@@ -137,6 +137,20 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		end)
 	end)
 
+	test("the arrows with a script ask for their level again", function(t)
+		-- The level comes only from the script, and the reload reads the items again after the scripts.
+		local diamondArrow, burstArrow = 35901, 3449
+		local level = SelfTest.levelOfWeaponScript("diamond arrow")
+		t:equal(ItemType(diamondArrow):getRequiredLevel(), level)
+		reload(t)
+		t:equal(ItemType(diamondArrow):getRequiredLevel(), level, "after /reload scripts")
+		t:equal(ItemType(burstArrow):getWeaponType(), WEAPON_AMMO)
+		t:main(function()
+			t:equal(Game.reload(RELOAD_TYPE_ITEMS), true, "the items are loaded without a failure")
+		end)
+		t:equal(ItemType(diamondArrow):getRequiredLevel(), level, "after /reload items")
+	end)
+
 	test("the movement events of the scripts are there again", function(t)
 		-- Two events that both data packs have: an oven bakes the dough, and only a player of this level can wear the claw.
 		local oven, dough, bread, claw = 2535, 3604, 3600, 9393

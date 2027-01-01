@@ -1433,13 +1433,13 @@ void Combat::setupChain(const std::shared_ptr<Weapon> &weapon) {
 	auto area = std::make_unique<AreaCombat>();
 	area->setupArea(areaList, 7);
 	setArea(area);
-	g_logger().trace("Weapon: {}, element type: {}", Item::items[weapon->getID()].name, weapon->params.combatType);
-	setParam(COMBAT_PARAM_TYPE, weapon->params.combatType);
+	g_logger().trace("Weapon: {}, element type: {}", Item::items[weapon->getID()].name, weapon->getCombatType());
+	setParam(COMBAT_PARAM_TYPE, weapon->getCombatType());
 	if (weaponType != WEAPON_WAND) {
 		setParam(COMBAT_PARAM_BLOCKARMOR, true);
 	}
 
-	weapon->params.chainCallback = std::make_unique<ChainCallback>();
+	weapon->enableChain();
 
 	auto setCommonValues = [this, weapon](double formula, SoundEffect_t impactSound, uint32_t effect) {
 		double weaponSkillFormula = weapon->getChainSkillValue();

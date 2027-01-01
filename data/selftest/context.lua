@@ -237,6 +237,13 @@ function SelfTest.readXml(path)
 	return (text:gsub("<!%-%-.-%-%->", ""))
 end
 
+-- The level that a script of data/scripts/weapons asks for. It comes from the file, and not from the item that the script changes.
+function SelfTest.levelOfWeaponScript(name)
+	local path = CORE_DIRECTORY .. "/scripts/weapons/scripts/" .. name:gsub(" ", "_") .. ".lua"
+	local text = assert(SelfTest.readXml(path), "cannot read " .. path)
+	return tonumber(text:match(":level%((%d+)%)") or 0)
+end
+
 -- Goes over the elements of an XML text that have attributes, in their order. Gives the name of each one, in small letters, and its
 -- attributes, by name.
 function SelfTest.eachElement(text)

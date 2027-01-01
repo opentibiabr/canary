@@ -4,6 +4,8 @@ target_sources(
             appearance/outfit/outfit.cpp
             appearance/attached_effects/attached_effects.cpp
             combat/combat.cpp
+            combat/spell_cast.cpp
+            combat/spell_formulas.cpp
             combat/spells.cpp
             conditions/condition.cpp
             conditions/condition_set.cpp

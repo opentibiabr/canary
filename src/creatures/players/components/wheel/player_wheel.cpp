@@ -1007,45 +1007,6 @@ int PlayerWheel::getSpellAdditionalDuration(const std::string &spellName) const 
 	return 0;
 }
 
-bool PlayerWheel::handleTwinBurstsCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, float rateCooldown) const {
-	// Map of spell pairs for Twin Bursts
-	static const std::unordered_map<std::string, std::string> spellPairs = {
-		{ "Terra Burst", "Ice Burst" },
-		{ "Ice Burst", "Terra Burst" }
-	};
-
-	auto it = spellPairs.find(spellName);
-	if (it != spellPairs.end()) {
-		const auto &spell = g_spells().getSpellByName(it->second);
-		if (spell) {
-			const auto spellId = spell->getSpellId();
-			const auto &condition = Condition::create(CONDITION_SPELLCOOLDOWN, { .source = CONDITIONID_DEFAULT, .duration = static_cast<int32_t>(spellCooldown / rateCooldown), .subId = spellId });
-			return player->addCondition(condition);
-		}
-	}
-
-	return false;
-}
-
-bool PlayerWheel::handleBeamMasteryCooldown(const std::shared_ptr<Player> &player, const std::string &spellName, int spellCooldown, float rateCooldown) const {
-	static const std::unordered_map<std::string, std::string> spellPairs = {
-		{ "Great Death Beam", "Great Energy Beam" },
-		{ "Great Energy Beam", "Great Death Beam" }
-	};
-
-	auto it = spellPairs.find(spellName);
-	if (it != spellPairs.end()) {
-		const auto &spell = g_spells().getSpellByName(it->second);
-		if (spell) {
-			const auto spellId = spell->getSpellId();
-			const auto &condition = Condition::create(CONDITION_SPELLCOOLDOWN, { .source = CONDITIONID_DEFAULT, .duration = static_cast<int32_t>(spellCooldown / rateCooldown), .subId = spellId });
-			return player->addCondition(condition);
-		}
-	}
-
-	return false;
-}
-
 void PlayerWheel::addPromotionScrolls(NetworkMessage &msg) const {
 	msg.add<uint16_t>(m_unlockedScrolls.size());
 	for (const auto &[itemId, name, extraPoints] : m_unlockedScrolls) {

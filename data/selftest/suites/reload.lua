@@ -151,6 +151,17 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		t:equal(ItemType(diamondArrow):getRequiredLevel(), level, "after /reload items")
 	end)
 
+	test("the spells and the runes of the scripts are there again", function(t)
+		local spell, rune = Spell("exura sio"), Spell(3155)
+		local name, runeName = spell:name(), rune:name()
+		reload(t)
+		t:equal(Spell('exura sio "Somebody"'):name(), name)
+		t:equal(Spell(3155):name(), runeName)
+		-- The scripts made them again, and the ones of before are not in the server.
+		t:truthy(Spell("exura sio") ~= spell)
+		t:truthy(Spell(3155) ~= rune)
+	end)
+
 	test("the movement events of the scripts are there again", function(t)
 		-- Two events that both data packs have: an oven bakes the dough, and only a player of this level can wear the claw.
 		local oven, dough, bread, claw = 2535, 3604, 3600, 9393

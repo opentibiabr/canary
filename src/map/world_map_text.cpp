@@ -382,22 +382,24 @@ namespace {
 
 		[[nodiscard]] static uint32_t parseFlags(std::string_view names) {
 			uint32_t flags = 0;
-			do {
+			for (bool more = true; more;) {
+				more = names.contains(',');
 				const auto name = takeUntil(names, ',');
 				const auto flag = std::ranges::find(TILE_FLAG_VALUES, name, &std::pair<std::string_view, uint32_t>::first);
 				if (flag == TILE_FLAG_VALUES.end()) {
 					throw Error(fmt::format("there is no flag '{}'", name));
 				}
 				flags += flag->second;
-			} while (!names.empty());
+			}
 			return flags;
 		}
 
 		static void appendZones(std::string &out, std::string_view numbers) {
 			std::string ids;
-			do {
+			for (bool more = true; more;) {
+				more = numbers.contains(',');
 				appendNumber(ids, parseNumber<uint16_t>(takeUntil(numbers, ',')));
-			} while (!numbers.empty());
+			}
 
 			const auto count = ids.size() / sizeof(uint16_t);
 			if (count > std::numeric_limits<uint16_t>::max()) {

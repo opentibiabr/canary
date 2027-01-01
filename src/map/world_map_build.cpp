@@ -56,11 +56,16 @@ namespace {
 	constexpr std::string_view BLOCK_EXTENSION = ".map";
 	constexpr std::string_view STATE_SUFFIX = ".state";
 	constexpr const char* FINGERPRINT = "fingerprint";
+	/// The state of a new map, kept inside the old state while the new map takes the place of the old one.
+	constexpr const char* NEXT = "next";
 
 	/// Goes up, together with RECIPE in tools/worldmap, when the same text starts to give other bytes.
 	constexpr int RECIPE_VERSION = 1;
 	constexpr unsigned MAX_WORKERS = 8;
 	constexpr uint16_t COLUMN_MASK = 0xFF00;
+	/// A temporary file of this age belongs to a server that was stopped while it built.
+	constexpr std::chrono::hours ABANDONED { 1 };
+	constexpr size_t TEMPORARY_DIGITS = 8;
 
 	class Digest {
 	public:
@@ -219,6 +224,11 @@ namespace {
 			}
 		}
 
+		/// The size and date of the new file, which it keeps when it takes its place.
+		[[nodiscard]] Stamp stamp() const {
+			return { fs::file_size(temporary), unixNanoseconds(fs::last_write_time(temporary)) };
+		}
+
 		void replace() const {
 			fs::rename(temporary, target);
 		}
@@ -228,6 +238,23 @@ namespace {
 		fs::path temporary;
 		std::ofstream out;
 	};
+
+	void removeAbandonedFiles(const fs::path &mapFile) {
+		const auto prefix = mapFile.filename().string() + ".";
+		const auto now = fs::file_time_type::clock::now();
+		std::error_code ignored;
+		for (const auto &entry : fs::directory_iterator(mapFile.parent_path())) {
+			const auto name = entry.path().filename().string();
+			if (!name.starts_with(prefix) || !name.ends_with(".tmp") || name.size() != prefix.size() + TEMPORARY_DIGITS + 4) {
+				continue;
+			}
+			const auto digits = std::string_view(name).substr(prefix.size(), TEMPORARY_DIGITS);
+			const auto date = entry.last_write_time(ignored);
+			if (!ignored && now - date > ABANDONED && digits.find_first_not_of("0123456789abcdef") == std::string_view::npos) {
+				fs::remove(entry.path(), ignored);
+			}
+		}
+	}
 
 	using TextIds = std::map<std::string, std::string, std::less<>>;
 
@@ -248,23 +275,41 @@ namespace {
 		return file;
 	}
 
-	[[nodiscard]] std::optional<State> loadState(const fs::path &mapFile) {
+	[[nodiscard]] State readState(nlohmann::json json) {
+		State state;
+		state.json = std::move(json);
+		const auto &output = state.json.at("outputs").at(MAP_FILE);
+		output.at(0).get_to(state.stamp.size);
+		output.at(1).get_to(state.stamp.time);
+		output.at(2).get_to(state.mapSha256);
+		state.json.at("files").get_to(state.texts);
+		state.json.at("recipe").get_to(state.recipe);
+		state.fingerprint = state.json.value(FINGERPRINT, std::string());
+		state.hasConflicts = !state.json.value("conflicts", nlohmann::json::array()).empty();
+		return state;
+	}
+
+	/// Whether the map on disk is the one that the state describes.
+	[[nodiscard]] bool describes(const State &state, const fs::path &mapFile, const Stamp &stamp) {
+		return state.stamp == stamp || (state.stamp.size == stamp.size && state.mapSha256 == fileSha256(mapFile));
+	}
+
+	[[nodiscard]] std::optional<State> loadState(const fs::path &mapFile, const std::optional<Stamp> &stamp) {
 		std::ifstream in(stateFile(mapFile), std::ios::binary);
 		if (!in) {
 			return std::nullopt;
 		}
 		try {
-			State state;
-			state.json = nlohmann::json::parse(in);
-			const auto &output = state.json.at("outputs").at(MAP_FILE);
-			output.at(0).get_to(state.stamp.size);
-			output.at(1).get_to(state.stamp.time);
-			output.at(2).get_to(state.mapSha256);
-			state.json.at("files").get_to(state.texts);
-			state.json.at("recipe").get_to(state.recipe);
-			state.fingerprint = state.json.value(FINGERPRINT, std::string());
-			state.hasConflicts = !state.json.value("conflicts", nlohmann::json::array()).empty();
-			return state;
+			auto json = nlohmann::json::parse(in);
+			if (const auto next = json.find(NEXT); next != json.end()) {
+				// The last build was stopped near its end. Only the map tells if it had already replaced the old one.
+				auto state = readState(*next);
+				json.erase(next);
+				if (stamp && describes(state, mapFile, *stamp)) {
+					return state;
+				}
+			}
+			return readState(std::move(json));
 		} catch (const nlohmann::json::exception &) {
 			return std::nullopt; // a damaged state says nothing about the map
 		}
@@ -317,12 +362,22 @@ namespace {
 		// A sparse checkout hides places. Their names stay in areas.txt.
 		if (const auto areas = world / AREAS_TEXT; fs::exists(areas)) {
 			std::istringstream lines(readText(areas));
+			std::string missing;
+			size_t number = 0;
 			for (std::string line; std::getline(lines, line);) {
-				const auto place = std::string_view(line).substr(0, line.find(' '));
-				if (!place.empty() && !place.starts_with('#') && !places.contains(place)) {
-					g_logger().info("The text of the map is not complete here ({} is missing), so the map is not built from it", place);
-					return std::nullopt;
+				++number;
+				const auto place = line.substr(0, line.find(' '));
+				if (line.empty() || line.starts_with('#') || places.contains(place)) {
+					continue;
 				}
+				if (!WorldMapText::blockOrigin(fmt::format("map/{}/07.map", place))) {
+					throw Error(fmt::format("{}:{}: '{}' is not the folder of a place", AREAS_TEXT, number, place));
+				}
+				missing = place;
+			}
+			if (!missing.empty()) {
+				g_logger().info("The text of the map is not complete here ({} is missing), so the map is not built from it", missing);
+				return std::nullopt;
 			}
 		}
 		std::ranges::sort(files, {}, &TextFile::path);
@@ -372,9 +427,14 @@ namespace {
 		};
 
 		std::vector<std::future<void>> workers;
-		for (auto left = std::clamp(std::thread::hardware_concurrency(), 1U, MAX_WORKERS); left > 0; --left) {
-			workers.emplace_back(std::async(std::launch::async, worker));
+		try {
+			for (auto left = std::clamp(std::thread::hardware_concurrency(), 1U, MAX_WORKERS); left > 1; --left) {
+				workers.emplace_back(std::async(std::launch::async, worker));
+			}
+		} catch (const std::system_error &) {
+			// The system has no more threads to give. Those that started and this one do the work.
 		}
+		worker();
 		for (auto &running : workers) {
 			running.get();
 		}
@@ -435,12 +495,13 @@ namespace {
 		column.digest = sha256(column.bytes);
 	}
 
-	[[nodiscard]] Result build(const fs::path &mapFile, const std::vector<TextFile> &files, std::span<const uint32_t> groundItems, const std::string &recipe, const std::string &fingerprint) {
+	[[nodiscard]] Result build(const fs::path &mapFile, const std::vector<TextFile> &files, std::span<const uint32_t> groundItems, const std::string &recipe, const std::string &fingerprint, const nlohmann::json &oldState) {
 		const auto started = std::chrono::steady_clock::now();
 		const auto world = mapFile.parent_path();
 		const auto before = stampOf(mapFile);
 		g_logger().info("Building {} from its text, which takes a few seconds and only happens when the text changed", mapFile.string());
 
+		removeAbandonedFiles(mapFile);
 		const auto worldText = readText(world / WORLD_TEXT);
 		const auto [header, trailer] = WorldMapText::packWorld(worldText);
 		auto columns = splitColumns(files);
@@ -479,7 +540,18 @@ namespace {
 		file.close();
 
 		const auto mapSha256 = digest.finish();
+		nlohmann::json state {
+			{ "files", texts },
+			{ "columns", columnDigests },
+			{ "outputs", outputState(file.stamp(), mapSha256) },
+			{ "recipe", recipe },
+			{ "conflicts", nlohmann::json::array() },
+			{ FINGERPRINT, fingerprint },
+		};
 		if (stampOf(mapFile) == before) {
+			auto both = oldState;
+			both[NEXT] = state;
+			saveState(mapFile, both);
 			file.replace();
 		} else if (!fs::exists(mapFile) || fileSha256(mapFile) != mapSha256) {
 			g_logger().warn("{} was saved by another program while the server built it, and was not replaced", mapFile.string());
@@ -490,14 +562,8 @@ namespace {
 		if (!stamp) {
 			throw Error(fmt::format("{} is gone", mapFile.string()));
 		}
-		saveState(mapFile, {
-							   { "files", texts },
-							   { "columns", columnDigests },
-							   { "outputs", outputState(*stamp, mapSha256) },
-							   { "recipe", recipe },
-							   { "conflicts", nlohmann::json::array() },
-							   { FINGERPRINT, fingerprint },
-						   });
+		state["outputs"] = outputState(*stamp, mapSha256);
+		saveState(mapFile, state);
 
 		const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
 		g_logger().info("Built {} in {:.1f} seconds", mapFile.string(), seconds);
@@ -508,11 +574,11 @@ namespace {
 	[[nodiscard]] bool mustKeep(const fs::path &mapFile, const Stamp &stamp, std::optional<State> &state) {
 		const auto name = mapFile.string();
 		if (!state) {
-			g_logger().warn("{} was not built from the text in this folder, so changes of the text do not reach it. To use the text, move or delete that file and start the server again", name);
+			g_logger().warn("{} was not built from the text in this folder, so changes of the text do not reach it. To use the text, move that file to another folder and start the server again. If it is a map of 'python tools/worldmap build' that you edited, run 'python tools/worldmap import' first", name);
 			return true;
 		}
 		if (state->stamp != stamp) {
-			if (state->stamp.size != stamp.size || state->mapSha256 != fileSha256(mapFile)) {
+			if (!describes(*state, mapFile, stamp)) {
 				g_logger().warn("{} has changes that are not in the text yet, so it was not built again. Run 'python tools/worldmap import' to put them in the text", name);
 				return true;
 			}
@@ -536,8 +602,8 @@ namespace {
 			return Result::NoText;
 		}
 
-		auto state = loadState(mapFile);
 		const auto stamp = stampOf(mapFile);
+		auto state = loadState(mapFile, stamp);
 		if (stamp && mustKeep(mapFile, *stamp, state)) {
 			return Result::Kept;
 		}
@@ -554,7 +620,7 @@ namespace {
 			saveState(mapFile, state->json);
 			return Result::Ready;
 		}
-		return build(mapFile, *files, groundItems, recipe, fingerprint);
+		return build(mapFile, *files, groundItems, recipe, fingerprint, state ? state->json : nlohmann::json::object());
 	}
 
 } // namespace

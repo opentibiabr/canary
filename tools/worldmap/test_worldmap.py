@@ -251,6 +251,26 @@ class Commands(unittest.TestCase):
         self.assertIn("32369,32242 100 250 300 ", self.read(THAIS))
         self.assertNotIn("fingerprint", json.loads(state.read_text()))
 
+    def test_goes_on_after_a_build_that_was_stopped(self):
+        state, built = self.root / WORLD / "otservbr.otbm.state", self.root / WORLD / "otservbr.otbm"
+        self.tool("build")
+        old, old_map = json.loads(state.read_text()), built.read_bytes()
+        self.write(f"{WORLD}/{THAIS}", TEMPLE.replace("32369,32242 100 ", "32369,32242 100 250 "))
+        self.tool("build")
+        new, new_map = json.loads(state.read_text()), built.read_bytes()
+        stopped = json.dumps({**old, "next": new})
+        state.write_text(stopped)  # after the new map replaced the old one
+        self.assertIn("already matches", self.tool("build"))
+        self.assertNotIn("next", json.loads(state.read_text()))
+        state.write_text(stopped)  # before that
+        built.write_bytes(old_map)
+        self.assertNotIn("already matches", self.tool("build"))
+        self.assertEqual(built.read_bytes(), new_map)
+        state.write_text(json.dumps({"next": new}))  # the first build of a folder, where the map is already another one
+        built.write_bytes(b"map of a release")
+        self.assertIn("it is now otservbr.otbm.before-build", self.tool("build"))
+        self.assertEqual(built.read_bytes(), new_map)
+
     def test_the_state_of_an_older_version_of_the_tool(self):
         self.tool("build")
         state, old = self.root / WORLD / "otservbr.otbm.state", self.root / ".git/worldmap.json"

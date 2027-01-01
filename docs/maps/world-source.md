@@ -32,7 +32,7 @@ At every start the server looks at the sizes and dates of the text files:
 | Nothing changed | Opens `otservbr.otbm` at once. The look takes a fraction of a second |
 | The text changed, or there is no `otservbr.otbm` | Builds the map and opens it. It takes seconds, needs no Python and gives the same file as `build` |
 | `otservbr.otbm` has changes of the editor that were not imported | Opens it as it is and says so in the log. Nothing is overwritten |
-| `otservbr.otbm` did not come from this text, such as one that was downloaded | The same. Move or delete the file to get the map of the text |
+| `otservbr.otbm` did not come from this text, such as one that was downloaded | The same. Move the file to another folder to get the map of the text |
 | The text has a mistake or a conflict | Says where in the log and opens the last map |
 | The text is not there, or places of it are hidden | Opens the map that is there. If there is none, downloads the one of a release, as set by `toggleDownloadMap` and `mapDownloadUrl` in `config.lua` |
 
@@ -44,6 +44,8 @@ Only the map named `otservbr` has a text. The server and the tool keep what they
 2. Open `data-otservbr-global/world/otservbr.otbm` in the map editor, edit and save as usual.
 3. `python tools/worldmap import` writes what you changed to the text and lists it, see [What changed](#what-changed).
 4. `python tools/worldmap check`, then commit the changed files together with your scripts and the XML files that the editor saved.
+
+Import before you edit the text of the same place by hand. If the server built the map from text that was never in Git, and that text changes again before the import, the tool has nothing left to compare with.
 
 Import compares the saved map with the last build, not with the newest text. If you pulled other changes while the editor was open, both stay. If the same square changed on both sides, the file gets conflict markers, the command names the square, and nothing builds until someone chooses. The next build then keeps the saved map as `otservbr.otbm.conflict`, in case the choice was wrong.
 

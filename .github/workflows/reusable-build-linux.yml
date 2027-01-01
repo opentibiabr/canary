@@ -273,7 +273,9 @@ jobs:
           fi
           cmp "${tool_map}" "${server_map}"
           what_was_built='{files, columns, recipe}'
-          diff <(jq --sort-keys "${what_was_built}" "${tool_map}.state") <(jq --sort-keys "${what_was_built}" "${server_map}.state")
+          jq --exit-status --sort-keys "${what_was_built}" "${tool_map}.state" > "${RUNNER_TEMP}/tool-state.json"
+          jq --exit-status --sort-keys "${what_was_built}" "${server_map}.state" > "${RUNNER_TEMP}/server-state.json"
+          diff "${RUNNER_TEMP}/tool-state.json" "${RUNNER_TEMP}/server-state.json"
           python3 tools/worldmap build | tee "${RUNNER_TEMP}/worldmap-build.txt"
           grep --fixed-strings --quiet "The built map already matches the text." "${RUNNER_TEMP}/worldmap-build.txt"
 

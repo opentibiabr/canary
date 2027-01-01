@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import otbm
 from merge import merge, merge_lines
 from otbm import MapError
-from repository import AREAS, HEADER, TEXT, WORLD, Repository, in_place, place_names
+from repository import AREAS, HEADER, TEXT, WORLD, Repository, file_digest, in_place, place_names
 
 MAP = "otservbr.otbm"
 HOUSES, ZONES = "otservbr-house.xml", "otservbr-zones.xml"  # the editor saves these two as well, and Git keeps them as they are
@@ -34,14 +34,6 @@ EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # Git's name for a revision 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def file_digest(path):
-    total = hashlib.sha256()
-    with open(path, "rb") as stream:
-        while block := stream.read(1 << 20):
-            total.update(block)
-    return total.hexdigest()
 
 
 # ---- built files ----
@@ -149,6 +141,8 @@ def build_map(repo, files, state, recipe):
             whole.update(trailer)
         if (stamp(target) if target.exists() else None) != before:
             raise MapError(f"{MAP} was saved while the build was running, and was not replaced; run the build again")
+        new = {"files": files, "columns": hashes, "outputs": {MAP: [*stamp(temporary), whole.hexdigest()]}, "recipe": recipe, "conflicts": []}
+        repo.save_state({**state, "next": new})  # in case this is stopped before the state below is saved
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)

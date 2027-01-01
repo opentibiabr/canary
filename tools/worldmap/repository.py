@@ -171,10 +171,25 @@ class Repository:
     def state(self):
         for file in (self.state_file, self.old_state_file):
             try:
-                return json.loads(file.read_text(encoding="utf-8"))
+                state = json.loads(file.read_text(encoding="utf-8"))
             except (FileNotFoundError, ValueError):
-                pass
+                continue
+            new = state.pop("next", None)  # a build that was stopped near its end; only the map tells if it had replaced the old one
+            if new and self.holds(new):
+                return new
+            return state if "outputs" in state else None
         return None
+
+    def holds(self, state):
+        """Whether the files on disk are the ones that a state describes."""
+        for name, (size, date, sha256) in state["outputs"].items():
+            path = self.world / name
+            facts = path.stat() if path.exists() else None
+            if not facts or facts.st_size != size:
+                return False
+            if facts.st_mtime_ns != date and file_digest(path) != sha256:
+                return False
+        return True
 
     def save_state(self, state):
         state.pop("fingerprint", None)  # sizes and dates of the files that the server built from; it writes them again
@@ -221,6 +236,14 @@ def place_names(text):
             else:
                 wrong.append(f"{AREAS}:{number}: expected the folder of a place, once, and the names of its areas: {line[:80]!r}")
     return names, wrong
+
+
+def file_digest(path):
+    total = hashlib.sha256()
+    with open(path, "rb") as stream:
+        while block := stream.read(1 << 20):
+            total.update(block)
+    return total.hexdigest()
 
 
 def replace(path, data):

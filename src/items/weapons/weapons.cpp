@@ -318,9 +318,10 @@ void Weapon::executeUseWeapon(const std::shared_ptr<Player> &player, const LuaVa
 // WeaponMelee
 
 WeaponMelee::WeaponMelee() {
-	m_params.combatType = COMBAT_PHYSICALDAMAGE;
-	m_params.blockedByArmor = true;
-	m_params.blockedByShield = true;
+	auto &params = editParams();
+	params.combatType = COMBAT_PHYSICALDAMAGE;
+	params.blockedByArmor = true;
+	params.blockedByShield = true;
 }
 
 void WeaponMelee::configureWeapon(ItemType &itemType) {
@@ -378,12 +379,13 @@ std::optional<WeaponSkillAdvance> WeaponMelee::getSkillAdvance(const std::shared
 // WeaponDistance
 
 WeaponDistance::WeaponDistance() {
-	m_params.combatType = COMBAT_PHYSICALDAMAGE;
-	m_params.blockedByArmor = true;
+	auto &params = editParams();
+	params.combatType = COMBAT_PHYSICALDAMAGE;
+	params.blockedByArmor = true;
 }
 
 void WeaponDistance::configureWeapon(ItemType &itemType) {
-	m_params.distanceEffect = itemType.shootType;
+	editParams().distanceEffect = itemType.shootType;
 	loadElement(itemType);
 	Weapon::configureWeapon(itemType);
 }
@@ -453,7 +455,7 @@ std::optional<WeaponSkillAdvance> WeaponDistance::getSkillAdvance(const std::sha
 // WeaponWand
 
 void WeaponWand::configureWeapon(ItemType &itemType) {
-	m_params.distanceEffect = itemType.shootType;
+	editParams().distanceEffect = itemType.shootType;
 	// The client shows these two as the damage of the wand.
 	itemType.combatType = getCombatType();
 	itemType.maxHitChance = (m_minDamage + m_maxDamage) / 2;

@@ -239,7 +239,7 @@ std::shared_ptr<Tile> WeaponAttack::drawLandingTile() const {
 
 	// The 9 tiles of the square around the target, row by row. Each miss shuffles the order that the miss before it left.
 	static std::array<uint8_t, 9> places { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
-	std::shuffle(places.begin(), places.end(), getRandomGenerator());
+	std::shuffle(places.begin(), places.end(), getRandomGenerator()); // NOSONAR: It only draws where a shot lands.
 	for (const auto place : places) {
 		const auto tile = g_game().map.getTile(targetPosition.x - 1 + place % 3, targetPosition.y - 1 + place / 3, targetPosition.z);
 		if (tile && !tile->hasFlag(TILESTATE_IMMOVABLEBLOCKSOLID) && tile->getGround()) {

@@ -27,6 +27,7 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <filesystem>
 	#include <fstream>
+	#include <functional>
 	#include <random>
 	#include <set>
 #endif
@@ -50,7 +51,7 @@ protected:
 		ScriptEventsTest::SetUp();
 		UPDATE_OTSYS_TIME();
 		m_previousConfig = g_configManager().getConfigFileLua();
-		m_config = std::filesystem::temp_directory_path() / fmt::format("canary_weapon_test_{:08x}.lua", std::random_device {}());
+		m_config = std::filesystem::current_path() / fmt::format("canary_weapon_test_{:08x}.lua", std::random_device {}());
 		configure("");
 		WeaponFunctions::init(g_luaEnvironment().getLuaState());
 
@@ -524,12 +525,12 @@ TEST_F(WeaponScriptsTest, AMissLandsAroundTheTarget) {
 	const auto text = [](const Position &position) {
 		return fmt::format("{} {}", position.x, position.y);
 	};
-	std::set<std::string> places;
+	std::set<std::string, std::less<>> places;
 	for (int i = 0; i < 100; ++i) {
 		EXPECT_TRUE(attack(star, distant));
 		places.insert(takeTexts().at(0));
 	}
-	EXPECT_EQ((std::set<std::string> { text(distant->getPosition()), text(other->getPosition()) }), places);
+	EXPECT_EQ((std::set<std::string, std::less<>> { text(distant->getPosition()), text(other->getPosition()) }), places);
 }
 
 // The cleave

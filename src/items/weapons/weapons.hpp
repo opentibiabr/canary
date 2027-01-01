@@ -20,6 +20,7 @@
 	#include <memory>
 	#include <optional>
 	#include <string>
+	#include <string_view>
 	#include <vector>
 #endif
 
@@ -195,7 +196,7 @@ public:
 	const std::string &getVocationString() const {
 		return m_requirements.vocationNames;
 	}
-	void setVocationString(const std::string &names) {
+	void setVocationString(std::string_view names) {
 		m_requirements.vocationNames = names;
 	}
 
@@ -269,9 +270,13 @@ protected:
 		return m_element;
 	}
 
-	CombatParams m_params;
+	/// To fill them in the constructor and in configureWeapon.
+	[[nodiscard]] CombatParams &editParams() {
+		return m_params;
+	}
 
 private:
+	CombatParams m_params;
 	WeaponRequirements m_requirements;
 	WeaponCosts m_costs;
 	WeaponElement m_element;

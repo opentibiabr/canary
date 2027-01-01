@@ -67,7 +67,7 @@ Change only what you came to change. Ten small pull requests are accepted faster
 ### 4. Write the change to the text
 
 ```sh
-python tools/worldmap import
+python tools/worldmap import --all
 python tools/worldmap check
 ```
 

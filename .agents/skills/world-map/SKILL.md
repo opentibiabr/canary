@@ -52,10 +52,10 @@ A position such as 32369,32241,7 is in the folder whose name is the largest mult
 2. `python tools/worldmap diff --all`: every square in the list must be one that was asked for or one from the list that you kept before you started. Undo only squares that you changed yourself. Ask about the rest.
 3. `python tools/worldmap build`, and ask the person to look at the place in the editor. `python tools/worldmap picture out.png` draws before and after; do not commit the picture.
 4. Report the positions, what left and what came, the evidence, and what is a guess or was not tested.
-5. Commit as `fix(map): ...` or `feat(map): ...`, without an `.otbm` file. In the pull request, fill in the "AI assistance" section and add the self-review report (`docs/development/self-review.md`).
+5. Commit as `fix(map): ...` or `feat(map): ...`, without an `.otbm` file. Commit only the squares that were asked for. If earlier edits of the person are in the same file or already staged, ask whether to commit them first, on their own, or to include them. In the pull request, fill in the "AI assistance" section and add the self-review report (`docs/development/self-review.md`).
 
 ## Review a map change
 
-Compare with the commit where the branch started, not with the tip of `main`: squares that others changed on `main` since then would appear as if the branch undid them. Fetch `main` of `opentibiabr/canary` (the remote is `upstream` in a fork and `origin` in a clone of the project), run `git merge-base HEAD upstream/main`, and give the result to `python tools/worldmap diff <commit> --all`.
+Compare with the commit where the branch started, not with the tip of `main`: squares that others changed on `main` since then would appear as if the branch undid them. Fetch `main` of `opentibiabr/canary`. Its remote is `upstream` in a fork and `origin` in a clone of the project. Run `git merge-base HEAD upstream/main` (or `origin/main`), and give the result to `python tools/worldmap diff <commit> HEAD --all`. With `HEAD`, edits without a commit stay out of the list.
 
 Look for: squares far from the stated place, lost attributes or container contents, lost house numbers or `pz` flags, a changed teleport target, holes in a floor, blocked paths, XML changes that the description does not mention, and no evidence for what the real place looks like.

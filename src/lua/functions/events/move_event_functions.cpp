@@ -85,22 +85,16 @@ int MoveEventFunctions::luaMoveEventType(lua_State* L) {
 		const std::string tmpStr = asLowerCaseString(typeName);
 		if (tmpStr == "stepin") {
 			moveevent->setEventType(MOVE_EVENT_STEP_IN);
-			moveevent->stepFunction = moveevent->StepInField;
 		} else if (tmpStr == "stepout") {
 			moveevent->setEventType(MOVE_EVENT_STEP_OUT);
-			moveevent->stepFunction = moveevent->StepOutField;
 		} else if (tmpStr == "equip") {
 			moveevent->setEventType(MOVE_EVENT_EQUIP);
-			moveevent->equipFunction = moveevent->EquipItem;
 		} else if (tmpStr == "deequip") {
 			moveevent->setEventType(MOVE_EVENT_DEEQUIP);
-			moveevent->equipFunction = moveevent->DeEquipItem;
 		} else if (tmpStr == "additem") {
 			moveevent->setEventType(MOVE_EVENT_ADD_ITEM_ITEMTILE);
-			moveevent->moveFunction = moveevent->AddItemField;
 		} else if (tmpStr == "removeitem") {
 			moveevent->setEventType(MOVE_EVENT_REMOVE_ITEM);
-			moveevent->moveFunction = moveevent->RemoveItemField;
 		} else {
 			g_logger().error("[MoveEventFunctions::luaMoveEventType] - "
 			                 "No valid event name: {}",
@@ -121,7 +115,7 @@ int MoveEventFunctions::luaMoveEventRegister(lua_State* L) {
 	if (moveevent) {
 		// If not scripted, register item event
 		// Example: unscripted_equipments.lua
-		if (!moveevent->isLoadedScriptId()) {
+		if (!moveevent->isScripted()) {
 			Lua::pushBoolean(L, g_moveEvents().registerLuaItemEvent(moveevent));
 			return 1;
 		}
@@ -137,7 +131,7 @@ int MoveEventFunctions::luaMoveEventOnCallback(lua_State* L) {
 	// moveevent:onEquip / deEquip / etc. (callback)
 	const auto &moveevent = Lua::getUserdataShared<MoveEvent>(L, 1, "MoveEvent");
 	if (moveevent) {
-		if (!moveevent->loadScriptId()) {
+		if (!moveevent->loadFunction()) {
 			Lua::pushBoolean(L, false);
 			return 1;
 		}

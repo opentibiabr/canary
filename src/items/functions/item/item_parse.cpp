@@ -988,20 +988,6 @@ void ItemParse::createAndRegisterScript(ItemType &itemType, pugi::xml_node attri
 		if (eventType == MOVE_EVENT_DEEQUIP) {
 			itemType.hasDeEquipEvent = true;
 		}
-
-		if (eventType == MOVE_EVENT_EQUIP) {
-			moveevent->equipFunction = moveevent->EquipItem;
-		} else if (eventType == MOVE_EVENT_DEEQUIP) {
-			moveevent->equipFunction = moveevent->DeEquipItem;
-		} else if (eventType == MOVE_EVENT_STEP_IN) {
-			moveevent->stepFunction = moveevent->StepInField;
-		} else if (eventType == MOVE_EVENT_STEP_OUT) {
-			moveevent->stepFunction = moveevent->StepOutField;
-		} else if (eventType == MOVE_EVENT_ADD_ITEM_ITEMTILE) {
-			moveevent->moveFunction = moveevent->AddItemField;
-		} else if (eventType == MOVE_EVENT_REMOVE_ITEM) {
-			moveevent->moveFunction = moveevent->RemoveItemField;
-		}
 	}
 
 	std::shared_ptr<Weapon> weapon = nullptr;

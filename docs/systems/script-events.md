@@ -14,8 +14,9 @@ server calls them in the same way, with `ScriptFunction`. In `onThink`, `onMove`
 `true` skips what the server still has to do after the function, such as to walk and to talk in `onThink`, or to end the conversation
 in `onCloseChannel`. The other functions run last, so their answer does nothing: in `onSellItem` the item is already sold.
 
-The actions of the items are explained in [Item actions](#item-actions), the commands of the chat in [Talkactions](#talkactions), and
-the attacks with an item in [Weapons](#weapons).
+The actions of the items are explained in [Item actions](#item-actions), the commands of the chat in [Talkactions](#talkactions), what
+happens when a creature steps on a tile or a player wears an item in [Movement events](#movement-events), and the attacks with an item
+in [Weapons](#weapons).
 
 ## Creature events
 
@@ -160,7 +161,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 
 | File | Contents |
 | --- | --- |
-| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks, for the item actions, for the talkactions and for the weapons. |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks, for the item actions, for the movement events, for the talkactions and for the weapons. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
 | `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |
@@ -265,6 +266,64 @@ An action (`src/lua/creature/actions.*`) runs when a player uses an item, alone 
 | The action keeps a `ScriptFunction` | The call, its errors and its limit are the same of the other scripts. | | |
 | A small type of the actions, `UseTarget`, puts the target in the stack | The scripts read the fields of the target without a check, and for `ScriptFunction` a missing object is nil. | One more type, which only the actions use. | If other scripts needed the same table, an argument of `ScriptFunction`. |
 | One function registers the four kinds of keys | The rule of the first one and the warning are written once. | Each kind gives the text of its own warning. | If the rules of the kinds become different. |
+
+## Movement events
+
+```lua
+local tile = MoveEvent()
+
+function tile.onStepIn(creature, item, position, fromPosition)
+	return true
+end
+
+tile:id(426)
+tile:register()
+```
+
+A movement event (`src/lua/creature/movement.*`) runs when a creature steps, when an item is put on a tile or leaves it, and when a player
+wears an item or takes it off.
+
+| Function | Arguments | An answer that is not true |
+| --- | --- | --- |
+| `onStepIn`, `onStepOut` | creature, item, position, last position of the creature | The items of the tile after this one do not run. The step is not undone. |
+| `onEquip` | player, item, slot, isCheck | The player cannot wear the item |
+| `onDeEquip` | player, item, slot, isCheck | The item is taken off, but the weight, the light and the stats that the player sees are not updated. Only an item that goes to the stash stays in its place, without its bonus. |
+| `onAddItem` | moved item, item of the tile, position | The items of the tile after this one do not run |
+| `onRemoveItem` | moved item, position | Nothing |
+
+- **The last position is not always the tile before.** The script of a teleport runs when the creature is already at the destination, and
+  a login is also a step. A monster can already be on another tile when its script runs.
+- **In a step event of a position the item is a table, not nil**: its `uid`, `itemid`, `actionid` and `type` are 0. Its answer does not stop
+  the items of the tile.
+- **`onEquip` runs twice.** First the server asks if the player can wear the item, with `isCheck` true, and then it runs again with false.
+  Give something to the player only when `isCheck` is false.
+- The bonus of the item comes before the script, so an answer of false with `isCheck` false does not take it away. The script does not run
+  when the player does not have the level, the vocation or the premium account that the event asks for.
+- When the item has another form while it is worn, the form changes before the script. The `item` that the script receives can then be the
+  old one, which is in no place anymore. Use `player:getSlotItem(slot)`.
+- `onAddItem` belongs to the item that is on the tile, and `onRemoveItem` to the item that leaves. An `onAddItem` with a position never
+  runs. When an item changes its id on a tile, `onRemoveItem` can run while the item is still there, so compare the positions.
+- An event uses only the first kind of key that registers something, in this order: `id`, `uid`, `aid`, `position`.
+- To find the event of an item, the server first asks the [world layers](world-layers.md). Then it looks at its unique id, its action id
+  and its id, in this order. For what a player wears it looks only at the action id and the id, and the slot must be right.
+- A key has one event of each kind. Another one writes a warning, and only this key is refused. Two `onEquip` of one item can wait for
+  different slots, and then the first one with the slot of the item runs. The events of `items.xml` are always before the ones of the
+  scripts, so **an `onEquip` with an item id never runs when `items.xml` has an event for the same id and slot**.
+- `slot()` does nothing before the type is `equip` or `deequip`. Write `function event.onEquip(...)` or `type("equip")` first.
+- Without a function, `register()` accepts only item ids, and the event does what the server does by itself, such as the bonus of an item.
+- `register()` answers `false` without a type, when none of the keys is free, and when the function that the event received is not a
+  function.
+- A script can use `/reload` while it runs. The rest of its function still runs, and the next items of the tile use the events that are
+  there at that moment.
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| One index for each kind of event and each kind of key | Every step of every creature asks for an event, and most events are of the equipment. A step does not search among them, and an index without events is not even asked. | 32 small tables. | If most questions were about all the kinds of one key. |
+| The search returns its own reference to the event | A script can remove all the events while its event runs. The lists can then change in their place. | One count of references for each event that is found. | If the server went over a list while its events run, a list that never changes. |
+| One function registers the four kinds of keys | The order, the first group that works and the warnings are written once. | | If the rules of the kinds become different. |
+| The kind of the event chooses its native function, by a plain pointer | `items.xml` and the scripts get the same function without a second table, and the call counts no references. | A native function cannot keep data of its own. | If a kind needed more than one native function. |
+| An event whose function is not a function stays a scripted one, and it is refused | Without this it would look like an event without a script and give the bonus of the item. | One more field. | |
+| `WornItemBonus` (`src/creatures/players/components/worn_item_bonus.*`) gives and takes the bonus of a worn item with the same code | What an item gives is also what it takes away, except a percentage, which counts each time from what the player has at that moment. With two copies, a new bonus could be added to only one of them. | A direction, 1 or -1, goes through the code. | If to take a bonus away needed other steps than to give it. |
 
 ## Talkactions
 

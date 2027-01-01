@@ -124,13 +124,13 @@ enum class HighscoreBattlEyeType_t : uint8_t {
 	InitiallyProtected = 0,
 	Protected = 1,
 	Unprotected = 2,
-	Unspecified = 3,
+	Unspecified = 0xFF, // "All Game Worlds" in the client's filter, both ways
 };
 
 enum class HighscoreValueType_t : uint8_t {
-	Points = 0,
-	Score = 1,
-	SkillLevel = 2,
+	SkillLevel = 0,
+	Points = 1,
+	Score = 2,
 };
 
 enum Webhook_Colors_t : uint32_t {

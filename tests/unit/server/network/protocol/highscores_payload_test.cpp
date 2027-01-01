@@ -143,7 +143,7 @@ TEST(HighscoresPayloadTest, RejectsInvalidDiscriminatorsAndTrailingBytes) {
 	NetworkMessage invalidBattlEye;
 	writePrefix(invalidBattlEye);
 	invalidBattlEye.addByte(0);
-	invalidBattlEye.addByte(static_cast<uint8_t>(HighscoreBattlEyeType_t::Unspecified) + 1);
+	invalidBattlEye.addByte(static_cast<uint8_t>(HighscoreBattlEyeType_t::Unprotected) + 1);
 	invalidBattlEye.add<uint16_t>(1);
 	invalidBattlEye.addByte(20);
 	expectRejected(invalidBattlEye);
@@ -152,6 +152,40 @@ TEST(HighscoresPayloadTest, RejectsInvalidDiscriminatorsAndTrailingBytes) {
 	writeRequest(trailing, HIGHSCORE_GETENTRIES, {}, HighscoreBattlEyeType_t::Unspecified, 1, 20);
 	trailing.addByte(0xA5);
 	expectRejected(trailing);
+}
+
+TEST(HighscoresPayloadTest, ReadsTheRequestOfA1532ClientWithoutABattlEyeFilter) {
+	// The bytes the 15.32 client sends when the player opens the highscores window.
+	NetworkMessage msg;
+	msg.addByte(0x00);
+	msg.addByte(0x00);
+	msg.add<uint32_t>(0xFFFFFFFF);
+	msg.addString("OWN");
+	msg.addByte(0x00);
+	msg.addByte(0xFF);
+	msg.add<uint16_t>(1);
+	msg.addByte(20);
+	rewind(msg);
+
+	const auto request = HighscoresPayload::readRequest(msg);
+	ASSERT_TRUE(request);
+	EXPECT_EQ("OWN", request->worldName);
+	EXPECT_TRUE(request->filters.worldTypes.empty());
+	EXPECT_EQ(HighscoreBattlEyeType_t::Unspecified, request->filters.battlEyeType);
+	EXPECT_EQ(1, request->page);
+	EXPECT_EQ(20, request->entriesPerPage);
+}
+
+TEST(HighscoresPayloadTest, WritesTheNumbersA1532ClientKnows) {
+	NetworkMessage msg;
+	ASSERT_TRUE(HighscoresPayload::writeFilters(msg, {}, HighscoreBattlEyeType_t::Unspecified));
+	HighscoresPayload::writeResultMetadata(msg, { .valueType = HighscoreValueType_t::Points });
+	HighscoresPayload::writeResultMetadata(msg, { .valueType = HighscoreValueType_t::SkillLevel });
+	rewind(msg);
+
+	for (const uint8_t expected : { 0, 0xFF, 0xFF, 0, 1, 0xFF, 0, 0 }) {
+		EXPECT_EQ(expected, msg.getByte());
+	}
 }
 
 TEST(HighscoresPayloadTest, WritesFiltersWithoutCrossingTheNextBoundary) {
@@ -222,6 +256,6 @@ TEST(HighscoresPayloadTest, PreservesPointsAndSkillLevelCategoryDiscriminators) 
 		HighscoreValueType_t::SkillLevel,
 	};
 
-	EXPECT_EQ(0, static_cast<uint8_t>(experience.m_valueType));
-	EXPECT_EQ(2, static_cast<uint8_t>(magicLevel.m_valueType));
+	EXPECT_EQ(1, static_cast<uint8_t>(experience.m_valueType));
+	EXPECT_EQ(0, static_cast<uint8_t>(magicLevel.m_valueType));
 }

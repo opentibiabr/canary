@@ -298,10 +298,11 @@ std::optional<SpellCast::Refusal> SpellCast::aimAtCreature(Aim &aim, std::string
 
 	if (m_instant->getHasParam()) {
 		std::shared_ptr<Player> found;
-		const ReturnValue result = g_game().getPlayerByNameWildcard(parameter, found);
-		// A hidden staff member is not there for the others.
+		ReturnValue result = g_game().getPlayerByNameWildcard(parameter, found);
+		// A hidden staff member is not there for the others, and the answer is the one of a player that is offline.
 		if (found && found->isAccessPlayer() && !m_player->isAccessPlayer()) {
 			found = nullptr;
+			result = RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE;
 		}
 		if (found) {
 			parameter = found->getName();

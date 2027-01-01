@@ -19,6 +19,8 @@
 #include "items/tile.hpp"
 #include "lua/creature/actions.hpp"
 #include "lua/global/lua_variant.hpp"
+#include "server/network/message/outputmessage.hpp"
+#include "server/network/protocol/protocolgame.hpp"
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <filesystem>
@@ -263,6 +265,40 @@ TEST_F(SpellScriptsTest, EachAimGivesItsVariant) {
 		received(VARIANT_POSITION, std::to_string(at(0).x)),
 	};
 	EXPECT_EQ(expected, takeTexts());
+}
+
+TEST_F(SpellScriptsTest, ASpellAtAStaffMemberAnswersAsIfTheNameWereOffline) {
+	const auto spell = addInstant("heal friend");
+	spell->setHasParam(true);
+	spell->setNeedTarget(true);
+	const auto staffGroup = std::make_shared<Group>();
+	staffGroup->access = true;
+	const auto staff = createPlayer("Hidden");
+	staff->setID();
+	staff->setGroup(staffGroup);
+	g_game().addPlayer(staff);
+
+	// What the client of a new player receives for the spell.
+	const auto answer = [this](std::string text) {
+		const auto caster = std::make_shared<Player>(std::make_shared<ProtocolGame>(nullptr));
+		caster->setName("Caster");
+		caster->setGroup(std::make_shared<Group>());
+		EXPECT_TRUE(caster->setVocation(1));
+		const auto tile = tileAt(1);
+		tile->internalAddThing(caster);
+		(void)std::exchange(caster->getClient()->getCurrentBuffer(), nullptr);
+		EXPECT_EQ(TALKACTION_FAILED, g_spells().playerSaySpell(caster, text, nullptr));
+		const auto message = std::exchange(caster->getClient()->getCurrentBuffer(), nullptr);
+		tile->removeCreature(caster);
+		return message ? std::string(reinterpret_cast<const char*>(message->getBuffer()), message->getLength() + NetworkMessage::INITIAL_BUFFER_POSITION) : std::string();
+	};
+	const auto offline = answer("heal friend \"Nobody\"");
+	const auto hidden = answer("heal friend \"Hidden\"");
+	g_game().removePlayer(staff);
+
+	EXPECT_NE(std::string::npos, offline.find(getReturnMessage(RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE)));
+	EXPECT_EQ(offline, hidden);
+	EXPECT_TRUE(takeTexts().empty());
 }
 
 TEST_F(SpellScriptsTest, TheScriptCanAskForTheTargetOfItsCast) {

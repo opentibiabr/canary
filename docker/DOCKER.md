@@ -262,11 +262,18 @@ world project. See [the migration guide](../docs/systems/world-migration.md) for
 the modes. Scripts of the data pack that use fixed positions still run, so they
 can write errors in the log or change items of your map.
 
-The entrypoint downloads only the `.otbm` file. The creatures, NPCs, houses and
-zones are in other files, and the server looks for them in the folder `world` of
-the data pack, with the names that the map has inside. When these names are not
-the ones of the data pack, copy your files into that folder, with the same names,
-in the image you build.
+The entrypoint downloads only the `.otbm` file. It has the ground, the items and
+the squares of each house and zone. Other files have the creatures, the NPCs and
+the data of the houses and zones, such as names and rent. When the file of the
+houses has one that is not in the map, the server logs an error and does not read
+the houses after it.
+
+The map has the names of these files inside, and the server looks for them in the
+folder `world` of the data pack. When they are not the files of the data pack,
+copy yours into that folder, with the same names, in the image you build. A map
+without these names makes the server look in `/canary` for
+`otservbr-monster.xml`, `otservbr-npc.xml`, `otservbr-house.xml` and
+`otservbr-zones.xml`. Set the names in the map editor to avoid this.
 
 With `CANARY_DATA_PACK=data-canary`, leave `CANARY_MAP_URL` empty. The server
 then opens the map `canary` of that data pack. It has no world project, so the

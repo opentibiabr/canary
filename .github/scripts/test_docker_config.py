@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of docker/config.sh, which writes the values of an .env file into config.lua."""
+"""Tests of docker/config.sh, also as start.sh runs it, which writes the values of an .env file into config.lua."""
 
 import shutil
 import subprocess
@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / "docker" / "config.sh"
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "docker" / "config.sh"
 CONFIG = 'mapDownloadUrl = ""\ntoggleDownloadMap = false\nmysqlPass = "root"\nmysqlPort = 3306\nserverName = "Canary"\n'
 
 
@@ -46,6 +47,18 @@ class DockerConfigTest(unittest.TestCase):
         lines = self.configure("CANARY_DB_PORT=3307\ntoggleDownloadMap=true\n")
         self.assertIn("mysqlPort = 3307", lines)
         self.assertIn("toggleDownloadMap = true", lines)
+
+    def test_start_script_configures_a_new_server(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            docker = Path(folder, "docker")
+            docker.mkdir()
+            Path(folder, "config.lua.dist").write_text(CONFIG, encoding="utf-8", newline="\n")
+            Path(docker, ".env").write_text("CANARY_DB_PASSWORD=secret\n", encoding="utf-8", newline="\n")
+            shutil.copy(SCRIPT, docker)
+            shutil.copy(ROOT / "start.sh", folder)
+            # "true" stands for the server, and "q" ends the loop that starts it again
+            subprocess.run(["bash", "start.sh", "true"], cwd=folder, input="q", timeout=60, capture_output=True, text=True)
+            self.assertIn('mysqlPass = "secret"', Path(folder, "config.lua").read_text(encoding="utf-8").splitlines())
 
 
 if __name__ == "__main__":

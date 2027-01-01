@@ -129,6 +129,8 @@ jobs:
         run: python3 tools/check_lua_api_binding_docs.py
 
       - name: Test the Docker configuration script
+        # A release can check out an older tag, which does not have this file
+        if: hashFiles('.github/scripts/test_docker_config.py') != ''
         run: python3 .github/scripts/test_docker_config.py
 
       - name: Run Analysis (Reviewdog)

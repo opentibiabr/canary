@@ -176,7 +176,10 @@ class Repository:
                 continue
             new = state.pop("next", None)  # a build that was stopped near its end; only the map tells if it had replaced the old one
             if new and self.holds(new):
+                self.save_state(new)  # before an editor changes the map, when nothing could tell this any more
                 return new
+            if new and state.get("outputs") and not self.holds(state):
+                state["next"] = new  # somebody saved the map since, and nobody knows over which of the two
             return state if "outputs" in state else None
         return None
 

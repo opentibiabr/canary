@@ -266,6 +266,11 @@ class Commands(unittest.TestCase):
         built.write_bytes(old_map)
         self.assertNotIn("already matches", self.tool("build"))
         self.assertEqual(built.read_bytes(), new_map)
+        state.write_text(stopped)  # and somebody saved the map before the next command
+        built.write_bytes(b"work of a person")
+        self.assertIn("nobody knows which text it came from", self.tool("import", code=1))
+        self.assertIn("was saved after the last build", self.tool("build", code=1))
+        self.assertEqual(built.read_bytes(), b"work of a person")
         state.write_text(json.dumps({"next": new}))  # the first build of a folder, where the map is already another one
         built.write_bytes(b"map of a release")
         self.assertIn("it is now otservbr.otbm.before-build", self.tool("build"))

@@ -240,18 +240,26 @@ namespace {
 	};
 
 	void removeAbandonedFiles(const fs::path &mapFile) {
-		const auto prefix = mapFile.filename().string() + ".";
+		// Compared as the system names them: on Windows other files may have names that its code page cannot show.
+		auto prefix = mapFile.filename();
+		prefix += ".";
+		const fs::path suffix(".tmp");
+		const auto isDigit = [](auto letter) {
+			return (letter >= '0' && letter <= '9') || (letter >= 'a' && letter <= 'f');
+		};
 		const auto now = fs::file_time_type::clock::now();
-		std::error_code ignored;
-		for (const auto &entry : fs::directory_iterator(mapFile.parent_path())) {
-			const auto name = entry.path().filename().string();
-			if (!name.starts_with(prefix) || !name.ends_with(".tmp") || name.size() != prefix.size() + TEMPORARY_DIGITS + 4) {
+		std::error_code error;
+		for (fs::directory_iterator entry(mapFile.parent_path(), error), end; !error && entry != end; entry.increment(error)) {
+			const auto file = entry->path().filename();
+			const auto &name = file.native();
+			const auto digits = prefix.native().size();
+			if (name.size() != digits + TEMPORARY_DIGITS + suffix.native().size() || !name.starts_with(prefix.native()) || !name.ends_with(suffix.native())) {
 				continue;
 			}
-			const auto digits = std::string_view(name).substr(prefix.size(), TEMPORARY_DIGITS);
-			const auto date = entry.last_write_time(ignored);
-			if (!ignored && now - date > ABANDONED && digits.find_first_not_of("0123456789abcdef") == std::string_view::npos) {
-				fs::remove(entry.path(), ignored);
+			std::error_code ignored;
+			const auto date = entry->last_write_time(ignored);
+			if (!ignored && now - date > ABANDONED && std::all_of(name.begin() + digits, name.begin() + digits + TEMPORARY_DIGITS, isDigit)) {
+				fs::remove(entry->path(), ignored);
 			}
 		}
 	}
@@ -294,6 +302,13 @@ namespace {
 		return state.stamp == stamp || (state.stamp.size == stamp.size && state.mapSha256 == fileSha256(mapFile));
 	}
 
+	void saveState(const fs::path &mapFile, const nlohmann::json &state) {
+		ReplacementFile file(stateFile(mapFile));
+		file.write(state.dump());
+		file.close();
+		file.replace();
+	}
+
 	[[nodiscard]] std::optional<State> loadState(const fs::path &mapFile, const std::optional<Stamp> &stamp) {
 		std::ifstream in(stateFile(mapFile), std::ios::binary);
 		if (!in) {
@@ -301,11 +316,14 @@ namespace {
 		}
 		try {
 			auto json = nlohmann::json::parse(in);
+			in.close(); // Windows does not replace a file that is open
 			if (const auto next = json.find(NEXT); next != json.end()) {
 				// The last build was stopped near its end. Only the map tells if it had already replaced the old one.
 				auto state = readState(*next);
 				json.erase(next);
 				if (stamp && describes(state, mapFile, *stamp)) {
+					// Before an editor changes the map, when nothing could tell this any more.
+					saveState(mapFile, state.json);
 					return state;
 				}
 			}
@@ -313,13 +331,6 @@ namespace {
 		} catch (const nlohmann::json::exception &) {
 			return std::nullopt; // a damaged state says nothing about the map
 		}
-	}
-
-	void saveState(const fs::path &mapFile, const nlohmann::json &state) {
-		ReplacementFile file(stateFile(mapFile));
-		file.write(state.dump());
-		file.close();
-		file.replace();
 	}
 
 	[[nodiscard]] nlohmann::json outputState(const Stamp &stamp, const std::string &digest) {
@@ -548,12 +559,20 @@ namespace {
 			{ "conflicts", nlohmann::json::array() },
 			{ FINGERPRINT, fingerprint },
 		};
+		bool replaced = false;
 		if (stampOf(mapFile) == before) {
 			auto both = oldState;
 			both[NEXT] = state;
 			saveState(mapFile, both);
-			file.replace();
-		} else if (!fs::exists(mapFile) || fileSha256(mapFile) != mapSha256) {
+			// Looked at again, because an editor may have saved the map in the meantime.
+			replaced = stampOf(mapFile) == before;
+			if (replaced) {
+				file.replace();
+			} else {
+				saveState(mapFile, oldState);
+			}
+		}
+		if (!replaced && (!fs::exists(mapFile) || fileSha256(mapFile) != mapSha256)) {
 			g_logger().warn("{} was saved by another program while the server built it, and was not replaced", mapFile.string());
 			return Result::Kept;
 		} // else another server that shares this folder has just built the same map

@@ -253,6 +253,7 @@ TEST_F(WorldMapBuildTest, GoesOnAfterABuildThatWasStopped) {
 	// Stopped after the new map replaced the old one.
 	write("otservbr.otbm.state", stopped.dump());
 	EXPECT_EQ(Result::Ready, prepare());
+	EXPECT_FALSE(nlohmann::json::parse(readBytes(stateFile)).contains("next")); // an editor may save the map from now on
 
 	// Stopped before that.
 	write("otservbr.otbm.state", stopped.dump());
@@ -270,6 +271,7 @@ TEST_F(WorldMapBuildTest, RemovesWhatStoppedBuildsLeft) {
 	write("otservbr.otbm.0123abcd.tmp", "old");
 	write("otservbr.otbm.4567abcd.tmp", "another server builds now");
 	write("otservbr.otbm.personal.tmp", "not of a build");
+	std::ofstream(folder / std::filesystem::path(u8"\u5730\u56fe \u0105.txt")) << "a name that no code page has whole";
 	for (const auto* const name : { "otservbr.otbm.0123abcd.tmp", "otservbr.otbm.personal.tmp" }) {
 		std::filesystem::last_write_time(folder / name, std::filesystem::file_time_type::clock::now() - std::chrono::hours(2));
 	}

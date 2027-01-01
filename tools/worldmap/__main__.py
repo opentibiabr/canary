@@ -143,9 +143,13 @@ def build_map(repo, files, state, recipe):
             raise MapError(f"{MAP} was saved while the build was running, and was not replaced; run the build again")
         new = {"files": files, "columns": hashes, "outputs": {MAP: [*stamp(temporary), whole.hexdigest()]}, "recipe": recipe, "conflicts": []}
         repo.save_state({**state, "next": new})  # in case this is stopped before the state below is saved
+        if (stamp(target) if target.exists() else None) != before:  # looked at again, because an editor may have saved it in the meantime
+            repo.save_state(state)
+            raise MapError(f"{MAP} was saved while the build was running, and was not replaced; run the build again")
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
+    state.pop("next", None)
     state["columns"] = hashes
     state["outputs"][MAP] = [*stamp(target), whole.hexdigest()]
 
@@ -255,6 +259,10 @@ def import_saved(repo, limit=40):
     state = repo.state()
     if not state:
         raise MapError(f"nothing was built here yet. Run `{COMMAND} build`, edit that map, then import")
+    if "next" in state:
+        raise MapError(f"the last build was stopped near its end and {MAP} was saved after that, so nobody knows which text it came from. Copy "
+                       f"it elsewhere, run `{COMMAND} build --discard` on the commit you started from, and import the copy with --from and the "
+                       "built file as --base")
     repo.files()  # the server may have built the map from text that Git does not have yet
     saved = {name: now for name in state["outputs"] if (now := saved_since(repo, state, name))}
     changes = {}

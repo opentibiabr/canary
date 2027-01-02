@@ -27236,7 +27236,7 @@
 	</item>
 	<item id="10392" article="a" name="twin hooks">
 		<attribute key="primarytype" value="sword weapons"/>
-		<attribute key="weaponType" value="axe"/>
+		<attribute key="weaponType" value="sword"/>
 		<attribute key="slotType" value="two-handed"/>
 		<attribute key="attack" value="32"/>
 		<attribute key="defense" value="22"/>
@@ -44274,7 +44274,7 @@ Awarded by TibiaMisterios.com.br"/>
 		<attribute key="script" value="moveevent;weapon">
 			<attribute key="level" value="50"/>
 			<attribute key="unproperly" value="true"/>
-			<attribute key="weaponType" value="axe"/>
+			<attribute key="weaponType" value="club"/>
 		</attribute>
 	</item>
 	<item id="22172" article="an" name="ogre choppa">

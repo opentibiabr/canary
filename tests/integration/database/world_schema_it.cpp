@@ -203,8 +203,7 @@ protected:
 			return;
 		}
 		world_schema::prepare(second, mainVersion());
-		version = mainVersion();
-		folder = std::filesystem::temp_directory_path() / fmt::format("canary-world-migrations-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+		folder = std::filesystem::current_path() / "build" / fmt::format("canary-world-migrations-{}", std::chrono::steady_clock::now().time_since_epoch().count());
 		std::filesystem::create_directories(folder / "migrations");
 		std::ofstream(folder / "config.lua") << "dataPackDirectory = \"" << folder.generic_string() << "\"\n";
 		previousConfig = g_configManager().getConfigFileLua();
@@ -242,8 +241,6 @@ protected:
 		return static_cast<int32_t>(number(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", SECOND)));
 	}
 
-	int32_t version = 0;
-
 private:
 	std::filesystem::path folder;
 	std::string previousConfig;
@@ -251,6 +248,7 @@ private:
 };
 
 TEST_F(WorldMigrationsDBTest, ARefusedMigrationIsNotRecorded) {
+	const auto version = mainVersion();
 	writeMigration(version + 1, { "UPDATE `players` INNER JOIN `accounts` ON `accounts`.`id` = `players`.`account_id` SET `players`.`level` = 9", "CREATE TABLE `after_refused` (`id` INT NOT NULL)" });
 	writeMigration(version + 2, { "CREATE TABLE `of_next_version` (`id` INT NOT NULL)" });
 	EXPECT_THROW(DatabaseManager::updateDatabase(second), world_schema::SetupError);
@@ -265,6 +263,7 @@ TEST_F(WorldMigrationsDBTest, ARefusedMigrationIsNotRecorded) {
 }
 
 TEST_F(WorldMigrationsDBTest, AChangeOfTheAccountsBelongsToTheMainWorld) {
+	const auto version = mainVersion();
 	writeMigration(version + 1, { "ALTER TABLE `accounts` ADD COLUMN `of_migration` INT NOT NULL DEFAULT 0" });
 	EXPECT_NO_THROW(DatabaseManager::updateDatabase(second));
 	EXPECT_EQ(version + 1, secondVersion());

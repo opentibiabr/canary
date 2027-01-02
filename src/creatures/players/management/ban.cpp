@@ -77,6 +77,14 @@ bool Ban::acceptConnection(uint32_t clientIP) {
 	return true;
 }
 
+namespace {
+	// The character that banned can be in another world, where its name cannot be read.
+	std::string bannedByName(const DBResult &ban) {
+		auto name = ban.getString("name");
+		return name.empty() ? "the staff" : name;
+	}
+}
+
 bool IOBan::isAccountBanned(uint32_t accountId, BanInfo &banInfo) {
 	Database &db = Database::getInstance();
 
@@ -103,7 +111,7 @@ bool IOBan::isAccountBanned(uint32_t accountId, BanInfo &banInfo) {
 
 	banInfo.expiresAt = expiresAt;
 	banInfo.reason = result->getString("reason");
-	banInfo.bannedBy = result->getString("name");
+	banInfo.bannedBy = bannedByName(*result);
 	return true;
 }
 
@@ -132,7 +140,7 @@ bool IOBan::isIpBanned(uint32_t clientIP, BanInfo &banInfo) {
 
 	banInfo.expiresAt = expiresAt;
 	banInfo.reason = result->getString("reason");
-	banInfo.bannedBy = result->getString("name");
+	banInfo.bannedBy = bannedByName(*result);
 	return true;
 }
 

@@ -8,14 +8,17 @@ local letterId = 3505
 SelfTest.suite("map-items", { description = "a dustbin, a teleport and a mailbox" }, function(suite)
 	-- The item in a free place, and in another one a letter to move there.
 	local function prepare(t, itemId)
-		local position, start = t:place(), t:place()
-		local item = Game.createItem(itemId, 1, position)
-		t:truthy(item, "the item is there")
-		local letter = Game.createItem(letterId, 1, start)
-		t:truthy(letter, "the letter is there")
+		local places = { t:place(), t:place() }
+		local ids = { letterId, itemId }
+		-- The cleanup removes by id, so nothing of the map can have the same ones.
+		for _, place in ipairs(places) do
+			for _, id in ipairs(ids) do
+				t:equal(Tile(place):getItemById(id), nil)
+			end
+		end
 		t:cleanup(function()
-			for _, place in ipairs({ position, start }) do
-				for _, id in ipairs({ letterId, itemId }) do
+			for _, place in ipairs(places) do
+				for _, id in ipairs(ids) do
 					local left = Tile(place):getItemById(id)
 					if left then
 						left:remove()
@@ -23,6 +26,12 @@ SelfTest.suite("map-items", { description = "a dustbin, a teleport and a mailbox
 				end
 			end
 		end)
+
+		local position, start = places[1], places[2]
+		local item = Game.createItem(itemId, 1, position)
+		t:truthy(item, "the item is there")
+		local letter = Game.createItem(letterId, 1, start)
+		t:truthy(letter, "the letter is there")
 		return position, letter, item, start
 	end
 

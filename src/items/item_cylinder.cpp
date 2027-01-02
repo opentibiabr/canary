@@ -17,8 +17,8 @@ std::shared_ptr<Cylinder> ItemCylinder::getCylinder() {
 	return static_self_cast<ItemCylinder>();
 }
 
-ReturnValue ItemCylinder::queryMaxCount(int32_t, const std::shared_ptr<Thing> &, uint32_t count, uint32_t &maxQueryCount, uint32_t) {
-	maxQueryCount = std::max<uint32_t>(1, count);
+ReturnValue ItemCylinder::queryMaxCount(int32_t, const std::shared_ptr<Thing> &, uint32_t amount, uint32_t &maxQueryCount, uint32_t) {
+	maxQueryCount = std::max<uint32_t>(1, amount);
 	return RETURNVALUE_NOERROR;
 }
 

@@ -43,7 +43,7 @@ namespace {
 				type.pickupable = id != boxId;
 			}
 
-			m_receiver = std::make_shared<Player>();
+			m_receiver = std::make_shared<Player>(nullptr);
 			m_receiver->setName(receiverName);
 			m_receiver->setGUID(930001);
 			m_receiver->setID();

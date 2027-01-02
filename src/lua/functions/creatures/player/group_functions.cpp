@@ -71,7 +71,7 @@ int GroupFunctions::luaGroupGetFlags(lua_State* L) {
 				flags.set(i);
 			}
 		}
-		lua_pushnumber(L, static_cast<lua_Number>(flags.to_ulong()));
+		lua_pushnumber(L, static_cast<lua_Number>(flags.to_ullong()));
 	} else {
 		lua_pushnil(L);
 	}
@@ -115,8 +115,8 @@ int GroupFunctions::luaGroupHasFlag(lua_State* L) {
 	// group:hasFlag(flag)
 	const auto &group = Lua::getUserdataShared<Group>(L, 1, "Group");
 	if (group) {
-		const auto flag = static_cast<PlayerFlags_t>(Lua::getNumber<int>(L, 2));
-		Lua::pushBoolean(L, group->flags[Groups::getFlagNumber(flag)]);
+		const auto flag = Groups::getFlagNumber(static_cast<PlayerFlags_t>(Lua::getNumber<int>(L, 2)));
+		Lua::pushBoolean(L, flag < group->flags.size() && group->flags[flag]);
 	} else {
 		lua_pushnil(L);
 	}

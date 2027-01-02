@@ -13,6 +13,7 @@ local suiteFiles = {
 	"conditions",
 	"vocations",
 	"accounts",
+	"groups",
 	"event-callbacks",
 	"creature-events",
 	"global-events",

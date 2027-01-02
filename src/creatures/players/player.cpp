@@ -21,6 +21,7 @@
 #include "creatures/monsters/monster.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npc.hpp"
+#include "creatures/players/grouping/groups.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
 #include "creatures/players/storages/storages.hpp"
@@ -7753,15 +7754,28 @@ uint64_t Player::getSpentMana() const {
 }
 
 bool Player::hasFlag(PlayerFlags_t flag) const {
-	return group->flags[static_cast<std::size_t>(flag)];
+	const auto index = static_cast<std::size_t>(flag);
+	return index < group->flags.size() && group->flags[index];
 }
 
-void Player::setFlag(PlayerFlags_t flag) const {
-	group->flags[static_cast<std::size_t>(flag)] = true;
+void Player::setFlag(PlayerFlags_t flag) {
+	changeFlag(flag, true);
 }
 
-void Player::removeFlag(PlayerFlags_t flag) const {
-	group->flags[static_cast<std::size_t>(flag)] = false;
+void Player::removeFlag(PlayerFlags_t flag) {
+	changeFlag(flag, false);
+}
+
+void Player::changeFlag(PlayerFlags_t flag, bool value) {
+	const auto index = static_cast<std::size_t>(flag);
+	if (index >= group->flags.size() || group->flags[index] == value) {
+		return;
+	}
+
+	// All the players of the group share the same object, so this one receives a copy.
+	auto ownGroup = std::make_shared<Group>(*group);
+	ownGroup->flags[index] = value;
+	group = std::move(ownGroup);
 }
 
 std::shared_ptr<BedItem> Player::getBedItem() {

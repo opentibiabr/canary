@@ -5,6 +5,7 @@ target_sources(
             cosmetic_ownership_test.cpp
             flat_damage_healing_test.cpp
             mantra_test.cpp
+            player_flags_test.cpp
             player_depot_test.cpp
             player_events_test.cpp
             player_item_batch_test.cpp

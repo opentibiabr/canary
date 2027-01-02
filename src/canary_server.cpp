@@ -569,7 +569,7 @@ void CanaryServer::initializeDatabase() {
 	}
 
 	try {
-		DatabaseManager::updateDatabase();
+		DatabaseManager::updateDatabase(world_schema::configuredWorld());
 	} catch (const world_schema::SetupError &error) {
 		throw FailedToInitializeCanary(error.what());
 	}

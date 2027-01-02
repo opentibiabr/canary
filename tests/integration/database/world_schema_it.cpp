@@ -9,6 +9,8 @@
 
 #include <gtest/gtest.h>
 
+#include "config/configmanager.hpp"
+#include "database/databasemanager.hpp"
 #include "database/world_schema.hpp"
 #include "io/iologindata.hpp"
 #include "test_database.hpp"
@@ -190,4 +192,76 @@ TEST_F(WorldSchemaDBTest, RefusesAKnownWorldThatLostItsTables) {
 	// The message says to delete this row to create the world again.
 	run(fmt::format("DELETE FROM `{}`.`server_config` WHERE `config` = 'world_schema:1'", MAIN));
 	EXPECT_NO_THROW(world_schema::prepare(second, mainVersion()));
+}
+
+// The server reads the migrations of the folder in config.lua, and uses the database of the connection.
+class WorldMigrationsDBTest : public WorldSchemaDBTest {
+protected:
+	void SetUp() override {
+		WorldSchemaDBTest::SetUp();
+		if (IsSkipped() || HasFatalFailure()) {
+			return;
+		}
+		world_schema::prepare(second, mainVersion());
+		version = mainVersion();
+		folder = std::filesystem::temp_directory_path() / fmt::format("canary-world-migrations-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+		std::filesystem::create_directories(folder / "migrations");
+		std::ofstream(folder / "config.lua") << "dataPackDirectory = \"" << folder.generic_string() << "\"\n";
+		previousConfig = g_configManager().getConfigFileLua();
+		g_configManager().setConfigFileLua((folder / "config.lua").string());
+		ASSERT_TRUE(g_configManager().reload());
+		const auto current = g_database().storeQuery("SELECT DATABASE() AS `name`");
+		ASSERT_TRUE(current);
+		previousDatabase = current->getString("name");
+		run(fmt::format("USE `{}`", SECOND));
+	}
+
+	void TearDown() override {
+		if (!previousDatabase.empty()) {
+			g_database().executeQuery(fmt::format("USE `{}`", previousDatabase));
+		}
+		if (!previousConfig.empty()) {
+			g_configManager().setConfigFileLua(previousConfig);
+			EXPECT_TRUE(g_configManager().reload());
+			std::error_code error;
+			std::filesystem::remove_all(folder, error);
+		}
+		WorldSchemaDBTest::TearDown();
+	}
+
+	void writeMigration(int32_t number, std::string_view statement) const {
+		std::ofstream(folder / "migrations" / fmt::format("{}.lua", number)) << "function onUpdateDatabase()\n\tdb.query([[" << statement << "]])\nend\n";
+	}
+
+	static int32_t secondVersion() {
+		return static_cast<int32_t>(number(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", SECOND)));
+	}
+
+	int32_t version = 0;
+
+private:
+	std::filesystem::path folder;
+	std::string previousConfig;
+	std::string previousDatabase;
+};
+
+TEST_F(WorldMigrationsDBTest, ARefusedMigrationIsNotRecorded) {
+	writeMigration(version + 1, "UPDATE `players` INNER JOIN `accounts` ON `accounts`.`id` = `players`.`account_id` SET `players`.`level` = 9");
+	writeMigration(version + 2, "CREATE TABLE `after_refused` (`id` INT NOT NULL)");
+	EXPECT_THROW(DatabaseManager::updateDatabase(second), world_schema::SetupError);
+	EXPECT_EQ(version, secondVersion());
+	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = '{}' AND `TABLE_NAME` = 'after_refused'", SECOND)));
+
+	// After its owner corrects it, the next start runs both.
+	writeMigration(version + 1, "UPDATE `players` SET `level` = 9 WHERE `account_id` IN (SELECT `id` FROM `accounts`)");
+	EXPECT_NO_THROW(DatabaseManager::updateDatabase(second));
+	EXPECT_EQ(version + 2, secondVersion());
+	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`players` WHERE `level` <> 9", SECOND)));
+}
+
+TEST_F(WorldMigrationsDBTest, AChangeOfTheAccountsBelongsToTheMainWorld) {
+	writeMigration(version + 1, "ALTER TABLE `accounts` ADD COLUMN `of_migration` INT NOT NULL DEFAULT 0");
+	EXPECT_NO_THROW(DatabaseManager::updateDatabase(second));
+	EXPECT_EQ(version + 1, secondVersion());
+	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = '{}' AND `COLUMN_NAME` = 'of_migration'", MAIN)));
 }

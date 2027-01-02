@@ -27,11 +27,11 @@ namespace InternalDBManager {
 	}
 
 	// db.query in the migrations of an additional world. The main world already ran the same migration, so a statement that
-	// changes a table of the accounts must not run a second time.
+	// changes a table of the accounts must not run a second time. The upvalue receives the statement that cannot run here.
 	int queryOwnTables(lua_State* L) {
 		const auto statement = Lua::getString(L, -1);
 		if (world_schema::mixesSharedTables(statement)) {
-			g_logger().error("[{}] This statement was not run in this world, because it uses a table of the accounts together with others. Change one table in each statement and read the others in a subquery: {}", __FUNCTION__, statement);
+			*static_cast<std::string*>(lua_touserdata(L, lua_upvalueindex(1))) = statement;
 			Lua::pushBoolean(L, false);
 			return 1;
 		}
@@ -123,7 +123,7 @@ int32_t DatabaseManager::getLatestVersion() {
 	return migrations.empty() ? 0 : migrations.back().first;
 }
 
-void DatabaseManager::updateDatabase() {
+void DatabaseManager::updateDatabase(const world_schema::World &world) {
 	Benchmark bm;
 	lua_State* L = luaL_newstate();
 	if (!L) {
@@ -136,11 +136,13 @@ void DatabaseManager::updateDatabase() {
 	int32_t currentVersion = getDatabaseVersion();
 	const auto migrations = readMigrations();
 
-	const bool isAdditionalWorld = world_schema::isAdditionalWorld();
+	const bool isAdditionalWorld = !world.accountsDatabase.empty();
+	std::string refused;
 	if (isAdditionalWorld) {
 		// Not registerMethod: the documentation of the Lua API would take this one for the db.query of the scripts.
 		lua_getglobal(L, "db");
-		lua_pushcfunction(L, InternalDBManager::queryOwnTables);
+		lua_pushlightuserdata(L, &refused);
+		lua_pushcclosure(L, InternalDBManager::queryOwnTables, 1);
 		lua_setfield(L, -2, "query");
 		lua_pop(L, 1);
 	}
@@ -157,7 +159,14 @@ void DatabaseManager::updateDatabase() {
 			}
 
 			lua_getglobal(L, "onUpdateDatabase");
-			if (lua_pcall(L, 0, 1, 0) != 0) {
+			const bool failed = lua_pcall(L, 0, 1, 0) != 0;
+			if (!refused.empty()) {
+				// Neither this version nor a newer one can be recorded, or the change would never reach this world.
+				LuaScriptInterface::resetScriptEnv();
+				lua_close(L);
+				throw world_schema::SetupError(fmt::format("The migration {} cannot run in an additional world, because this statement uses a table of the accounts together with others. Change one table in each statement and read the others in a subquery: {}", fileVersion, refused));
+			}
+			if (failed) {
 				LuaScriptInterface::resetScriptEnv();
 				g_logger().warn("[DatabaseManager::updateDatabase - Version: {}] {}", fileVersion, lua_tostring(L, -1));
 				continue;
@@ -180,7 +189,7 @@ void DatabaseManager::updateDatabase() {
 	lua_close(L);
 
 	if (isAdditionalWorld) {
-		world_schema::refreshViews(world_schema::configuredWorld());
+		world_schema::refreshViews(world);
 	}
 }
 

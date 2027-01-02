@@ -159,13 +159,15 @@ void DatabaseManager::updateDatabase(const world_schema::World &world) {
 				break;
 			}
 
-			if (luaL_dofile(L, scriptPath.c_str()) != 0) {
-				g_logger().error("DatabaseManager::updateDatabase - Version: {}] {}", fileVersion, lua_tostring(L, -1));
-				continue;
-			}
+			// Without this, a file that does not have the function would run the one of the migration before it.
+			lua_pushnil(L);
+			lua_setglobal(L, "onUpdateDatabase");
 
-			lua_getglobal(L, "onUpdateDatabase");
-			const bool failed = lua_pcall(L, 0, 1, 0) != 0;
+			bool failed = luaL_dofile(L, scriptPath.c_str()) != 0;
+			if (!failed) {
+				lua_getglobal(L, "onUpdateDatabase");
+				failed = lua_pcall(L, 0, 1, 0) != 0;
+			}
 			if (!refused.empty()) {
 				// Neither this version nor a newer one can be recorded, or the change would never reach this world.
 				LuaScriptInterface::resetScriptEnv();
@@ -174,8 +176,11 @@ void DatabaseManager::updateDatabase(const world_schema::World &world) {
 			}
 			if (failed) {
 				LuaScriptInterface::resetScriptEnv();
-				g_logger().warn("[DatabaseManager::updateDatabase - Version: {}] {}", fileVersion, lua_tostring(L, -1));
-				continue;
+				// A newer version cannot be recorded, or this migration would never run again.
+				const auto* reason = lua_tostring(L, -1);
+				g_logger().error("[DatabaseManager::updateDatabase - Version: {}] {}", fileVersion, reason ? reason : "unknown error");
+				g_logger().error("The database stays in version {}. The migration {} and the newer ones run again in the next start", currentVersion, fileVersion);
+				break;
 			}
 
 			currentVersion = fileVersion;

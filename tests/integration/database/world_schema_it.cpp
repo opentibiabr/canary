@@ -237,6 +237,10 @@ protected:
 		file << "end\n";
 	}
 
+	void writeScript(int32_t number, std::string_view source) const {
+		std::ofstream(folder / "migrations" / fmt::format("{}.lua", number)) << source;
+	}
+
 	static int32_t secondVersion() {
 		return static_cast<int32_t>(number(fmt::format("SELECT `value` FROM `{}`.`server_config` WHERE `config` = 'db_version'", SECOND)));
 	}
@@ -260,6 +264,31 @@ TEST_F(WorldMigrationsDBTest, ARefusedMigrationIsNotRecorded) {
 	EXPECT_NO_THROW(DatabaseManager::updateDatabase(second));
 	EXPECT_EQ(version + 2, secondVersion());
 	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`players` WHERE `level` <> 9", SECOND)));
+}
+
+TEST_F(WorldMigrationsDBTest, NoMigrationRunsAfterOneThatFailed) {
+	const auto version = mainVersion();
+	for (const auto* broken : {
+			 "function onUpdateDatabase() error('the reason') end",
+			 "function onUpdateDatabase() error() end",
+			 "this is not Lua",
+			 "local thereIsNoFunction = 1",
+		 }) {
+		run(fmt::format("DROP TABLE IF EXISTS `{}`.`of_next_version`", SECOND));
+		run(fmt::format("UPDATE `{}`.`server_config` SET `value` = '{}' WHERE `config` = 'db_version'", SECOND, version));
+		writeMigration(version + 1, {});
+		writeScript(version + 2, broken);
+		writeMigration(version + 3, { "CREATE TABLE `of_next_version` (`id` INT NOT NULL)" });
+
+		EXPECT_NO_THROW(DatabaseManager::updateDatabase(second)) << broken;
+		EXPECT_EQ(version + 1, secondVersion()) << broken;
+		EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = '{}' AND `TABLE_NAME` = 'of_next_version'", SECOND))) << broken;
+
+		// After its owner corrects it, the next start runs both.
+		writeMigration(version + 2, {});
+		EXPECT_NO_THROW(DatabaseManager::updateDatabase(second)) << broken;
+		EXPECT_EQ(version + 3, secondVersion()) << broken;
+	}
 }
 
 TEST_F(WorldMigrationsDBTest, AChangeOfTheAccountsBelongsToTheMainWorld) {

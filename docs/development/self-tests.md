@@ -222,7 +222,7 @@ found")`. One announcement allows one line, and the CI also fails when that line
 | `timers` | `addEvent` and `stopEvent`: arguments, their order, a call from a coroutine, a creature that becomes its id, a missing time or function | The conversion of items, how late a busy server runs them |
 | `raids` (on demand) | Results of `Game.startRaid`, the monsters of one real raid, two raids at once, a reload in the middle | Raids that start by themselves, areas, scripts of raids, loot, what the players read |
 | `chat` (on demand) | The channels of the file, who is not a member, the rules of the scripts of the channels, a reload | To open, close and talk with a client, private, party and guild channels |
-| `reload` (on demand) | After `/reload scripts`: events, login events, the action of an item, the level of the arrows with a script (also after `/reload items`), the spells and the runes, the talkactions, monsters, NPCs, global events, event callbacks, movement events (also after `/reload items`), rates, and a daily event at its time. The outfits, the mounts and the familiars after their own `/reload` | A real login, the items of a player, the other types of `/reload` |
+| `reload` (on demand) | After `/reload scripts`: events, login events, the action of an item, the level of the arrows with a script (also after `/reload items`), the spells and the runes, the talkactions, monsters, NPCs, global events, event callbacks, movement events (also after `/reload items`), rates, and a daily event at its time. The groups, the outfits, the mounts and the familiars after their own `/reload` | A real login, the items of a player, the other types of `/reload` |
 
 When you change the behavior of a system of this table, update its suite too.
 

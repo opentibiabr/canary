@@ -12,6 +12,7 @@ target_sources(
             guild_war_lists_test.cpp
             events_scheduler_test.cpp
             highscores_test.cpp
+            item_cylinder_test.cpp
             monster_combat_intention_test.cpp
             monster_compute_service_test.cpp
             monster_pathfinding_test.cpp

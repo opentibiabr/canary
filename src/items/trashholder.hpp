@@ -9,36 +9,22 @@
 
 #pragma once
 
-#include "items/item.hpp"
-#include "items/cylinder.hpp"
+#include "items/item_cylinder.hpp"
 
-class TrashHolder final : public Item, public Cylinder {
+/** Destroys what is put on it, such as a dustbin or the lava. */
+class TrashHolder final : public ItemCylinder {
 public:
-	explicit TrashHolder(uint16_t itemId) :
-		Item(itemId) { }
+	using ItemCylinder::ItemCylinder;
 
 	std::shared_ptr<TrashHolder> getTrashHolder() override {
 		return static_self_cast<TrashHolder>();
 	}
 
-	std::shared_ptr<Cylinder> getCylinder() override {
-		return getTrashHolder();
-	}
-
-	// cylinder implementations
 	ReturnValue queryAdd(int32_t index, const std::shared_ptr<Thing> &thing, uint32_t count, uint32_t flags, const std::shared_ptr<Creature> &actor = nullptr) override;
-	ReturnValue queryMaxCount(int32_t index, const std::shared_ptr<Thing> &thing, uint32_t count, uint32_t &maxQueryCount, uint32_t flags) override;
-	ReturnValue queryRemove(const std::shared_ptr<Thing> &thing, uint32_t count, uint32_t flags, const std::shared_ptr<Creature> &actor = nullptr) override;
-	std::shared_ptr<Cylinder> queryDestination(int32_t &index, const std::shared_ptr<Thing> &thing, std::shared_ptr<Item> &destItem, uint32_t &flags) override;
 
-	void addThing(const std::shared_ptr<Thing> &thing) override;
-	void addThing(int32_t index, const std::shared_ptr<Thing> &thing) override;
+private:
+	void receive(const std::shared_ptr<Thing> &thing) override;
 
-	void updateThing(const std::shared_ptr<Thing> &thing, uint16_t itemId, uint32_t count) override;
-	void replaceThing(uint32_t index, const std::shared_ptr<Thing> &thing) override;
-
-	void removeThing(const std::shared_ptr<Thing> &thing, uint32_t count) override;
-
-	void postAddNotification(const std::shared_ptr<Thing> &thing, const std::shared_ptr<Cylinder> &oldParent, int32_t index, CylinderLink_t link = LINK_OWNER) override;
-	void postRemoveNotification(const std::shared_ptr<Thing> &thing, const std::shared_ptr<Cylinder> &newParent, int32_t index, CylinderLink_t link = LINK_OWNER) override;
+	/** What is movable can still be something that must stay in the tile. */
+	bool canDestroy(const std::shared_ptr<Item> &item);
 };

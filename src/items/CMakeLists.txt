@@ -11,6 +11,7 @@ target_sources(
             cylinder.cpp
             decay/decay.cpp
             item.cpp
+            item_cylinder.cpp
             items.cpp
             functions/item/attribute.cpp
             functions/item/custom_attribute.cpp

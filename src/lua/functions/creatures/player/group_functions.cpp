@@ -71,7 +71,7 @@ int GroupFunctions::luaGroupGetFlags(lua_State* L) {
 				flags.set(i);
 			}
 		}
-		lua_pushnumber(L, static_cast<lua_Number>(flags.to_ulong()));
+		lua_pushnumber(L, static_cast<lua_Number>(flags.to_ullong()));
 	} else {
 		lua_pushnil(L);
 	}
@@ -111,12 +111,19 @@ int GroupFunctions::luaGroupGetMaxVipEntries(lua_State* L) {
 	return 1;
 }
 
+PlayerFlags_t GroupFunctions::getPlayerFlag(lua_State* L, int32_t arg) {
+	// The flag has 8 bits, so a bigger number has to be refused before it becomes one.
+	const auto number = Lua::getNumber<int64_t>(L, arg);
+	const bool exists = number >= 0 && number < Groups::getFlagNumber(PlayerFlags_t::FlagLast);
+	return exists ? static_cast<PlayerFlags_t>(number) : PlayerFlags_t::FlagLast;
+}
+
 int GroupFunctions::luaGroupHasFlag(lua_State* L) {
 	// group:hasFlag(flag)
 	const auto &group = Lua::getUserdataShared<Group>(L, 1, "Group");
 	if (group) {
-		const auto flag = static_cast<PlayerFlags_t>(Lua::getNumber<int>(L, 2));
-		Lua::pushBoolean(L, group->flags[Groups::getFlagNumber(flag)]);
+		const auto flag = Groups::getFlagNumber(getPlayerFlag(L, 2));
+		Lua::pushBoolean(L, flag < group->flags.size() && group->flags[flag]);
 	} else {
 		lua_pushnil(L);
 	}

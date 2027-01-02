@@ -485,9 +485,10 @@ public:
 
 	bool hasFlag(PlayerFlags_t flag) const;
 
-	void setFlag(PlayerFlags_t flag) const;
+	/// Changes the flag only for this player, until the next login or setGroup.
+	void setFlag(PlayerFlags_t flag);
 
-	void removeFlag(PlayerFlags_t flag) const;
+	void removeFlag(PlayerFlags_t flag);
 
 	std::shared_ptr<BedItem> getBedItem();
 	void setBedItem(std::shared_ptr<BedItem> b);
@@ -1829,6 +1830,7 @@ private:
 	std::shared_ptr<Guild> guild = nullptr;
 	GuildRank_ptr guildRank;
 	std::shared_ptr<Group> group = nullptr;
+	void changeFlag(PlayerFlags_t flag, bool value);
 	std::shared_ptr<Inbox> inbox;
 	std::shared_ptr<Item> imbuingItem = nullptr;
 	std::shared_ptr<Item> tradeItem = nullptr;

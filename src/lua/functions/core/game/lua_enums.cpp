@@ -741,6 +741,8 @@ void LuaEnums::initItemIdEnums(lua_State* L) {
 void LuaEnums::initPlayerFlagEnums(lua_State* L) {
 	for (const auto value : magic_enum::enum_values<PlayerFlags_t>()) {
 		registerMagicEnum(L, value);
+		// The name that the scripts of the data packs use.
+		registerMagicEnumNamespace(L, "PlayerFlag_", value);
 	}
 }
 

@@ -9,9 +9,14 @@
 
 #pragma once
 
+enum class PlayerFlags_t : uint8_t;
+
 class GroupFunctions {
 public:
 	static void init(lua_State* L);
+
+	/// The flag in the argument, or `FlagLast`, which no player has, for a number that is not a flag.
+	static PlayerFlags_t getPlayerFlag(lua_State* L, int32_t arg);
 
 private:
 	static int luaGroupCreate(lua_State* L);

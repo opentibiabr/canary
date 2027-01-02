@@ -111,6 +111,7 @@ protected:
 			items.emplace_back();
 		}
 
+		m_previousConfig = g_configManager().getConfigFileLua();
 		std::random_device random;
 		std::filesystem::path candidate;
 		do {
@@ -133,6 +134,7 @@ protected:
 		m_online.clear();
 		if (!m_directory.empty()) {
 			loadConfig(0);
+			(void)g_configManager().setConfigFileLua(m_previousConfig);
 			std::error_code error;
 			std::filesystem::remove_all(m_directory, error);
 		}
@@ -143,7 +145,7 @@ protected:
 		const auto config = m_directory / "config.lua";
 		std::ofstream(config) << "maxPlayers = " << maxPlayers << "\nfreePremium = false\n";
 		(void)g_configManager().setConfigFileLua(config.string());
-		ASSERT_TRUE(g_configManager().load());
+		ASSERT_TRUE(g_configManager().reload());
 	}
 
 	static std::shared_ptr<Player> createPlayer(uint32_t guid, const std::string &name) {
@@ -168,6 +170,7 @@ protected:
 
 	InjectionFixture m_injection;
 	std::filesystem::path m_directory;
+	std::string m_previousConfig;
 	std::size_t m_originalItemCount = 0;
 	std::vector<std::shared_ptr<Player>> m_online;
 };
@@ -205,4 +208,22 @@ TEST_F(WaitingListTest, CountsThePlacesRightAfterAPremiumPlayerEnters) {
 	// The premium player left the queue, so the other player is the first now and gets the free place.
 	EXPECT_EQ(1, waitingList.getClientSlot(regular));
 	EXPECT_TRUE(waitingList.clientLogin(regular));
+}
+
+TEST_F(WaitingListTest, AcceptsAChangeOfPremiumStatusWhileWaiting) {
+	WaitingList waitingList;
+	const auto first = createPlayer(10, "First");
+	const auto second = createPlayer(11, "Second");
+	EXPECT_FALSE(waitingList.clientLogin(first));
+	EXPECT_FALSE(waitingList.clientLogin(second));
+
+	second->setFlag(PlayerFlags_t::IsAlwaysPremium);
+	EXPECT_FALSE(waitingList.clientLogin(second));
+	EXPECT_EQ(1, waitingList.getClientSlot(second));
+	EXPECT_EQ(2, waitingList.getClientSlot(first));
+
+	second->removeFlag(PlayerFlags_t::IsAlwaysPremium);
+	EXPECT_FALSE(waitingList.clientLogin(second));
+	EXPECT_EQ(1, waitingList.getClientSlot(first));
+	EXPECT_EQ(2, waitingList.getClientSlot(second));
 }

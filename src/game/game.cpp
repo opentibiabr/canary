@@ -1670,10 +1670,9 @@ std::shared_ptr<Player> Game::getPlayerByGUID(const uint32_t &guid, bool allowOf
 	if (guid == 0) {
 		return nullptr;
 	}
-	for (const auto &it : players) {
-		if (guid == it.second->getGUID()) {
-			return it.second;
-		}
+	// The id of an online player is made from the GUID, see Player::setID.
+	if (const auto it = players.find(Player::getFirstID() + guid); it != players.end()) {
+		return it->second;
 	}
 	if (!allowOffline) {
 		return nullptr;

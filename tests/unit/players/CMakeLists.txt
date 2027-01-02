@@ -25,4 +25,5 @@ target_sources(
             ip_throttle_prune_test.cpp
             login_queue_test.cpp
             ping_timeout_test.cpp
+            player_by_guid_test.cpp
 )

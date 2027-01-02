@@ -1610,9 +1610,8 @@ std::shared_ptr<Creature> Game::getCreatureByName(const std::string &creatureNam
 
 	const std::string &lowerCaseName = asLowerCaseString(creatureName);
 
-	auto m_it = mappedPlayerNames.find(lowerCaseName);
-	if (m_it != mappedPlayerNames.end()) {
-		return m_it->second.lock();
+	if (const auto player = m_onlineNames->find(lowerCaseName)) {
+		return player;
 	}
 
 	auto npcIterator = npcsNameIndex.find(lowerCaseName);
@@ -1646,8 +1645,8 @@ std::shared_ptr<Player> Game::getPlayerByName(const std::string &s, bool allowOf
 		return nullptr;
 	}
 
-	auto it = mappedPlayerNames.find(asLowerCaseString(s));
-	if (it == mappedPlayerNames.end() || it->second.expired()) {
+	auto player = m_onlineNames->find(asLowerCaseString(s));
+	if (!player) {
 		if (!allowOffline) {
 			return nullptr;
 		}
@@ -1663,7 +1662,7 @@ std::shared_ptr<Player> Game::getPlayerByName(const std::string &s, bool allowOf
 		tmpPlayer->setOnline(false);
 		return tmpPlayer;
 	}
-	return it->second.lock();
+	return player;
 }
 
 std::shared_ptr<Player> Game::getPlayerByGUID(const uint32_t &guid, bool allowOffline /* = false */) {
@@ -1708,18 +1707,10 @@ ReturnValue Game::getPlayerByNameWildcard(const std::string &s, std::shared_ptr<
 	}
 
 	if (s.back() == '~') {
-		const std::string &query = asLowerCaseString(s.substr(0, strlen - 1));
-		std::string result;
-		ReturnValue ret = m_onlineNames->findByStart(query, result);
-		if (ret != RETURNVALUE_NOERROR) {
-			return ret;
-		}
-
-		player = getPlayerByName(result);
-	} else {
-		player = getPlayerByName(s);
+		return m_onlineNames->findByStart(asLowerCaseString(s.substr(0, strlen - 1)), player);
 	}
 
+	player = getPlayerByName(s);
 	if (!player) {
 		return RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE;
 	}
@@ -12106,16 +12097,12 @@ std::shared_ptr<Player> Game::getDeadPlayer(const std::string &playerName) {
 }
 
 void Game::addPlayer(const std::shared_ptr<Player> &player) {
-	const std::string &lowercase_name = asLowerCaseString(player->getName());
-	mappedPlayerNames[lowercase_name] = player;
-	m_onlineNames->add(lowercase_name);
+	m_onlineNames->add(player);
 	players[player->getID()] = player;
 }
 
 void Game::removePlayer(const std::shared_ptr<Player> &player) {
-	const std::string &lowercase_name = asLowerCaseString(player->getName());
-	mappedPlayerNames.erase(lowercase_name);
-	m_onlineNames->remove(lowercase_name);
+	m_onlineNames->remove(player);
 	players.erase(player->getID());
 	ExpertPvp::refreshAllVisibleSituationMarks();
 }

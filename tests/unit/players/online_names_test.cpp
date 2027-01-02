@@ -11,90 +11,143 @@
 
 #include <gtest/gtest.h>
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <memory>
+	#include <string>
+	#include <string_view>
+#endif
+
+#include "creatures/players/player.hpp"
+#include "injection_fixture.hpp"
+#include "items/item.hpp"
+
 class OnlineNamesTest : public ::testing::Test {
 protected:
-	void expectFound(std::string_view start, std::string_view name) const {
-		std::string result;
-		EXPECT_EQ(RETURNVALUE_NOERROR, m_names.findByStart(start, result)) << start;
-		EXPECT_EQ(name, result) << start;
+	void SetUp() override {
+		auto &items = Item::items.getItems();
+		m_originalItemCount = items.size();
+		if (items.empty()) {
+			// The player creates an inbox, which needs an item type.
+			items.emplace_back();
+		}
+	}
+
+	void TearDown() override {
+		Item::items.getItems().resize(m_originalItemCount);
+	}
+
+	static std::shared_ptr<Player> createPlayer(const std::string &name) {
+		auto player = std::make_shared<Player>();
+		player->setName(name);
+		return player;
+	}
+
+	std::shared_ptr<Player> enter(const std::string &name) {
+		auto player = createPlayer(name);
+		m_names.add(player);
+		return player;
+	}
+
+	void leave(const std::shared_ptr<Player> &player) {
+		m_names.remove(player);
+	}
+
+	std::shared_ptr<Player> find(const std::string &name) const {
+		return m_names.find(name);
+	}
+
+	void expectFound(std::string_view start, const std::shared_ptr<Player> &expected) const {
+		std::shared_ptr<Player> player;
+		EXPECT_EQ(RETURNVALUE_NOERROR, m_names.findByStart(start, player)) << start;
+		EXPECT_EQ(expected, player) << start;
 	}
 
 	void expectError(std::string_view start, ReturnValue error) const {
-		std::string result = "unchanged";
-		EXPECT_EQ(error, m_names.findByStart(start, result)) << start;
-		EXPECT_EQ("unchanged", result) << start;
-	}
-
-	OnlineNames &names() {
-		return m_names;
+		std::shared_ptr<Player> player;
+		EXPECT_EQ(error, m_names.findByStart(start, player)) << start;
+		EXPECT_EQ(nullptr, player) << start;
 	}
 
 private:
+	InjectionFixture m_injection;
 	OnlineNames m_names;
+	std::size_t m_originalItemCount = 0;
 };
 
-TEST_F(OnlineNamesTest, FindsTheOnlyNameWithTheStart) {
-	names().add("eduardo");
-	names().add("eric the knight");
-	names().add("majesty");
+TEST_F(OnlineNamesTest, FindsAPlayerByTheFullName) {
+	const auto eduardo = enter("Eduardo");
 
-	expectFound("ed", "eduardo");
-	expectFound("eric t", "eric the knight");
-	expectFound("m", "majesty");
-	expectFound("majesty", "majesty");
+	EXPECT_EQ(eduardo, find("eduardo"));
+	EXPECT_EQ(nullptr, find("edu"));
+	EXPECT_EQ(nullptr, find(""));
+
+	leave(eduardo);
+	EXPECT_EQ(nullptr, find("eduardo"));
+}
+
+TEST_F(OnlineNamesTest, FindsTheOnlyNameWithTheStart) {
+	const auto eduardo = enter("Eduardo");
+	const auto eric = enter("Eric the Knight");
+
+	expectFound("ed", eduardo);
+	expectFound("eric t", eric);
+	expectFound("eduardo", eduardo);
 }
 
 TEST_F(OnlineNamesTest, RefusesAStartOfMoreThanOneName) {
-	names().add("eduardo");
-	names().add("eric");
+	const auto eduardo = enter("Eduardo");
+	const auto eric = enter("Eric");
 
 	expectError("e", RETURNVALUE_NAMEISTOOAMBIGUOUS);
 	expectError("", RETURNVALUE_NAMEISTOOAMBIGUOUS);
 }
 
 TEST_F(OnlineNamesTest, RefusesAFullNameThatIsTheStartOfAnother) {
-	names().add("bob");
-	names().add("bobby");
+	const auto bob = enter("Bob");
+	const auto bobby = enter("Bobby");
 
 	expectError("bob", RETURNVALUE_NAMEISTOOAMBIGUOUS);
-	expectFound("bobb", "bobby");
+	expectFound("bobb", bobby);
+	EXPECT_EQ(bob, find("bob"));
 }
 
 TEST_F(OnlineNamesTest, DoesNotFindANameThatIsNotOnline) {
 	expectError("", RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE);
 
-	names().add("eduardo");
+	const auto eduardo = enter("Eduardo");
 
 	expectError("f", RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE);
 	expectError("a", RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE);
 	expectError("eduardo the great", RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE);
 }
 
-TEST_F(OnlineNamesTest, ForgetsOnlyTheNameThatLeaves) {
-	names().add("bob");
-	names().add("bobby");
-	names().remove("bob");
-	names().remove("bo");
+TEST_F(OnlineNamesTest, ForgetsOnlyThePlayerThatLeaves) {
+	const auto bob = enter("Bob");
+	const auto bobby = enter("Bobby");
 
-	expectFound("b", "bobby");
+	leave(bob);
+	leave(createPlayer("Bo"));
+	expectFound("b", bobby);
 
-	names().remove("bobby");
+	leave(bobby);
 	expectError("b", RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE);
 }
 
-TEST_F(OnlineNamesTest, KeepsANameOnlyOnce) {
-	names().add("bob");
-	names().add("bob");
-	expectFound("b", "bob");
+TEST_F(OnlineNamesTest, KeepsTheLastPlayerWithTheSameName) {
+	const auto first = enter("Bob");
+	const auto second = enter("Bob");
 
-	names().remove("bob");
+	expectFound("b", second);
+	EXPECT_EQ(second, find("bob"));
+
+	leave(second);
 	expectError("b", RETURNVALUE_PLAYERWITHTHISNAMEISNOTONLINE);
 }
 
 TEST_F(OnlineNamesTest, FindsNamesWithCharactersOutsideAscii) {
-	names().add("j\xF6rg");
-	names().add("jorge");
+	const auto joerg = enter("J\xF6rg");
+	const auto jorge = enter("Jorge");
 
-	expectFound("j\xF6", "j\xF6rg");
+	expectFound("j\xF6", joerg);
 	expectError("j", RETURNVALUE_NAMEISTOOAMBIGUOUS);
 }

@@ -14,6 +14,7 @@
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <memory>
 	#include <vector>
+	#include <fmt/format.h>
 #endif
 
 #include "game/game.hpp"
@@ -41,6 +42,7 @@ protected:
 
 	std::shared_ptr<Player> enter(uint32_t guid) {
 		auto player = std::make_shared<Player>();
+		player->setName(fmt::format("Guid {}", guid));
 		player->setGUID(guid);
 		player->setID();
 		g_game().addPlayer(player);

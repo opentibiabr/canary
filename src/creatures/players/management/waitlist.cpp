@@ -23,31 +23,48 @@ constexpr std::size_t SLOT_LIMIT_THREE = 20;
 constexpr std::size_t SLOT_LIMIT_FOUR = 50;
 constexpr std::size_t TIMEOUT_EXTRA = 15;
 
-WaitingList::WaitingList() :
-	info(new WaitListInfo) { }
+std::size_t LoginQueue::join(uint32_t playerGUID, bool isPremium, int64_t now) {
+	auto &group = isPremium ? m_premium : m_regular;
+	auto &otherGroup = isPremium ? m_regular : m_premium;
+	std::erase_if(otherGroup, [playerGUID](const Entry &entry) { return entry.playerGUID == playerGUID; });
+
+	auto it = std::ranges::find(group, playerGUID, &Entry::playerGUID);
+	if (it == group.end()) {
+		it = group.insert(group.end(), { playerGUID, 0 });
+	}
+
+	const auto place = getPlace(playerGUID);
+	it->expiresAt = now + static_cast<int64_t>(WaitingList::getTime(place) + TIMEOUT_EXTRA) * 1000;
+	return place;
+}
+
+void LoginQueue::leave(uint32_t playerGUID) {
+	const auto isPlayer = [playerGUID](const Entry &entry) { return entry.playerGUID == playerGUID; };
+	std::erase_if(m_premium, isPlayer);
+	std::erase_if(m_regular, isPlayer);
+}
+
+void LoginQueue::removeExpired(int64_t now) {
+	const auto isExpired = [now](const Entry &entry) { return entry.expiresAt <= now; };
+	std::erase_if(m_premium, isExpired);
+	std::erase_if(m_regular, isExpired);
+}
+
+std::size_t LoginQueue::getPlace(uint32_t playerGUID) const {
+	std::size_t place = 0;
+	for (const auto* group : { &m_premium, &m_regular }) {
+		for (const auto &entry : *group) {
+			++place;
+			if (entry.playerGUID == playerGUID) {
+				return place;
+			}
+		}
+	}
+	return 0;
+}
 
 WaitingList &WaitingList::getInstance() {
 	return inject<WaitingList>();
-}
-
-void WaitingList::cleanupList(WaitList &list) const {
-	const int64_t time = OTSYS_TIME();
-
-	auto it = list.begin();
-	while (it != list.end()) {
-		const auto timeout = static_cast<int64_t>(it->timeout);
-		g_logger().debug("[{}] time: {}", __FUNCTION__, timeout - time);
-		if ((timeout - time) <= 0) {
-			info->playerReferences.erase(it->playerGUID);
-			it = list.erase(it);
-		} else {
-			++it;
-		}
-	}
-}
-
-std::size_t WaitingList::getTimeout(std::size_t slot) const {
-	return WaitingList::getTime(slot) + TIMEOUT_EXTRA;
 }
 
 std::size_t WaitingList::getTime(std::size_t slot) {
@@ -66,69 +83,30 @@ std::size_t WaitingList::getTime(std::size_t slot) {
 	return 120;
 }
 
-bool WaitingList::clientLogin(const std::shared_ptr<Player> &player) const {
+bool WaitingList::clientLogin(const std::shared_ptr<Player> &player) {
 	if (player->hasFlag(PlayerFlags_t::CanAlwaysLogin) || player->getAccountType() >= ACCOUNT_TYPE_GAMEMASTER) {
+		m_queue.leave(player->getGUID());
 		return true;
 	}
 
-	auto maxPlayers = static_cast<uint32_t>(g_configManager().getNumber(MAX_PLAYERS));
-	if (maxPlayers == 0 || (info->priorityWaitList.empty() && info->waitList.empty() && g_game().getPlayersOnline() < maxPlayers)) {
+	const auto maxPlayers = static_cast<uint32_t>(g_configManager().getNumber(MAX_PLAYERS));
+	if (maxPlayers == 0 || (m_queue.empty() && g_game().getPlayersOnline() < maxPlayers)) {
 		return true;
 	}
 
-	cleanupList(info->priorityWaitList);
-	cleanupList(info->waitList);
+	const auto now = OTSYS_TIME();
+	m_queue.removeExpired(now);
 
-	addPlayerToList(player);
-
-	auto it = info->playerReferences.find(player->getGUID());
-	const std::size_t slot = it->second.second;
-	if ((g_game().getPlayersOnline() + slot) <= maxPlayers) {
-		// should be able to login now
-		info->waitList.erase(it->second.first);
-		info->playerReferences.erase(it);
-		return true;
+	const auto place = m_queue.join(player->getGUID(), player->isPremium(), now);
+	if (g_game().getPlayersOnline() + place > maxPlayers) {
+		return false;
 	}
-	return false;
-}
 
-void WaitingList::addPlayerToList(const std::shared_ptr<Player> &player) const {
-	auto it = info->playerReferences.find(player->getGUID());
-	if (it != info->playerReferences.end()) {
-		std::size_t slot;
-		if (player->isPremium()) {
-			slot = std::distance(info->priorityWaitList.begin(), it->second.first) + 1;
-		} else {
-			slot = info->priorityWaitList.size() + std::distance(info->waitList.begin(), it->second.first) + 1;
-		}
-		it->second.second = slot;
-		it->second.first->timeout = OTSYS_TIME() + (getTimeout(slot) * 1000);
-	} else {
-		std::size_t slot = info->priorityWaitList.size();
-		if (player->isPremium()) {
-			info->priorityWaitList.emplace_back(OTSYS_TIME() + (getTimeout(slot + 1) * 1000), player->getGUID());
-			auto insertedIt = std::prev(info->priorityWaitList.end());
-			info->playerReferences[player->getGUID()] = { insertedIt, slot + 1 };
-		} else {
-			slot += info->waitList.size();
-			info->waitList.emplace_back(OTSYS_TIME() + (getTimeout(slot + 1) * 1000), player->getGUID());
-			auto insertedIt = std::prev(info->waitList.end());
-			info->playerReferences[player->getGUID()] = { insertedIt, slot + 1 };
-		}
-	}
+	// There is a free place in the server for this player.
+	m_queue.leave(player->getGUID());
+	return true;
 }
 
 std::size_t WaitingList::getClientSlot(const std::shared_ptr<Player> &player) const {
-	auto it = info->playerReferences.find(player->getGUID());
-	if (it == info->playerReferences.end()) {
-		return 0;
-	}
-
-	std::size_t slot;
-	if (player->isPremium()) {
-		slot = std::distance(info->priorityWaitList.begin(), it->second.first) + 1;
-	} else {
-		slot = info->priorityWaitList.size() + std::distance(info->waitList.begin(), it->second.first) + 1;
-	}
-	return slot;
+	return m_queue.getPlace(player->getGUID());
 }

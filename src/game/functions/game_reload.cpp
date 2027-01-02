@@ -11,9 +11,11 @@
 
 #include "config/configmanager.hpp"
 #include "creatures/appearance/mounts/mounts.hpp"
+#include "creatures/appearance/outfit/outfit.hpp"
 #include "creatures/interactions/chat/chat.hpp"
 #include "creatures/monsters/monsters.hpp"
 #include "creatures/npcs/npcs.hpp"
+#include "creatures/players/grouping/familiars.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
 #include "creatures/players/player.hpp"
 #include "game/game.hpp"
@@ -147,7 +149,7 @@ bool GameReload::reloadModules() {
 }
 
 bool GameReload::reloadOutfits() {
-	const bool result = g_game().outfits.reload();
+	const bool result = Outfits::getInstance().reload();
 	logReloadStatus("Outfits", result);
 	return result;
 }
@@ -159,7 +161,7 @@ bool GameReload::reloadMounts() {
 }
 
 bool GameReload::reloadFamiliars() {
-	const bool result = g_game().familiars.reload();
+	const bool result = Familiars::getInstance().reload();
 	logReloadStatus("Familiars", result);
 	return result;
 }

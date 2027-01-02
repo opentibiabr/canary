@@ -9,6 +9,12 @@
 
 #pragma once
 
+#include "creatures/creatures_definitions.hpp"
+
+namespace pugi {
+	class xml_node;
+}
+
 struct FamiliarEntry {
 	constexpr explicit FamiliarEntry(uint16_t initLookType) :
 		lookType(initLookType) { }
@@ -33,9 +39,13 @@ public:
 	static Familiars &getInstance();
 
 	bool loadFromXml();
+	void load(const pugi::xml_node &list);
 	bool reload();
 
-	std::vector<std::shared_ptr<Familiar>> &getFamiliars(uint16_t vocation);
+	[[nodiscard]] const std::vector<std::shared_ptr<Familiar>> &getFamiliars(uint16_t vocation) const;
 
 	[[nodiscard]] std::shared_ptr<Familiar> getFamiliarByLookType(uint16_t vocation, uint16_t lookType) const;
+
+private:
+	std::array<std::vector<std::shared_ptr<Familiar>>, VOCATION_LAST + 1> m_familiars;
 };

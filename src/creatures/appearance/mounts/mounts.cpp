@@ -9,58 +9,52 @@
 
 #include "creatures/appearance/mounts/mounts.hpp"
 
-#include "config/configmanager.hpp"
-#include "game/game.hpp"
+#include "creatures/appearance/appearance_list.hpp"
 #include "utils/pugicast.hpp"
 #include "utils/tools.hpp"
 
 bool Mounts::reload() {
-	mounts.clear();
+	m_mounts.clear();
 	return loadFromXml();
 }
 
 bool Mounts::loadFromXml() {
 	pugi::xml_document doc;
-	auto folder = g_configManager().getString(CORE_DIRECTORY) + "/XML/mounts.xml";
-	pugi::xml_parse_result result = doc.load_file(folder.c_str());
-	if (!result) {
-		printXMLError(__FUNCTION__, folder, result);
+	if (!AppearanceList::readFile(doc, "mounts.xml", __FUNCTION__)) {
 		return false;
 	}
 
-	for (auto mountNode : doc.child("mounts").children()) {
-		auto lookType = pugi::cast<uint16_t>(mountNode.attribute("clientid").value());
-		if (g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS) && lookType != 0 && !g_game().isLookTypeRegistered(lookType)) {
-			g_logger().warn("{} - An unregistered creature mount with id '{}' was blocked to prevent client crash.", __FUNCTION__, lookType);
-			continue;
-		}
-
-		mounts.emplace(std::make_shared<Mount>(static_cast<uint8_t>(pugi::cast<uint16_t>(mountNode.attribute("id").value())), lookType, mountNode.attribute("name").as_string(), pugi::cast<int32_t>(mountNode.attribute("speed").value()), mountNode.attribute("premium").as_bool(), mountNode.attribute("type").as_string()));
-	}
+	load(doc.child("mounts"));
 	return true;
 }
 
-std::shared_ptr<Mount> Mounts::getMountByID(uint8_t id) const {
-	auto it = std::find_if(mounts.begin(), mounts.end(), [id](const std::shared_ptr<Mount> &mount) {
-		return mount->id == id; // Note the use of -> operator to access the members of the Mount object
-	});
+void Mounts::load(const pugi::xml_node &list) {
+	for (const auto &mountNode : list.children()) {
+		const auto lookType = pugi::cast<uint16_t>(mountNode.attribute("clientid").value());
+		if (AppearanceList::isUnsafeLookType(lookType)) {
+			g_logger().warn("{} - An unregistered creature mount with id '{}' was blocked to prevent client crash.", "loadFromXml", lookType);
+			continue;
+		}
 
-	return it != mounts.end() ? *it : nullptr; // Returning the shared_ptr to the Mount object
+		m_mounts.emplace_back(std::make_shared<Mount>(
+			static_cast<uint8_t>(pugi::cast<uint16_t>(mountNode.attribute("id").value())),
+			lookType,
+			mountNode.attribute("name").as_string(),
+			pugi::cast<int32_t>(mountNode.attribute("speed").value()),
+			mountNode.attribute("premium").as_bool(),
+			mountNode.attribute("type").as_string()
+		));
+	}
+}
+
+std::shared_ptr<Mount> Mounts::getMountByID(uint8_t id) const {
+	return AppearanceList::findById(m_mounts, id);
 }
 
 std::shared_ptr<Mount> Mounts::getMountByName(const std::string &name) const {
-	auto mountName = name.c_str();
-	auto it = std::find_if(mounts.begin(), mounts.end(), [mountName](const std::shared_ptr<Mount> &mount) {
-		return strcasecmp(mountName, mount->name.c_str()) == 0;
-	});
-
-	return it != mounts.end() ? *it : nullptr;
+	return AppearanceList::findByName(m_mounts, name);
 }
 
 std::shared_ptr<Mount> Mounts::getMountByClientID(uint16_t clientId) const {
-	auto it = std::find_if(mounts.begin(), mounts.end(), [clientId](const std::shared_ptr<Mount> &mount) {
-		return mount->clientId == clientId; // Note the use of -> operator to access the members of the Mount object
-	});
-
-	return it != mounts.end() ? *it : nullptr; // Returning the shared_ptr to the Mount object
+	return AppearanceList::findIf(m_mounts, [clientId](const auto &mount) { return mount->clientId == clientId; });
 }

@@ -6219,7 +6219,7 @@ void ProtocolGame::sendCyclopediaCharacterOutfitsMounts() {
 	auto startOutfits = msg.getBufferPosition();
 	msg.skipBytes(2);
 
-	const auto outfits = Outfits::getInstance().getOutfits(player->getSex());
+	const auto &outfits = Outfits::getInstance().getOutfits(player->getSex());
 	for (const auto &outfit : outfits) {
 		uint8_t addons;
 		if (!player->getOutfitAddons(outfit, addons)) {
@@ -6281,7 +6281,7 @@ void ProtocolGame::sendCyclopediaCharacterOutfitsMounts() {
 	uint16_t familiarsSize = 0;
 	auto startFamiliars = msg.getBufferPosition();
 	msg.skipBytes(2);
-	const auto familiars = Familiars::getInstance().getFamiliars(player->getVocationId());
+	const auto &familiars = Familiars::getInstance().getFamiliars(player->getVocationId());
 	for (const auto &familiar : familiars) {
 		const std::string type = familiar->type;
 		if (!player->getFamiliar(familiar)) {
@@ -10181,7 +10181,7 @@ void ProtocolGame::sendOutfitWindow() {
 
 	if (oldProtocol) {
 		std::vector<ProtocolOutfit> protocolOutfits;
-		const auto outfits = Outfits::getInstance().getOutfits(player->getSex());
+		const auto &outfits = Outfits::getInstance().getOutfits(player->getSex());
 		protocolOutfits.reserve(outfits.size());
 		for (const auto &outfit : outfits) {
 			uint8_t addons;
@@ -10258,7 +10258,7 @@ void ProtocolGame::sendOutfitWindow() {
 		++outfitSize;
 	}
 
-	const auto outfits = Outfits::getInstance().getOutfits(player->getSex());
+	const auto &outfits = Outfits::getInstance().getOutfits(player->getSex());
 
 	for (const auto &outfit : outfits) {
 		uint8_t addons;
@@ -10308,7 +10308,7 @@ void ProtocolGame::sendOutfitWindow() {
 	uint16_t mountSize = 0;
 	msg.skipBytes(2);
 
-	const auto mounts = g_game().mounts->getMounts();
+	const auto &mounts = g_game().mounts->getMounts();
 	for (const auto &mount : mounts) {
 		if (player->hasMount(mount)) {
 			msg.add<uint16_t>(mount->clientId);
@@ -10338,7 +10338,7 @@ void ProtocolGame::sendOutfitWindow() {
 	uint16_t familiarSize = 0;
 	msg.skipBytes(2);
 
-	const auto familiars = Familiars::getInstance().getFamiliars(player->getVocationId());
+	const auto &familiars = Familiars::getInstance().getFamiliars(player->getVocationId());
 
 	for (const auto &familiar : familiars) {
 		if (!player->getFamiliar(familiar)) {
@@ -10405,7 +10405,7 @@ void ProtocolGame::sendPodiumWindow(const std::shared_ptr<Item> &podium, const P
 	uint16_t outfitSize = 0;
 	msg.skipBytes(2);
 
-	const auto outfits = Outfits::getInstance().getOutfits(player->getSex());
+	const auto &outfits = Outfits::getInstance().getOutfits(player->getSex());
 	for (const auto &outfit : outfits) {
 		uint8_t addons;
 		if (!player->getOutfitAddons(outfit, addons)) {
@@ -10431,7 +10431,7 @@ void ProtocolGame::sendPodiumWindow(const std::shared_ptr<Item> &podium, const P
 	uint16_t mountSize = 0;
 	msg.skipBytes(2);
 
-	const auto mounts = g_game().mounts->getMounts();
+	const auto &mounts = g_game().mounts->getMounts();
 	for (const auto &mount : mounts) {
 		if (player->hasMount(mount)) {
 			msg.add<uint16_t>(mount->clientId);

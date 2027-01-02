@@ -319,4 +319,18 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		end)
 		t:equal(isRegistered, true, "its name is free again")
 	end)
+
+	suite:test("the outfits, the mounts and the familiars are there after each one is loaded again", function(t)
+		local player = t:player()
+		t:main(function()
+			t:equal(Game.reload(RELOAD_TYPE_OUTFITS), true)
+			t:equal(Game.reload(RELOAD_TYPE_MOUNTS), true)
+			t:equal(Game.reload(RELOAD_TYPE_FAMILIARS), true)
+
+			local citizen = player:getSex() == PLAYERSEX_FEMALE and 136 or 128
+			t:equal(player:hasOutfit(citizen), true)
+			t:equal(Mount("Widow Queen"):getId(), 1)
+			t:equal(Mount(1):getName(), "Widow Queen")
+		end)
+	end)
 end)

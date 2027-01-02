@@ -26,6 +26,7 @@
     <ClInclude Include="..\src\world\world_runtime.hpp" />
     <ClInclude Include="..\src\world\world_behaviors.hpp" />
     <ClInclude Include="..\src\world\world_runtime_items.hpp" />
+    <ClInclude Include="..\src\creatures\appearance\appearance_list.hpp" />
     <ClInclude Include="..\src\creatures\appearance\mounts\mounts.hpp" />
     <ClInclude Include="..\src\creatures\appearance\outfit\outfit.hpp" />
     <ClInclude Include="..\src\creatures\appearance\attached_effects\attached_effects.hpp" />
@@ -346,6 +347,7 @@
     <ClCompile Include="..\src\account\account_repository.cpp" />
     <ClCompile Include="..\src\account\account_repository_db.cpp" />
     <ClCompile Include="..\src\config\configmanager.cpp" />
+    <ClCompile Include="..\src\creatures\appearance\appearance_list.cpp" />
     <ClCompile Include="..\src\creatures\appearance\mounts\mounts.cpp" />
     <ClCompile Include="..\src\creatures\appearance\outfit\outfit.cpp" />
     <ClCompile Include="..\src\creatures\appearance\attached_effects\attached_effects.cpp" />

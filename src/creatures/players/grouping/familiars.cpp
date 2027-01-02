@@ -9,40 +9,40 @@
 
 #include "creatures/players/grouping/familiars.hpp"
 
-#include "config/configmanager.hpp"
+#include "creatures/appearance/appearance_list.hpp"
 #include "lib/di/container.hpp"
 #include "utils/pugicast.hpp"
 #include "utils/tools.hpp"
-#include <creatures/creatures_definitions.hpp>
-
-std::vector<std::shared_ptr<Familiar>> familiars[VOCATION_LAST + 1];
 
 Familiars &Familiars::getInstance() {
 	return inject<Familiars>();
 }
 
 bool Familiars::reload() {
-	for (auto &familiarsVector : familiars) {
+	for (auto &familiarsVector : m_familiars) {
 		familiarsVector.clear();
 	}
 	return loadFromXml();
 }
 
-std::vector<std::shared_ptr<Familiar>> &Familiars::getFamiliars(uint16_t vocation) {
-	return familiars[vocation];
+const std::vector<std::shared_ptr<Familiar>> &Familiars::getFamiliars(uint16_t vocation) const {
+	// A vocation of the data can have an id that the list does not have.
+	static const std::vector<std::shared_ptr<Familiar>> none;
+	return vocation < m_familiars.size() ? m_familiars[vocation] : none;
 }
 
 bool Familiars::loadFromXml() {
 	pugi::xml_document doc;
-	const auto folder = g_configManager().getString(CORE_DIRECTORY) + "/XML/familiars.xml";
-	const pugi::xml_parse_result result = doc.load_file(folder.c_str());
-	if (!result) {
-		g_logger().error("Failed to load Familiars");
-		printXMLError(__FUNCTION__, folder, result);
+	if (!AppearanceList::readFile(doc, "familiars.xml", __FUNCTION__)) {
 		return false;
 	}
 
-	for (const auto &familiarsNode : doc.child("familiars").children()) {
+	load(doc.child("familiars"));
+	return true;
+}
+
+void Familiars::load(const pugi::xml_node &list) {
+	for (const auto &familiarsNode : list.children()) {
 		pugi::xml_attribute attr;
 		if ((attr = familiarsNode.attribute("enabled")) && !attr.as_bool()) {
 			continue;
@@ -65,7 +65,7 @@ bool Familiars::loadFromXml() {
 			continue;
 		}
 
-		familiars[vocation].emplace_back(std::make_shared<Familiar>(
+		m_familiars[vocation].emplace_back(std::make_shared<Familiar>(
 			familiarsNode.attribute("name").as_string(),
 			pugi::cast<uint16_t>(lookTypeAttribute.value()),
 			familiarsNode.attribute("premium").as_bool(),
@@ -73,18 +73,8 @@ bool Familiars::loadFromXml() {
 			familiarsNode.attribute("type").as_string()
 		));
 	}
-	for (uint16_t vocation = VOCATION_NONE; vocation <= VOCATION_LAST; ++vocation) {
-		familiars[vocation].shrink_to_fit();
-	}
-	return true;
 }
 
 std::shared_ptr<Familiar> Familiars::getFamiliarByLookType(uint16_t vocation, uint16_t lookType) const {
-	if (auto it = std::ranges::find_if(familiars[vocation], [lookType](const auto &familiar_it) {
-			return familiar_it->lookType == lookType;
-		});
-	    it != familiars[vocation].end()) {
-		return *it;
-	}
-	return nullptr;
+	return AppearanceList::findIf(getFamiliars(vocation), [lookType](const auto &familiar) { return familiar->lookType == lookType; });
 }

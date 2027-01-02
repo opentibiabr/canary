@@ -9,6 +9,10 @@
 
 #pragma once
 
+namespace pugi {
+	class xml_node;
+}
+
 struct Aura {
 	Aura(uint16_t initId, const std::string &name) :
 		id(initId), name(name) { }
@@ -41,33 +45,34 @@ class AttachedEffects {
 public:
 	bool reload();
 	bool loadFromXml();
+	void load(const pugi::xml_node &list);
 
-	std::shared_ptr<Aura> getAuraByID(uint8_t id);
-	std::shared_ptr<Effect> getEffectByID(uint8_t id);
-	std::shared_ptr<Wing> getWingByID(uint8_t id);
-	std::shared_ptr<Shader> getShaderByID(uint8_t id);
+	std::shared_ptr<Aura> getAuraByID(uint8_t id) const;
+	std::shared_ptr<Effect> getEffectByID(uint8_t id) const;
+	std::shared_ptr<Wing> getWingByID(uint8_t id) const;
+	std::shared_ptr<Shader> getShaderByID(uint8_t id) const;
 
-	std::shared_ptr<Aura> getAuraByName(const std::string &name);
-	std::shared_ptr<Shader> getShaderByName(const std::string &name);
-	std::shared_ptr<Effect> getEffectByName(const std::string &name);
-	std::shared_ptr<Wing> getWingByName(const std::string &name);
+	std::shared_ptr<Aura> getAuraByName(const std::string &name) const;
+	std::shared_ptr<Shader> getShaderByName(const std::string &name) const;
+	std::shared_ptr<Effect> getEffectByName(const std::string &name) const;
+	std::shared_ptr<Wing> getWingByName(const std::string &name) const;
 
 	[[nodiscard]] const std::vector<std::shared_ptr<Aura>> &getAuras() const {
-		return auras;
+		return m_auras;
 	}
 	[[nodiscard]] const std::vector<std::shared_ptr<Shader>> &getShaders() const {
-		return shaders;
+		return m_shaders;
 	}
 	[[nodiscard]] const std::vector<std::shared_ptr<Effect>> &getEffects() const {
-		return effects;
+		return m_effects;
 	}
 	[[nodiscard]] const std::vector<std::shared_ptr<Wing>> &getWings() const {
-		return wings;
+		return m_wings;
 	}
 
 private:
-	std::vector<std::shared_ptr<Aura>> auras;
-	std::vector<std::shared_ptr<Shader>> shaders;
-	std::vector<std::shared_ptr<Effect>> effects;
-	std::vector<std::shared_ptr<Wing>> wings;
+	std::vector<std::shared_ptr<Aura>> m_auras;
+	std::vector<std::shared_ptr<Shader>> m_shaders;
+	std::vector<std::shared_ptr<Effect>> m_effects;
+	std::vector<std::shared_ptr<Wing>> m_wings;
 };

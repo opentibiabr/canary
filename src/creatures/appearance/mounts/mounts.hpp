@@ -9,6 +9,17 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <cstdint>
+	#include <memory>
+	#include <string>
+	#include <vector>
+#endif
+
+namespace pugi {
+	class xml_node;
+}
+
 struct Mount {
 	Mount(uint8_t initId, uint16_t initClientId, std::string initName, int32_t initSpeed, bool initPremium, std::string initType) :
 		name(std::move(initName)), speed(initSpeed), clientId(initClientId), id(initId), premium(initPremium),
@@ -26,14 +37,16 @@ class Mounts {
 public:
 	bool reload();
 	bool loadFromXml();
+	void load(const pugi::xml_node &list);
 	std::shared_ptr<Mount> getMountByID(uint8_t id) const;
 	std::shared_ptr<Mount> getMountByName(const std::string &name) const;
 	std::shared_ptr<Mount> getMountByClientID(uint16_t clientId) const;
 
-	[[nodiscard]] const phmap::parallel_flat_hash_set<std::shared_ptr<Mount>> &getMounts() const {
-		return mounts;
+	[[nodiscard]] const std::vector<std::shared_ptr<Mount>> &getMounts() const {
+		return m_mounts;
 	}
 
 private:
-	phmap::parallel_flat_hash_set<std::shared_ptr<Mount>> mounts;
+	// In the order of the file.
+	std::vector<std::shared_ptr<Mount>> m_mounts;
 };

@@ -1,6 +1,7 @@
 target_sources(
     ${CORE_TARGET_NAME}
-    PRIVATE appearance/mounts/mounts.cpp
+    PRIVATE appearance/appearance_list.cpp
+            appearance/mounts/mounts.cpp
             appearance/outfit/outfit.cpp
             appearance/attached_effects/attached_effects.cpp
             combat/combat.cpp

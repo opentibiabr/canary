@@ -647,10 +647,8 @@ public:
 	bool hasDistanceEffect(uint16_t effectId);
 
 	Groups groups;
-	[[no_unique_address]] Familiars familiars;
 	Map map;
 	std::unique_ptr<Mounts> mounts;
-	[[no_unique_address]] Outfits outfits;
 	Raids raids;
 	CyclopediaDonations cyclopediaDonations;
 	std::unique_ptr<Canary::protobuf::appearances::Appearances> m_appearancesPtr;

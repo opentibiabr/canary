@@ -319,4 +319,32 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		end)
 		t:equal(isRegistered, true, "its name is free again")
 	end)
+
+	suite:test("the outfits, the mounts and the familiars are there after each one is loaded again", function(t)
+		-- A familiar that does not need a premium account.
+		local grovebeast = 993
+		local player = t:player()
+		player:setVocation(VOCATION.ID.DRUID)
+		player:addFamiliar(grovebeast)
+		local citizen = player:getSex() == PLAYERSEX_FEMALE and 136 or 128
+
+		t:main(function()
+			-- The data of a server can be different, so what was there before the reload is what must be there after it.
+			local hadOutfit = player:hasOutfit(citizen)
+			local hadFamiliar = player:hasFamiliar(grovebeast)
+			local mount = Mount(1)
+			local mountName = mount and mount:getName()
+
+			t:equal(Game.reload(RELOAD_TYPE_OUTFITS), true)
+			t:equal(Game.reload(RELOAD_TYPE_MOUNTS), true)
+			t:equal(Game.reload(RELOAD_TYPE_FAMILIARS), true)
+
+			t:equal(player:hasOutfit(citizen), hadOutfit)
+			t:equal(player:hasFamiliar(grovebeast), hadFamiliar)
+			if mountName then
+				t:equal(Mount(1):getName(), mountName)
+				t:equal(Mount(mountName):getId(), 1)
+			end
+		end)
+	end)
 end)

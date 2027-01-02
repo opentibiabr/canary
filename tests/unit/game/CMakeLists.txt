@@ -3,6 +3,7 @@ add_subdirectory(raids)
 target_sources(
     canary_ut
     PRIVATE damage_buffs_test.cpp
+            appearance_lists_test.cpp
             dispatcher_budget_test.cpp
             dispatcher_policy_test.cpp
             dispatcher_wake_test.cpp

@@ -23,7 +23,6 @@
 #include "creatures/npcs/npc.hpp"
 #include "creatures/players/grouping/party.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
-#include "creatures/players/storages/storages.hpp"
 #include "creatures/players/components/player_forge_history.hpp"
 #include "creatures/players/components/pvp/expert_pvp.hpp"
 #include "server/network/protocol/protocolgame.hpp"

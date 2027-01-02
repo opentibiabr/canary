@@ -12,7 +12,6 @@
 #include "creatures/players/player.hpp"
 #include "creatures/appearance/outfit/outfit.hpp"
 #include "creatures/players/grouping/familiars.hpp"
-#include "creatures/players/storages/storages.hpp"
 #include "game/scheduling/dispatcher.hpp"
 #include "lua/callbacks/events_callbacks.hpp"
 

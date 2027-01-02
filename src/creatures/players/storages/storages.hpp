@@ -9,6 +9,17 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <cstdint>
+	#include <map>
+	#include <string>
+#endif
+
+namespace pugi {
+	class xml_node;
+}
+
+/// The names that `XML/storages.xml` gives to storage keys.
 class Storages {
 public:
 	Storages() = default;
@@ -20,6 +31,9 @@ public:
 	static Storages &getInstance();
 
 	bool loadFromXML();
+
+	/// Replaces the names with the ones of the node. What looks wrong in it goes to the log.
+	void load(const pugi::xml_node &storagesNode);
 
 	const std::map<std::string, uint32_t> &getStorageMap() const;
 

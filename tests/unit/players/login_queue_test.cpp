@@ -168,6 +168,7 @@ protected:
 		m_online.pop_back();
 	}
 
+private:
 	InjectionFixture m_injection;
 	std::filesystem::path m_directory;
 	std::string m_previousConfig;

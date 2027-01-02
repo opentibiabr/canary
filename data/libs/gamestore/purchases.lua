@@ -219,7 +219,7 @@ local function processNameChangePurchase(player, offer, productType, newName)
 		end)
 
 		local normalizedName = Game.getNormalizedPlayerName(newName, true)
-		if normalizedName then
+		if normalizedName or Worlds.isPlayerNameUsedInOthers(newName) then
 			return error({ code = 1, message = "This name is already used, please try again!" })
 		end
 

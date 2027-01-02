@@ -326,6 +326,17 @@ public:
 		return database.connect(&config.host, &config.user, &config.pass, &config.database, config.port, &config.sock);
 	}
 
+	[[nodiscard]] static bool canCreateDatabase() {
+		return readConfig().allowReset;
+	}
+
+	// Creates another database with schema.sql in the same server. The name must be the one of a test database.
+	static void createDatabase(std::string_view name) {
+		auto config = readConfig();
+		config.database = name;
+		resetDatabase(config);
+	}
+
 	static void init() {
 		static std::once_flag initOnce;
 		std::call_once(initOnce, [] {

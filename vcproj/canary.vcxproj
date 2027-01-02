@@ -110,6 +110,7 @@
     <ClInclude Include="..\src\database\database.hpp" />
     <ClInclude Include="..\src\database\databasemanager.hpp" />
     <ClInclude Include="..\src\database\databasetasks.hpp" />
+    <ClInclude Include="..\src\database\world_schema.hpp" />
     <ClInclude Include="..\src\database\database_definitions.hpp" />
     <ClInclude Include="..\src\declarations.hpp" />
     <ClInclude Include="..\src\enums\item_attribute.hpp" />
@@ -418,6 +419,7 @@
     <ClCompile Include="..\src\database\database.cpp" />
     <ClCompile Include="..\src\database\databasemanager.cpp" />
     <ClCompile Include="..\src\database\databasetasks.cpp" />
+    <ClCompile Include="..\src\database\world_schema.cpp" />
     <ClCompile Include="..\src\game\functions\game_reload.cpp" />
     <ClCompile Include="..\src\game\game.cpp" />
     <ClCompile Include="..\src\game\cyclopedia_storage.cpp" />

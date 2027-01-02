@@ -4,6 +4,5 @@ target_sources(
             counter_pointer.cpp
             pugicast.cpp
             tools.cpp
-            wildcardtree.cpp
             batch_update.cpp
 )

@@ -161,6 +161,7 @@
     <ClInclude Include="..\src\items\containers\depot\depotlocker.hpp" />
     <ClInclude Include="..\src\items\containers\inbox\inbox.hpp" />
     <ClInclude Include="..\src\items\containers\mailbox\mailbox.hpp" />
+    <ClInclude Include="..\src\items\item_cylinder.hpp" />
     <ClInclude Include="..\src\items\containers\rewards\reward.hpp" />
     <ClInclude Include="..\src\items\containers\rewards\rewardchest.hpp" />
     <ClInclude Include="..\src\items\cylinder.hpp" />
@@ -462,6 +463,7 @@
     <ClCompile Include="..\src\items\containers\rewards\reward.cpp" />
     <ClCompile Include="..\src\items\containers\rewards\rewardchest.cpp" />
     <ClCompile Include="..\src\items\cylinder.cpp" />
+    <ClCompile Include="..\src\items\item_cylinder.cpp" />
     <ClCompile Include="..\src\items\decay\decay.cpp" />
     <ClCompile Include="..\src\items\functions\item\attribute.cpp" />
     <ClCompile Include="..\src\items\functions\item\custom_attribute.cpp" />

@@ -44,10 +44,6 @@ ReturnValue Teleport::queryRemove(const std::shared_ptr<Thing> &, uint32_t, uint
 	return RETURNVALUE_NOERROR;
 }
 
-std::shared_ptr<Cylinder> Teleport::queryDestination(int32_t &, const std::shared_ptr<Thing> &, std::shared_ptr<Item> &, uint32_t &) {
-	return getTeleport();
-}
-
 bool Teleport::checkInfinityLoop(const std::shared_ptr<Tile> &destTile) {
 	if (!destTile) {
 		return false;
@@ -77,15 +73,7 @@ bool Teleport::checkInfinityLoop(const std::shared_ptr<Tile> &destTile) {
 	return false;
 }
 
-void Teleport::addThing(const std::shared_ptr<Thing> &thing) {
-	return addThing(0, thing);
-}
-
-void Teleport::addThing(int32_t, const std::shared_ptr<Thing> &thing) {
-	if (!thing) {
-		return;
-	}
-
+void Teleport::receive(const std::shared_ptr<Thing> &thing) {
 	if (destPos.x == 0 && destPos.y == 0 && destPos.z == 0) {
 		const auto &thingCreature = thing->getCreature();
 		const auto thingCreatureName = thingCreature ? thingCreature->getName() : "Unknown";
@@ -124,24 +112,4 @@ void Teleport::addThing(int32_t, const std::shared_ptr<Thing> &thing) {
 
 		g_game().internalMoveItem(getTile(), destTile, INDEX_WHEREEVER, item, item->getItemCount(), nullptr);
 	}
-}
-
-void Teleport::updateThing(const std::shared_ptr<Thing> &, uint16_t, uint32_t) {
-	//
-}
-
-void Teleport::replaceThing(uint32_t, const std::shared_ptr<Thing> &) {
-	//
-}
-
-void Teleport::removeThing(const std::shared_ptr<Thing> &, uint32_t) {
-	//
-}
-
-void Teleport::postAddNotification(const std::shared_ptr<Thing> &thing, const std::shared_ptr<Cylinder> &oldParent, int32_t index, CylinderLink_t) {
-	getParent()->postAddNotification(thing, oldParent, index, LINK_PARENT);
-}
-
-void Teleport::postRemoveNotification(const std::shared_ptr<Thing> &thing, const std::shared_ptr<Cylinder> &newParent, int32_t index, CylinderLink_t) {
-	getParent()->postRemoveNotification(thing, newParent, index, LINK_PARENT);
 }

@@ -27,10 +27,35 @@
 #include "utils/tools.hpp"
 #include "game/scheduling/dispatcher.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <functional>
+	#include <ranges>
+	#include <type_traits>
+#endif
+
 auto real_nullptr_tile = std::make_shared<StaticTile>(0xFFFF, 0xFFFF, 0xFF);
 const std::shared_ptr<Tile> &Tile::nullptr_tile = real_nullptr_tile;
 
 namespace {
+	/// The item of one kind that is in a tile: the ground, or the last one of the list. The getter of the item tells its kind.
+	template <auto Getter>
+	auto findSpecialItem(const std::shared_ptr<Item> &ground, const TileItemVector* items) -> std::invoke_result_t<decltype(Getter), Item &> {
+		if (ground) {
+			if (auto found = std::invoke(Getter, *ground)) {
+				return found;
+			}
+		}
+
+		if (items) {
+			for (const auto &item : std::ranges::reverse_view(*items)) {
+				if (auto found = std::invoke(Getter, *item)) {
+					return found;
+				}
+			}
+		}
+		return nullptr;
+	}
+
 	bool queryExpertPvpFieldStep(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Item> &ground, const TileItemVector* items, uint32_t tileFlags, ReturnValue &ret) {
 		const auto &player = creature ? creature->getPlayer() : nullptr;
 		if (!player || !ExpertPvp::isEnabled()) {
@@ -240,94 +265,23 @@ std::string Tile::getDescription(int32_t) {
 }
 
 std::shared_ptr<Teleport> Tile::getTeleportItem() const {
-	if (!hasFlag(TILESTATE_TELEPORT)) {
-		return nullptr;
-	}
-
-	if (const TileItemVector* items = getItemList()) {
-		for (const auto &item : std::ranges::reverse_view(*items)) {
-			if (item->getTeleport()) {
-				return item->getTeleport();
-			}
-		}
-	}
-	return nullptr;
+	return hasFlag(TILESTATE_TELEPORT) ? findSpecialItem<&Item::getTeleport>(nullptr, getItemList()) : nullptr;
 }
 
 std::shared_ptr<MagicField> Tile::getFieldItem() const {
-	if (!hasFlag(TILESTATE_MAGICFIELD)) {
-		return nullptr;
-	}
-
-	if (ground && ground->getMagicField()) {
-		return ground->getMagicField();
-	}
-
-	if (const TileItemVector* items = getItemList()) {
-		for (const auto &item : std::ranges::reverse_view(*items)) {
-			if (item->getMagicField()) {
-				return item->getMagicField();
-			}
-		}
-	}
-	return nullptr;
+	return hasFlag(TILESTATE_MAGICFIELD) ? findSpecialItem<&Item::getMagicField>(ground, getItemList()) : nullptr;
 }
 
 std::shared_ptr<TrashHolder> Tile::getTrashHolder() const {
-	if (!hasFlag(TILESTATE_TRASHHOLDER)) {
-		return nullptr;
-	}
-
-	if (ground && ground->getTrashHolder()) {
-		return ground->getTrashHolder();
-	}
-
-	if (const TileItemVector* items = getItemList()) {
-		for (const auto &item : std::ranges::reverse_view(*items)) {
-			if (item->getTrashHolder()) {
-				return item->getTrashHolder();
-			}
-		}
-	}
-	return nullptr;
+	return hasFlag(TILESTATE_TRASHHOLDER) ? findSpecialItem<&Item::getTrashHolder>(ground, getItemList()) : nullptr;
 }
 
 std::shared_ptr<Mailbox> Tile::getMailbox() const {
-	if (!hasFlag(TILESTATE_MAILBOX)) {
-		return nullptr;
-	}
-
-	if (ground && ground->getMailbox()) {
-		return ground->getMailbox();
-	}
-
-	if (const TileItemVector* items = getItemList()) {
-		for (const auto &item : std::ranges::reverse_view(*items)) {
-			if (item->getMailbox()) {
-				return item->getMailbox();
-			}
-		}
-	}
-	return nullptr;
+	return hasFlag(TILESTATE_MAILBOX) ? findSpecialItem<&Item::getMailbox>(ground, getItemList()) : nullptr;
 }
 
 std::shared_ptr<BedItem> Tile::getBedItem() const {
-	if (!hasFlag(TILESTATE_BED)) {
-		return nullptr;
-	}
-
-	if (ground && ground->getBed()) {
-		return ground->getBed();
-	}
-
-	if (const TileItemVector* items = getItemList()) {
-		for (const auto &item : std::ranges::reverse_view(*items)) {
-			if (item->getBed()) {
-				return item->getBed();
-			}
-		}
-	}
-	return nullptr;
+	return hasFlag(TILESTATE_BED) ? findSpecialItem<&Item::getBed>(ground, getItemList()) : nullptr;
 }
 
 std::shared_ptr<Creature> Tile::getTopCreature() const {

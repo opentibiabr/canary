@@ -9,6 +9,17 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <cstdint>
+	#include <cstring>
+	#include <memory>
+	#include <string>
+	#include <vector>
+
+	#include "utils/definitions.hpp"
+#endif
+
 namespace pugi {
 	class xml_document;
 }

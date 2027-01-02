@@ -7,6 +7,7 @@
  * Website: https://docs.opentibiabr.com/
  */
 
+#include "config/configmanager.hpp"
 #include "creatures/appearance/attached_effects/attached_effects.hpp"
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/appearance/outfit/outfit.hpp"
@@ -16,6 +17,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <limits>
+	#include <string>
 	#include <pugixml.hpp>
 #endif
 
@@ -23,6 +25,18 @@
 
 class AppearanceListsTest : public ::testing::Test {
 protected:
+	void SetUp() override {
+		// The client files are not loaded, so the check of the look types would refuse all of them.
+		m_previousConfig = g_configManager().getConfigFileLua();
+		(void)g_configManager().setConfigFileLua(std::string { TESTS_SOURCE_DIR } + "/tests/fixture/config/appearance_lists_test.lua");
+		ASSERT_TRUE(g_configManager().reload());
+		ASSERT_FALSE(g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS));
+	}
+
+	void TearDown() override {
+		(void)g_configManager().setConfigFileLua(m_previousConfig);
+	}
+
 	template <typename List>
 	void load(List &list, const char* text) {
 		pugi::xml_document document;
@@ -32,6 +46,7 @@ protected:
 
 private:
 	InjectionFixture m_injection;
+	std::string m_previousConfig;
 };
 
 TEST_F(AppearanceListsTest, LoadsOnlyTheValidOutfits) {

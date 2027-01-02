@@ -1,0 +1,1 @@
+warnUnsafeScripts = false

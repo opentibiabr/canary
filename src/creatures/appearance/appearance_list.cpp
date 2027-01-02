@@ -13,6 +13,10 @@
 #include "game/game.hpp"
 #include "utils/tools.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <pugixml.hpp>
+#endif
+
 bool AppearanceList::readFile(pugi::xml_document &document, const std::string &fileName, const std::string &caller) {
 	const auto path = g_configManager().getString(CORE_DIRECTORY) + "/XML/" + fileName;
 	const auto result = document.load_file(path.c_str());

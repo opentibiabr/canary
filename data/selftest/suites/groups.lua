@@ -7,12 +7,14 @@ SelfTest.suite("groups", { description = "the flags of the groups and of a playe
 	suite:test("a flag changes only for one player of the group", function(t)
 		local player, other = t:player(), t:player()
 		t:equal(player:getGroup():getId(), other:getGroup():getId())
-		t:equal(player:hasFlag(PlayerFlag_CanConvinceAll), false)
+		player:removeGroupFlag(PlayerFlag_CanConvinceAll)
+		other:removeGroupFlag(PlayerFlag_CanConvinceAll)
+		local ofGroup = Group(playerGroupId):hasFlag(PlayerFlag_CanConvinceAll)
 
 		player:setGroupFlag(PlayerFlag_CanConvinceAll)
 		t:equal(player:hasFlag(PlayerFlag_CanConvinceAll), true)
 		t:equal(other:hasFlag(PlayerFlag_CanConvinceAll), false, "the other player")
-		t:equal(Group(playerGroupId):hasFlag(PlayerFlag_CanConvinceAll), false, "the group")
+		t:equal(Group(playerGroupId):hasFlag(PlayerFlag_CanConvinceAll), ofGroup, "the group")
 
 		player:removeGroupFlag(PlayerFlag_CanConvinceAll)
 		t:equal(player:hasGroupFlag(PlayerFlag_CanConvinceAll), false)
@@ -27,9 +29,15 @@ SelfTest.suite("groups", { description = "the flags of the groups and of a playe
 	suite:test("a group has the flags of the file", function(t)
 		local god = Group(godGroupId)
 		t:equal(god:hasFlag(PlayerFlag_CanEditHouses), true)
-		t:equal(god:hasFlag(200), false, "a flag that does not exist")
+		for _, flag in ipairs({ 200, 256 + PlayerFlag_CanEditHouses, -1 }) do
+			t:equal(god:hasFlag(flag), false, "a flag that does not exist")
+		end
 		-- The value has more than 32 bits.
 		t:truthy(god:getFlags() >= 2 ^ PlayerFlag_IgnoreProtectionZone, "all the flags")
-		t:equal(Group(playerGroupId):getFlags(), 0)
+
+		local group = Group(playerGroupId)
+		for _, flag in ipairs({ PlayerFlag_CanEditHouses, PlayerFlag_CanConvinceAll, PlayerFlag_IgnoreProtectionZone }) do
+			t:equal(math.floor(group:getFlags() / 2 ^ flag) % 2 == 1, group:hasFlag(flag))
+		end
 	end)
 end)

@@ -9,6 +9,8 @@
 
 #include "lua/functions/creatures/player/player_functions.hpp"
 
+#include "lua/functions/creatures/player/group_functions.hpp"
+
 #include "account/account.hpp"
 #include "creatures/appearance/mounts/mounts.hpp"
 #include "creatures/combat/spells.hpp"
@@ -4597,7 +4599,7 @@ int PlayerFunctions::luaPlayerHasGroupFlag(lua_State* L) {
 		return 0;
 	}
 
-	Lua::pushBoolean(L, player->hasFlag(Lua::getNumber<PlayerFlags_t>(L, 2)));
+	Lua::pushBoolean(L, player->hasFlag(GroupFunctions::getPlayerFlag(L, 2)));
 	return 1;
 }
 
@@ -4610,7 +4612,7 @@ int PlayerFunctions::luaPlayerSetGroupFlag(lua_State* L) {
 		return 0;
 	}
 
-	player->setFlag(Lua::getNumber<PlayerFlags_t>(L, 2));
+	player->setFlag(GroupFunctions::getPlayerFlag(L, 2));
 	return 1;
 }
 
@@ -4623,7 +4625,7 @@ int PlayerFunctions::luaPlayerRemoveGroupFlag(lua_State* L) {
 		return 0;
 	}
 
-	player->removeFlag(Lua::getNumber<PlayerFlags_t>(L, 2));
+	player->removeFlag(GroupFunctions::getPlayerFlag(L, 2));
 	return 1;
 }
 

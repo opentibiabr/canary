@@ -3,7 +3,7 @@
 function onUpdateDatabase()
 	logger.info("Updating database to version 62 (expand Exaltation Forge dust limits)")
 
-	-- The server goes on to the next file when a migration fails. Recording 62 after a failed 61 would hide 61 from
+	-- Older servers go on to the next file when a migration fails. Recording 62 after a failed 61 would hide 61 from
 	-- the next start, so wait for it.
 	local result = db.storeQuery("SELECT `value` FROM `server_config` WHERE `config` = 'db_version'")
 	if not result then

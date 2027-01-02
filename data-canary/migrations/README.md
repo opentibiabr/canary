@@ -25,6 +25,8 @@ The migration system is designed to apply updates to the database schema or data
 4. **Update Database Version**:
    - After each migration script is successfully applied, the system updates the database version to reflect the applied change.
    - This ensures that the script is not re-applied on subsequent server startups.
+   - If a script fails with a Lua error, the update stops there and the log shows the reason. That script and the newer ones run in the next startup, so a script must be able to run again after it stopped in the middle.
+   - A `db.query` that fails only returns `false`. Call `error()` when the script cannot continue without it.
 
 ## Example Migration Script
 

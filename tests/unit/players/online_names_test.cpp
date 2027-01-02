@@ -63,9 +63,11 @@ protected:
 	}
 
 	void expectError(std::string_view start, ReturnValue error) const {
-		std::shared_ptr<Player> player;
+		// An error does not change the player that the caller has.
+		const auto previous = createPlayer("Previous");
+		auto player = previous;
 		EXPECT_EQ(error, m_names.findByStart(start, player)) << start;
-		EXPECT_EQ(nullptr, player) << start;
+		EXPECT_EQ(previous, player) << start;
 	}
 
 private:

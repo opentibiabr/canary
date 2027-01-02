@@ -85,6 +85,7 @@ std::size_t WaitingList::getTime(std::size_t slot) {
 
 bool WaitingList::clientLogin(const std::shared_ptr<Player> &player) {
 	if (player->hasFlag(PlayerFlags_t::CanAlwaysLogin) || player->getAccountType() >= ACCOUNT_TYPE_GAMEMASTER) {
+		m_queue.leave(player->getGUID());
 		return true;
 	}
 

@@ -210,6 +210,18 @@ TEST_F(WaitingListTest, CountsThePlacesRightAfterAPremiumPlayerEnters) {
 	EXPECT_TRUE(waitingList.clientLogin(regular));
 }
 
+TEST_F(WaitingListTest, RemovesAPlayerThatDoesNotNeedToWaitAnymore) {
+	WaitingList waitingList;
+	const auto first = createPlayer(10, "First");
+	const auto second = createPlayer(11, "Second");
+	EXPECT_FALSE(waitingList.clientLogin(first));
+	EXPECT_FALSE(waitingList.clientLogin(second));
+
+	first->setFlag(PlayerFlags_t::CanAlwaysLogin);
+	EXPECT_TRUE(waitingList.clientLogin(first));
+	EXPECT_EQ(1, waitingList.getClientSlot(second));
+}
+
 TEST_F(WaitingListTest, AcceptsAChangeOfPremiumStatusWhileWaiting) {
 	WaitingList waitingList;
 	const auto first = createPlayer(10, "First");

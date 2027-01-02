@@ -52,7 +52,7 @@ class ContainerIterator;
 class Item;
 class BedItem;
 class DBResult;
-class WildcardTreeNode;
+class OnlineNames;
 
 struct Achievement;
 struct HighscoreCategory;
@@ -912,7 +912,7 @@ private:
 	size_t lastBucket = 0;
 	size_t lastImbuedBucket = 0;
 
-	std::shared_ptr<WildcardTreeNode> wildcardTree = nullptr;
+	std::unique_ptr<OnlineNames> m_onlineNames;
 
 	std::vector<std::shared_ptr<Monster>> monsters;
 	// This works only for unique monsters (bosses, quest monsters, etc)

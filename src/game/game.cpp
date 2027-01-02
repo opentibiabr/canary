@@ -29,6 +29,7 @@
 #include "creatures/players/grouping/team_finder.hpp"
 #include "creatures/players/highscore_category.hpp"
 #include "creatures/players/imbuements/imbuements.hpp"
+#include "creatures/players/management/online_names.hpp"
 #include "creatures/players/player.hpp"
 #include "creatures/players/components/pvp/expert_pvp.hpp"
 #include "enums/player_wheel.hpp"
@@ -64,7 +65,6 @@
 #include "server/network/webhook/webhook.hpp"
 #include "server/server.hpp"
 #include "utils/tools.hpp"
-#include "utils/wildcardtree.hpp"
 #include "creatures/players/vocations/vocation.hpp"
 #include "creatures/players/components/wheel/wheel_definitions.hpp"
 
@@ -786,7 +786,7 @@ Game::Game() {
 	m_IOWheel = std::make_unique<IOWheel>();
 	m_attachedEffects = std::make_unique<AttachedEffects>();
 
-	wildcardTree = std::make_shared<WildcardTreeNode>(false);
+	m_onlineNames = std::make_unique<OnlineNames>();
 
 	mounts = std::make_unique<Mounts>();
 
@@ -1710,7 +1710,7 @@ ReturnValue Game::getPlayerByNameWildcard(const std::string &s, std::shared_ptr<
 	if (s.back() == '~') {
 		const std::string &query = asLowerCaseString(s.substr(0, strlen - 1));
 		std::string result;
-		ReturnValue ret = wildcardTree->findOne(query, result);
+		ReturnValue ret = m_onlineNames->findByStart(query, result);
 		if (ret != RETURNVALUE_NOERROR) {
 			return ret;
 		}
@@ -12108,14 +12108,14 @@ std::shared_ptr<Player> Game::getDeadPlayer(const std::string &playerName) {
 void Game::addPlayer(const std::shared_ptr<Player> &player) {
 	const std::string &lowercase_name = asLowerCaseString(player->getName());
 	mappedPlayerNames[lowercase_name] = player;
-	wildcardTree->insert(lowercase_name);
+	m_onlineNames->add(lowercase_name);
 	players[player->getID()] = player;
 }
 
 void Game::removePlayer(const std::shared_ptr<Player> &player) {
 	const std::string &lowercase_name = asLowerCaseString(player->getName());
 	mappedPlayerNames.erase(lowercase_name);
-	wildcardTree->remove(lowercase_name);
+	m_onlineNames->remove(lowercase_name);
 	players.erase(player->getID());
 	ExpertPvp::refreshAllVisibleSituationMarks();
 }

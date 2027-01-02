@@ -229,8 +229,13 @@ protected:
 		WorldSchemaDBTest::TearDown();
 	}
 
-	void writeMigration(int32_t number, std::string_view statement) const {
-		std::ofstream(folder / "migrations" / fmt::format("{}.lua", number)) << "function onUpdateDatabase()\n\tdb.query([[" << statement << "]])\nend\n";
+	void writeMigration(int32_t number, std::initializer_list<std::string_view> statements) const {
+		std::ofstream file(folder / "migrations" / fmt::format("{}.lua", number));
+		file << "function onUpdateDatabase()\n";
+		for (const auto statement : statements) {
+			file << "\tdb.query([[" << statement << "]])\n";
+		}
+		file << "end\n";
 	}
 
 	static int32_t secondVersion() {
@@ -246,21 +251,21 @@ private:
 };
 
 TEST_F(WorldMigrationsDBTest, ARefusedMigrationIsNotRecorded) {
-	writeMigration(version + 1, "UPDATE `players` INNER JOIN `accounts` ON `accounts`.`id` = `players`.`account_id` SET `players`.`level` = 9");
-	writeMigration(version + 2, "CREATE TABLE `after_refused` (`id` INT NOT NULL)");
+	writeMigration(version + 1, { "UPDATE `players` INNER JOIN `accounts` ON `accounts`.`id` = `players`.`account_id` SET `players`.`level` = 9", "CREATE TABLE `after_refused` (`id` INT NOT NULL)" });
+	writeMigration(version + 2, { "CREATE TABLE `of_next_version` (`id` INT NOT NULL)" });
 	EXPECT_THROW(DatabaseManager::updateDatabase(second), world_schema::SetupError);
 	EXPECT_EQ(version, secondVersion());
-	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = '{}' AND `TABLE_NAME` = 'after_refused'", SECOND)));
+	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = '{}' AND `TABLE_NAME` IN ('after_refused', 'of_next_version')", SECOND)));
 
 	// After its owner corrects it, the next start runs both.
-	writeMigration(version + 1, "UPDATE `players` SET `level` = 9 WHERE `account_id` IN (SELECT `id` FROM `accounts`)");
+	writeMigration(version + 1, { "UPDATE `players` SET `level` = 9 WHERE `account_id` IN (SELECT `id` FROM `accounts`)", "CREATE TABLE `after_refused` (`id` INT NOT NULL)" });
 	EXPECT_NO_THROW(DatabaseManager::updateDatabase(second));
 	EXPECT_EQ(version + 2, secondVersion());
 	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `{}`.`players` WHERE `level` <> 9", SECOND)));
 }
 
 TEST_F(WorldMigrationsDBTest, AChangeOfTheAccountsBelongsToTheMainWorld) {
-	writeMigration(version + 1, "ALTER TABLE `accounts` ADD COLUMN `of_migration` INT NOT NULL DEFAULT 0");
+	writeMigration(version + 1, { "ALTER TABLE `accounts` ADD COLUMN `of_migration` INT NOT NULL DEFAULT 0" });
 	EXPECT_NO_THROW(DatabaseManager::updateDatabase(second));
 	EXPECT_EQ(version + 1, secondVersion());
 	EXPECT_EQ(0, number(fmt::format("SELECT COUNT(*) FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = '{}' AND `COLUMN_NAME` = 'of_migration'", MAIN)));

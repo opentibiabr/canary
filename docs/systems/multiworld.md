@@ -83,7 +83,8 @@ For who writes a migration:
 
 - Change the database only with `db.query`, one table in each statement. An additional world refuses an `UPDATE`,
   `DELETE`, `DROP`, `RENAME` or `WITH` that uses a shared table together with others: it does not start and shows the statement. To
-  read another table, use a subquery.
+  read another table, use a subquery. The statements after the refused one do not run, and the corrected migration runs again from
+  its first statement.
 - A new table with data of the account, and not of a character, must be added to `SHARED_TABLES`.
 - A shared table must not have a foreign key to a table of a world.
 - A foreign key of a new table of a world to `accounts` fails in an additional world, where `accounts` is a view. Leave it out,

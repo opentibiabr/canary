@@ -29,9 +29,15 @@ namespace InternalDBManager {
 	// db.query in the migrations of an additional world. The main world already ran the same migration, so a statement that
 	// changes a table of the accounts must not run a second time. The upvalue receives the statement that cannot run here.
 	int queryOwnTables(lua_State* L) {
+		auto &refused = *static_cast<std::string*>(lua_touserdata(L, lua_upvalueindex(1)));
+		if (!refused.empty()) {
+			// The rest could remove what the corrected statement needs.
+			Lua::pushBoolean(L, false);
+			return 1;
+		}
 		const auto statement = Lua::getString(L, -1);
 		if (world_schema::mixesSharedTables(statement)) {
-			*static_cast<std::string*>(lua_touserdata(L, lua_upvalueindex(1))) = statement;
+			refused = statement;
 			Lua::pushBoolean(L, false);
 			return 1;
 		}

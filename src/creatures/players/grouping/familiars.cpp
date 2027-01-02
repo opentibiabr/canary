@@ -44,7 +44,7 @@ bool Familiars::loadFromXml() {
 
 	for (const auto &familiarsNode : doc.child("familiars").children()) {
 		pugi::xml_attribute attr;
-		if ((attr = familiarsNode.attribute("enabled") && !attr.as_bool())) {
+		if ((attr = familiarsNode.attribute("enabled")) && !attr.as_bool()) {
 			continue;
 		}
 

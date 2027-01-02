@@ -1433,13 +1433,13 @@ void Combat::setupChain(const std::shared_ptr<Weapon> &weapon) {
 	auto area = std::make_unique<AreaCombat>();
 	area->setupArea(areaList, 7);
 	setArea(area);
-	g_logger().trace("Weapon: {}, element type: {}", Item::items[weapon->getID()].name, weapon->params.combatType);
-	setParam(COMBAT_PARAM_TYPE, weapon->params.combatType);
+	g_logger().trace("Weapon: {}, element type: {}", Item::items[weapon->getID()].name, weapon->getCombatType());
+	setParam(COMBAT_PARAM_TYPE, weapon->getCombatType());
 	if (weaponType != WEAPON_WAND) {
 		setParam(COMBAT_PARAM_BLOCKARMOR, true);
 	}
 
-	weapon->params.chainCallback = std::make_unique<ChainCallback>();
+	weapon->enableChain();
 
 	auto setCommonValues = [this, weapon](double formula, SoundEffect_t impactSound, uint32_t effect) {
 		double weaponSkillFormula = weapon->getChainSkillValue();
@@ -1582,6 +1582,13 @@ bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const std::shared
 }
 
 bool Combat::doCombat(const std::shared_ptr<Creature> &caster, const Position &position, ElementalSpellCastSnapshot elementalSpellCast, uint32_t instantSpellCastToken) const {
+	// An area spell around a player who is not the first on the stack is refused here, so that its script answers false and it is not paid.
+	if (const auto &player = caster ? caster->getPlayer() : nullptr; player && area && !instantSpellName.empty() && g_game().getWorldType() == WORLD_TYPE_NO_PVP && position == player->getPosition() && !player->isFirstOnStack()) {
+		player->sendCancelMessage(RETURNVALUE_NOTPOSSIBLE);
+		player->sendMagicEffect(position, CONST_ME_POFF);
+		return false;
+	}
+
 	bool result = true;
 	if (caster != nullptr && params.chainCallback) {
 		result = doCombatChain(caster, caster, params.aggressive, elementalSpellCast);

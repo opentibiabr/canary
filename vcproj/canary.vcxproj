@@ -30,6 +30,8 @@
     <ClInclude Include="..\src\creatures\appearance\outfit\outfit.hpp" />
     <ClInclude Include="..\src\creatures\appearance\attached_effects\attached_effects.hpp" />
     <ClInclude Include="..\src\creatures\combat\combat.hpp" />
+    <ClInclude Include="..\src\creatures\combat\spell_cast.hpp" />
+    <ClInclude Include="..\src\creatures\combat\spell_formulas.hpp" />
     <ClInclude Include="..\src\creatures\combat\spells.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition.hpp" />
     <ClInclude Include="..\src\creatures\conditions\condition_archive.hpp" />
@@ -77,6 +79,7 @@
     <ClInclude Include="..\src\creatures\players\imbuements\imbuements.hpp" />
     <ClInclude Include="..\src\creatures\players\livestream\livestream.hpp" />
     <ClInclude Include="..\src\creatures\players\management\ban.hpp" />
+    <ClInclude Include="..\src\creatures\players\management\online_names.hpp" />
     <ClInclude Include="..\src\creatures\players\management\waitlist.hpp" />
     <ClInclude Include="..\src\creatures\players\storages\storages.hpp" />
     <ClInclude Include="..\src\creatures\players\player.hpp" />
@@ -101,6 +104,7 @@
     <ClInclude Include="..\src\creatures\players\components\weapon_proficiency.hpp" />
     <ClInclude Include="..\src\creatures\players\components\weapon_proficiency_augments.hpp" />
     <ClInclude Include="..\src\creatures\players\components\weapon_proficiency_homing.hpp" />
+    <ClInclude Include="..\src\creatures\players\components\worn_item_bonus.hpp" />
     <ClInclude Include="..\src\creatures\players\wheel\wheel_definitions.hpp" />
     <ClInclude Include="..\src\database\database.hpp" />
     <ClInclude Include="..\src\database\databasemanager.hpp" />
@@ -170,6 +174,8 @@
     <ClInclude Include="..\src\items\thing.hpp" />
     <ClInclude Include="..\src\items\tile.hpp" />
     <ClInclude Include="..\src\items\trashholder.hpp" />
+    <ClInclude Include="..\src\items\weapons\weapon_attack.hpp" />
+    <ClInclude Include="..\src\items\weapons\weapon_formulas.hpp" />
     <ClInclude Include="..\src\items\weapons\weapons.hpp" />
     <ClInclude Include="..\src\kv\value_wrapper_proto.hpp" />
     <ClInclude Include="..\src\kv\value_wrapper.hpp" />
@@ -274,6 +280,8 @@
     <ClInclude Include="..\src\map\mapcache.hpp" />
     <ClInclude Include="..\src\map\map_const.hpp" />
     <ClInclude Include="..\src\map\map_definitions.hpp" />
+    <ClInclude Include="..\src\map\world_map_build.hpp" />
+    <ClInclude Include="..\src\map\world_map_text.hpp" />
     <ClInclude Include="..\src\map\navigation_snapshot.hpp" />
     <ClInclude Include="..\src\map\spectators.hpp" />
     <ClInclude Include="..\src\map\town.hpp" />
@@ -334,7 +342,6 @@
     <ClInclude Include="..\src\utils\utils_definitions.hpp" />
     <ClInclude Include="..\src\utils\vectorset.hpp" />
     <ClInclude Include="..\src\utils\vectorsort.hpp" />
-    <ClInclude Include="..\src\utils\wildcardtree.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\account\account_repository.cpp" />
@@ -344,6 +351,8 @@
     <ClCompile Include="..\src\creatures\appearance\outfit\outfit.cpp" />
     <ClCompile Include="..\src\creatures\appearance\attached_effects\attached_effects.cpp" />
     <ClCompile Include="..\src\creatures\combat\combat.cpp" />
+    <ClCompile Include="..\src\creatures\combat\spell_cast.cpp" />
+    <ClCompile Include="..\src\creatures\combat\spell_formulas.cpp" />
     <ClCompile Include="..\src\creatures\combat\spells.cpp" />
     <ClCompile Include="..\src\creatures\conditions\condition.cpp" />
     <ClCompile Include="..\src\creatures\conditions\condition_protection.cpp" />
@@ -383,6 +392,7 @@
     <ClCompile Include="..\src\creatures\players\imbuements\imbuements.cpp" />
     <ClCompile Include="..\src\creatures\players\livestream\livestream.cpp" />
     <ClCompile Include="..\src\creatures\players\management\ban.cpp" />
+    <ClCompile Include="..\src\creatures\players\management\online_names.cpp" />
     <ClCompile Include="..\src\creatures\players\management\waitlist.cpp" />
     <ClCompile Include="..\src\creatures\players\storages\storages.cpp" />
     <ClCompile Include="..\src\creatures\players\player.cpp" />
@@ -403,6 +413,7 @@
     <ClCompile Include="..\src\creatures\players\components\pvp\player_pvp.cpp" />
     <ClCompile Include="..\src\creatures\players\components\wheel\player_wheel.cpp" />
     <ClCompile Include="..\src\creatures\players\components\weapon_proficiency.cpp" />
+    <ClCompile Include="..\src\creatures\players\components\worn_item_bonus.cpp" />
     <ClCompile Include="..\src\database\database.cpp" />
     <ClCompile Include="..\src\database\databasemanager.cpp" />
     <ClCompile Include="..\src\database\databasetasks.cpp" />
@@ -458,6 +469,8 @@
     <ClCompile Include="..\src\items\thing.cpp" />
     <ClCompile Include="..\src\items\tile.cpp" />
     <ClCompile Include="..\src\items\trashholder.cpp" />
+    <ClCompile Include="..\src\items\weapons\weapon_attack.cpp" />
+    <ClCompile Include="..\src\items\weapons\weapon_formulas.cpp" />
     <ClCompile Include="..\src\items\weapons\weapons.cpp" />
     <ClCompile Include="..\src\kv\value_wrapper.cpp" />
     <ClCompile Include="..\src\kv\value_wrapper_proto.cpp" />
@@ -548,6 +561,8 @@
     <ClCompile Include="..\src\map\navigation_snapshot.cpp" />
     <ClCompile Include="..\src\map\map_download.cpp" />
     <ClCompile Include="..\src\map\mapcache.cpp" />
+    <ClCompile Include="..\src\map\world_map_build.cpp" />
+    <ClCompile Include="..\src\map\world_map_text.cpp" />
     <ClCompile Include="..\src\extensions\extensions.cpp" />
     <ClCompile Include="..\src\main.cpp" />
     <ClCompile Include="..\src\canary_server.cpp" />
@@ -587,7 +602,6 @@
     <ClCompile Include="..\src\utils\counter_pointer.cpp" />
     <ClCompile Include="..\src\utils\pugicast.cpp" />
     <ClCompile Include="..\src\utils\tools.cpp" />
-    <ClCompile Include="..\src\utils\wildcardtree.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\pch.cpp">

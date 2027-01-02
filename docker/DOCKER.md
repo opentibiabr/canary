@@ -237,12 +237,53 @@ the Docker service name.
 ```env
 CANARY_TEST_ACCOUNTS=true
 CANARY_DATA_PACK=data-otservbr-global
-CANARY_MAP_URL=https://github.com/opentibiabr/canary/releases/download/v3.7.1/otservbr.otbm
+CANARY_MAP_URL=
 ```
 
-The Docker image intentionally does not embed the large `.otbm` map file. On the
-first run with `CANARY_DATA_PACK=data-otservbr-global`, the entrypoint downloads
-the map from `CANARY_MAP_URL` if it is missing.
+The Docker image has the map of `data-otservbr-global` as text. The server builds
+the `.otbm` file from it at the first start of each new container, which takes
+seconds and downloads nothing. See [the world map as
+text](../docs/maps/world-source.md).
+
+To use a map of your own with `CANARY_DATA_PACK=data-otservbr-global`, set
+`CANARY_MAP_URL` to the address of its `.otbm` file. The entrypoint downloads it
+at the first start as `otservbr.otbm`, and the server says in the log that this
+map did not come from the text. An address of a Canary release, which older
+`.env` files have, is ignored: the text in the image is newer.
+
+The name of the file does not make a map compatible. The world project of the
+data pack (`otservbr.world.json`) still applies, and the server does not start
+when the map lacks an item that the project expects in a position. Use
+`CANARY_MAP_URL` alone only for a changed copy of the map of this data pack that
+keeps those items and the ground around them. For another map, also build an
+image with [your own `config.lua`](#custom-configlua) and set
+`worldConfiguration = "legacy"` in it. The server then opens the map without the
+world project. See [the migration guide](../docs/systems/world-migration.md) for
+the modes. Scripts of the data pack that use fixed positions still run, so they
+can write errors in the log or change items of your map.
+
+The entrypoint downloads only the `.otbm` file. It has the ground, the items and
+the squares of each house and zone. Other files have the creatures, the NPCs and
+the data of the houses and zones, such as names and rent. When the file of the
+houses has one that is not in the map, the server logs an error and does not read
+the houses after it.
+
+The map has the names of these files inside, and the server looks for them in the
+folder `world` of the data pack. When they are not the files of the data pack,
+copy yours into that folder, with the same names, in the image you build. A map
+without these names makes the server look in `/canary` for
+`otservbr-monster.xml`, `otservbr-npc.xml`, `otservbr-house.xml` and
+`otservbr-zones.xml`. Set the names in the map editor to avoid this.
+
+With `CANARY_DATA_PACK=data-canary`, leave `CANARY_MAP_URL` empty. The server
+then opens the map `canary` of that data pack. It has no world project, so the
+entrypoint sets `worldConfiguration = "legacy"`.
+
+When the folder `/data/server` exists, the entrypoint copies the data pack to it
+before the server starts. At the first start of a container this copy has the
+text and not the `.otbm` file, because the server did not build it yet. It has
+the `.otbm` file after a restart of the same container, or when the entrypoint
+downloaded a map of your own.
 
 When `CANARY_TEST_ACCOUNTS=true`, the container imports:
 

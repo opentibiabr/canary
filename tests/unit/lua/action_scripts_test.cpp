@@ -252,7 +252,7 @@ TEST_F(ActionScriptsTest, AUseDoesNotCastARune) {
 	rune->setAggressive(false);
 	rune->setSelfTarget(true);
 	pushFunction("write('cast') return true");
-	EXPECT_TRUE(rune->loadRuneSpellScriptId());
+	EXPECT_TRUE(rune->loadScriptId());
 	lua_settop(g_luaEnvironment().getLuaState(), 0);
 	EXPECT_TRUE(g_spells().registerRuneLuaEvent(rune));
 	player()->setFlag(PlayerFlags_t::IgnoreSpellCheck);

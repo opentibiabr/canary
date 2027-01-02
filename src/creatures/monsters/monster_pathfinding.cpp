@@ -150,7 +150,7 @@ bool MonsterPathfinder::matchesTarget(const MonsterPathRequest &request, const P
 		return false;
 	}
 
-	const int32_t testDistance = std::max(Position::getDistanceX(request.target, testPosition), Position::getDistanceY(request.target, testPosition));
+	const int32_t testDistance = Position::getDiagonalDistance(request.target, testPosition);
 	if (request.params.maxTargetDist == 1) {
 		return testDistance >= request.params.minTargetDist && testDistance <= request.params.maxTargetDist;
 	}
@@ -277,8 +277,8 @@ MonsterPathResult MonsterPathfinder::find(const MonsterPathRequest &request, std
 	Position endpoint;
 	AStarNodes nodes(position.x, position.y, getTileWalkCost(*startCell, request.traits));
 	int32_t bestMatch = 0;
-	const int_fast32_t startDistanceX = std::abs(request.target.getX() - position.getX());
-	const int_fast32_t startDistanceY = std::abs(request.target.getY() - position.getY());
+	const int_fast32_t startDistanceX = Position::getDistanceX(request.target, position);
+	const int_fast32_t startDistanceY = Position::getDistanceY(request.target, position);
 	uint_fast16_t directionCount = 0;
 	const AStarNode* found = nullptr;
 
@@ -360,8 +360,8 @@ MonsterPathResult MonsterPathfinder::find(const MonsterPathRequest &request, std
 				neighborNode->parent = node;
 				nodes.openNode(neighborNode);
 			} else {
-				const int_fast32_t distanceX = std::abs(request.target.getX() - position.getX());
-				const int_fast32_t distanceY = std::abs(request.target.getY() - position.getY());
+				const int_fast32_t distanceX = Position::getDistanceX(request.target, position);
+				const int_fast32_t distanceY = Position::getDistanceY(request.target, position);
 				const auto heuristic = ((distanceX - startDistanceX) * 8) + ((distanceY - startDistanceY) * 8) + (std::max(distanceX, distanceY) * 8);
 				if (!nodes.createOpenNode(node, position.x, position.y, newCost, heuristic, extraCost)) {
 					if (found) {

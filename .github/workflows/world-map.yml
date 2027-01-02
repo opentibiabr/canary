@@ -1,0 +1,42 @@
+---
+name: World Map
+
+on:
+  pull_request:
+    paths:
+      - "data-otservbr-global/world/map/**"
+      - "data-otservbr-global/world/otservbr-house.xml"
+      - "tools/worldmap/**"
+      - ".github/workflows/world-map.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: World map text
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test the map tool
+        run: python3 tools/worldmap/test_worldmap.py
+
+      # The base that has no map text yet would check the whole world.
+      - name: Check the changed squares
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if git cat-file -e "${BASE_SHA}:data-otservbr-global/world/map/world.txt" 2>/dev/null; then
+            python3 tools/worldmap check --against "$(git merge-base HEAD "${BASE_SHA}")"
+            python3 tools/worldmap diff "$(git merge-base HEAD "${BASE_SHA}")" HEAD >> "$GITHUB_STEP_SUMMARY"
+          fi

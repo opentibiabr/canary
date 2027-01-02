@@ -237,6 +237,13 @@ function SelfTest.readXml(path)
 	return (text:gsub("<!%-%-.-%-%->", ""))
 end
 
+-- The level that a script of data/scripts/weapons asks for. It comes from the file, and not from the item that the script changes.
+function SelfTest.levelOfWeaponScript(name)
+	local path = CORE_DIRECTORY .. "/scripts/weapons/scripts/" .. name:gsub(" ", "_") .. ".lua"
+	local text = assert(SelfTest.readXml(path), "cannot read " .. path)
+	return tonumber(text:match(":level%((%d+)%)") or 0)
+end
+
 -- Goes over the elements of an XML text that have attributes, in their order. Gives the name of each one, in small letters, and its
 -- attributes, by name.
 function SelfTest.eachElement(text)
@@ -333,6 +340,20 @@ local function findPlaces(temple)
 		end
 	end
 	return found
+end
+
+-- A free tile next to a position, other than `except`.
+function Context:tileNextTo(center, except)
+	for x = -1, 1 do
+		for y = -1, 1 do
+			local position = Position(center.x + x, center.y + y, center.z)
+			local tile = Tile(position)
+			if position ~= center and position ~= except and tile and isFree(tile) then
+				return position
+			end
+		end
+	end
+	error("There is no free tile next to this position.", 2)
 end
 
 -- A free place of the map that no other test uses until this one ends.

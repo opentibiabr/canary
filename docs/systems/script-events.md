@@ -14,7 +14,14 @@ server calls them in the same way, with `ScriptFunction`. In `onThink`, `onMove`
 `true` skips what the server still has to do after the function, such as to walk and to talk in `onThink`, or to end the conversation
 in `onCloseChannel`. The other functions run last, so their answer does nothing: in `onSellItem` the item is already sold.
 
-The actions of the items are explained in [Item actions](#item-actions), and the commands of the chat in [Talkactions](#talkactions).
+The functions of a monster, such as `mType.onThink`, belong to its type too (`MonsterType` in `src/creatures/monsters/monsters.hpp`).
+In `onThink`, `onAppear`, `onDisappear` and `onMove`, an answer of `true` skips what the server still has to do after the function, such
+as to look for targets, or to let the spawn create the monster again when the one that disappears is the monster itself. The answers
+of `onSay`, `onPlayerAttack` and `onSpawn` do nothing. The server also skips it when too many scripts are calling each other.
+
+The actions of the items are explained in [Item actions](#item-actions), the commands of the chat in [Talkactions](#talkactions), what
+happens when a creature steps on a tile or a player wears an item in [Movement events](#movement-events), the attacks with an item in
+[Weapons](#weapons), and the spells in [Spells and runes](#spells-and-runes).
 
 ## Creature events
 
@@ -159,7 +166,7 @@ A script can reload the scripts while an event runs. The rest of its own functio
 
 | File | Contents |
 | --- | --- |
-| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the NPCs, for the event callbacks, for the item actions and for the talkactions. |
+| `src/lua/scripts/script_function.*` | `ScriptFunction`: one function of a script. It is the only place that calls it, for both groups, for the functions of the monsters and the NPCs, for the event callbacks, for the item actions, for the movement events, for the talkactions, for the weapons and for the spells. |
 | `src/lua/creature/creatureevent.*` | `creatureEventKinds`: the table of the kinds. `CreatureEvent`: one event, with one `execute` function for each kind. `CreatureEvents`: all of them, and the passes of login, logout and advance. |
 | `src/lua/creature/creature_event_subscriptions.*` | `CreatureEventSubscriptions`: the events that one creature has |
 | `src/lua/global/globalevent.*` | `globalEventKinds`: the table of the kinds. `GlobalEvent`: one event. `GlobalEvents`: the two schedulers and the events of the other occasions. |
@@ -265,6 +272,64 @@ An action (`src/lua/creature/actions.*`) runs when a player uses an item, alone 
 | A small type of the actions, `UseTarget`, puts the target in the stack | The scripts read the fields of the target without a check, and for `ScriptFunction` a missing object is nil. | One more type, which only the actions use. | If other scripts needed the same table, an argument of `ScriptFunction`. |
 | One function registers the four kinds of keys | The rule of the first one and the warning are written once. | Each kind gives the text of its own warning. | If the rules of the kinds become different. |
 
+## Movement events
+
+```lua
+local tile = MoveEvent()
+
+function tile.onStepIn(creature, item, position, fromPosition)
+	return true
+end
+
+tile:id(426)
+tile:register()
+```
+
+A movement event (`src/lua/creature/movement.*`) runs when a creature steps, when an item is put on a tile or leaves it, and when a player
+wears an item or takes it off.
+
+| Function | Arguments | An answer that is not true |
+| --- | --- | --- |
+| `onStepIn`, `onStepOut` | creature, item, position, last position of the creature | The items of the tile after this one do not run. The step is not undone. |
+| `onEquip` | player, item, slot, isCheck | The player cannot wear the item |
+| `onDeEquip` | player, item, slot, isCheck | The item is taken off, but the weight, the light and the stats that the player sees are not updated. Only an item that goes to the stash stays in its place, without its bonus. |
+| `onAddItem` | moved item, item of the tile, position | The items of the tile after this one do not run |
+| `onRemoveItem` | moved item, position | Nothing |
+
+- **The last position is not always the tile before.** The script of a teleport runs when the creature is already at the destination, and
+  a login is also a step. A monster can already be on another tile when its script runs.
+- **In a step event of a position the item is a table, not nil**: its `uid`, `itemid`, `actionid` and `type` are 0. Its answer does not stop
+  the items of the tile.
+- **`onEquip` runs twice.** First the server asks if the player can wear the item, with `isCheck` true, and then it runs again with false.
+  Give something to the player only when `isCheck` is false.
+- The bonus of the item comes before the script, so an answer of false with `isCheck` false does not take it away. The script does not run
+  when the player does not have the level, the vocation or the premium account that the event asks for.
+- When the item has another form while it is worn, the form changes before the script. The `item` that the script receives can then be the
+  old one, which is in no place anymore. Use `player:getSlotItem(slot)`.
+- `onAddItem` belongs to the item that is on the tile, and `onRemoveItem` to the item that leaves. An `onAddItem` with a position never
+  runs. When an item changes its id on a tile, `onRemoveItem` can run while the item is still there, so compare the positions.
+- An event uses only the first kind of key that registers something, in this order: `id`, `uid`, `aid`, `position`.
+- To find the event of an item, the server first asks the [world layers](world-layers.md). Then it looks at its unique id, its action id
+  and its id, in this order. For what a player wears it looks only at the action id and the id, and the slot must be right.
+- A key has one event of each kind. Another one writes a warning, and only this key is refused. Two `onEquip` of one item can wait for
+  different slots, and then the first one with the slot of the item runs. The events of `items.xml` are always before the ones of the
+  scripts, so **an `onEquip` with an item id never runs when `items.xml` has an event for the same id and slot**.
+- `slot()` does nothing before the type is `equip` or `deequip`. Write `function event.onEquip(...)` or `type("equip")` first.
+- Without a function, `register()` accepts only item ids, and the event does what the server does by itself, such as the bonus of an item.
+- `register()` answers `false` without a type, when none of the keys is free, and when the function that the event received is not a
+  function.
+- A script can use `/reload` while it runs. The rest of its function still runs, and the next items of the tile use the events that are
+  there at that moment.
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| One index for each kind of event and each kind of key | Every step of every creature asks for an event, and most events are of the equipment. A step does not search among them, and an index without events is not even asked. | 32 small tables. | If most questions were about all the kinds of one key. |
+| The search returns its own reference to the event | A script can remove all the events while its event runs. The lists can then change in their place. | One count of references for each event that is found. | If the server went over a list while its events run, a list that never changes. |
+| One function registers the four kinds of keys | The order, the first group that works and the warnings are written once. | | If the rules of the kinds become different. |
+| The kind of the event chooses its native function, by a plain pointer | `items.xml` and the scripts get the same function without a second table, and the call counts no references. | A native function cannot keep data of its own. | If a kind needed more than one native function. |
+| An event whose function is not a function stays a scripted one, and it is refused | Without this it would look like an event without a script and give the bonus of the item. | One more field. | |
+| `WornItemBonus` (`src/creatures/players/components/worn_item_bonus.*`) gives and takes the bonus of a worn item with the same code | What an item gives is also what it takes away, except a percentage, which counts each time from what the player has at that moment. With two copies, a new bonus could be added to only one of them. | A direction, 1 or -1, goes through the code. | If to take a bonus away needed other steps than to give it. |
+
 ## Talkactions
 
 ```lua
@@ -303,6 +368,140 @@ also when the player is muted. `words` is the whole text, `param` is what comes 
 | --- | --- | --- | --- |
 | The talkactions are found by the first word of the text | Every text of every player asks for them, and almost none is a command. | One more table, with an entry for each word. | For commands without a space after them, such as `/x10`, another search. |
 | The list of a word never changes, and a registration makes a new one | A script can register or remove all of them while the server reads the list. | A copy for each registration, which happens only while the scripts load. | |
+
+## Weapons
+
+```lua
+local combat = Combat()
+combat:setParameter(COMBAT_PARAM_TYPE, COMBAT_PHYSICALDAMAGE)
+combat:setParameter(COMBAT_PARAM_BLOCKARMOR, true)
+combat:setFormula(COMBAT_FORMULA_SKILL, 0, 0, 1, 0)
+
+local arrow = Weapon(WEAPON_AMMO)
+
+function arrow.onUseWeapon(player, variant)
+	return combat:execute(player, variant)
+end
+
+arrow:id(3449)
+arrow:attack(27)
+arrow:action("removecount")
+arrow:ammoType("arrow")
+arrow:maxHitChance(100)
+arrow:register()
+```
+
+A weapon (`src/items/weapons/`) says how a player attacks with an item. Most of them come from `items.xml` and have no script. Only the
+function `onUseWeapon` makes a weapon scripted, and then it takes the place of the damage and of its effects.
+
+| Attack | What `variant` has |
+| --- | --- |
+| Hit | The id of the creature: `variant:getNumber()` |
+| A shot that misses | The place where it lands: `variant:getPosition()` |
+
+- **The answer of the function does nothing.** After it, also after an error, the attack gives its skill and takes the mana, the health,
+  the soul and the item. The server does no other damage.
+- With `onUseWeapon(value)`, when the value is not a function, the weapon is still scripted: each attack writes an error, does no damage
+  and has its costs.
+- A level that is too low with `wieldUnproperly(true)` takes half of the damage, and so does a magic level. The server does not tell it
+  to the script, and `combat:execute` does the whole damage.
+- `vocation(name)` with a name that does not exist gives no error, and it counts as the player without a vocation. When all the names of a
+  weapon are wrong, no other vocation can attack with it.
+- The cleave of a melee weapon hits the creatures at both sides before the target. It never calls the script, and with a script the ones
+  at the sides are not hit.
+- Call `id()` before the methods that change the item, such as `attack`, `range`, `hitChance` and `shootType`. They write in the item of
+  the current id, and `/reload items` reads these values from `items.xml` again. Only the type, the level, the magic level and the text of
+  the vocations of the weapon come back.
+- One item has one weapon, and **the last one that registers wins, without a warning**. When the server starts, the order is
+  `items.xml`, the scripts of `data`, and the scripts of the data pack. After `/reload scripts` it is the opposite, and after
+  `/reload items` the weapon of `items.xml` wins. So change the original script of an item, and do not register a second one.
+- With a bow or a crossbow the weapon is the one of the ammunition. The bow gives its range, its level and vocation, its attack and its
+  hit chance. Its costs are never paid, but without enough mana, health or soul for them the player cannot shoot.
+- `breakChance` comes before `action`. A weapon that breaks is not moved to the floor.
+
+| File | Contents |
+| --- | --- |
+| `src/items/weapons/weapons.*` | `Weapons`: the weapon of each item. `Weapon`, with `WeaponMelee`, `WeaponDistance` and `WeaponWand`: what an item asks for, costs and does. |
+| `src/items/weapons/weapon_attack.*` | `WeaponAttack`: one attack that passed its check, with its steps: the hit or the miss, the costs |
+| `src/items/weapons/weapon_formulas.*` | `WeaponFormulas`: the numbers, such as the limits of the damage and the hit chance, without a player |
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| An attack is an object that lives only while the attack runs | The steps share the item, the bow and the percent of the damage, and the weapon itself does not change. | | |
+| The attack looks for the costs again after the script | The script can change the mana, the item and the player. | The cost is counted twice, once to check and once to pay. | If no script ran in an attack. |
+| The formulas are functions of numbers | The numbers are tested by hand, without a player. | The caller collects the numbers. | |
+| `items.xml` and the scripts have one way to register | Both give the same item. | | |
+| The creatures of a side are copied before the first hit on it | A script can remove or move a creature while it is hit. The ones that left are not hit. | One allocation for each side with creatures, and only with a cleave. | |
+| The worn items are visited without a list of them | Each shot asks twice for the perfect shot, and each melee attack asks for the cleave. | A list only when an item loses a charge. | |
+
+## Spells and runes
+
+```lua
+local combat = Combat()
+combat:setParameter(COMBAT_PARAM_TYPE, COMBAT_HEALING)
+combat:setParameter(COMBAT_PARAM_AGGRESSIVE, false) -- an aggressive combat does nothing to its own caster
+combat:setFormula(COMBAT_FORMULA_LEVELMAGIC, 0, 20, 0, 30)
+
+local spell = Spell("instant")
+
+function spell.onCastSpell(creature, variant)
+	return combat:execute(creature, variant)
+end
+
+spell:name("Example Healing")
+spell:words("exura example")
+spell:id(9001)
+spell:group("healing")
+spell:cooldown(1000)
+spell:groupCooldown(1000)
+spell:level(8)
+spell:mana(20)
+spell:isSelfTarget(true)
+spell:isAggressive(false)
+spell:register()
+```
+
+A player casts an **instant spell** by its words, and a **rune** by using its item with something. `Spell("rune")` makes a rune, with
+`runeId(item)` in the place of the words. The function receives the creature, the `variant` and, only for a rune, if a hotkey used it.
+Monsters cast the same spells, by their name in the file of the monster, without checks, costs and cooldowns.
+
+For a rune, `variant` has the id of the creature that the item was used on with `needTarget(true)`, else the place. For an instant
+spell, the first line that fits wins:
+
+| Instant spell | What `variant` has |
+| --- | --- |
+| `optionalTarget(true)` | The place that the client sent, or the place of the attacked creature, or of the player |
+| `isSelfTarget(true)` | The id of the player |
+| `needTarget(true)` or `needCasterTargetOrDirection(true)` | The id of the creature: the player named in the parameter with `hasParams(true)`, else the attacked one. Without a creature, the second one gives the place ahead |
+| `hasParams(true)` | The parameter, as a text |
+| Any other | The place of the player, or the one ahead with `needDirection(true)` |
+
+- **Answer `true` when the spell did something.** When the function answers `false`, nothing or `nil`, or has an error, the spell has no
+  cooldown and takes no mana and no soul. Any other value counts as `true`. The player does not say the words, and sees only the messages that the script sends.
+- The cost is counted after the cooldowns start and after the script, so what the script changes counts.
+- The longest words that fit the text win, in small or capital letters. When they refuse the rest of the text, no shorter spell takes it:
+  with `exura` and `exura gran`, the text `exura gran x` is only chat.
+- A parameter is one word, or a text between quotes: `exura sio "Two Words"`.
+- Give an `id` to each spell. The cooldown of a spell belongs to its id, so the spells without one share the same cooldown.
+- Two spells cannot have the same words, and two runes cannot have the same item. The first one stays, and the second one writes a warning.
+- With `toggleLearnSpells` on, the vocations of an instant spell are not checked, because the player has to learn it.
+- With `needTarget(true)` and `hasParams(true)`, a player who is not found by the name still starts the cooldowns. With
+  `needCasterTargetOrDirection(true)` the spell is cast at the place ahead.
+- A vocation that does not exist in `vocation(...)` counts as the player without a vocation.
+
+| File | Contents |
+| --- | --- |
+| `src/creatures/combat/spells.*` | `Spells`: the registered spells and how to find them. `Spell`, with `InstantSpell` and `RuneSpell`: what a spell asks for and costs. `CombatSpell`: an attack or a defense written in the file of a monster |
+| `src/creatures/combat/spell_cast.*` | `SpellCast`: one cast of a player, with its steps: the checks, the target, the script, the costs |
+| `src/creatures/combat/spell_formulas.*` | `SpellFormulas`: the numbers, such as the mana and the cooldowns, and how a text is matched with the words, without a player |
+
+| Choice | Reason | Cost | When another one is better |
+| --- | --- | --- | --- |
+| A cast is an object that lives only while the cast runs | A spell and a rune have the same checks and the same costs, and only the target is different. | | |
+| A check returns the reason of its refusal, and one function sends it | The order of the checks can be read from top to bottom, and no message is forgotten. | | |
+| The cast owns the spell | A script can reload the scripts while it runs, and then the server has other spells. | | |
+| Indexes by name, by id and by the first letter of the words | Each message of the chat is compared with the words, and each damage with the Wheel of Destiny looks for a spell by its name. | A change of the name, the words or the id of a registered spell builds the indexes again. | With few spells. |
+| The formulas are functions of numbers | The numbers are tested by hand, without a player. | The caller collects the numbers. | |
 
 ## Adding a kind of creature event
 

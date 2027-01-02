@@ -13,6 +13,8 @@ substitute_lua_variable() {
   elif [[ $( echo "$new_value" | grep -E "^[0-9]+$") ]]; then
     sed "s|$variable_name =.*|$variable_name = $new_value|" "$lua_file" > "$lua_file.tmp"
   else
+    # First for the Lua string, then for the replacement text of sed
+    new_value=$(printf '%s' "$new_value" | sed 's/["\\]/\\&/g' | sed 's/[\\&|]/\\&/g')
     sed "s|$variable_name =.*|$variable_name = \"$new_value\"|" "$lua_file" > "$lua_file.tmp"
   fi
 
@@ -54,7 +56,10 @@ verify_file "$env_file" "env"
 verify_file "$lua_file" "lua"
 
 # Reads the env file
-while IFS='=' read -r key value; do
+while IFS='=' read -r key value || [ -n "$key" ]; do
+  # Files saved on Windows end each line with a carriage return
+  key="${key%$'\r'}"
+  value="${value%$'\r'}"
   if [[ "$key" != "#"* && "$key" != "" ]]; then
     case $key in
       CANARY_DB_HOST)
@@ -101,6 +106,9 @@ while IFS='=' read -r key value; do
         ;;
       CANARY_MAP_URL)
         substitute_lua_variable "mapDownloadUrl" "$value"
+        if [ -n "$value" ]; then
+          substitute_lua_variable "toggleDownloadMap" "true"
+        fi
         ;;
       MYSQL_HOST)
         substitute_lua_variable "mysqlHost" "$value"

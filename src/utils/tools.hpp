@@ -11,6 +11,7 @@
 
 #ifndef USE_PRECOMPILED_HEADERS
 	#include <chrono>
+	#include <map>
 	#include <optional>
 #endif
 
@@ -18,11 +19,8 @@ namespace pugi {
 	struct xml_parse_result;
 }
 
-struct Position;
-
 enum skills_t : int8_t;
 enum CombatType_t : uint8_t;
-enum Direction : uint8_t;
 enum MagicEffectClasses : uint16_t;
 enum ShootType_t : uint8_t;
 enum Ammo_t : uint8_t;
@@ -98,13 +96,6 @@ int32_t normal_random(int32_t minNumber, int32_t maxNumber);
 bool boolean_random(double probability = 0.5);
 
 BedItemPart_t getBedPart(std::string_view string);
-Direction getDirection(const std::string &string);
-Position getNextPosition(Direction direction, Position pos);
-
-/**
- * @param exactDiagonalOnly - defines if diagonals are calculated only for dy = dx (true) or any dx != 0 and dy != 0 (false).
- */
-Direction getDirectionTo(const Position &from, const Position &to, bool exactDiagonalOnly = true);
 
 std::string getFirstLine(const std::string &str);
 
@@ -249,15 +240,3 @@ uint8_t calculateMaxPvpReduction(uint8_t blessCount, bool isPromoted = false);
  * @return The corresponding internal vocation ID, or 0xFFFFFFFF if invalid.
  */
 uint32_t getVocationIdFromClientId(uint32_t clientId);
-
-/**
- * @brief Gets the primary cardinal direction from one position to another.
- *
- * Compares the horizontal and vertical deltas to determine whether
- * east/west or north/south is the dominant direction.
- *
- * @param from The starting position.
- * @param to The destination position.
- * @return The main direction from 'from' to 'to'.
- */
-Direction getPrimaryDirection(const Position &from, const Position &to);

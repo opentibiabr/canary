@@ -40,10 +40,11 @@ The stabilization pass also enforces these boundaries:
   snapshot.
 
 Protocol support remains profile-specific. Tibia 11.00 has a verified four-byte
-fight-mode layout and can select all hands. The current 15.25
-parser has a verified three-byte Set Tactics layout with no separate hand-mode
-byte; it therefore keeps Expert controls disabled and normalizes the server mode
-to Dove. Do not append a speculative byte to 15.25.
+fight-mode layout and can select all hands. The current 15.32 client has a
+verified three-byte Set Tactics layout without a fight mode: chase, secure, and
+hand mode. It shows the hand selector when the login packet says that the world
+uses Expert PvP, and can select all hands too. It shows Dove after every login, so
+the server starts it on Dove instead of the saved mode.
 
 ## Public Behavior References
 
@@ -265,9 +266,9 @@ Rejected implementation shapes:
 - Do not scatter field custom-attribute interpretation across combat, tile, and
   protocol code.
 - Do not mix debug talkactions into this implementation.
-- Do not infer packet tails from buffer length or old client code. The official
-  15.25 parser confirms a three-byte Set Tactics payload; profiles without a
-  verified hand-mode byte must default safely to Dove.
+- Do not infer packet tails from buffer length or old client code. In the
+  three-byte Set Tactics payload of the current client the last byte is the hand
+  mode; profiles without a verified hand-mode byte must default safely to Dove.
 
 ## Using Old Sources Safely
 
@@ -854,8 +855,8 @@ explicitly says otherwise.
 Before testing:
 
 - Set `worldType = "expert-pvp"` in `config.lua` and restart the server.
-- Use the Tibia 11.00 profile for full hand-mode selection. The current 15.25
-  profile has no verified hand-mode byte and is intentionally limited to Dove.
+- Use the current 15.32 client or the Tibia 11.00 profile. Both can select every
+  hand mode.
 - Prepare at least three normal characters:
   - `Attacker`: starts aggression, commonly a druid/sorcerer for runes and MW.
   - `Defender`: gets attacked first and tries to defend with secure mode on.
@@ -875,11 +876,10 @@ Before testing:
 1. Start the server and confirm the startup log reports Expert PvP as the world
    type.
 2. Log in with `Attacker`, `Defender`, and `Spectator`.
-3. On Tibia 11.00, confirm the Expert PvP hand control is enabled and each hand
-   mode can be selected: Dove, White Hand, Yellow Hand, and Red Fist.
+3. Confirm the Expert PvP hand control is enabled and each hand mode can be
+   selected: Dove, White Hand, Yellow Hand, and Red Fist.
 4. Toggle secure mode on and off, then select Dove again.
-5. Separately log in with 15.25 and confirm the client stays synchronized, the
-   unavailable Expert control remains disabled, and the server uses Dove.
+5. Repeat steps 3 and 4 with the other client (15.32 or 11.00).
 
 Expected result: the client does not desync, the hand mode button remains
 usable, and Dove is safe as the default/neutral mode.

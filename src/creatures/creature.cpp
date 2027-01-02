@@ -464,9 +464,9 @@ void Creature::checkSummonMove(const Position &newPos, bool teleportSummon) {
 			const auto &tile = getTile();
 			bool protectionZoneCheck = tile ? tile->hasFlag(TILESTATE_PROTECTIONZONE) : false;
 			// Check if any of our summons is out of range (+/- 0 floors or 15 tiles away)
-			bool checkSummonDist = Position::getDistanceZ(newPos, pos) > 0 || (std::max<int32_t>(Position::getDistanceX(newPos, pos), Position::getDistanceY(newPos, pos)) > 15);
+			bool checkSummonDist = Position::getDistanceZ(newPos, pos) > 0 || Position::getDiagonalDistance(newPos, pos) > 15;
 			// Check if any of our summons is out of range (+/- 2 floors or 30 tiles away)
-			bool checkRemoveDist = Position::getDistanceZ(newPos, pos) > 2 || (std::max<int32_t>(Position::getDistanceX(newPos, pos), Position::getDistanceY(newPos, pos)) > 30);
+			bool checkRemoveDist = Position::getDistanceZ(newPos, pos) > 2 || Position::getDiagonalDistance(newPos, pos) > 30;
 
 			if ((monster && monster->isFamiliar() && checkSummonDist) || (teleportSummon && !protectionZoneCheck && checkSummonDist)) {
 				const auto &creatureMaster = summon->getMaster();
@@ -1598,7 +1598,7 @@ bool FrozenPathingConditionCall::operator()(const Position &startPos, const Posi
 		return false;
 	}
 
-	int32_t testDist = std::max<int32_t>(Position::getDistanceX(targetPos, testPos), Position::getDistanceY(targetPos, testPos));
+	int32_t testDist = Position::getDiagonalDistance(targetPos, testPos);
 	if (fpp.maxTargetDist == 1) {
 		if (testDist < fpp.minTargetDist || testDist > fpp.maxTargetDist) {
 			return false;
@@ -1683,7 +1683,7 @@ bool Creature::isLostSummon() {
 		return false;
 	}
 	const Position &masterPosition = getMaster()->getPosition();
-	return std::max<int32_t>(Position::getDistanceX(getPosition(), masterPosition), Position::getDistanceY(getPosition(), masterPosition)) > 30;
+	return Position::getDiagonalDistance(getPosition(), masterPosition) > 30;
 }
 
 void Creature::handleLostSummon(bool teleportSummons) {

@@ -9,234 +9,138 @@
 
 #pragma once
 
-#include "declarations.hpp"
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <array>
+	#include <cstdint>
+	#include <map>
+	#include <memory>
+	#include <string>
+	#include <string_view>
+	#include <vector>
 
-class MoveEvent;
-class LuaScriptInterface;
-class Item;
-class Tile;
+	#include <parallel_hashmap/phmap.h>
+#endif
+
+#include "declarations.hpp"
+#include "game/movement/position.hpp"
+#include "lua/global/shared_object.hpp"
+#include "lua/scripts/script_function.hpp"
+
 class Creature;
-class Player;
+class Item;
 class Items;
 class ItemType;
+class Player;
+class Tile;
 
-struct MoveEventList {
-	std::array<std::list<std::shared_ptr<MoveEvent>>, MOVE_EVENT_LAST> moveEvent;
-};
-
-using VocEquipMap = std::map<uint16_t, bool>;
-
-class MoveEvents {
-public:
-	MoveEvents() = default;
-	~MoveEvents() = default;
-
-	// non-copyable
-	MoveEvents(const MoveEvents &) = delete;
-	MoveEvents &operator=(const MoveEvents &) = delete;
-
-	static MoveEvents &getInstance();
-
-	uint32_t onCreatureMove(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Tile> &tile, MoveEvent_t eventType);
-	uint32_t onPlayerEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck);
-	uint32_t onPlayerDeEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot);
-	uint32_t onItemMove(const std::shared_ptr<Item> &item, const std::shared_ptr<Tile> &tile, bool isAdd);
-
-	std::map<Position, MoveEventList> getPositionsMap() const {
-		return positionsMap;
-	}
-
-	bool hasPosition(Position position) const {
-		if (const auto it = positionsMap.find(position);
-		    it != positionsMap.end()) {
-			return true;
-		}
-		return false;
-	}
-
-	void setPosition(Position position, MoveEventList moveEventList) {
-		positionsMap.try_emplace(position, moveEventList);
-	}
-
-	std::map<int32_t, MoveEventList> getItemIdMap() const {
-		return itemIdMap;
-	}
-
-	bool hasItemId(int32_t itemId) const {
-		if (const auto it = itemIdMap.find(itemId);
-		    it != itemIdMap.end()) {
-			return true;
-		}
-		return false;
-	}
-
-	void setItemId(int32_t itemId, MoveEventList moveEventList) {
-		itemIdMap.try_emplace(itemId, moveEventList);
-	}
-
-	std::map<int32_t, MoveEventList> getUniqueIdMap() const {
-		return uniqueIdMap;
-	}
-
-	bool hasUniqueId(int32_t uniqueId) const {
-		if (const auto it = uniqueIdMap.find(uniqueId);
-		    it != uniqueIdMap.end()) {
-			return true;
-		}
-		return false;
-	}
-
-	void setUniqueId(int32_t uniqueId, MoveEventList moveEventList) {
-		uniqueIdMap.try_emplace(uniqueId, moveEventList);
-	}
-
-	std::map<int32_t, MoveEventList> getActionIdMap() const {
-		return actionIdMap;
-	}
-
-	bool hasActionId(int32_t actionId) const {
-		if (const auto it = actionIdMap.find(actionId);
-		    it != actionIdMap.end()) {
-			return true;
-		}
-		return false;
-	}
-
-	void setActionId(int32_t actionId, MoveEventList moveEventList) {
-		actionIdMap.try_emplace(actionId, moveEventList);
-	}
-
-	std::shared_ptr<MoveEvent> getEvent(const std::shared_ptr<Item> &item, MoveEvent_t eventType);
-
-	bool registerLuaItemEvent(const std::shared_ptr<MoveEvent> &moveEvent);
-	bool registerLuaActionEvent(const std::shared_ptr<MoveEvent> &moveEvent);
-	bool registerLuaUniqueEvent(const std::shared_ptr<MoveEvent> &moveEvent);
-	bool registerLuaPositionEvent(const std::shared_ptr<MoveEvent> &moveEvent);
-	bool registerLuaEvent(const std::shared_ptr<MoveEvent> &event);
-	/// Removes the events of the scripts. The ones of items.xml stay until the items are read again.
-	void clearScripts();
-	/// Removes the events of items.xml. The ones of the scripts stay, because reading the items does not run the scripts again.
-	void clearItemsXml();
-	/// Writes again what the equip events of the scripts say about their items, after the items were read again.
-	void restoreScriptRequirements(Items &items) const;
-
-private:
-	bool registerEvent(const std::shared_ptr<MoveEvent> &moveEvent, int32_t id, std::map<int32_t, MoveEventList> &moveListMap) const;
-	bool registerEvent(const std::shared_ptr<MoveEvent> &moveEvent, const Position &position, std::map<Position, MoveEventList> &moveListMap) const;
-	std::shared_ptr<MoveEvent> getEvent(const std::shared_ptr<Tile> &tile, MoveEvent_t eventType);
-
-	std::shared_ptr<MoveEvent> getEvent(const std::shared_ptr<Item> &item, MoveEvent_t eventType, Slots_t slot);
-
-	void removeEvents(bool fromXml);
-
-	std::map<int32_t, MoveEventList> uniqueIdMap;
-	std::map<int32_t, MoveEventList> actionIdMap;
-	std::map<int32_t, MoveEventList> itemIdMap;
-	std::map<Position, MoveEventList> positionsMap;
-};
-
-constexpr auto g_moveEvents = MoveEvents::getInstance;
-
+/// What happens when a creature steps on a tile, when an item is put on a tile, or when a player wears an item.
+/// It has the function of a script, or only the native function of its kind.
 class MoveEvent final : public SharedObject {
 public:
-	explicit MoveEvent();
-
-	MoveEvent_t getEventType() const;
+	MoveEvent_t getEventType() const {
+		return m_eventType;
+	}
+	/// Also chooses the native function of the kind.
 	void setEventType(MoveEvent_t type);
 
-	uint32_t fireStepEvent(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Item> &item, const Position &pos) const;
-	uint32_t fireAddRemItem(const std::shared_ptr<Item> &item, const std::shared_ptr<Item> &tileItem, const Position &pos) const;
-	uint32_t fireAddRemItem(const std::shared_ptr<Item> &item, const Position &pos) const;
+	/// Each one returns 1 when the event accepts what happened. A step without an item is the one of a position.
+	uint32_t fireStep(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Item> &item, const Position &pos) const;
 	uint32_t fireEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck);
+	/// Without a tile item, the event belongs to the item that moved or to the position.
+	uint32_t fireItemMove(const std::shared_ptr<Item> &item, const std::shared_ptr<Item> &tileItem, const Position &pos) const;
 
+	/// Takes the function on the top of the Lua stack. With any other value there, the event stays with a script that always fails.
+	bool loadFunction();
+	/// If a script gave a function to the event, also when this function was not a real one.
+	[[nodiscard]] bool isScripted() const {
+		return m_isScripted;
+	}
+	[[nodiscard]] bool isFunctionMissing() const {
+		return m_isScripted && !m_function.isBound();
+	}
+
+	/// The places of the inventory where the event runs, as bits.
 	uint32_t getSlot() const {
-		return slot;
+		return m_slot;
+	}
+	void setSlot(uint32_t slot) {
+		m_slot = slot;
 	}
 
-	// Scripting to lua interface
-	bool executeStep(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Item> &item, const Position &pos) const;
-	bool executeEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck) const;
-	bool executeAddRemItem(const std::shared_ptr<Item> &item, const std::shared_ptr<Item> &tileItem, const Position &pos) const;
-	// No have tile item
-	bool executeAddRemItem(const std::shared_ptr<Item> &item, const Position &pos) const;
-	//
+	// What the player needs to wear the item
 
-	// onEquip information
 	uint32_t getReqLevel() const {
-		return reqLevel;
-	}
-	uint32_t getReqMagLv() const {
-		return reqMagLevel;
-	}
-	bool isPremium() const {
-		return premium;
-	}
-	const std::string &getVocationString() const {
-		return vocationString;
-	}
-	void setVocationString(const std::string &str) {
-		vocationString = str;
-	}
-	uint32_t getWieldInfo() const {
-		return wieldInfo;
-	}
-	const std::map<uint16_t, bool> &getVocEquipMap() const {
-		return vocEquipMap;
-	}
-	void addVocEquipMap(const std::string &vocName);
-	bool getTileItem() const {
-		return tileItem;
-	}
-	void setTileItem(bool b) {
-		tileItem = b;
-	}
-	std::vector<uint32_t> getItemIdsVector() const {
-		return itemIdVector;
-	}
-	void setItemId(uint32_t id) {
-		itemIdVector.emplace_back(id);
-	}
-	std::vector<uint32_t> getActionIdsVector() const {
-		return actionIdVector;
-	}
-	void setActionId(uint32_t id) {
-		actionIdVector.emplace_back(id);
-	}
-	std::vector<uint32_t> getUniqueIdsVector() const {
-		return uniqueIdVector;
-	}
-	void setUniqueId(uint32_t id) {
-		uniqueIdVector.emplace_back(id);
-	}
-	std::vector<Position> getPositionsVector() const {
-		return positionVector;
-	}
-	void setPosition(Position pos) {
-		positionVector.emplace_back(pos);
-	}
-	void setSlot(uint32_t s) {
-		slot = s;
-	}
-	uint32_t getRequiredLevel() const {
-		return reqLevel;
+		return m_requiredLevel;
 	}
 	void setRequiredLevel(uint32_t level) {
-		reqLevel = level;
+		m_requiredLevel = level;
 	}
-	uint32_t getRequiredMagLevel() const {
-		return reqMagLevel;
+	uint32_t getReqMagLv() const {
+		return m_requiredMagicLevel;
 	}
 	void setRequiredMagLevel(uint32_t level) {
-		reqMagLevel = level;
+		m_requiredMagicLevel = level;
 	}
-	bool needPremium() const {
-		return premium;
+	bool isPremium() const {
+		return m_needsPremium;
 	}
-	void setNeedPremium(bool b) {
-		premium = b;
+	void setNeedPremium(bool needsPremium) {
+		m_needsPremium = needsPremium;
+	}
+	const std::string &getVocationString() const {
+		return m_vocationText;
+	}
+	void setVocationString(std::string_view text) {
+		m_vocationText = text;
+	}
+	const std::map<uint16_t, bool> &getVocEquipMap() const {
+		return m_vocations;
+	}
+	void addVocEquipMap(const std::string &vocationName);
+	/// Which of the requirements count, as bits.
+	uint32_t getWieldInfo() const {
+		return m_wieldInfo;
 	}
 	void setWieldInfo(WieldInfo_t info) {
-		wieldInfo |= info;
+		m_wieldInfo |= info;
+	}
+	/// Writes the requirements in the type of an item, for its description.
+	void applyRequirements(ItemType &itemType) const;
+	[[nodiscard]] bool canBeWornBy(const Player &player) const;
+
+	// The keys. Each call adds one.
+
+	const std::vector<uint32_t> &getItemIds() const {
+		return m_itemIds;
+	}
+	void setItemId(uint32_t id) {
+		m_itemIds.emplace_back(id);
+	}
+	const std::vector<uint32_t> &getUniqueIds() const {
+		return m_uniqueIds;
+	}
+	void setUniqueId(uint32_t id) {
+		m_uniqueIds.emplace_back(id);
+	}
+	const std::vector<uint32_t> &getActionIds() const {
+		return m_actionIds;
+	}
+	void setActionId(uint32_t id) {
+		m_actionIds.emplace_back(id);
+	}
+	const std::vector<Position> &getPositions() const {
+		return m_positions;
+	}
+	void setPosition(const Position &pos) {
+		m_positions.emplace_back(pos);
+	}
+
+	/// If it comes from items.xml, and not from a script.
+	bool isFromXml() const {
+		return m_isFromXml;
+	}
+	void setFromXml(bool isFromXml) {
+		m_isFromXml = isFromXml;
 	}
 
 	static uint32_t StepInField(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Item> &item, const Position &pos);
@@ -248,66 +152,101 @@ public:
 	static uint32_t EquipItem(const std::shared_ptr<MoveEvent> &moveEvent, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool boolean);
 	static uint32_t DeEquipItem(const std::shared_ptr<MoveEvent> &, const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool boolean);
 
-	bool isFromXml() const {
-		return m_fromXml;
-	}
-	void setFromXml(bool fromXml) {
-		m_fromXml = fromXml;
-	}
-	void applyRequirements(ItemType &itemType) const;
+private:
+	bool executeStep(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Item> &item, const Position &pos) const;
+	bool executeEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck) const;
+	bool executeItemMove(const std::shared_ptr<Item> &item, const std::shared_ptr<Item> &tileItem, const Position &pos) const;
 
-	std::string getScriptTypeName() const;
-	bool loadScriptId();
-	int32_t getScriptId() const;
-	void setScriptId(int32_t newScriptId);
-	bool isLoadedScriptId() const;
-	LuaScriptInterface* getScriptInterface() const;
+	ScriptFunction m_function;
+	bool m_isScripted = false;
+	bool m_isFromXml = false;
+	bool m_needsPremium = false;
+	MoveEvent_t m_eventType = MOVE_EVENT_NONE;
+
+	uint32_t m_slot = SLOTP_WHEREEVER;
+	uint32_t m_requiredLevel = 0;
+	uint32_t m_requiredMagicLevel = 0;
+	uint32_t m_wieldInfo = 0;
+	std::string m_vocationText;
+	std::map<uint16_t, bool> m_vocations;
+
+	decltype(&StepInField) m_nativeStep = nullptr;
+	decltype(&EquipItem) m_nativeEquip = nullptr;
+	/// Two of the kinds of item moves have none.
+	decltype(&AddItemField) m_nativeItemMove = nullptr;
+
+	std::vector<uint32_t> m_itemIds;
+	std::vector<uint32_t> m_uniqueIds;
+	std::vector<uint32_t> m_actionIds;
+	std::vector<Position> m_positions;
+};
+
+/// All the movement events of the server.
+class MoveEvents {
+public:
+	MoveEvents() = default;
+	~MoveEvents() = default;
+
+	// non-copyable
+	MoveEvents(const MoveEvents &) = delete;
+	MoveEvents &operator=(const MoveEvents &) = delete;
+
+	static MoveEvents &getInstance();
+
+	uint32_t onCreatureMove(const std::shared_ptr<Creature> &creature, const std::shared_ptr<Tile> &tile, MoveEvent_t eventType) const;
+	uint32_t onItemMove(const std::shared_ptr<Item> &item, const std::shared_ptr<Tile> &tile, bool isAdd) const;
+	/// With "isCheck" it only answers if the player can wear the item.
+	uint32_t onPlayerEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck) const;
+	uint32_t onPlayerDeEquip(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot) const;
+
+	/// The event of this kind that runs for the item: the first one of its unique id, of its action id or of its id, in this order.
+	std::shared_ptr<MoveEvent> getEvent(const std::shared_ptr<Item> &item, MoveEvent_t eventType) const;
+
+	/// Registers the event by its item ids. An event without a script has no other key.
+	bool registerLuaItemEvent(const std::shared_ptr<MoveEvent> &moveEvent);
+	/// Registers the event by the first group of keys that has a free one: item ids, unique ids, action ids, positions.
+	bool registerLuaEvent(const std::shared_ptr<MoveEvent> &moveEvent);
+
+	/// Removes the events of the scripts. The ones of items.xml stay until the items are read again.
+	void clearScripts();
+	/// Removes the events of items.xml. The ones of the scripts stay, because reading the items does not run the scripts again.
+	void clearItemsXml();
+	/// Writes again what the equip events of the scripts say about their items, after the items were read again.
+	void restoreScriptRequirements(Items &items) const;
+
+	/// If there is an event of any kind.
+	bool hasItemId(uint32_t itemId) const;
+	bool hasUniqueId(uint32_t uniqueId) const;
+	bool hasPosition(const Position &position) const;
 
 private:
-	int32_t m_scriptId {};
+	/// The events of one key. The ones of items.xml are the first. A script can change the list while its event runs, so nobody
+	/// keeps a reference to it during a call.
+	using EventList = std::vector<std::shared_ptr<MoveEvent>>;
+	/// A key that is there has at least one event.
+	template <typename Key>
+	using EventIndex = phmap::flat_hash_map<Key, EventList>;
 
-	uint32_t slot = SLOTP_WHEREEVER;
+	struct KindIndexes {
+		EventIndex<uint32_t> byItemId;
+		EventIndex<uint32_t> byUniqueId;
+		EventIndex<uint32_t> byActionId;
+		EventIndex<Position> byPosition;
+	};
 
-	MoveEvent_t eventType = MOVE_EVENT_NONE;
-	/// Step function
-	std::function<uint32_t(
-		std::shared_ptr<Creature> creature,
-		std::shared_ptr<Item> item,
-		const Position &pos
-	)>
-		stepFunction;
-	// Move function
-	std::function<uint32_t(
-		std::shared_ptr<Item> item,
-		std::shared_ptr<Item> tileItem,
-		const Position &pos
-	)>
-		moveFunction;
-	// equipFunction
-	std::function<uint32_t(
-		std::shared_ptr<MoveEvent> moveEvent,
-		const std::shared_ptr<Player> &player,
-		std::shared_ptr<Item> item,
-		Slots_t slot,
-		bool boolean
-	)>
-		equipFunction;
+	static bool canRegister(const MoveEvent &moveEvent);
+	bool registerItemIds(const std::shared_ptr<MoveEvent> &moveEvent);
+	/// Refuses only the keys that already have an equal event. Returns true when the event got at least one key.
+	template <typename Key>
+	static bool registerEvent(EventIndex<Key> &index, const std::vector<Key> &keys, const std::shared_ptr<MoveEvent> &moveEvent);
+	void removeEvents(bool fromXml);
 
-	// onEquip information
-	uint32_t reqLevel = 0;
-	uint32_t reqMagLevel = 0;
-	bool premium = false;
-	std::string vocationString;
-	uint32_t wieldInfo = 0;
-	std::map<uint16_t, bool> vocEquipMap;
-	bool tileItem = false;
-	bool m_fromXml = false;
+	std::shared_ptr<MoveEvent> getPositionEvent(const Position &position, MoveEvent_t eventType) const;
+	std::shared_ptr<MoveEvent> getSlotEvent(const std::shared_ptr<Item> &item, MoveEvent_t eventType, Slots_t slot) const;
+	uint32_t changeEquipment(const std::shared_ptr<Player> &player, const std::shared_ptr<Item> &item, Slots_t slot, bool isCheck, MoveEvent_t eventType) const;
 
-	std::vector<uint32_t> itemIdVector;
-	std::vector<uint32_t> actionIdVector;
-	std::vector<uint32_t> uniqueIdVector;
-	std::vector<Position> positionVector;
-
-	friend class MoveEventFunctions;
-	friend class ItemParse;
+	/// One entry for each kind, so a step does not search among the many events of the equipment.
+	std::array<KindIndexes, MOVE_EVENT_LAST> m_indexes;
 };
+
+constexpr auto g_moveEvents = MoveEvents::getInstance;

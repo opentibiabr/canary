@@ -6,6 +6,10 @@ The global Git, commit, PR, C++ header, exception, and documentation policies ap
 
 - When asked to review or self-review a change, also read `.agents/docs/self-review-rules.md`.
 
+## World map
+
+- Before you read, edit or review `data-otservbr-global/world/map`, read `.agents/skills/world-map/SKILL.md`.
+
 ## Recurring Defect Prevention
 
 - For a reusable defect, inspect analogous paths by behavior and ownership, fix confirmed siblings atomically, and keep the audit proportional; do not turn a one-off into a speculative refactor.

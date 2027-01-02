@@ -36,6 +36,12 @@ To contribute code to the project, please follow these guidelines:
    - Respects project maintainers' decisions. Some contributions may not be merged immediately or might be rejected due to internal project priorities.
 6. **Do Not Use Legacy Storage System**: Pull requests that introduce new features using the legacy storage system will not be accepted. Contributors must adopt the "KV System" to ensure compatibility with our modern approach.
 
+### Map Contributions
+
+The world map is text in this repository, so you can send map fixes as a pull request, without an `.otbm` file. You need the map editor, and no programming: follow [Change the map and send it: step by step](docs/maps/contributing-to-the-map.md).
+
+If you use an AI agent for it, tell it to read [the map skill](.agents/skills/world-map/SKILL.md) first.
+
 ### AI-assisted Contributions
 
 You are welcome to use AI tools. You are the author of what you submit, whatever wrote it:

@@ -139,6 +139,7 @@ limit can end it.
 | `t:removeCorpseLater(position, corpseId)` | For a monster that the test did not create with `t:monster`: removes its corpse at the end. Call it before the monster dies |
 | `t:player()` | A new copy of a sample character of `schema.sql`, which is not in the game. What a test changes in it is not saved. |
 | `t:place()` | A free position that no other test uses |
+| `t:tileNextTo(position, except)` | A free tile next to a position, other than `except` |
 | `t:caller()` | The player who used `/selftest`. Without one, as in the CI, the test is skipped. It is the only skip that the CI accepts. |
 | `t:hurt(monster, damage, attacker)` | Fire damage at once. Without the attacker, the damage has no owner. It returns the damage that arrives, before the server cuts the decimals. |
 | `t:waitForDeath(monster)` | Waits until the monster is removed, which happens a little after its last damage |
@@ -210,14 +211,18 @@ found")`. One announcement allows one line, and the CI also fails when that line
 | `event-callbacks` | Priority, order, repeated names, a registration inside an event, refusals, new values, outfit, combat, health drain, skill tries, experience, storage, zones, loot | The callbacks of parties, trades, moved items, looks, reports and the others that need a client |
 | `global-events` | `onThink`: interval, failure, repeated names. Events without an interval, without a function or with a wrong time. | `onStartup`, `onShutdown`, `onSave`, `onRecord` and `onPeriodChange`, because to run them is to do these things |
 | `actions` | The registration of an item action: without a function, or for an item that already has one | The use of an item, which needs a client. The unit tests cover the call and its arguments |
-| `equipment` | An item that expires while a player wears it, or in the backpack: skills and speed | The conditions and the stats of an expired item, which have unit tests. Imbuements. To move an item, which needs a client |
+| `move-events` | A ring, an amulet and boots that a player wears, takes off and wears again: skill, form and regeneration. A trap: who steps on it, and to move it away. What a registration refuses | What happens when the time of a worn item ends, which `equipment` covers, the level and the vocation for an item, positions, unique ids and action ids. The unit tests cover the search of the event, its call and its arguments |
+| `equipment` | An item that expires while a player wears it, or in the backpack: skills and speed. Who can wear the werewolf helmets and the energy ring | The conditions and the stats of an expired item, which have unit tests. Imbuements. To move an item, which needs a client |
+| `weapons` | The type and the level of the arrows with a script and of items of `items.xml`, what a weapon refuses | An attack, which needs a player in the map. The unit tests cover the check, the shot, the script, the damage and the costs |
+| `spells` | The spells of the scripts by name and by words, the runes by item and by name, which words win, what a registration refuses | To cast a spell or to use a rune, which needs a client. The unit tests cover the checks, the target, the script and the costs |
 | `talkactions` | The talkactions of the scripts with their names and groups, what a registration refuses, what `!commands` shows | To say a command, which needs a client. The unit tests cover the search and the call |
 | `scripts` | Real scripts of the data packs: the reward of a boss, an encounter, the familiar at level 200, the events that a login gives. Only with `data-otservbr-global`: an invulnerable monster, the white deer, White Pale | The other bosses and quests. The CI runs only `data-canary`, so run the others in a local server |
+| `monsters` | `onSpawn`, `onAppear`, `onMove`, `onSay` and `onDisappear` of a monster | `onThink` and `onPlayerAttack`, which need a player near the monster. The unit tests cover their calls |
 | `npcs` | `onAppear`, `onMove` and `onDisappear` of an NPC | `onThink`, `onSay`, `onCloseChannel` and the shop, which need a player near the NPC. The unit tests cover their calls, except the shop |
 | `timers` | `addEvent` and `stopEvent`: arguments, their order, a call from a coroutine, a creature that becomes its id, a missing time or function | The conversion of items, how late a busy server runs them |
 | `raids` (on demand) | Results of `Game.startRaid`, the monsters of one real raid, two raids at once, a reload in the middle | Raids that start by themselves, areas, scripts of raids, loot, what the players read |
 | `chat` (on demand) | The channels of the file, who is not a member, the rules of the scripts of the channels, a reload | To open, close and talk with a client, private, party and guild channels |
-| `reload` (on demand) | After `/reload scripts`: events, login events, the action of an item, the talkactions, monsters, NPCs, global events, event callbacks, movement events (also after `/reload items`), rates, and a daily event at its time | A real login, the items of a player, the other types of `/reload` |
+| `reload` (on demand) | After `/reload scripts`: events, login events, the action of an item, the level of the arrows with a script (also after `/reload items`), the spells and the runes, the talkactions, monsters, NPCs, global events, event callbacks, movement events (also after `/reload items`), rates, and a daily event at its time | A real login, the items of a player, the other types of `/reload` |
 
 When you change the behavior of a system of this table, update its suite too.
 

@@ -9,6 +9,7 @@
 
 #include "map/map.hpp"
 
+#include "core.hpp"
 #include "creatures/combat/combat.hpp"
 #include "creatures/conditions/condition.hpp"
 #include "creatures/monsters/monster.hpp"
@@ -21,6 +22,7 @@
 #include "lua/callbacks/events_callbacks.hpp"
 #include "map/map_download.hpp"
 #include "map/spectators.hpp"
+#include "map/world_map_build.hpp"
 #include "utils/astarnodes.hpp"
 #include "world/world_runtime.hpp"
 
@@ -155,36 +157,68 @@ void Map::load(const std::string &identifier, const Position &pos) {
 	}
 }
 
-void Map::ensureMainMapAvailable(const std::string &identifier) {
-	if (g_configManager().getBoolean(TOGGLE_DOWNLOAD_MAP) && !std::filesystem::exists(identifier)) {
-		const auto mapDownloadUrl = g_configManager().getString(MAP_DOWNLOAD_URL);
-		if (mapDownloadUrl.empty()) {
-			g_logger().warn("Map download URL in config.lua is empty, download disabled");
-		}
-
-		if (!mapDownloadUrl.empty()) {
-			MapDownload::warnIfOutdatedMapDownloadUrl(mapDownloadUrl);
-		}
-
-		if (CURL* curl = curl_easy_init(); curl && !mapDownloadUrl.empty()) {
-			g_logger().info("Downloading " + g_configManager().getString(MAP_NAME) + ".otbm to world folder");
-			FILE* otbm = fopen(identifier.c_str(), "wb");
-			curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-			curl_easy_setopt(curl, CURLOPT_URL, mapDownloadUrl.c_str());
-			curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
-			curl_easy_setopt(curl, CURLOPT_WRITEDATA, otbm);
-			curl_easy_perform(curl);
-			curl_easy_cleanup(curl);
-			fclose(otbm);
-		}
+void Map::ensureMainMapAvailable(const std::filesystem::path &identifier) {
+	// A map that has its text here comes from the text. A download would only hide what is wrong with it.
+	if (WorldMapBuild::prepare(identifier, g_configManager().getString(CORE_DIRECTORY) + "/items/appearances.dat") != WorldMapBuild::Result::NoText) {
+		return;
 	}
+
+	if (std::filesystem::exists(identifier)) {
+		return;
+	}
+
+	const auto mapName = identifier.string();
+	const auto mapDownloadUrl = g_configManager().getBoolean(TOGGLE_DOWNLOAD_MAP) ? g_configManager().getString(MAP_DOWNLOAD_URL) : std::string();
+	if (mapDownloadUrl.empty()) {
+		g_logger().error("There is no map {}, and no text to build it from. Put the map there, get the complete source of the server, or set toggleDownloadMap and mapDownloadUrl in config.lua", mapName);
+		return;
+	}
+
+	if (const auto otherTag = MapDownload::findOtherReleaseTag(mapDownloadUrl, SERVER_RELEASE_VERSION)) {
+		g_logger().warn("mapDownloadUrl in config.lua names the map of Canary {}, but this server is {}", *otherTag, SERVER_RELEASE_VERSION);
+	}
+
+	CURL* curl = curl_easy_init();
+	if (!curl) {
+		g_logger().error("Cannot start the download of the map {}", mapName);
+		return;
+	}
+
+	// A download that stops halfway must not look like a map at the next start.
+	const std::filesystem::path partName = mapName + ".tmp";
+	FILE* part = fopen(partName.string().c_str(), "wb");
+	if (!part) {
+		g_logger().error("Cannot write the map {}", partName.string());
+		curl_easy_cleanup(curl);
+		return;
+	}
+
+	g_logger().info("Downloading {}", mapName);
+	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+	curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 30L);
+	curl_easy_setopt(curl, CURLOPT_URL, mapDownloadUrl.c_str());
+	curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+	curl_easy_setopt(curl, CURLOPT_WRITEDATA, part);
+	const CURLcode result = curl_easy_perform(curl);
+	curl_easy_cleanup(curl);
+	const bool written = fclose(part) == 0;
+
+	std::error_code error;
+	if (result == CURLE_OK && written) {
+		std::filesystem::rename(partName, identifier, error);
+		if (!error) {
+			return;
+		}
+		g_logger().error("Cannot write the map {}: {}", mapName, error.message());
+	} else {
+		// The address is not written, because it may have a password or a token.
+		g_logger().error("Cannot download the map {}: {}", mapName, result != CURLE_OK ? curl_easy_strerror(result) : "the file could not be written");
+	}
+	std::filesystem::remove(partName, error);
 }
 
 void Map::loadMap(const std::string &identifier, bool mainMap /*= false*/, bool loadHouses /*= false*/, bool loadMonsters /*= false*/, bool loadNpcs /*= false*/, bool loadZones /*= false*/, const Position &pos /*= Position()*/) {
-	if (mainMap) {
-		ensureMainMapAvailable(identifier);
-	}
-
 	// Load the map
 	load(identifier, pos);
 	if (mainMap && !g_game().worldLayers().captureBaseMap()) {
@@ -1054,8 +1088,8 @@ bool Map::getPathMatching(const std::shared_ptr<Creature> &creature, const Posit
 	const auto &startPos = pos;
 	const auto &targetPos = withoutCreature ? pathCondition.getTargetPos() : _targetPos;
 
-	const int_fast32_t sX = std::abs(targetPos.getX() - pos.getX());
-	const int_fast32_t sY = std::abs(targetPos.getY() - pos.getY());
+	const int_fast32_t sX = Position::getDistanceX(targetPos, pos);
+	const int_fast32_t sY = Position::getDistanceY(targetPos, pos);
 
 	uint_fast16_t cntDirs = 0;
 
@@ -1147,8 +1181,8 @@ bool Map::getPathMatching(const std::shared_ptr<Creature> &creature, const Posit
 				nodes.openNode(neighborNode);
 			} else {
 				// Does not exist in the open/closed list, create a new node
-				const int_fast32_t dX = std::abs(targetPos.getX() - pos.getX());
-				const int_fast32_t dY = std::abs(targetPos.getY() - pos.getY());
+				const int_fast32_t dX = Position::getDistanceX(targetPos, pos);
+				const int_fast32_t dY = Position::getDistanceY(targetPos, pos);
 				if (!nodes.createOpenNode(n, pos.x, pos.y, newf, ((dX - sX) << 3) + ((dY - sY) << 3) + (std::max(dX, dY) << 3), extraCost)) {
 					if (found) {
 						break;
@@ -1241,8 +1275,8 @@ bool Map::getPathMatchingCond(const std::shared_ptr<Creature> &creature, const P
 
 	const Position startPos = pos;
 
-	const int_fast32_t sX = std::abs(targetPos.getX() - pos.getX());
-	const int_fast32_t sY = std::abs(targetPos.getY() - pos.getY());
+	const int_fast32_t sX = Position::getDistanceX(targetPos, pos);
+	const int_fast32_t sY = Position::getDistanceY(targetPos, pos);
 
 	uint_fast16_t cntDirs = 0;
 
@@ -1341,8 +1375,8 @@ bool Map::getPathMatchingCond(const std::shared_ptr<Creature> &creature, const P
 				nodes.openNode(neighborNode);
 			} else {
 				// Does not exist in the open/closed list, create a new node
-				const int_fast32_t dX = std::abs(targetPos.getX() - pos.getX());
-				const int_fast32_t dY = std::abs(targetPos.getY() - pos.getY());
+				const int_fast32_t dX = Position::getDistanceX(targetPos, pos);
+				const int_fast32_t dY = Position::getDistanceY(targetPos, pos);
 				if (!nodes.createOpenNode(n, pos.x, pos.y, newf, ((dX - sX) << 3) + ((dY - sY) << 3) + (std::max(dX, dY) << 3), extraCost)) {
 					if (found) {
 						break;

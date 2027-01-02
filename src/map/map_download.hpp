@@ -17,15 +17,9 @@
 
 namespace MapDownload {
 
-	struct CanaryReleaseTagDiff {
-		std::string configuredTag;
-		std::string currentTag;
-	};
-
-	[[nodiscard]] std::optional<std::string> extractMapDownloadUrl(std::string_view luaConfig);
 	[[nodiscard]] std::optional<std::string> extractCanaryReleaseTag(std::string_view mapDownloadUrl);
-	[[nodiscard]] std::optional<CanaryReleaseTagDiff> compareCanaryReleaseTags(std::string_view configuredMapDownloadUrl, std::string_view currentMapDownloadUrl);
 
-	void warnIfOutdatedMapDownloadUrl(const std::string &configuredMapDownloadUrl);
+	// The tag of the Canary release that the address names, when it is not the release of this server.
+	[[nodiscard]] std::optional<std::string> findOtherReleaseTag(std::string_view mapDownloadUrl, std::string_view serverVersion);
 
 } // namespace MapDownload

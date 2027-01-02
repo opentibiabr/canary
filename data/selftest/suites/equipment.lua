@@ -1,11 +1,21 @@
--- The bonus of what a player wears, when the time of the item ends. The values come from items.xml, so the tests only read the ids that
--- the items have there.
+-- The bonus of what a player wears, also when the time of the item ends. The values come from items.xml, so the tests only read the ids
+-- that the items have there.
 
 -- Both are for knights. The first has another form while nobody wears it, and the second does not.
 local chargedRingId = 39178 -- charged spiritthorn ring
-local enchantedHelmetId = 22127 -- enchanted werewolf helmet
+local enchantedHelmetId = 22130 -- enchanted werewolf helmet
+local energyRingId = 3051
 local backpackId = 2854
 local skill = SKILL_AXE
+
+-- The vocations come from the file of the client, and the bonuses from the crystals of Maeryn.
+local werewolfHelmets = {
+	{ id = 22127, bonus = "magic", vocation = VOCATION.ID.DRUID },
+	{ id = 22128, bonus = SKILL_CLUB, vocation = VOCATION.ID.KNIGHT },
+	{ id = 22129, bonus = SKILL_SWORD, vocation = VOCATION.ID.KNIGHT },
+	{ id = 22130, bonus = SKILL_AXE, vocation = VOCATION.ID.KNIGHT },
+	{ id = 22132, bonus = SKILL_DISTANCE, vocation = VOCATION.ID.PALADIN },
+}
 
 local function newKnight(t)
 	local player = t:player()
@@ -24,7 +34,7 @@ local function waitForTheEnd(t, item, getItem)
 	end)
 end
 
-SelfTest.suite("equipment", { description = "the bonus of an item whose time ends" }, function(suite)
+SelfTest.suite("equipment", { description = "the bonus of worn items, and of items whose time ends" }, function(suite)
 	local function testWorn(name, itemId, slot)
 		suite:test(name, function(t)
 			local player = newKnight(t)
@@ -75,5 +85,32 @@ SelfTest.suite("equipment", { description = "the bonus of an item whose time end
 			return backpack:getItem(0)
 		end)
 		t:equal(player:getEffectiveSkillLevel(skill), before)
+	end)
+
+	suite:test("each werewolf helmet gives its bonus to its vocation only", function(t)
+		local player = newKnight(t)
+		local function getBonus(helmet)
+			return helmet.bonus == "magic" and player:getMagicLevel() or player:getEffectiveSkillLevel(helmet.bonus)
+		end
+
+		for _, helmet in ipairs(werewolfHelmets) do
+			player:setVocation(VOCATION.ID.MONK)
+			t:falsy(player:addItem(helmet.id, 1, false, 1, CONST_SLOT_HEAD), "a monk cannot wear " .. helmet.id)
+
+			player:setVocation(helmet.vocation)
+			local before = getBonus(helmet)
+			local worn = player:addItem(helmet.id, 1, false, 1, CONST_SLOT_HEAD)
+			t:truthy(worn, "the vocation can wear " .. helmet.id)
+			t:equal(getBonus(helmet), before + 1, "with " .. helmet.id)
+			worn:remove()
+			t:equal(getBonus(helmet), before, "without " .. helmet.id)
+		end
+	end)
+
+	suite:test("a monk can wear the energy ring", function(t)
+		local player = newKnight(t)
+		player:setVocation(VOCATION.ID.MONK)
+		t:truthy(player:addItem(energyRingId, 1, false, 1, CONST_SLOT_RING), "a monk can wear it")
+		t:equal(player:getSlotItem(CONST_SLOT_RING):getId(), ItemType(energyRingId):getTransformEquipId())
 	end)
 end)

@@ -9,6 +9,17 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <algorithm>
+	#include <cstdint>
+	#include <cstdlib>
+	#include <functional>
+	#include <ostream>
+	#include <string>
+	#include <string_view>
+	#include <fmt/format.h>
+#endif
+
 enum Direction : uint8_t {
 	DIRECTION_NORTH = 0,
 	DIRECTION_EAST = 1,
@@ -75,7 +86,7 @@ struct Position {
 	}
 
 	bool operator>(const Position &p) const {
-		return !(*this < p);
+		return p < *this;
 	}
 
 	bool operator==(const Position &p) const {
@@ -115,6 +126,26 @@ struct Position {
 		return z;
 	}
 };
+
+Direction getDirection(std::string_view string);
+Position getNextPosition(Direction direction, Position pos);
+
+/**
+ * @param exactDiagonalOnly - defines if diagonals are calculated only for dy = dx (true) or any dx != 0 and dy != 0 (false).
+ */
+Direction getDirectionTo(const Position &from, const Position &to, bool exactDiagonalOnly = true);
+
+/**
+ * @brief Gets the primary cardinal direction from one position to another.
+ *
+ * Compares the horizontal and vertical deltas to determine whether
+ * east/west or north/south is the dominant direction.
+ *
+ * @param from The starting position.
+ * @param to The destination position.
+ * @return The main direction from 'from' to 'to'.
+ */
+Direction getPrimaryDirection(const Position &from, const Position &to);
 
 namespace std {
 	template <>

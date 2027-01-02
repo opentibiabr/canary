@@ -6920,7 +6920,7 @@
 		<attribute key="weight" value="80"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="ring"/>
-			<attribute key="vocation" value="Knight;true, Paladin;true, Elite Knight, Royal Paladin"/>
+			<attribute key="vocation" value="Knight;true, Paladin;true, Monk;true, Elite Knight, Royal Paladin, Exalted Monk"/>
 		</attribute>
 	</item>
 	<item id="3052" article="a" name="life ring">
@@ -7328,7 +7328,7 @@
 		<attribute key="weight" value="80"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="slot" value="ring"/>
-			<attribute key="vocation" value="Knight;true, Paladin;true, Elite Knight, Royal Paladin"/>
+			<attribute key="vocation" value="Knight;true, Paladin;true, Monk;true, Elite Knight, Royal Paladin, Exalted Monk"/>
 		</attribute>
 	</item>
 	<item id="3089" article="a" name="life ring">
@@ -43917,7 +43917,7 @@ Awarded by TibiaMagazine.com.ve"/>
 		</attribute>
 	</item>
 	<item id="22088" article="an" name="enchanted werewolf helmet">
-		<attribute key="description" value="This helmet can only be worn by knights and amplifies axe fighting."/>
+		<attribute key="description" value="This helmet can only be worn by wielders of magic such as sorcerers or druids."/>
 		<attribute key="transformequipto" value="22127"/>
 		<attribute key="weight" value="2500"/>
 	</item>
@@ -44004,17 +44004,17 @@ Awarded by TibiaMagazine.com.ve"/>
 		<attribute key="weight" value="2500"/>
 	</item>
 	<item id="22114" article="an" name="enchanted werewolf helmet">
-		<attribute key="description" value="This helmet can only be worn by paladins."/>
+		<attribute key="description" value="This helmet can only be worn by knights and amplifies sword fighting."/>
 		<attribute key="transformequipto" value="22129"/>
 		<attribute key="weight" value="2500"/>
 	</item>
 	<item id="22115" article="an" name="enchanted werewolf helmet">
-		<attribute key="description" value="This helmet can only be worn by wielders of magic such as sorcerers or druids."/>
+		<attribute key="description" value="This helmet can only be worn by knights and amplifies axe fighting."/>
 		<attribute key="transformequipto" value="22130"/>
 		<attribute key="weight" value="2500"/>
 	</item>
 	<item id="22116" article="an" name="enchanted werewolf helmet">
-		<attribute key="description" value="This helmet can only be worn by knights and amplifies sword fighting."/>
+		<attribute key="description" value="This helmet can only be worn by paladins."/>
 		<attribute key="transformequipto" value="22132"/>
 		<attribute key="weight" value="2500"/>
 	</item>
@@ -44052,7 +44052,7 @@ Awarded by TibiaMagazine.com.ve"/>
 		<attribute key="showduration" value="1"/>
 		<attribute key="showAttributes" value="1"/>
 		<attribute key="absorbpercentphysical" value="4"/>
-		<attribute key="skillaxe" value="1"/>
+		<attribute key="magiclevelpoints" value="1"/>
 		<attribute key="duration" value="3600"/>
 		<attribute key="decayTo" value="22062"/>
 		<attribute key="armor" value="9"/>
@@ -44060,7 +44060,7 @@ Awarded by TibiaMagazine.com.ve"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
 			<attribute key="slot" value="head"/>
-			<attribute key="vocation" value="Knight;true, Elite Knight"/>
+			<attribute key="vocation" value="Sorcerer;true, Druid;true, Master Sorcerer, Elder Druid"/>
 		</attribute>
 	</item>
 	<item id="22128" article="an" name="enchanted werewolf helmet">
@@ -44082,7 +44082,7 @@ Awarded by TibiaMagazine.com.ve"/>
 		<attribute key="showduration" value="1"/>
 		<attribute key="showAttributes" value="1"/>
 		<attribute key="absorbpercentphysical" value="4"/>
-		<attribute key="skilldist" value="1"/>
+		<attribute key="skillsword" value="1"/>
 		<attribute key="duration" value="3600"/>
 		<attribute key="decayTo" value="22062"/>
 		<attribute key="armor" value="9"/>
@@ -44090,13 +44090,14 @@ Awarded by TibiaMagazine.com.ve"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
 			<attribute key="slot" value="head"/>
-			<attribute key="vocation" value="Paladin;true, Royal Paladin"/>
+			<attribute key="vocation" value="Knight;true, Elite Knight"/>
 		</attribute>
 	</item>
 	<item id="22130" article="an" name="enchanted werewolf helmet">
+		<attribute key="showduration" value="1"/>
 		<attribute key="showAttributes" value="1"/>
 		<attribute key="absorbpercentphysical" value="4"/>
-		<attribute key="magiclevelpoints" value="1"/>
+		<attribute key="skillaxe" value="1"/>
 		<attribute key="duration" value="3600"/>
 		<attribute key="decayTo" value="22062"/>
 		<attribute key="armor" value="9"/>
@@ -44104,7 +44105,7 @@ Awarded by TibiaMagazine.com.ve"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
 			<attribute key="slot" value="head"/>
-			<attribute key="vocation" value="Sorcerer;true, Druid;true, Master Sorcerer, Elder Druid"/>
+			<attribute key="vocation" value="Knight;true, Elite Knight"/>
 		</attribute>
 	</item>
 	<item id="22131" name="remains of owin">
@@ -44116,15 +44117,15 @@ Awarded by TibiaMagazine.com.ve"/>
 		<attribute key="showduration" value="1"/>
 		<attribute key="showAttributes" value="1"/>
 		<attribute key="absorbpercentphysical" value="4"/>
-		<attribute key="skillsword" value="1"/>
+		<attribute key="skilldist" value="1"/>
 		<attribute key="duration" value="3600"/>
 		<attribute key="decayTo" value="22062"/>
 		<attribute key="armor" value="9"/>
 		<attribute key="weight" value="2500"/>
 		<attribute key="script" value="moveevent">
 			<attribute key="level" value="100"/>
-			<attribute key="slot" value="necklace"/>
-			<attribute key="vocation" value="Knight;true, Elite Knight"/>
+			<attribute key="slot" value="head"/>
+			<attribute key="vocation" value="Paladin;true, Royal Paladin"/>
 		</attribute>
 	</item>
 	<item id="22133" name="remains of owin">
@@ -48421,17 +48422,11 @@ hands of its owner. Granted by TibiaRoyal.com"/>
 		<attribute key="primarytype" value="amulets and necklaces"/>
 		<attribute key="description" value="To some it is rubbish, others see it as the most magnificent necklace in the world"/>
 		<attribute key="weight" value="509"/>
-		<attribute key="script" value="moveevent">
-			<attribute key="slot" value="necklace"/>
-		</attribute>
 	</item>
 	<item id="25297" article="a" name="glowing rubbish amulet">
 		<attribute key="primarytype" value="amulets and necklaces"/>
 		<attribute key="description" value="To some it is rubbish, others see it as the most magnificent necklace in the world. This one glows violently"/>
 		<attribute key="weight" value="509"/>
-		<attribute key="script" value="moveevent">
-			<attribute key="slot" value="necklace"/>
-		</attribute>
 	</item>
 	<item fromid="25298" toid="25299" name="paralysed bully">
 		<attribute key="primarytype" value="quest objects"/>

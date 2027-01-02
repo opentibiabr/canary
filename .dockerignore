@@ -32,6 +32,6 @@ logs/
 config.lua
 apply.patch
 
-# Keep the runtime image lighter. The entrypoint downloads this map on first run
-# through CANARY_MAP_URL when data-otservbr-global is selected.
-data-otservbr-global/world/otservbr.otbm
+# The server builds this map from the text in data-otservbr-global/world/map at the
+# first start, so the image only needs the text.
+data-otservbr-global/world/otservbr.otbm*

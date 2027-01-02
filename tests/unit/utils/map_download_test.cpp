@@ -9,25 +9,6 @@
 
 #include "map/map_download.hpp"
 
-TEST(MapDownloadTest, ExtractsDoubleQuotedMapDownloadUrl) {
-	const auto mapDownloadUrl = MapDownload::extractMapDownloadUrl(R"(
-		toggleDownloadMap = true
-		mapDownloadUrl = "https://github.com/opentibiabr/canary/releases/download/v3.5.0/otservbr.otbm"
-	)");
-
-	ASSERT_TRUE(mapDownloadUrl);
-	EXPECT_EQ("https://github.com/opentibiabr/canary/releases/download/v3.5.0/otservbr.otbm", *mapDownloadUrl);
-}
-
-TEST(MapDownloadTest, ExtractsSingleQuotedMapDownloadUrl) {
-	const auto mapDownloadUrl = MapDownload::extractMapDownloadUrl(R"(
-		mapDownloadUrl = 'https://github.com/opentibiabr/canary/releases/download/v3.4.0/otservbr.otbm'
-	)");
-
-	ASSERT_TRUE(mapDownloadUrl);
-	EXPECT_EQ("https://github.com/opentibiabr/canary/releases/download/v3.4.0/otservbr.otbm", *mapDownloadUrl);
-}
-
 TEST(MapDownloadTest, ExtractsCanaryReleaseTag) {
 	const auto releaseTag = MapDownload::extractCanaryReleaseTag("https://github.com/opentibiabr/canary/releases/download/v3.5.0/otservbr.otbm");
 
@@ -39,17 +20,14 @@ TEST(MapDownloadTest, IgnoresCustomDownloadUrlWhenExtractingCanaryReleaseTag) {
 	EXPECT_FALSE(MapDownload::extractCanaryReleaseTag("https://example.org/maps/otservbr.otbm"));
 }
 
-TEST(MapDownloadTest, DetectsDifferentCanaryReleaseTags) {
-	const auto releaseTagDiff = MapDownload::compareCanaryReleaseTags(
-		"https://github.com/opentibiabr/canary/releases/download/v3.4.0/otservbr.otbm",
-		"https://github.com/opentibiabr/canary/releases/download/v3.5.0/otservbr.otbm"
-	);
+TEST(MapDownloadTest, FindsTheTagOfAnotherRelease) {
+	const auto tag = MapDownload::findOtherReleaseTag("https://github.com/opentibiabr/canary/releases/download/v3.4.0/otservbr.otbm", "3.5.0");
 
-	ASSERT_TRUE(releaseTagDiff);
-	EXPECT_EQ("v3.4.0", releaseTagDiff->configuredTag);
-	EXPECT_EQ("v3.5.0", releaseTagDiff->currentTag);
+	ASSERT_TRUE(tag);
+	EXPECT_EQ("v3.4.0", *tag);
 }
 
-TEST(MapDownloadTest, IgnoresMatchingCanaryReleaseTags) {
-	EXPECT_FALSE(MapDownload::compareCanaryReleaseTags("https://github.com/opentibiabr/canary/releases/download/v3.5.0/otservbr.otbm", "https://github.com/opentibiabr/canary/releases/download/v3.5.0/otservbr.otbm"));
+TEST(MapDownloadTest, AcceptsTheReleaseOfTheServerAndCustomUrls) {
+	EXPECT_FALSE(MapDownload::findOtherReleaseTag("https://github.com/opentibiabr/canary/releases/download/v3.5.0/otservbr.otbm", "3.5.0"));
+	EXPECT_FALSE(MapDownload::findOtherReleaseTag("https://example.org/maps/otservbr.otbm", "3.5.0"));
 }

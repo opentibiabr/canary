@@ -150,12 +150,10 @@ int SpellFunctions::luaSpellCreate(lua_State* L) {
 	if (spellType == SPELL_INSTANT) {
 		const auto &spell = std::make_shared<InstantSpell>();
 		Lua::pushSharedUserdata<Spell>(L, spell);
-		spell->spellType = SPELL_INSTANT;
 		return 1;
 	} else if (spellType == SPELL_RUNE) {
 		const auto &runeSpell = std::make_shared<RuneSpell>();
 		Lua::pushSharedUserdata<Spell>(L, runeSpell);
-		runeSpell->spellType = SPELL_RUNE;
 		return 1;
 	}
 
@@ -167,16 +165,16 @@ int SpellFunctions::luaSpellOnCastSpell(lua_State* L) {
 	// spell:onCastSpell(callback)
 	const auto &spell = Lua::getUserdataShared<Spell>(L, 1, "Spell");
 	if (spell) {
-		if (spell->spellType == SPELL_INSTANT) {
+		if (spell->getSpellType() == SPELL_INSTANT) {
 			const auto &instant = std::static_pointer_cast<InstantSpell>(spell);
 			if (!instant->loadScriptId()) {
 				Lua::pushBoolean(L, false);
 				return 1;
 			}
 			Lua::pushBoolean(L, true);
-		} else if (spell->spellType == SPELL_RUNE) {
+		} else if (spell->getSpellType() == SPELL_RUNE) {
 			const auto &rune = std::static_pointer_cast<RuneSpell>(spell);
-			if (!rune->loadRuneSpellScriptId()) {
+			if (!rune->loadScriptId()) {
 				Lua::pushBoolean(L, false);
 				return 1;
 			}
@@ -197,7 +195,7 @@ int SpellFunctions::luaSpellRegister(lua_State* L) {
 		return 1;
 	}
 
-	if (spell->spellType == SPELL_INSTANT) {
+	if (spell->getSpellType() == SPELL_INSTANT) {
 		const auto &spellBase = Lua::getUserdataShared<Spell>(L, 1, "Spell");
 		const auto &instant = std::static_pointer_cast<InstantSpell>(spellBase);
 		if (!instant->isLoadedScriptId()) {
@@ -205,7 +203,7 @@ int SpellFunctions::luaSpellRegister(lua_State* L) {
 			return 1;
 		}
 		Lua::pushBoolean(L, g_spells().registerInstantLuaEvent(instant));
-	} else if (spell->spellType == SPELL_RUNE) {
+	} else if (spell->getSpellType() == SPELL_RUNE) {
 		const auto &spellBase = Lua::getUserdataShared<Spell>(L, 1, "Spell");
 		const auto &rune = std::static_pointer_cast<RuneSpell>(spellBase);
 		if (rune->getMagicLevel() != 0 || rune->getLevel() != 0) {
@@ -219,7 +217,7 @@ int SpellFunctions::luaSpellRegister(lua_State* L) {
 			iType.runeLevel = rune->getLevel();
 			iType.charges = rune->getCharges();
 		}
-		if (!rune->isRuneSpellLoadedScriptId()) {
+		if (!rune->isLoadedScriptId()) {
 			Lua::pushBoolean(L, false);
 			return 1;
 		}
@@ -249,7 +247,7 @@ int SpellFunctions::luaSpellId(lua_State* L) {
 	// spell:id(id)
 	const auto &spell = Lua::getUserdataShared<Spell>(L, 1, "Spell");
 	if (spell) {
-		if (spell->spellType != SPELL_INSTANT && spell->spellType != SPELL_RUNE) {
+		if (spell->getSpellType() != SPELL_INSTANT && spell->getSpellType() != SPELL_RUNE) {
 			Lua::reportErrorFunc("The method: 'spell:id(id)' is only for use of instant spells and rune spells");
 			Lua::pushBoolean(L, false);
 			return 1;
@@ -269,7 +267,7 @@ int SpellFunctions::luaSpellId(lua_State* L) {
 int SpellFunctions::luaSpellStance(lua_State* L) {
 	// spell:stance(slot)
 	const auto &spell = Lua::getUserdataShared<Spell>(L, 1, "Spell");
-	if (!spell || spell->spellType != SPELL_INSTANT) {
+	if (!spell || spell->getSpellType() != SPELL_INSTANT) {
 		Lua::pushBoolean(L, false);
 		return 1;
 	}
@@ -296,7 +294,7 @@ int SpellFunctions::luaSpellStance(lua_State* L) {
 int SpellFunctions::luaSpellElement(lua_State* L) {
 	// get: spell:element() set: spell:element(combatType)
 	const auto &spell = Lua::getUserdataShared<Spell>(L, 1, "Spell");
-	if (!spell || spell->spellType != SPELL_INSTANT) {
+	if (!spell || spell->getSpellType() != SPELL_INSTANT) {
 		Lua::pushBoolean(L, false);
 		return 1;
 	}
@@ -360,8 +358,9 @@ int SpellFunctions::luaSpellGroup(lua_State* L) {
 			}
 		} else {
 			auto primaryGroup = Lua::getNumber<SpellGroup_t>(L, 2);
-			auto secondaryGroup = Lua::getNumber<SpellGroup_t>(L, 2);
-			if (primaryGroup && secondaryGroup) {
+			auto secondaryGroup = Lua::getNumber<SpellGroup_t>(L, 3);
+			// The number 0 takes the second group away.
+			if (primaryGroup && (secondaryGroup || Lua::isNumber(L, 3))) {
 				spell->setGroup(primaryGroup);
 				spell->setSecondaryGroup(secondaryGroup);
 				Lua::pushBoolean(L, true);
@@ -776,7 +775,7 @@ int SpellFunctions::luaSpellWords(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<InstantSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_INSTANT, it means that this actually is no InstantSpell, so we return nil
-		if (spell->spellType != SPELL_INSTANT) {
+		if (spell->getSpellType() != SPELL_INSTANT) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -807,7 +806,7 @@ int SpellFunctions::luaSpellNeedDirection(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<InstantSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_INSTANT, it means that this actually is no InstantSpell, so we return nil
-		if (spell->spellType != SPELL_INSTANT) {
+		if (spell->getSpellType() != SPELL_INSTANT) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -831,7 +830,7 @@ int SpellFunctions::luaSpellHasParams(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<InstantSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_INSTANT, it means that this actually is no InstantSpell, so we return nil
-		if (spell->spellType != SPELL_INSTANT) {
+		if (spell->getSpellType() != SPELL_INSTANT) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -855,7 +854,7 @@ int SpellFunctions::luaSpellHasPlayerNameParam(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<InstantSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_INSTANT, it means that this actually is no InstantSpell, so we return nil
-		if (spell->spellType != SPELL_INSTANT) {
+		if (spell->getSpellType() != SPELL_INSTANT) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -879,7 +878,7 @@ int SpellFunctions::luaSpellNeedCasterTargetOrDirection(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<InstantSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_INSTANT, it means that this actually is no InstantSpell, so we return nil
-		if (spell->spellType != SPELL_INSTANT) {
+		if (spell->getSpellType() != SPELL_INSTANT) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -902,7 +901,7 @@ int SpellFunctions::luaSpellOptionalTarget(lua_State* L) {
 	const auto &spellBase = Lua::getUserdataShared<Spell>(L, 1, "Spell");
 	const auto &spell = std::static_pointer_cast<InstantSpell>(spellBase);
 	if (spell) {
-		if (spell->spellType != SPELL_INSTANT) {
+		if (spell->getSpellType() != SPELL_INSTANT) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -926,7 +925,7 @@ int SpellFunctions::luaSpellIsBlockingWalls(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<InstantSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_INSTANT, it means that this actually is no InstantSpell, so we return nil
-		if (spell->spellType != SPELL_INSTANT) {
+		if (spell->getSpellType() != SPELL_INSTANT) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -950,7 +949,7 @@ int SpellFunctions::luaSpellRuneId(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<RuneSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_RUNE, it means that this actually is no RuneSpell, so we return nil
-		if (spell->spellType != SPELL_RUNE) {
+		if (spell->getSpellType() != SPELL_RUNE) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -974,7 +973,7 @@ int SpellFunctions::luaSpellCharges(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<RuneSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_RUNE, it means that this actually is no RuneSpell, so we return nil
-		if (spell->spellType != SPELL_RUNE) {
+		if (spell->getSpellType() != SPELL_RUNE) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -998,7 +997,7 @@ int SpellFunctions::luaSpellAllowFarUse(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<RuneSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_RUNE, it means that this actually is no RuneSpell, so we return nil
-		if (spell->spellType != SPELL_RUNE) {
+		if (spell->getSpellType() != SPELL_RUNE) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -1022,7 +1021,7 @@ int SpellFunctions::luaSpellBlockWalls(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<RuneSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_RUNE, it means that this actually is no RuneSpell, so we return nil
-		if (spell->spellType != SPELL_RUNE) {
+		if (spell->getSpellType() != SPELL_RUNE) {
 			lua_pushnil(L);
 			return 1;
 		}
@@ -1046,7 +1045,7 @@ int SpellFunctions::luaSpellCheckFloor(lua_State* L) {
 	const auto &spell = std::static_pointer_cast<RuneSpell>(spellBase);
 	if (spell) {
 		// if spell != SPELL_RUNE, it means that this actually is no RuneSpell, so we return nil
-		if (spell->spellType != SPELL_RUNE) {
+		if (spell->getSpellType() != SPELL_RUNE) {
 			lua_pushnil(L);
 			return 1;
 		}

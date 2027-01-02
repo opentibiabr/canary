@@ -188,42 +188,18 @@ bool Monsters::deserializeSpell(const std::shared_ptr<MonsterSpell> &spell, spel
 	return true;
 }
 
-bool MonsterType::loadCallback(LuaScriptInterface* scriptInterface) {
-	const int32_t id = scriptInterface->getEvent();
-	if (id == -1) {
-		g_logger().warn("[MonsterType::loadCallback] - Event not found");
+bool MonsterType::loadCallback() {
+	ScriptFunction function;
+	if (!function.bindFromStack("MonsterType")) {
 		return false;
 	}
 
-	info.scriptInterface = scriptInterface;
-
-	switch (info.eventType) {
-		case MONSTERS_EVENT_THINK:
-			info.thinkEvent = id;
-			break;
-		case MONSTERS_EVENT_APPEAR:
-			info.creatureAppearEvent = id;
-			break;
-		case MONSTERS_EVENT_DISAPPEAR:
-			info.creatureDisappearEvent = id;
-			break;
-		case MONSTERS_EVENT_MOVE:
-			info.creatureMoveEvent = id;
-			break;
-		case MONSTERS_EVENT_SAY:
-			info.creatureSayEvent = id;
-			break;
-		case MONSTERS_EVENT_ATTACKED_BY_PLAYER:
-			info.monsterAttackedByPlayerEvent = id;
-			break;
-		case MONSTERS_EVENT_ON_SPAWN:
-			info.spawnEvent = id;
-			break;
-		default:
-			g_logger().error("[MonsterType::loadCallback] - Unknown event type");
-			return false;
+	// A script can write any number in the type of the event.
+	if (info.eventType == MONSTERS_EVENT_NONE || info.eventType >= info.functions.size()) {
+		g_logger().error("[MonsterType::loadCallback] - Unknown event type");
+		return false;
 	}
-
+	info.functions[info.eventType] = function;
 	return true;
 }
 

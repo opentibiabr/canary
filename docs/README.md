@@ -22,6 +22,8 @@ references in the surrounding subdirectories:
 | [`development/self-tests.md`](development/self-tests.md) | Tests that run inside the server, with `/selftest` or in the CI |
 | [`systems/content-reference-auditor.md`](systems/content-reference-auditor.md) | Profile-aware gameplay content and identifier auditing |
 | [`systems/conditions.md`](systems/conditions.md) | Behavior, saved format and code of the condition system |
+| [`maps/contributing-to-the-map.md`](maps/contributing-to-the-map.md) | Change the map and send it, step by step, for people who never used Git |
+| [`maps/world-source.md`](maps/world-source.md) | The world map as text: build it, change it, merge it and see its history |
 | [`maps/scripted-teleports.md`](maps/scripted-teleports.md) | Quest portal admission, startup ownership and regression tests |
 
 ---

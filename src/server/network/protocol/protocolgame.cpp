@@ -651,6 +651,12 @@ namespace {
 		return profile && profile->hasFeature(feature);
 	}
 
+	// Clients without the Expert PvP controls stay on Dove. The current client shows Dove after every start and does not
+	// send its mode when it takes over a character that is still in the game, so a kept mode would be invisible.
+	[[nodiscard]] bool startsOnDove(const ProtocolProfile* profile) {
+		return !hasProtocolFeature(profile, ProtocolFeature::ExpertPvpModeByte) || hasProtocolFeature(profile, ProtocolFeature::TacticsWithoutFightMode);
+	}
+
 	[[nodiscard]] std::string_view getProtocolSupportLabel(const ProtocolProfile* profile) {
 		if (isCipsoft860Profile(profile)) {
 			return "8.60";
@@ -1216,7 +1222,7 @@ void ProtocolGame::login(const std::string &name, uint32_t accountId, OperatingS
 			disconnectClient("Your character could not be loaded, please contact an adminstrator.");
 			return;
 		}
-		if (ExpertPvp::isEnabled() && !hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte)) {
+		if (ExpertPvp::isEnabled() && startsOnDove(protocolProfile)) {
 			player->setPvpMode(PVP_MODE_DOVE);
 		}
 
@@ -1304,8 +1310,12 @@ void ProtocolGame::connect(const std::string &playerName, OperatingSystem_t oper
 	}
 
 	player = foundPlayer;
-	if (ExpertPvp::isEnabled() && !hasProtocolFeature(protocolProfile, ProtocolFeature::ExpertPvpModeByte)) {
+	if (ExpertPvp::isEnabled() && startsOnDove(protocolProfile)) {
+		const auto previousMode = player->getPvpMode();
 		player->setPvpMode(PVP_MODE_DOVE);
+		if (previousMode != PVP_MODE_DOVE) {
+			g_game().updateCreatureWalkthrough(player);
+		}
 	}
 
 	g_chat().removeUserFromAllChannels(player);
@@ -2996,12 +3006,12 @@ void ProtocolGame::parseFightModes(NetworkMessage &msg) {
 
 		const bool chaseMode = msg.getByte() != 0;
 		const bool secureMode = msg.getByte() != 0;
-		const auto rawPvpMode = msg.getByte();
-		if (rawPvpMode > PVP_MODE_RED_FIST) {
+		const auto pvpMode = ExpertPvp::modeFromClientByte(msg.getByte());
+		if (!pvpMode.accepted) {
 			return;
 		}
 
-		g_game().playerSetFightModes(player->getID(), FIGHTMODE_ATTACK, chaseMode, secureMode);
+		g_game().playerSetFightModes(player->getID(), FIGHTMODE_ATTACK, chaseMode, secureMode, pvpMode.mode);
 		return;
 	}
 	if (!msg.canRead(3)) {

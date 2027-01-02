@@ -4,6 +4,8 @@ target_sources(
             appearance/outfit/outfit.cpp
             appearance/attached_effects/attached_effects.cpp
             combat/combat.cpp
+            combat/spell_cast.cpp
+            combat/spell_formulas.cpp
             combat/spells.cpp
             conditions/condition.cpp
             conditions/condition_set.cpp
@@ -47,6 +49,7 @@ target_sources(
             players/imbuements/imbuements.cpp
             players/livestream/livestream.cpp
             players/management/ban.cpp
+            players/management/online_names.cpp
             players/management/waitlist.cpp
             players/storages/storages.cpp
             players/player.cpp
@@ -63,6 +66,7 @@ target_sources(
             players/components/player_vip.cpp
             players/components/wheel/wheel_gems.cpp
             players/components/weapon_proficiency.cpp
+            players/components/worn_item_bonus.cpp
             players/vocations/level_costs.cpp
             players/vocations/vocation.cpp
             players/vocations/vocation_reader.cpp

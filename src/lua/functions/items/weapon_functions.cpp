@@ -74,7 +74,7 @@ int WeaponFunctions::luaCreateWeapon(lua_State* L) {
 		case WEAPON_CLUB: {
 			auto weaponPtr = std::make_shared<WeaponMelee>();
 			Lua::pushSharedUserdata<Weapon>(L, weaponPtr);
-			weaponPtr->weaponType = type;
+			weaponPtr->setWeaponType(type);
 			break;
 		}
 		case WEAPON_MISSILE:
@@ -82,13 +82,13 @@ int WeaponFunctions::luaCreateWeapon(lua_State* L) {
 		case WEAPON_AMMO: {
 			auto weaponPtr = std::make_shared<WeaponDistance>();
 			Lua::pushSharedUserdata<Weapon>(L, weaponPtr);
-			weaponPtr->weaponType = type;
+			weaponPtr->setWeaponType(type);
 			break;
 		}
 		case WEAPON_WAND: {
 			auto weaponPtr = std::make_shared<WeaponWand>();
 			Lua::pushSharedUserdata<Weapon>(L, weaponPtr);
-			weaponPtr->weaponType = type;
+			weaponPtr->setWeaponType(type);
 			break;
 		}
 		default: {
@@ -106,11 +106,11 @@ int WeaponFunctions::luaWeaponAction(lua_State* L) {
 		std::string typeName = Lua::getString(L, 2);
 		const std::string tmpStr = asLowerCaseString(typeName);
 		if (tmpStr == "removecount") {
-			weapon->action = WEAPONACTION_REMOVECOUNT;
+			weapon->setAction(WEAPONACTION_REMOVECOUNT);
 		} else if (tmpStr == "removecharge") {
-			weapon->action = WEAPONACTION_REMOVECHARGE;
+			weapon->setAction(WEAPONACTION_REMOVECHARGE);
 		} else if (tmpStr == "move") {
-			weapon->action = WEAPONACTION_MOVE;
+			weapon->setAction(WEAPONACTION_MOVE);
 		} else {
 			g_logger().error("[WeaponFunctions::luaWeaponAction] - "
 			                 "No valid action {}",
@@ -128,9 +128,10 @@ int WeaponFunctions::luaWeaponRegister(lua_State* L) {
 	// weapon:register()
 	WeaponShared_ptr weapon = Lua::getUserdataShared<Weapon>(L, 1, "Weapon");
 	if (weapon) {
-		if (weapon->weaponType == WEAPON_DISTANCE || weapon->weaponType == WEAPON_AMMO || weapon->weaponType == WEAPON_MISSILE) {
+		const auto weaponType = weapon->getWeaponType();
+		if (weaponType == WEAPON_DISTANCE || weaponType == WEAPON_AMMO || weaponType == WEAPON_MISSILE) {
 			weapon = std::dynamic_pointer_cast<WeaponDistance>(weapon);
-		} else if (weapon->weaponType == WEAPON_WAND) {
+		} else if (weaponType == WEAPON_WAND) {
 			weapon = std::dynamic_pointer_cast<WeaponWand>(weapon);
 		} else {
 			weapon = std::dynamic_pointer_cast<WeaponMelee>(weapon);
@@ -141,11 +142,6 @@ int WeaponFunctions::luaWeaponRegister(lua_State* L) {
 			return 1;
 		}
 
-		const uint16_t id = weapon->getID();
-		ItemType &it = Item::items.getItemType(id);
-		weapon->applyRequirements(it);
-
-		weapon->configureWeapon(it);
 		Lua::pushBoolean(L, g_weapons().registerLuaEvent(weapon));
 		weapon = nullptr; // Releases weapon, removing the luascript reference
 	} else {
@@ -158,12 +154,7 @@ int WeaponFunctions::luaWeaponOnUseWeapon(lua_State* L) {
 	// weapon:onUseWeapon(callback)
 	const WeaponShared_ptr &weapon = Lua::getUserdataShared<Weapon>(L, 1, "Weapon");
 	if (weapon) {
-		if (!weapon->loadScriptId()) {
-			Lua::pushBoolean(L, false);
-			return 1;
-		}
-
-		Lua::pushBoolean(L, true);
+		Lua::pushBoolean(L, weapon->loadFunction());
 	} else {
 		lua_pushnil(L);
 	}
@@ -305,24 +296,24 @@ int WeaponFunctions::luaWeaponElement(lua_State* L) {
 			std::string element = Lua::getString(L, 2);
 			const std::string tmpStrValue = asLowerCaseString(element);
 			if (tmpStrValue == "earth") {
-				weapon->params.combatType = COMBAT_EARTHDAMAGE;
+				weapon->setCombatType(COMBAT_EARTHDAMAGE);
 			} else if (tmpStrValue == "ice") {
-				weapon->params.combatType = COMBAT_ICEDAMAGE;
+				weapon->setCombatType(COMBAT_ICEDAMAGE);
 			} else if (tmpStrValue == "energy") {
-				weapon->params.combatType = COMBAT_ENERGYDAMAGE;
+				weapon->setCombatType(COMBAT_ENERGYDAMAGE);
 			} else if (tmpStrValue == "fire") {
-				weapon->params.combatType = COMBAT_FIREDAMAGE;
+				weapon->setCombatType(COMBAT_FIREDAMAGE);
 			} else if (tmpStrValue == "death") {
-				weapon->params.combatType = COMBAT_DEATHDAMAGE;
+				weapon->setCombatType(COMBAT_DEATHDAMAGE);
 			} else if (tmpStrValue == "holy") {
-				weapon->params.combatType = COMBAT_HOLYDAMAGE;
+				weapon->setCombatType(COMBAT_HOLYDAMAGE);
 			} else {
 				g_logger().warn("[WeaponFunctions:luaWeaponElement] - "
 				                "Type {} does not exist",
 				                element);
 			}
 		} else {
-			weapon->params.combatType = Lua::getNumber<CombatType_t>(L, 2);
+			weapon->setCombatType(Lua::getNumber<CombatType_t>(L, 2));
 		}
 		Lua::pushBoolean(L, true);
 	} else {

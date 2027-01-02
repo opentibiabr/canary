@@ -85,7 +85,8 @@ bool Modules::executeOnRecvbyte(const std::shared_ptr<Player> &player, NetworkMe
 		return false;
 	}
 
-	const auto modulePtr = getEventByRecvbyte(byte, false);
+	// After a reload, a module whose script failed stays in the list without a script.
+	const auto modulePtr = getEventByRecvbyte(byte, true);
 	if (modulePtr && modulePtr->getRecvbyte() == 0) {
 		g_logger().error("Invalid module id 0.");
 		return false;
@@ -158,6 +159,7 @@ void Module::copyEvent(const Module_ptr &modulePtr) {
 	scriptInterface = modulePtr->scriptInterface;
 	scripted = modulePtr->scripted;
 	loaded = modulePtr->loaded;
+	delay = modulePtr->delay;
 }
 
 void Module::clearEvent() {

@@ -52,7 +52,7 @@ class ContainerIterator;
 class Item;
 class BedItem;
 class DBResult;
-class WildcardTreeNode;
+class OnlineNames;
 
 struct Achievement;
 struct HighscoreCategory;
@@ -888,7 +888,6 @@ private:
 
 	std::unordered_map<std::string, std::weak_ptr<Player>> m_deadPlayers;
 	phmap::parallel_flat_hash_map<uint32_t, std::shared_ptr<Player>> players;
-	phmap::flat_hash_map<std::string, std::weak_ptr<Player>> mappedPlayerNames;
 	phmap::parallel_flat_hash_map<uint32_t, std::shared_ptr<Guild>> guilds;
 	phmap::flat_hash_map<uint16_t, std::shared_ptr<Item>> uniqueItems;
 	phmap::parallel_flat_hash_map<uint32_t, std::string> m_playerNameCache;
@@ -912,7 +911,7 @@ private:
 	size_t lastBucket = 0;
 	size_t lastImbuedBucket = 0;
 
-	std::shared_ptr<WildcardTreeNode> wildcardTree = nullptr;
+	std::unique_ptr<OnlineNames> m_onlineNames;
 
 	std::vector<std::shared_ptr<Monster>> monsters;
 	// This works only for unique monsters (bosses, quest monsters, etc)

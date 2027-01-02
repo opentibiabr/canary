@@ -49,6 +49,7 @@ target_sources(
             players/imbuements/imbuements.cpp
             players/livestream/livestream.cpp
             players/management/ban.cpp
+            players/management/online_names.cpp
             players/management/waitlist.cpp
             players/storages/storages.cpp
             players/player.cpp

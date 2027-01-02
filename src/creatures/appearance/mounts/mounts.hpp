@@ -9,6 +9,13 @@
 
 #pragma once
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <cstdint>
+	#include <memory>
+	#include <string>
+	#include <vector>
+#endif
+
 namespace pugi {
 	class xml_node;
 }

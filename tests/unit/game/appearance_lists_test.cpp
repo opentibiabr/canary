@@ -29,7 +29,7 @@ protected:
 		// The client files are not loaded, so the check of the look types would refuse all of them.
 		m_previousConfig = g_configManager().getConfigFileLua();
 		(void)g_configManager().setConfigFileLua(std::string { TESTS_SOURCE_DIR } + "/tests/fixture/config/appearance_lists_test.lua");
-		ASSERT_TRUE(g_configManager().reload());
+		ASSERT_TRUE(g_configManager().load());
 		ASSERT_FALSE(g_configManager().getBoolean(WARN_UNSAFE_SCRIPTS));
 	}
 

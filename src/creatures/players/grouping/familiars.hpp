@@ -11,6 +11,14 @@
 
 #include "creatures/creatures_definitions.hpp"
 
+#ifndef USE_PRECOMPILED_HEADERS
+	#include <array>
+	#include <cstdint>
+	#include <memory>
+	#include <string>
+	#include <vector>
+#endif
+
 namespace pugi {
 	class xml_node;
 }

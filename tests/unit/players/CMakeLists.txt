@@ -23,5 +23,6 @@ target_sources(
     PRIVATE forge_test.cpp
             party_test.cpp
             ip_throttle_prune_test.cpp
+            login_queue_test.cpp
             ping_timeout_test.cpp
 )

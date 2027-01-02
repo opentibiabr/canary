@@ -320,6 +320,28 @@ SelfTest.suite("reload", { description = "events, NPCs and monsters after /reloa
 		t:equal(isRegistered, true, "its name is free again")
 	end)
 
+	suite:test("the groups have the same flags after /reload groups", function(t)
+		local function read()
+			local texts = {}
+			for id = 1, 6 do
+				local group = Group(id)
+				t:truthy(group, "the group " .. id)
+				local flags = {}
+				for flag = 0, IgnoredByNpcs do
+					flags[#flags + 1] = group:hasFlag(flag) and "1" or "0"
+				end
+				texts[id] = string.format("%s %s %d %d %s", group:getName(), tostring(group:getAccess()), group:getMaxDepotItems(), group:getMaxVipEntries(), table.concat(flags))
+			end
+			return table.concat(texts, "\n")
+		end
+
+		t:main(function()
+			local before = read()
+			t:equal(Game.reload(RELOAD_TYPE_GROUPS), true)
+			t:equal(read(), before)
+		end)
+	end)
+
 	suite:test("the outfits, the mounts and the familiars are there after each one is loaded again", function(t)
 		-- A familiar that does not need a premium account.
 		local grovebeast = 993

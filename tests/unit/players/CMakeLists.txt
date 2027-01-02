@@ -21,6 +21,7 @@ add_subdirectory(vocations)
 target_sources(
     canary_ut
     PRIVATE forge_test.cpp
+            groups_test.cpp
             party_test.cpp
             ip_throttle_prune_test.cpp
             login_queue_test.cpp

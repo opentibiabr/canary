@@ -26,4 +26,5 @@ target_sources(
             login_queue_test.cpp
             online_names_test.cpp
             ping_timeout_test.cpp
+            player_by_guid_test.cpp
 )
